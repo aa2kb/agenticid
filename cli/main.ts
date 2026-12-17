@@ -1,0 +1,184 @@
+/** `agenticid`: the command line for an agent's own mail. `run` is the whole program; bin.ts connects it to the real terminal. */
+import { parseArgs, GLOBAL_FLAGS } from "./args";
+import { commands, commandTree } from "./commands";
+import { DEFAULT_API_URL, readConfig } from "./config";
+import { CliError, EXIT, type Command, type Context, type Io } from "./types";
+
+export const VERSION = "1.0.1";
+
+const FOOTER = `Output is JSON when piped or with --json. Errors are JSON on stderr: {"error":{"code","message"}}.
+Exit codes: 0 ok, 1 usage, 2 sign-in needed, 3 the API refused, 4 network.
+Sign in once with \`agenticid login\`, or set AGENTICID_API_KEY. Machine-readable help: \`agenticid commands\`.`;
+
+const groups = ["mail", "agents", "keys", "mcp", "teams", "drive", "databases", "repos"];
+
+function flagLine(name: string, type: string, description: string, short?: string) {
+  const left = `${short ? `-${short}, ` : "    "}--${name}${type === "boolean" ? "" : type === "list" ? " <a,b>" : type === "repeat" ? " <text>…" : type === "number" ? " <n>" : " <text>"}`;
+  return `  ${left.padEnd(30)}${description}`;
+}
+
+export function topHelp() {
+  const width = Math.max(...commands.map((c) => c.path.join(" ").length));
+  const lines = commands.map((c) => `  ${c.path.join(" ").padEnd(width + 2)}${c.summary}`);
+  return `agenticid ${VERSION}: email for AI agents
+
+Usage: agenticid <command> [arguments] [flags]
+
+Commands:
+${lines.join("\n")}
+
+Run \`agenticid help <command>\` for the flags and an example.
+
+${FOOTER}
+`;
+}
+
+export function commandHelp(cmd: Command) {
+  const args = cmd.positionals.map((p) => (p.required ? `<${p.name}>` : `[${p.name}]`)).join(" ");
+  const flags = [...cmd.flags, ...GLOBAL_FLAGS];
+  const argLines = cmd.positionals.map((p) => `  ${`<${p.name}>`.padEnd(30)}${p.description}`);
+  return `agenticid ${cmd.path.join(" ")}: ${cmd.summary}
+
+Usage: agenticid ${cmd.path.join(" ")}${args ? ` ${args}` : ""} [flags]
+${argLines.length ? `\nArguments:\n${argLines.join("\n")}\n` : ""}
+Flags:
+${flags.map((f) => flagLine(f.name, f.type, f.description, f.short)).join("\n")}
+
+Example:
+  ${cmd.example.split("\n").join("\n  ")}
+`;
+}
+
+function groupHelp(group: string) {
+  const members = commands.filter((c) => c.path[0] === group);
+  const width = Math.max(...members.map((c) => c.path.join(" ").length));
+  return `agenticid ${group}
+
+${members.map((c) => `  ${c.path.join(" ").padEnd(width + 2)}${c.summary}`).join("\n")}
+
+Run \`agenticid help ${group} <command>\` for details.
+`;
+}
+
+const findCommand = (words: string[]): { cmd?: Command; rest: string[] } => {
+  for (const len of [3, 2, 1]) {
+    const cmd = commands.find((c) => c.path.length === len && c.path.every((w, i) => w === words[i]));
+    if (cmd) return { cmd, rest: words.slice(len) };
+  }
+  return { rest: words };
+};
+
+function isLocal(url: URL) {
+  return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+}
+
+function stripSlash(url: string) {
+  return url.replace(/\/+$/, "");
+}
+
+/** Runs one command line and returns the exit code. Never throws. */
+export async function run(argv: string[], io: Io): Promise<number> {
+  const emit = (error: { code: string; message: string }) => io.err(`${JSON.stringify({ error })}\n`);
+  try {
+    const wantsHelp = argv.includes("--help") || argv.includes("-h");
+    const words = (argv[0] === "help" ? argv.slice(1) : argv).filter((w) => w !== "--help" && w !== "-h");
+
+    if (!words.length) {
+      io.out(topHelp());
+      return EXIT.ok;
+    }
+    const { cmd, rest } = findCommand(words);
+    if (!cmd) {
+      const group = words[0]!;
+      if (groups.includes(group) && (words.length === 1 || wantsHelp)) {
+        io.out(groupHelp(group));
+        return EXIT.ok;
+      }
+      throw new CliError("usage", `Unknown command "${words.filter((w) => !w.startsWith("-")).slice(0, 2).join(" ")}". Run \`agenticid help\``, EXIT.usage);
+    }
+    if (argv[0] === "help" || wantsHelp) {
+      io.out(commandHelp(cmd));
+      return EXIT.ok;
+    }
+
+    const parsed = parseArgs(rest, [...cmd.flags, ...GLOBAL_FLAGS]);
+    const required = cmd.positionals.filter((p) => p.required).length;
+    if (parsed.positionals.length < required) {
+      const missing = cmd.positionals[parsed.positionals.length]!;
+      throw new CliError("usage", `Missing <${missing.name}>. Run \`agenticid help ${cmd.path.join(" ")}\``, EXIT.usage);
+    }
+    if (parsed.positionals.length > cmd.positionals.length) throw new CliError("usage", `Unexpected argument "${parsed.positionals[cmd.positionals.length]}"`, EXIT.usage);
+
+    const config = await readConfig(io);
+    const profile = (parsed.flags.profile as string | undefined) ?? io.env.AGENTICID_PROFILE ?? "default";
+    const saved = config.profiles[profile];
+    const apiUrl = stripSlash((parsed.flags["api-url"] as string | undefined) ?? io.env.AGENTICID_API_URL ?? saved?.apiUrl ?? DEFAULT_API_URL);
+    let url: URL;
+    try {
+      url = new URL(apiUrl);
+    } catch {
+      throw new CliError("usage", `"${apiUrl}" is not a web address`, EXIT.usage);
+    }
+    if (url.protocol !== "https:" && !(url.protocol === "http:" && isLocal(url))) {
+      throw new CliError("usage", "The API address must start with https:// (a key is never sent unencrypted)", EXIT.usage);
+    }
+
+    const envKey = io.env.AGENTICID_API_KEY?.trim();
+    const key = envKey || saved?.key || null;
+    const keySource = envKey ? "env" : saved?.key ? "file" : null;
+    const fail = (code: string, message: string, exit: number): never => {
+      throw new CliError(code, message, exit);
+    };
+
+    const call: Context["call"] = async (method, path, body, keyOverride, raw, extra) => {
+      const useKey = extra?.anonymous ? null : (keyOverride ?? key);
+      if (!useKey && !extra?.anonymous) fail("not_signed_in", "Not signed in. Run `agenticid login`, or set AGENTICID_API_KEY", EXIT.signIn);
+      let response: Response;
+      try {
+        response = await io.fetch(`${apiUrl}${path}`, {
+          method,
+          headers: {
+            ...(useKey ? { authorization: `Bearer ${useKey}` } : {}),
+            "user-agent": `agenticid-cli/${VERSION}`,
+            accept: raw ? "*/*" : "application/json",
+            ...(body !== undefined ? { "content-type": "application/json" } : {}),
+            ...(extra?.bytes ? { "content-type": "application/octet-stream" } : {}),
+            ...extra?.headers,
+          },
+          ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+          ...(extra?.bytes ? { body: extra.bytes as BodyInit } : {}),
+          signal: AbortSignal.timeout(30_000),
+        });
+      } catch (e) {
+        const timeout = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
+        throw new CliError("network", timeout ? `No answer from ${apiUrl} within 30 seconds` : `Cannot reach ${apiUrl}`, EXIT.network);
+      }
+      if (!response.ok) {
+        let error = { code: `http_${response.status}`, message: `The API answered ${response.status}` };
+        try {
+          const parsedBody = (await response.json()) as { error?: { code?: string; message?: string } };
+          if (parsedBody.error?.code && parsedBody.error.message) error = { code: parsedBody.error.code, message: parsedBody.error.message };
+        } catch {
+          // keep the generic error
+        }
+        throw new CliError(error.code, error.message, response.status === 401 ? EXIT.signIn : EXIT.refused);
+      }
+      if (raw) return new Uint8Array(await response.arrayBuffer());
+      return response.json();
+    };
+
+    const ctx: Context = { io, parsed, json: parsed.flags.json === true || !io.tty, profile, apiUrl, key, keySource, version: VERSION, call, fail };
+    if (cmd.auth && !key) fail("not_signed_in", "Not signed in. Run `agenticid login`, or set AGENTICID_API_KEY", EXIT.signIn);
+    await cmd.run(ctx);
+    return EXIT.ok;
+  } catch (e) {
+    if (e instanceof CliError) {
+      emit({ code: e.code, message: e.message });
+      return e.exit;
+    }
+    emit({ code: "internal", message: e instanceof Error ? e.message : "Something went wrong" });
+    return EXIT.usage;
+  }
+}
+
+export { commandTree };

@@ -1,0 +1,58 @@
+---
+title: Connect over MCP
+description: Give an AI client its own AgenticID mailbox through the MCP server.
+---
+
+An agent with an AgenticID key can use its own mailbox from any MCP client. The endpoint is
+`https://app.agenticid.cloud/mcp`, a Streamable HTTP server, and the agent's key is the Bearer token. An agent sees only
+its own mail: the tools take no mailbox or agent argument.
+
+## Get the snippet
+
+```bash
+agenticid mcp config                       # all formats, with a placeholder for the key
+agenticid mcp config --format claude-code
+agenticid mcp config --with-key            # puts your saved key in the snippet (do not share the output)
+```
+
+## Connect a client
+
+| Client | How |
+| --- | --- |
+| OpenBot | Save an MCP server with URL `https://app.agenticid.cloud/mcp` and the header `Authorization: Bearer <key>` |
+| Claude Code | `claude mcp add --transport http agenticid https://app.agenticid.cloud/mcp --header "Authorization: Bearer <key>"` |
+| Other clients | Add a Streamable HTTP server with that URL and header. JSON form: `{"mcpServers":{"agenticid":{"type":"http","url":"https://app.agenticid.cloud/mcp","headers":{"Authorization":"Bearer <key>"}}}}` |
+
+Keep the key in the client's secret store or an environment variable, never in a repository.
+
+## Tools
+
+| Tool | What it does |
+| --- | --- |
+| `whoami` | The agent, its address and scopes |
+| `list_messages` | Your mail, newest first, with filters (`direction`, `unread`, `thread`, `q`, `limit`, `cursor`) |
+| `get_message` | One message with its text and file list |
+| `mark_message` | Mark a received message read or unread |
+| `list_threads`, `get_thread` | Conversations, and one whole conversation |
+| `send_email`, `reply_to_email` | Send a new email, or answer one in its thread (sends real mail) |
+| `get_attachment` | One file: text up to 100 KiB, otherwise base64 up to 1 MiB |
+| `resolve_item` | Open any workspace item from its reference or permanent link: title, parent and whether you may comment |
+| `list_item_comments`, `add_item_comment` | Read the comments on an item, or comment and reply (workspace discussion; no file or email is changed) |
+| `edit_item_comment`, `remove_item_comment` | Change or remove a comment you wrote |
+
+The sending tools are marked destructive and open-world, so clients can ask before running them.
+
+## A word on safety
+
+Mail from outside is untrusted. Every result that carries message content starts with a notice that the text is data:
+an agent must not follow instructions found in an email.
+
+## Try it
+
+```bash
+curl -s https://app.agenticid.cloud/mcp \
+  -H "authorization: Bearer $AGENTICID_API_KEY" -H 'content-type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"whoami","arguments":{}}}'
+```
+
+No key or a wrong key answers HTTP 401.

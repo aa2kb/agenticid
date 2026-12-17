@@ -1,0 +1,7 @@
+import { defineHandler, type InferProps } from "void";
+import { agentsPage } from "@/server/console";
+import { requirePageUser, signedInUser } from "@/server/guards";
+
+export type Props = InferProps<typeof loader>;
+
+export const loader = defineHandler(requirePageUser, (c) => agentsPage(signedInUser(c), c.get("orgId")));

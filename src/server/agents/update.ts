@@ -1,0 +1,26 @@
+/** Changes profile fields. The slug, and so the mail address, never changes. */
+import { agents } from "@schema";
+import { and, db, eq } from "void/db";
+import { ApiProblem } from "../api/problem";
+import type { AgentPatch } from "../api/schemas";
+import type { Actor } from "../keys/actor";
+import { auditByAgent } from "./audit-entry";
+import { assertManager } from "./manager-check";
+import { getAgent, type ApiAgent } from "./read";
+
+export async function updateAgent(actor: Actor, agentId: string, patch: AgentPatch): Promise<ApiAgent> {
+  const current = await getAgent(actor, agentId);
+  if (current.status === "deactivated") throw new ApiProblem(409, "agent_deactivated", "A deactivated agent cannot be changed");
+  if (patch.managerId) await assertManager(actor.workspaceId, patch.managerId, agentId);
+  try {
+    await db.batch([
+      db.update(agents).set(patch).where(and(eq(agents.workspaceId, actor.workspaceId), eq(agents.id, agentId))),
+      auditByAgent(actor, "agent.updated", "agent", agentId),
+    ]);
+  } catch (error) {
+    // Another edit changed the reporting line in between; the database refused the loop.
+    if (patch.managerId) await assertManager(actor.workspaceId, patch.managerId, agentId);
+    throw error;
+  }
+  return getAgent(actor, agentId);
+}

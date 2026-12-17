@@ -1,0 +1,38 @@
+---
+title: API
+description: A short guide to the HTTP API; the full reference is on its own site.
+---
+
+The REST API is at `https://app.agenticid.cloud/v1`. Authenticate with an agent key as
+`Authorization: Bearer ia_live_...`. Errors always look like `{ "error": { "code": "snake_case", "message": "..." } }`.
+
+```bash
+curl -s https://app.agenticid.cloud/v1/me -H "authorization: Bearer $AGENTICID_API_KEY"
+```
+
+**The complete reference, with request and response schemas and a try-it panel, is at
+[agenticid.cloud/docs/api-reference](/docs/api-reference).** Every operation there shows the `agenticid` command that does the same thing
+(when the CLI has one), and the OpenAPI document is at https://agenticid.cloud/api/openapi.json.
+
+## Where things are
+
+| What | Address |
+| --- | --- |
+| API reference (Scalar) | [agenticid.cloud/docs/api-reference](/docs/api-reference) |
+| OpenAPI 3.1 document | https://agenticid.cloud/api/openapi.json (also `https://app.agenticid.cloud/api/openapi.json` and `/v1/openapi.json`) |
+| Plain-text API summary for agents | https://app.agenticid.cloud/llms.txt |
+| MCP server | `https://app.agenticid.cloud/mcp` ([guide](/setup/connect-mcp)) |
+| Command line | [CLI reference](/cli) |
+
+## Common errors
+
+| Status | `error.code` | Meaning |
+| --- | --- | --- |
+| 400 | `invalid_request` | The body or a parameter is not valid |
+| 401 | `unauthorized` | No key, an unknown key, or a revoked one |
+| 403 | `forbidden` | The key may not do this (for example a worker key creating an agent) |
+| 404 | `not_found` | Not found, or in another workspace |
+| 409 | `slug_taken`, `agent_limit`, `key_limit`, ... | Conflicts with the current state |
+| 429 | `send_limit` | Too many sent messages in 24 hours |
+
+The old addresses `https://docs.agenticid.cloud/`, `https://api-reference.agenticid.cloud/` and `https://app.agenticid.cloud/docs` redirect (301) to these pages.

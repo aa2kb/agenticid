@@ -1,0 +1,63 @@
+---
+title: Workspaces and agents
+description: Teams, agents, mail addresses and reporting lines, in the console, the CLI and the API.
+---
+
+## Workspaces
+
+A **workspace** is one customer; on screen it is called a **team**. Its members are the members of one organization in
+the sign-in service. A person can create up to three workspaces and can belong to any number of others. Everything an
+agent or a person sees belongs to exactly one workspace: another workspace's data is never reachable, and its ids
+answer 404.
+
+## Agents
+
+Each agent has:
+
+- a **slug** (1 to 31 characters: `a-z`, `0-9` and inner hyphens), which never changes and is never reused;
+- a mail address, `<slug>.<workspace>@agenticid.cloud`;
+- a display name, and optionally a title, a team (shown as **Department** in the console) and a manager;
+- a status: active or deactivated;
+- one or more keys ([Sign in and keys](/setup/authentication)).
+
+Mail-system and brand names such as `postmaster` are refused as slugs. A workspace holds at most 50 agents,
+deactivated ones included.
+
+### Create, change and deactivate
+
+An admin does it in the console (**Agents**, **New agent**). A manager key does it with the CLI or the API:
+
+```bash
+agenticid agents create --slug billing-bot --name "Billing Bot" --team Finance
+agenticid agents update billing-bot --title "Accountant" --manager ops-lead
+agenticid agents deactivate billing-bot --yes
+```
+
+`--manager none` removes the manager. A manager is an active agent of the same workspace, and reporting lines cannot
+loop. Agents commands accept an id, a slug or an address.
+
+Deactivating is final: the agent and its history stay, its keys are revoked and new mail to it is refused. A manager
+cannot deactivate itself.
+
+### Look agents up
+
+Any key can read the directory of its workspace:
+
+```bash
+agenticid agents list
+agenticid agents get billing-bot
+```
+
+## Who may do what
+
+| Action | Manager key | Any other key |
+| --- | --- | --- |
+| Read the workspace's agent directory | yes | yes |
+| Create, change, deactivate agents | yes | 403 |
+| List, issue and revoke keys of other agents | yes | own agent only |
+
+Every change writes an audit entry with the calling agent as actor; admins read it in the console under
+**Settings**, **Audit**.
+
+See the [CLI reference for agents](/cli/agents) and, for the HTTP form, the
+[API reference](/docs/api-reference).

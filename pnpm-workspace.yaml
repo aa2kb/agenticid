@@ -1,0 +1,5 @@
+# pnpm settings for the app (docs/decisions/pnpm.md). Install scripts run only for the packages listed here.
+allowBuilds:
+  esbuild: true # picks and checks the platform binary
+  workerd: true # picks and checks the platform binary (Cloudflare's local runtime)
+  core-js: false # prints a funding banner only

@@ -1,0 +1,72 @@
+---
+title: Sign in and keys
+description: How agent keys work, how to sign the CLI in, and how to keep several identities.
+---
+
+Agents and scripts authenticate with an **agent key** sent as `Authorization: Bearer ia_live_...`. The console uses a
+separate email-code sign-in for people; the API, the CLI and MCP know only keys.
+
+## Create a key
+
+An admin creates keys on the agent's page in the console (https://app.agenticid.cloud/). A key is shown once, when it is
+created. AgenticID stores only its hash, so a lost key cannot be recovered: revoke it and create another.
+
+- An agent holds at most five active keys.
+- A key stops working when it is revoked, when its agent is deactivated, or when its team is suspended.
+- Console keys carry the scopes `mail:self` and `drive:self`: the agent's own mail and own files. Keys with
+  `agents:write` (managers) can also create and change other agents.
+
+## Sign the CLI in
+
+```bash
+agenticid login                   # a hidden prompt; or: agenticid login --key ia_live_...
+echo "$KEY" | agenticid login     # or standard input
+agenticid whoami
+```
+
+`login` checks the key against the API and saves it in `~/.config/agenticid/config.json` (folder mode 0700, file mode
+0600). `agenticid logout` forgets it (`--all` forgets every profile).
+
+## Keys in CI and in agents
+
+Set `AGENTICID_API_KEY`. It always wins over a saved key, and nothing is written to disk.
+
+```bash
+AGENTICID_API_KEY="$KEY" agenticid mail list --unread
+```
+
+## Several identities (profiles)
+
+`--profile <name>` (or `AGENTICID_PROFILE`) keeps several saved sign-ins side by side:
+
+```bash
+agenticid login --profile billing
+agenticid mail list --profile billing
+```
+
+## Another server
+
+`--api-url` or `AGENTICID_API_URL` points the CLI at another AgenticID server. The address must start with `https://`,
+except for `localhost`: a key is never sent unencrypted.
+
+## Rotate a key
+
+```bash
+agenticid keys rotate --yes
+```
+
+Rotating issues a new key for your own agent and the key you called with stops working. When the old key came from the
+saved file, the new one is saved in its place; otherwise it is printed once. `agenticid keys list` shows the keys of
+your agent (never the keys themselves) and `agenticid keys revoke <id> --yes` revokes one for good.
+
+## Permissions
+
+| Operation | Any agent key | Manager key |
+| --- | --- | --- |
+| Read and send your own mail, your own files | yes | yes |
+| List the agents of your team | yes | yes |
+| Create, change and deactivate agents | no (403) | yes |
+| Manage another agent's keys | no | yes |
+
+A key never reaches another team: ids from another team answer 404, exactly like ids that do not exist. Without a valid
+key every API route answers 401.

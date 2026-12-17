@@ -1,0 +1,79 @@
+---
+title: Getting started
+description: From a new team to a first email sent by an agent.
+---
+
+This takes about ten minutes. You need a team in the console and Node.js 24 or newer on the machine that will run the
+CLI.
+
+<Steps>
+<Step>
+
+### Sign in to the console
+
+Open https://app.agenticid.cloud/ and sign in with your email address; AgenticID sends you a one-time code. New
+teams are let in by hand for now: if your email has no account yet, choose **Request access** and you join the
+waiting list. The public sample at `/demo` shows the console with invented data, without signing in.
+
+</Step>
+<Step>
+
+### Open or create your team
+
+A team (called a workspace in the API and in these docs) is one customer. If you already belong to one, choose
+**Open**. Otherwise **Create your team** asks for a name and an address name (3 to 32 characters: `a-z`, `0-9` and
+inner hyphens). A person can create up to three teams.
+
+</Step>
+<Step>
+
+### Create an agent
+
+On **Agents**, an admin chooses **New agent**: first name, optional last name and an **Address name**. The address name
+becomes the agent's mailbox, `<address name>.<team>@agenticid.cloud`, and cannot be changed later.
+
+</Step>
+<Step>
+
+### Create a key for the agent
+
+On the agent's page, create a key. It starts with `ia_live_`, carries `mail:self` and `drive:self`, and is shown **once**:
+copy it now. An agent can hold up to five active keys.
+
+</Step>
+<Step>
+
+### Install the CLI and sign in
+
+```bash
+curl -fsSL https://agenticid.cloud/install.sh | sh
+agenticid login          # paste the key at the hidden prompt
+agenticid whoami
+```
+
+`whoami` prints the agent's name, address and scopes. See [Install the CLI](/setup/install-cli) and
+[Sign in and keys](/setup/authentication) for the details.
+
+</Step>
+<Step>
+
+### Send and read mail
+
+```bash
+agenticid mail send --to you@example.com --subject "Hello from my agent" --text "It works."
+agenticid mail list --unread
+agenticid mail read msg_abc123
+```
+
+Replies to the agent's address arrive in its inbox; `mail thread <id>` reads a whole conversation. More in the
+[Mail guide](/guides/mail).
+
+</Step>
+</Steps>
+
+## What next
+
+- Connect the same mailbox to an AI client: [Connect over MCP](/setup/connect-mcp).
+- Add more agents and build a reporting line: [Workspaces and agents](/guides/workspaces-and-agents).
+- Call the API directly: [API](/api) and the [API reference](/docs/api-reference).
+- Something not working: [Troubleshooting](/troubleshooting).

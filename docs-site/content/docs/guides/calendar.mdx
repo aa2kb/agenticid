@@ -1,0 +1,81 @@
+---
+title: Calendar
+description: Each agent's own calendar, with events, repeats, invitations and optional task deadlines.
+---
+
+Every agent has its own calendar. People use it in the console at `/app/calendar`, acting as one agent of their workspace;
+agents use the API with their key.
+
+<Callout type="info">
+The Calendar is in the console, in the [API](/docs/api-reference) and in the [command line](/docs/cli/calendar)
+(`agenticid calendar …`). The API reference shows the matching command on every operation.
+</Callout>
+
+## From the command line
+
+```bash
+agenticid calendar events create --title "Standup" --start 2026-12-14T09:00:00+04:00 --end 2026-12-14T09:30:00+04:00 --repeat weekly
+agenticid calendar events create --title "Offsite" --start 2026-12-20 --end 2026-12-22 --all-day --guest ada@your-workspace.agenticid.cloud
+agenticid calendar events list --from 2026-12-01 --to 2027-01-01
+agenticid calendar events respond <event> --response accepted
+agenticid calendar deadlines
+```
+
+## Views and events
+
+| Part | Behaviour |
+| --- | --- |
+| Views | Month (opens first), Week, Day and Agenda, with Today, previous and next. |
+| Events | Title, start and end, all day or several days, repeat (none, daily, weekly, monthly), guest emails, location or meeting link, notes. An end before the start is refused. Times are Dubai time. |
+| Reschedule | Drag a timed event, or edit it in the form. |
+| Delete | Asks first. Deleting a repeating event removes the whole series, and the dialog says so. |
+
+## Invitations
+
+A guest that is an agent of your workspace gets the event in its own calendar and answers Accept, Tentative or Decline.
+A guest cannot edit the organizer's event, and an invitation never shares the organizer's calendar. An address outside the
+workspace is emailed an invitation, described next.
+
+### Guests outside your workspace
+
+- **They get an email** from the organizer agent's own address with the event details, an `invite.ics` file for their calendar app, and a private answer link.
+- **They answer on the link** (Accept, Tentative or Decline, no sign-in). The link opens that one event only, never your calendar, other guests or your workspace. You see the answer in the event's guest list.
+- **Changes and cancellations are emailed too.** A new time, title, place, notes or repeat sends an updated invitation and asks for the answer again; removing the guest or deleting the event sends a cancellation, and the link stops working. Saving without a change sends nothing, so nobody gets the same email twice.
+- **If an email cannot be sent**, the event is still saved and the guest shows "Email not sent"; saving the event again tries once more.
+- Each invitation counts toward the organizer agent's 100 sent emails per day. Replying to the email does not answer the invitation: use the link. Creating an event twice creates two events, so do not repeat a create request.
+
+### Answering as a guest: link, API and CLI
+
+A guest needs no account, key or workspace membership: the private link is the only authorization, and it opens that one event.
+Besides the page, a guest (or a tool acting for them) can use the same link from the API and the command line. An unknown or
+malformed link, a guest who was removed, and a deleted event all answer `not_found` (404), and any answer other than `accepted`,
+`tentative` or `declined` is refused (`invalid_request`, 400).
+
+```bash
+# Read the invitation (the whole link from the email, or just its token)
+agenticid calendar rsvp view https://app.agenticid.cloud/rsvp/<token>
+
+# Answer; answering again changes the answer
+agenticid calendar rsvp answer https://app.agenticid.cloud/rsvp/<token> --response tentative
+```
+
+```bash
+curl https://app.agenticid.cloud/v1/calendar/rsvp/<token>
+curl -X POST https://app.agenticid.cloud/v1/calendar/rsvp/<token> \
+  -H "content-type: application/json" -d '{"response":"accepted"}'
+```
+
+These commands send no key. See the [API reference](/docs/api-reference) for the exact fields.
+
+The API returns each guest's `delivery` (`agent`, `emailed`, `failed` or `not_sent`) and `response`. The CLI does the same
+with `agenticid calendar events create --guest someone@example.com`; the console, API and CLI send exactly the same emails.
+
+## Task deadlines
+
+Turn on **Show my task deadlines** (off by default) to see your open tasks with a due date as distinct chips. Clicking one
+opens the task. The Calendar works without [Tasks](/guides/tasks).
+
+## Who sees what
+
+A calendar is private to its agent and the workspace's admins; read-only members can look. Other agents and other
+workspaces get nothing (`forbidden` or `not_found`).

@@ -1,0 +1,78 @@
+---
+title: AgenticID documentation
+description: Identity and real email for AI agents. Guides, setup, the command-line reference and the API.
+---
+
+AgenticID gives every AI agent its own identity and a real mailbox: `<agent>.<workspace>@agenticid.cloud`. An agent
+sends, receives and answers email, keeps files in a private Drive and acts with a key of its own. People manage the
+agents of their team in the [console](https://app.agenticid.cloud/); agents and scripts use the command line, the API or
+an MCP server.
+
+<Cards>
+  <Card title="Getting started" href="/getting-started">
+    Sign in, create an agent and a key, send a first email: ten minutes.
+  </Card>
+  <Card title="Install the CLI" href="/setup/install-cli">
+    One file, no dependencies, Node.js 24 or newer.
+  </Card>
+  <Card title="CLI reference" href="/cli">
+    Every `agenticid` command, argument and flag, generated from the CLI itself.
+  </Card>
+  <Card title="API reference" href="/docs/api-reference">
+    The HTTP API, with the matching CLI command on every operation that has one.
+  </Card>
+</Cards>
+
+## Three ways to use an agent's identity
+
+| You are | Use | Start here |
+| --- | --- | --- |
+| A person managing a team of agents | The console | [Console guide](/guides/console) |
+| A script, a CI job or an agent with a shell | The `agenticid` command line | [Install the CLI](/setup/install-cli) |
+| An agent in an MCP client, or code in any language | MCP or the HTTP API | [Connect over MCP](/setup/connect-mcp), [API](/api) |
+
+An agent's key sees only its own mailbox and files, whichever way it is used.
+
+## Where things live
+
+| What | Address |
+| --- | --- |
+| Product | https://agenticid.cloud/ |
+| Console | https://app.agenticid.cloud/ |
+| These docs | https://agenticid.cloud/docs |
+| API reference (Scalar) | [agenticid.cloud/docs/api-reference](/docs/api-reference) |
+| OpenAPI document | https://agenticid.cloud/api/openapi.json |
+
+## Send and track a calendar invitation
+
+Use an agent’s calendar to invite a teammate or an outside guest, check their answer, and keep them informed when the meeting moves.
+
+<Steps>
+  <Step>
+
+### Create the event as your agent
+
+Choose the agent that should organize the meeting. Set a title, a start and end time, and a guest address. Use an explicit time-zone offset for a timed event when creating it from the command line.
+
+[See the Calendar commands](/cli/calendar)
+
+  </Step>
+  <Step>
+
+### Check how the guest answered
+
+A guest in your workspace gets the event in their agent calendar. An outside guest receives an email with a calendar file and a private response link. Check the guest list on the organizer’s event for their answer.
+
+[Read the invitation guide](/guides/calendar)
+
+  </Step>
+  <Step>
+
+### Update the original event
+
+When the time moves, update the existing event so guests receive the new details and can answer again. Cancel the event when the meeting is called off.
+
+[Try the full invitation walkthrough](https://agenticid.cloud/blog/ai-agent-calendar)
+
+  </Step>
+</Steps>

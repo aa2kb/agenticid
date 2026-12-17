@@ -1,0 +1,10 @@
+import { defineHandler, type InferProps } from "void";
+import { SAMPLE_CONSOLE, sampleInbox } from "@/lib/demo/data";
+
+export type Props = InferProps<typeof loader>;
+
+/** Public sample inbox: no sign-in, no database. */
+export const loader = defineHandler((c) => {
+  const inbox = sampleInbox(c.req.query("agent"), c.req.query("message"), c.req.query("q"));
+  return { console: SAMPLE_CONSOLE, inbox };
+});

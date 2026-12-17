@@ -1,0 +1,827 @@
+{
+  "@reui/alert": {
+    "source": "https://reui.io/r/base-nova/alert.json",
+    "revision": "a37a054e2ef50cdc012eec0d9838adcd80fd4829ceb17eb98e7074fac9298702",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/reui/alert.tsx": "57ee36d2a5c4a6cae3c25d15a9d1dd9cab73b37b4078a47c112ff9a9476a0eb4"
+    }
+  },
+  "@reui/rating": {
+    "source": "Stock primitive installed as a dependency of @reui/app-shell-12",
+    "revision": "985dee5d86ec38bfcef45cbfeb157b354eeb2cde81c24716fca96ef382a6c0b0",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/reui/rating.tsx": "b497e06d81a1475c7a3bfe9bbda2bee1150890534a8a1bbeef25603c02036757"
+    }
+  },
+  "reui-base/avatar": {
+    "source": "Stock primitive installed as a dependency of @reui/app-shell-12",
+    "revision": "985dee5d86ec38bfcef45cbfeb157b354eeb2cde81c24716fca96ef382a6c0b0",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/avatar.tsx": "782659d874d45f3c886a7243353f8635f6a87991988947a1e37fe9a0f3483b42"
+    }
+  },
+  "reui-base/button-group": {
+    "source": "Stock primitive installed as a dependency of @reui/app-shell-12",
+    "revision": "985dee5d86ec38bfcef45cbfeb157b354eeb2cde81c24716fca96ef382a6c0b0",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/button-group.tsx": "8c091198a9a4fe7fa3359834087727addfd5ac4c1259689632220389215b33c1"
+    }
+  },
+  "reui-base/dialog": {
+    "source": "Stock primitive installed as a dependency of @reui/app-shell-12",
+    "revision": "985dee5d86ec38bfcef45cbfeb157b354eeb2cde81c24716fca96ef382a6c0b0",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/dialog.tsx": "12c22de8b4b06797ef078e7c53dc9df410301a6db4cb3c3c3992c424f82a8903"
+    }
+  },
+  "reui-base/progress": {
+    "source": "Stock primitive installed as a dependency of @reui/app-shell-12",
+    "revision": "985dee5d86ec38bfcef45cbfeb157b354eeb2cde81c24716fca96ef382a6c0b0",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/progress.tsx": "bae4a2c7eded93a8da9e3237042011743572ac42b526b1be3054d95dc6626cc1"
+    }
+  },
+  "reui-base/scroll-area": {
+    "source": "Stock primitive installed as a dependency of @reui/app-shell-12",
+    "revision": "985dee5d86ec38bfcef45cbfeb157b354eeb2cde81c24716fca96ef382a6c0b0",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/scroll-area.tsx": "829549f352f1e56dfe887446bcc3d1707c0ced739a9efcb75f0af364cd88c581"
+    }
+  },
+  "@reui/data-grid": {
+    "source": "https://reui.io/r/base-nova/data-grid.json",
+    "revision": "80d152c40b8fbbc3e09aaf6c9c6fad9287f3ba13248f50b8707950fa5dcd6451",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/reui/badge.tsx": "fb04a4c44ffbfe9ddca5db1d3b3013b4e78bcfc6ad44054a78c213d6bd8a70d7",
+      "src/components/reui/data-grid/data-grid-cell-selection.tsx": "537f3625be200a1c29c92b032390a66a26c5c21e1ba9e83e6e2c05397d84316c",
+      "src/components/reui/data-grid/data-grid-column-filter.tsx": "604773dff339e12d207f789dbf5ceede337f0172c6d7b0318ba6bda633b2672c",
+      "src/components/reui/data-grid/data-grid-column-header.tsx": "6c1a731d4362bcc6998d386bb5298440ed948d1cd300ee24843a80ac3af8caa6",
+      "src/components/reui/data-grid/data-grid-column-visibility.tsx": "711ec65c7e626998143fb3264c5f557d0bac6160532b36996165a3ff5c1ce888",
+      "src/components/reui/data-grid/data-grid-i18n.tsx": "26bd14c5f0e822f4cff8e13bf4c4990d2ad73c58d57f59fda34a9e69b7193eae",
+      "src/components/reui/data-grid/data-grid-pagination.tsx": "a54b1d99b16c2e6df979b981036b0b1d6f636974ccfdf8f04949269020237c1a",
+      "src/components/reui/data-grid/data-grid-scroll-area.tsx": "8cc12f67f4d4062be861f166b88f31592f35fae2525ce130ead1e0644f082c73",
+      "src/components/reui/data-grid/data-grid-table-dnd-rows.tsx": "2720a193c3cf836c3526350c30d776478a41753668888a7a6c02c80ba915d698",
+      "src/components/reui/data-grid/data-grid-table-dnd.tsx": "5aa9e80daf3d25f76e861163726d6b330a69d71bc7e89a6f82e350ce70041de7",
+      "src/components/reui/data-grid/data-grid-table-virtual.tsx": "89b56b543950a3ed29c464a9ff357d92ae2b3e2d5067dd461f05ee5bf21a1223",
+      "src/components/reui/data-grid/data-grid-table.tsx": "49e1a7c28770bc132e693b934cdcda451e35c491cfbe689f7ec3fd1514d330fb",
+      "src/components/reui/data-grid/data-grid.tsx": "d13f3385332d245871dd97a8abda3e6c27f439989eefd20d880e217cae0e01f9",
+      "src/components/ui/checkbox.tsx": "a8edb85d50ee1d395cc037d1eac030c3aa5b43648b06b34c1ea562cbe55965c1",
+      "src/components/ui/popover.tsx": "5fecff622f4eecc06e8be32bface11c59d529be5c0a1484c78c9e40530b2b7d0",
+      "src/components/ui/spinner.tsx": "c4ef0468476530a3e4e7eb15f186d2e5e68a7509b6a50cdff0d6142bc620b19c"
+    }
+  },
+  "@reui/event-calendar": {
+    "source": "https://reui.io/r/base-nova/event-calendar.json",
+    "revision": "4104bd173bd6af08923bf748301b0af07163c6b227c183671a2deebc88e32799",
+    "cli": "4.24.1",
+    "installed": "2026-12-10",
+    "files": {
+      "src/components/reui/event-calendar/event-calendar-agenda-view.tsx": "c6fb3ec02908c02b265942f3a89255c1de5362df5d45cca33099aa9f3cf0641f",
+      "src/components/reui/event-calendar/event-calendar-content.tsx": "b441e6b2fa809e8cbca55536255ecd836bc389657c51fd8e01506d0c19631137",
+      "src/components/reui/event-calendar/event-calendar-dnd.tsx": "81406ef89d3014dfa68c06d6781729acaf128f94bde1b890711f300ad46821b2",
+      "src/components/reui/event-calendar/event-calendar-event.tsx": "55c3be52f688a34db90909ef4122c056d29b6217219695ee2f95afc634a85aa4",
+      "src/components/reui/event-calendar/event-calendar-i18n.tsx": "fa286963cc299e0454422569cc3ac6e4775942319870eb2ce5a9316f8a83c343",
+      "src/components/reui/event-calendar/event-calendar-lib.tsx": "3c03fc955d687ec0b82ba663153d2fc2c0d181cb86deb3c1422c8a2177bd3d78",
+      "src/components/reui/event-calendar/event-calendar-month-view.tsx": "e33b1f96809b4ce85f8ec06f6066109810571fa3b0f92f8437a2f74b7b460bfe",
+      "src/components/reui/event-calendar/event-calendar-nav.tsx": "9a49bf75d5729653cf73999e842d5f044fce0feda8d22048b2d96541d7864349",
+      "src/components/reui/event-calendar/event-calendar-recurrence.tsx": "5ab8568fca5b10fba3cb15aaa5268e6bc95217978242c6d093acb2a281573a2c",
+      "src/components/reui/event-calendar/event-calendar-resource-view.tsx": "7dd2b5fe44a058307b7440e2ac1669163f1d99af4533a6917f882ac4da847ff4",
+      "src/components/reui/event-calendar/event-calendar-time-grid.tsx": "681d40031a90f5fbb74134fb88630545c8d2bf4779d8340377ca4714571164ff",
+      "src/components/reui/event-calendar/event-calendar-types.tsx": "39d172a7e4cb000145b5e4ca19ce044fab53d4bb41c0d1b9a4a3d65b153af51f",
+      "src/components/reui/event-calendar/event-calendar.tsx": "57259c0cec0653caaf62d519a9637a5005c05a38a9a238cfe321f618c4d32128",
+      "src/components/ui/calendar.tsx": "2587061240e18dd9f61c4bd313a63906ec506d0ce4eb0ccab532777d187390e3"
+    }
+  },
+  "reui-base/combobox": {
+    "source": "Stock primitive installed as a dependency of @reui/form-8",
+    "revision": "f789e71c0ac4fd7fba500dd204a931f785a80708f6448993392a197eff7bb31b",
+    "cli": "4.24.1",
+    "installed": "2026-12-09",
+    "files": {
+      "src/components/ui/combobox.tsx": "d88756b913308a6a6160586ad760414daf738347a923b29363a6cdb9bcc75eb1"
+    }
+  },
+  "@reui/frame": {
+    "source": "https://reui.io/r/base-nova/frame.json",
+    "revision": "b35a6415ff0de10b64ba6418b352b1e2a57e7321233a5ede75b553f9d33f1d13",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/reui/frame.tsx": "bec56175281721e00b4d872c13ba7828ae1b849d470fa818835fba24f27a5697"
+    }
+  },
+  "@reui/icon-stack": {
+    "source": "Stock primitive installed as a dependency of @reui/solution-files-1",
+    "revision": "e31b060a7dde124c9e892599dca318216dca9767c3ffb3f05037de76c4c00013",
+    "cli": "4.24.1",
+    "installed": "2026-12-09",
+    "files": {
+      "src/components/reui/icon-stack.tsx": "4adf13e50063904138048c39ef5ce18ec9458297187c324a8e9bfcfc20d1eb01"
+    }
+  },
+  "@reui/icon-tile": {
+    "source": "Stock primitive installed as a dependency of @reui/solution-files-1",
+    "revision": "e31b060a7dde124c9e892599dca318216dca9767c3ffb3f05037de76c4c00013",
+    "cli": "4.24.1",
+    "installed": "2026-12-09",
+    "files": {
+      "src/components/reui/icon-tile.tsx": "11269bc1e1e17ceebe470d388a7491dab33a4ae4e56b71a2e0e787e5fb291bd1"
+    }
+  },
+  "@reui/timeline": {
+    "source": "Stock primitive installed as a dependency of @reui/solution-files-1",
+    "revision": "e31b060a7dde124c9e892599dca318216dca9767c3ffb3f05037de76c4c00013",
+    "cli": "4.24.1",
+    "installed": "2026-12-09",
+    "files": {
+      "src/components/reui/timeline.tsx": "408c78066f7aebd6b44fb76b3206f95c12de5aaa2045365463f3e740763e2881"
+    }
+  },
+  "@reui/tree": {
+    "source": "Stock primitive installed as a dependency of @reui/solution-files-1",
+    "revision": "e31b060a7dde124c9e892599dca318216dca9767c3ffb3f05037de76c4c00013",
+    "cli": "4.24.1",
+    "installed": "2026-12-09",
+    "files": {
+      "src/components/reui/tree.tsx": "585523f12c6a2aa456a8d627d6c8116a239381eac747fe8ab51c6005e2201964"
+    }
+  },
+  "reui-base/alert-dialog": {
+    "source": "Stock primitive installed as a dependency of @reui/solution-files-1",
+    "revision": "e31b060a7dde124c9e892599dca318216dca9767c3ffb3f05037de76c4c00013",
+    "cli": "4.24.1",
+    "installed": "2026-12-09",
+    "files": {
+      "src/components/ui/alert-dialog.tsx": "d39348ea094dea9b83ecf1baac1cd0ef98b73944bcca1e592da04fd30f452787"
+    }
+  },
+  "reui-base/collapsible": {
+    "source": "Stock primitive installed as a dependency of @reui/solution-files-1",
+    "revision": "e31b060a7dde124c9e892599dca318216dca9767c3ffb3f05037de76c4c00013",
+    "cli": "4.24.1",
+    "installed": "2026-12-09",
+    "files": {
+      "src/components/ui/collapsible.tsx": "ead4349ff7b01d696ef89294a81d18ee1d3f732321398896462c834ab9b9e065"
+    }
+  },
+  "reui-base/context-menu": {
+    "source": "Stock primitive installed as a dependency of @reui/solution-files-1",
+    "revision": "e31b060a7dde124c9e892599dca318216dca9767c3ffb3f05037de76c4c00013",
+    "cli": "4.24.1",
+    "installed": "2026-12-09",
+    "files": {
+      "src/components/ui/context-menu.tsx": "b76e2cd6225df18c6f878187a8bf375921dcf9a8621be6ff65a9db68b352f5ff"
+    }
+  },
+  "reui-base/toggle-group": {
+    "source": "Stock primitive installed as a dependency of @reui/solution-files-1",
+    "revision": "e31b060a7dde124c9e892599dca318216dca9767c3ffb3f05037de76c4c00013",
+    "cli": "4.24.1",
+    "installed": "2026-12-09",
+    "files": {
+      "src/components/ui/toggle-group.tsx": "3bfc0381e148d26807d68d74774d594403ea6fead2f0b7c11d4c928d9d1dc495"
+    }
+  },
+  "reui-base/toggle": {
+    "source": "Stock primitive installed as a dependency of @reui/solution-files-1",
+    "revision": "e31b060a7dde124c9e892599dca318216dca9767c3ffb3f05037de76c4c00013",
+    "cli": "4.24.1",
+    "installed": "2026-12-09",
+    "files": {
+      "src/components/ui/toggle.tsx": "48ab6456afc25c4cf79537252cb9512c5c2846d2b1796170eab8aca91ebf7ddf"
+    }
+  },
+  "@reui/stepper": {
+    "source": "https://reui.io/r/base-nova/stepper.json",
+    "revision": "e8424812b4fad16e297f4ce9e9c8c5cf4f968328d48eec3181ddf779cc8a2e66",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/reui/stepper.tsx": "f6cac4f126aed4dc75a039d3d56499bf6221ca6b6378eddea28184fdf0dafa8a"
+    }
+  },
+  "reui-base/accordion": {
+    "source": "reui-base:base-nova/accordion",
+    "revision": "ae70d3844ed769da7b9580377b9d09f63e4610ff1bb32d845cd22f9391330703",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/accordion.tsx": "f62a99c1f93b857a41cc7aac054272d4be6cd7adf21b60ddd587e6c41bf482b6"
+    }
+  },
+  "reui-base/alert": {
+    "source": "reui-base:base-nova/alert",
+    "revision": "106366a56845dd063e0f78c915c581d1c88bb032ab8d084cf769f06bf4368d46",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/alert.tsx": "f253568242c1c69b343f12474002fdbe229f603158171c59e21c491ab79f2e6e"
+    }
+  },
+  "reui-base/badge": {
+    "source": "reui-base:base-nova/badge",
+    "revision": "293cb35669040d1c03ebb2b618d0d725cd54eb47e88a41b6cd4812f05bfffdbd",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/badge.tsx": "d9fb280e266119c4b62a4c518e63152de27b094c68d3e5f8929d05bfb0c1bc6c"
+    }
+  },
+  "reui-base/breadcrumb": {
+    "source": "reui-base:base-nova/breadcrumb",
+    "revision": "1a8e9fc97aa732673a9fa5498f60357ea4b223bc64c06fc6f7c5c4f501b1341b",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/breadcrumb.tsx": "7b78a2290a2fc13bee24e254ebb73e694cf08eb3ec4df682358be5ea2cce6aaa"
+    }
+  },
+  "reui-base/button": {
+    "source": "reui-base:base-nova/button",
+    "revision": "d489327f62d0106024185f48f66f2dc5787991d36e4d2254a6e56f64298d8167",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/button.tsx": "313353436d0fcc8e44ab470adb614b9fd013d28626f624328ea0d66d41a6c81b"
+    }
+  },
+  "reui-base/card": {
+    "source": "reui-base:base-nova/card",
+    "revision": "c4c13d8dedd441d17f69444649044b50089594ef7a1795963f48bbabf8f973db",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/card.tsx": "8ad3a18d36bda0598dc0e9aa96ea22854944d5443ee4946f1d173815e115375f"
+    }
+  },
+  "reui-base/chart": {
+    "source": "reui-base:base-nova/chart",
+    "revision": "603535ad2d944e94ad3c0c1c145fe182e70ed01d14f8ab895208126152444b0d",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/chart.tsx": "3903f6406cd3267d6ffb3502a43369c15f3c193a811f1a7ec77ce7c74ba9410f"
+    }
+  },
+  "reui-base/command": {
+    "source": "reui-base:base-nova/command",
+    "revision": "dd057bfd6d74b8f5026b0548443f867c672d3d192706b89e659bc553ed3fea5b",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/command.tsx": "036b0198a6f3ac5964c21fdf5f03290ad4f537276c699b12e10bc34190dfd9e9",
+      "src/components/ui/input-group.tsx": "24b49e40a0908ef1566ede77e0bda9b3ba76f7c3f1da9a88526c6a53b625099f",
+      "src/components/ui/textarea.tsx": "82601c91ffc6c727d924162c78d7cb853114bcced4e2eb922a68ca12d4239c0f"
+    }
+  },
+  "reui-base/dropdown-menu": {
+    "source": "reui-base:base-nova/dropdown-menu",
+    "revision": "e0f596c0f17131c4f5cd374c1b4d41b0e84ef0770dddd8ab1786a53049594e7d",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/dropdown-menu.tsx": "6f6d85d391151cbae060e5268cc67ca915fe8707b0cecc25947e65d1644a4d97"
+    }
+  },
+  "reui-base/empty": {
+    "source": "reui-base:base-nova/empty",
+    "revision": "23890451a5036808f33a5bb453412fa0e6a0e65b743075d61585c6f95f3dbf38",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/empty.tsx": "1280f9207787f9e7c219f7181459387b5e103606b6d91872de33a7a9752ee7a7"
+    }
+  },
+  "reui-base/field": {
+    "source": "reui-base:base-nova/field",
+    "revision": "7a9b898507d83150eb5c8d5a189cd3b3dc5427741940cb54fa09f44995f20d2f",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/field.tsx": "d7c372e8df76de0b4714c02497fefba29299e6baefb7c12fba289a2a374362bb"
+    }
+  },
+  "reui-base/input": {
+    "source": "reui-base:base-nova/input",
+    "revision": "58ad3f6f44b371e393907b6099fc9bfad042409bb16db4441c7bee3382a579cc",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/input.tsx": "dab990dfefa0ba78854ab6602ad074270dba9d7d1262184d9bfbb62bd990903b"
+    }
+  },
+  "reui-base/item": {
+    "source": "reui-base:base-nova/item",
+    "revision": "1bdc9c4194cf13da21c4d9fc61c760c5408c5f19552d761f8b44dc3d31a1f8f4",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/item.tsx": "454afc1c01cb353f69bb6214501ebdc7c911d1ac8c2ebfdd71d2a88808125e71"
+    }
+  },
+  "reui-base/label": {
+    "source": "reui-base:base-nova/label",
+    "revision": "d79f9926dfff743fce49a6c6155b4180ec4ae1608c0942b39300e3a34654d5ab",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/label.tsx": "b3b7b21d2877838fc73713df48a47248392de04a3b3fafa8961369f33ab14530"
+    }
+  },
+  "reui-base/pagination": {
+    "source": "reui-base:base-nova/pagination",
+    "revision": "6822183f79a662ce1a8ee28836b02b1421032e8dcf3a4a78a631e7779f794f2b",
+    "cli": "4.24.1",
+    "installed": "2026-12-10",
+    "files": {
+      "src/components/ui/pagination.tsx": "127f97d78efd93c387c203dd182f43a2daa41536389d0e64aeb1702578880ad2"
+    }
+  },
+  "reui-base/select": {
+    "source": "reui-base:base-nova/select",
+    "revision": "aa5986f305da3ed58423bf36cf218de08fbc7b468ff5c1075f6210de8f1fefbc",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/select.tsx": "e4ba0f6ce9d947fe155f623e552d4c670feef23a0ba486f22375778a5271056e"
+    }
+  },
+  "reui-base/separator": {
+    "source": "reui-base:base-nova/separator",
+    "revision": "9a2d6b18bf0313780d3bae34f1c3b03aec53f8869e1eb865814cae2001dd407a",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {}
+  },
+  "reui-base/sidebar": {
+    "source": "reui-base:base-nova/sidebar",
+    "revision": "427b2fd59d2c5dff72443a61f95ae80cc7527446774403cd367f7b7583d9e2eb",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/separator.tsx": "8a1d9397433ccf70631104f377b0e778754582a74c93a57cf13a2f2dcba778bf",
+      "src/components/ui/sheet.tsx": "754584c0e877f84857144a935b9c321dcc936ccf2cd7d5e48524031fdf88965c",
+      "src/components/ui/sidebar.tsx": "8b09afc0e923b1d4314fd84444e444b1081940f06ed0478a37deab0f6b6a88b4",
+      "src/components/ui/tooltip.tsx": "f83d5f511812573f4ac98b866d397a46fda0f27eeb0af0ea89af01969eefbc5a",
+      "src/hooks/use-mobile.ts": "ad0936f84f1df79d3697bfbff9c18f8ad58431c1cbaf2359c6a853b0fcc9f28b"
+    }
+  },
+  "reui-base/skeleton": {
+    "source": "reui-base:base-nova/skeleton",
+    "revision": "5b6dd2b0ddb1053f872ea44cc4add25303be80ab436e8bdb9af7c538e112c6b4",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/skeleton.tsx": "4c2af7fa9c645358a0fb188779deab6f0b981733b62befc25e18aaebea1350dc"
+    }
+  },
+  "reui-base/sonner": {
+    "source": "reui-base:base-nova/sonner",
+    "revision": "c484915d6dfcb0126793d74ce49ab907ad551e0c96d5aea1bc0ae7463d1e08e6",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/sonner.tsx": "94c90e9bbb9e92f32c6993f4a66541f56bd3e31ba854784a7a3311177bd5feea"
+    }
+  },
+  "reui-base/switch": {
+    "source": "reui-base:base-nova/switch",
+    "revision": "aa0b584a93390c8d1b514cdeaafbad75e7341847016a031c2259c3c3220baa02",
+    "cli": "4.24.1",
+    "installed": "2026-12-10",
+    "files": {
+      "src/components/ui/switch.tsx": "367ad27cfe2f4ce5648fd3941410d3c3504876ee23e4360a220f1e6cd05f5c2d"
+    }
+  },
+  "reui-base/table": {
+    "source": "reui-base:base-nova/table",
+    "revision": "8789e3c7b2935a3ad3f0d5d37d63f2713fefb397976fafc4782237fff915301f",
+    "cli": "4.24.1",
+    "installed": "2026-12-15",
+    "files": {
+      "src/components/ui/table.tsx": "300dc171ff0e09543dce0787f43a3ceb0d168fa800eaecb98b6c5630f3c6d7e9"
+    }
+  },
+  "reui-base/tabs": {
+    "source": "reui-base:base-nova/tabs",
+    "revision": "ec69405d9e6383d46df3249df823cb5a99ba13dc6936b4962fa93f25ad5c78a1",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/components/ui/tabs.tsx": "04c251a62bddfe55d09bf157ce150b1fc527b1fcfdbb10d51188b1e36dd3e3c0"
+    }
+  },
+  "stock-theme": {
+    "source": "shadcn init (base-nova) + cssVars of installed items",
+    "revision": "2686d652e634dd00f6d0d4bf024475db796c6bec6e1f62efa622d58c07c07ef8",
+    "cli": "4.24.1",
+    "installed": "2026-12-08",
+    "files": {
+      "src/styles.css": "2686d652e634dd00f6d0d4bf024475db796c6bec6e1f62efa622d58c07c07ef8"
+    }
+  },
+  "pikaicons/alert-circle": {
+    "source": "pikaicons:alert-circle",
+    "revision": "1ca3ff94ee3d60d2e97b6c68e6be8fb883948887fb023fed3d5c0c6d939e605a",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/alert-circle.tsx": "04ede31a373567734b68b56059dc18ed73426bf02ee15ee1447a0a0f8e082dc7",
+      "src/components/icons/index.ts": "685fb38db4697b6bf20e15e91d23355c7d97dcd70933766925e63b09eab044b9"
+    }
+  },
+  "pikaicons/arrow-left": {
+    "source": "pikaicons:arrow-left",
+    "revision": "8d658b73ad7005d5f3d20d992fe3ace78ba08ef3f45a20bc003ea937a5e5d6eb",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/arrow-left.tsx": "667eb66b2deb977dfbfd2ac2b246e319543b1f197d1fa67ccdaf953a86d37db5"
+    }
+  },
+  "pikaicons/arrow-right": {
+    "source": "pikaicons:arrow-right",
+    "revision": "6ccdee1d2cc892e9be369fbd4de42f7978a177b41996c7f7ab4dcfc49f9ee99d",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/arrow-right.tsx": "06af6e27e496b532d6e4d36b122e1e711c397f62282b7f230f214870035bc498"
+    }
+  },
+  "pikaicons/arrow-up": {
+    "source": "pikaicons:arrow-up",
+    "revision": "d0c6e65fc3b2b854c0dc40435a17dab79af110254c5f0b940ba98aea3798c6a9",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/arrow-up.tsx": "b8400836cd5e7c9fcad981033abc1689201c947d96382ecff590b7810147556b"
+    }
+  },
+  "pikaicons/bot": {
+    "source": "pikaicons:bot",
+    "revision": "76fe74e4f928fa9d43943276a0dc35fac1d2ab739a3127f929e84eb42a53f5cd",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/bot.tsx": "8836d67f080d504311e00d0ec26ee86b7385f61976fc2337b9f6d6c2581e6a6c"
+    }
+  },
+  "pikaicons/calendar-default": {
+    "source": "pikaicons:calendar-default",
+    "revision": "91d5098c26d7385eea873fb9816273f7526a4b919cede31ff7e3c63d6ce07811",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/calendar-default.tsx": "afaf457dd252f5fe914f1cfe86da9d04756632706550e7ea7c5b099396bf8e05"
+    }
+  },
+  "pikaicons/check-tick-circle": {
+    "source": "pikaicons:check-tick-circle",
+    "revision": "297210bc2d307646e6e59c23765a8cce20ea9effbfbdaae9df695eb314c481cc",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/check-tick-circle.tsx": "158577c551871e5be41a6adfe70926b8b4a7439c9ed8fbd6885a04a4acebba69"
+    }
+  },
+  "pikaicons/chevron-down": {
+    "source": "pikaicons:chevron-down",
+    "revision": "3bb12dbdd1f25e9a9670acfd039769d2fd070603e815a594b94df7a0a23d229e",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/chevron-down.tsx": "6b45bfb5b04c2b062c022d71c9b0baa9ffdf0982dae8cac24c532e33aa25fca8"
+    }
+  },
+  "pikaicons/chevron-right": {
+    "source": "pikaicons:chevron-right",
+    "revision": "41d110d3fec639f5c323a85bc1f1a2019f4fa3130959e57b8d81f4c80f91997b",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/chevron-right.tsx": "03dded33110d1fd06c48e5aa9361b59e395dd96c70fbb78af4cad23cddac8163"
+    }
+  },
+  "pikaicons/cloud-arrow-download": {
+    "source": "pikaicons:cloud-arrow-download",
+    "revision": "071011069f088c089b0abbed0e68436e3a61512bca2d8e7c0181e3f020101ac2",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/cloud-arrow-download.tsx": "293d44a3b4b87c88bb2f9210bcaa14cd8f445bcf494623699c0876466eaa165a"
+    }
+  },
+  "pikaicons/cloud-default": {
+    "source": "pikaicons:cloud-default",
+    "revision": "2a5d47882a6cae170786a40cbc447f2df5048ac9a320aaaf099d3546d3c5f2f2",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/cloud-default.tsx": "ed4dfe8d82eb1ce37d57617d1ec7783bde99a0fe4b540c3cf4eef3a06753a404"
+    }
+  },
+  "pikaicons/copy-default": {
+    "source": "pikaicons:copy-default",
+    "revision": "beb853b1445d9dbdd91daf6f10382cef4e00e1d321500ba00ea1e1aa823c7e5a",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/copy-default.tsx": "b661f37891f4489c8e91d26bbe22610c43589e9b9108e57f10096e65dc256eb1"
+    }
+  },
+  "pikaicons/database": {
+    "source": "pikaicons:database",
+    "revision": "b4df942613a57d4fabd412d34a95c59831152febfd7bb2642a6fe75a904936e0",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/database.tsx": "ae5d0d8a404906db2484b638337e98f00ba16340cf5b635459ead9c8a2952011"
+    }
+  },
+  "pikaicons/delete-dustbin-01": {
+    "source": "pikaicons:delete-dustbin-01",
+    "revision": "23a15eebed4ffeace35761182507eba0dde44ba68b1986442e0f9a055d083740",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/delete-dustbin-01.tsx": "3cea7f19d23f54c699d3311e416ea7e6b364a4afa8af1d20ed163883b4d3ac89"
+    }
+  },
+  "pikaicons/download-down": {
+    "source": "pikaicons:download-down",
+    "revision": "798a64f27a505fc0fab34197b844e2a4689d1c9a4de9a9089812df47e3c60b1f",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/download-down.tsx": "90deda76abd52999812bb03bea5ae57d1b834eaed1c384df5ab658b0b1b40929"
+    }
+  },
+  "pikaicons/envelope-default": {
+    "source": "pikaicons:envelope-default",
+    "revision": "76510ec1d8dc08ff0261fec5af5f27c2dab5941bebf5e80719fa737329293274",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/envelope-default.tsx": "86d54f0085728052df9e9460b6e9a054fa2ad437d3cea7ea37641d3b464bea24"
+    }
+  },
+  "pikaicons/file-default": {
+    "source": "pikaicons:file-default",
+    "revision": "286199ff41018c221e693999a7d8dde4c71df12b9975bfd941d76e0db7ff5680",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/file-default.tsx": "ab7c0452440b6d5f8ce1e89ed6761f37938110c3692c32f36edf3a2cc3a63bb3"
+    }
+  },
+  "pikaicons/filter-funnel": {
+    "source": "pikaicons:filter-funnel",
+    "revision": "388eeb1b8c7a3f18f4e6097a75f63e46414e1dbe2f94f5da8779ae80824813db",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/filter-funnel.tsx": "78db332cb63e0f482989eafb70b5d2c719db059737b57c93461310cc1fbbd3d6"
+    }
+  },
+  "pikaicons/folder-default": {
+    "source": "pikaicons:folder-default",
+    "revision": "dbad973378166a889c65c4e5e207e630a00e0601b2424ea5882ddf73060bbcde",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/folder-default.tsx": "1a18553e81645bdb14cd523f924e4a2aded42c28a87c6a7dd1081686fae1fab1"
+    }
+  },
+  "pikaicons/git-branch": {
+    "source": "pikaicons:git-branch",
+    "revision": "73296594c81c9738bf8437fbf205ffce68eec4058f46666121a67af8b6b2086e",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/git-branch.tsx": "50fd4dfc9503498a2ca36a10cc1d18d9b26cb293e3984b8487d54576475caef6"
+    }
+  },
+  "pikaicons/grid-dashboard-02": {
+    "source": "pikaicons:grid-dashboard-02",
+    "revision": "b1ba145a4ab50d46db9286f657b75aba362d2e515e1809c691e6ee926047f8f8",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/grid-dashboard-02.tsx": "c293509737dd0a3b803bc6afe7f43791d124b635b141ae2f48377a307b1a1841"
+    }
+  },
+  "pikaicons/home-default": {
+    "source": "pikaicons:home-default",
+    "revision": "2bb7a9314fb9bae07d99098401d3348f5b9d41a9333baa0a29b2405c8e0e3288",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/home-default.tsx": "8470d3609d9d44bef51946e015766693f216f6300df6d04e9cf02400b0c0d34f"
+    }
+  },
+  "pikaicons/key-left": {
+    "source": "pikaicons:key-left",
+    "revision": "84020fe877c8ec4b8f86ca100c712515234c58b69e0ce0a1dac27bfb41c500e1",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/key-left.tsx": "450c29173cd880e54fc1f445902b22fd3217e58497c688d932e0eae2b98d6604"
+    }
+  },
+  "pikaicons/layout-grid-stack-right": {
+    "source": "pikaicons:layout-grid-stack-right",
+    "revision": "f599a7b97e1e7ae85abfc901b219b37efbfe4d90cf79080c9c6e1243ac886bd0",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/layout-grid-stack-right.tsx": "92da4cb57ba236e458e6e29269bd03a9da5c0f069de1a721d4f75cc71ec7c14b"
+    }
+  },
+  "pikaicons/log-out-right": {
+    "source": "pikaicons:log-out-right",
+    "revision": "73049ab5329bb3e6fb7082231b8126f1b55fb973d526721c0d4d2b49e1ad591d",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/log-out-right.tsx": "a0e7a52073c31791eed03ad7163dc695e31affea4c818b6b4fe1cfd0290be34a"
+    }
+  },
+  "pikaicons/minus-default": {
+    "source": "pikaicons:minus-default",
+    "revision": "7133162e45b964342c75a4ae0e51e90ae0f3ef1fb18a48ec89b798b46807b4f3",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/minus-default.tsx": "5a4daa224c5cf54b1c4c0bef311b16576793aab171d38974936c9c3ed9907acf"
+    }
+  },
+  "pikaicons/multiple-cross-cancel-default": {
+    "source": "pikaicons:multiple-cross-cancel-default",
+    "revision": "f025e0584e21caaad8a1225a95aae672e6298c892580de898b646e99994693f4",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/multiple-cross-cancel-default.tsx": "cd74ef07d86d9b0bce3d46ac12e3a97d4336e2adfd2633f915532d6a7a8b289b"
+    }
+  },
+  "pikaicons/paperclip-vertical": {
+    "source": "pikaicons:paperclip-vertical",
+    "revision": "f8a3de152461d1951865ea8ab1057fd0dc02efccedb75c9edbed65ad62357a43",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/paperclip-vertical.tsx": "6f25ebd02631c468eb681eeed9cd470df6e6c771238fec8a43b9ba291752eadf"
+    }
+  },
+  "pikaicons/pencil-edit": {
+    "source": "pikaicons:pencil-edit",
+    "revision": "21e0c60906982dd258077779ea060322241d6c71602b502c8aae01625a1fd0d3",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/pencil-edit.tsx": "4bf50275436d9ff91e6f7229cdc584650be6b7e99e41c06242a3c3f1bb574ca2"
+    }
+  },
+  "pikaicons/photo-image-default": {
+    "source": "pikaicons:photo-image-default",
+    "revision": "c8bfa0083cafed2033ab7c9a1be71d5516b304384ec01951feece602a3d0891f",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/photo-image-default.tsx": "db4d543603228a55048271d5426b46b0f0c4a6971ce9e9448415b1beb8c851de"
+    }
+  },
+  "pikaicons/plus-default": {
+    "source": "pikaicons:plus-default",
+    "revision": "dd273f7e2e875d67452c5982fde533ae2a6da1492146f93f19185aefb6c68c49",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/plus-default.tsx": "962483e525c904f01f6b02b798269b8ac6310f2751668e89b697c87ab0b45916"
+    }
+  },
+  "pikaicons/refresh": {
+    "source": "pikaicons:refresh",
+    "revision": "675193b4ebfd5c1804b2dd91df7d520c43152389b3ec347e08af8c07ecaec2a1",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/refresh.tsx": "fda3778e747d9581e8f3d11349b40bac42e46527c5a25b9774eda6fe8caa1f98"
+    }
+  },
+  "pikaicons/search-default": {
+    "source": "pikaicons:search-default",
+    "revision": "eb34fa55a29d82b220648c789f13b53405e42e9d16ccd0c115bf99eb429373f4",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/search-default.tsx": "405e65effa158a92413ef4d36be4e63aa6b6b016edd7dab2d86367c98530edc7"
+    }
+  },
+  "pikaicons/send-plane-horizontal": {
+    "source": "pikaicons:send-plane-horizontal",
+    "revision": "cd37b7f7d2c0caed1acfb7651f34b43b40922a2887e5e0864ded3da41d897f3b",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/send-plane-horizontal.tsx": "5330148ffd5780fb98ffcf623d67cf4b6aaaeb0ecab66fd1f6afe10c57604a48"
+    }
+  },
+  "pikaicons/settings-01": {
+    "source": "pikaicons:settings-01",
+    "revision": "20e01cdfdbb0155318741f0f12d1517d1f54ea9357e6a5b01631a7a3f574908e",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/settings-01.tsx": "274ef6a4f37a3739daf84c1ac723922a16a054b40d9cae2153b7cef7aef0f91f"
+    }
+  },
+  "pikaicons/sidebar-menu": {
+    "source": "pikaicons:sidebar-menu",
+    "revision": "4ce50949329b58bce36870a43bfe50c38e1ef75ed9615e88c97224b11d873e5f",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/sidebar-menu.tsx": "37909c8ad08666f7d5f3b4a3cd2b3cf6c7cf1a94f15d5db3dc12c39fbeea87c5"
+    }
+  },
+  "pikaicons/sparkle-ai-01": {
+    "source": "pikaicons:sparkle-ai-01",
+    "revision": "b960fddb45d9998e083b5b9f3ac648be2afcbf9d911e271fd07c8a2c464fe82b",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/sparkle-ai-01.tsx": "dbccb013da483324d50778266b7e2c4bb02d66d868b621bf3da8e1002d900f46"
+    }
+  },
+  "pikaicons/speaker-on": {
+    "source": "pikaicons:speaker-on",
+    "revision": "f068282bb19810cffc58ccc70d685cd2e402254bacfc1ac6e2b48ccf675e54c1",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/speaker-on.tsx": "741ccb2ab856ea18c814e0c98de7d2b7afd8cf46479ef27368597920290f43cc"
+    }
+  },
+  "pikaicons/three-dots-menu-horizontal": {
+    "source": "pikaicons:three-dots-menu-horizontal",
+    "revision": "6c5a37d1d640e92084ad078f1c4ee2befbb4b4cd6440a58637612e95c93fbde6",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/three-dots-menu-horizontal.tsx": "cf6b788db557b198f70b7141eff165957b19113ae20c3c4bf10dfd44428cd935"
+    }
+  },
+  "pikaicons/upload-up": {
+    "source": "pikaicons:upload-up",
+    "revision": "785c7bda389ce6979f1f008ac2155af516533aeeb489a5b757dab9cad107a3ca",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/upload-up.tsx": "4df1342638213105f1b20ab5d6d7e22332efa7e2d1fb5261c26bdbe6e8b65b42"
+    }
+  },
+  "pikaicons/user-circle": {
+    "source": "pikaicons:user-circle",
+    "revision": "847954559cc4018f3836f3cb7758872215b2710ecf21d13d849d2f18814b26bb",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/user-circle.tsx": "6c90fcf249f8c36326f49684e874d6fd41e6d202e2b19312a2cb7c15a0f527f5"
+    }
+  },
+  "pikaicons/user-default": {
+    "source": "pikaicons:user-default",
+    "revision": "a7dc811f406480958d2e66027ed6da3e5b3f3fc4ca7434d964ee6e1a99195d4c",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/user-default.tsx": "376af90f1313c174dde19bc8f2f35fbb16c252065ecfb92292571ff68dc0b559"
+    }
+  },
+  "pikaicons/user-plus": {
+    "source": "pikaicons:user-plus",
+    "revision": "09bbad686e5569409c3fa1ede14b36ee93d0eeac9c2fc34a54e84abd0e746159",
+    "cli": "pikaicons 1.3.0",
+    "installed": "2026-12-17",
+    "files": {
+      "src/components/icons/user-plus.tsx": "15df5bff6c63cc610390362e2f27575d4d65912c4bc076d11d66fe8db6fbcd65"
+    }
+  }
+}

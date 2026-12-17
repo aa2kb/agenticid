@@ -1,0 +1,6 @@
+import { defineHandler, type InferProps } from "void";
+import { SAMPLE_CONSOLE } from "@/lib/demo/data";
+
+export type Props = InferProps<typeof loader>;
+
+export const loader = defineHandler(() => ({ console: SAMPLE_CONSOLE }));

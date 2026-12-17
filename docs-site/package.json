@@ -1,0 +1,40 @@
+{
+  "name": "agenticid-docs-site",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@12.29.0",
+  "scripts": {
+    "generate": "node ../scripts/docs/generate.mjs",
+    "build": "pnpm run generate && next build",
+    "dev": "pnpm run generate && next dev",
+    "types:check": "pnpm run generate && next typegen && tsc --noEmit",
+    "lint": "oxlint"
+  },
+  "dependencies": {
+    "@scalar/api-reference": "^1.87.1",
+    "cn": "^0.5.2",
+    "fumadocs-core": "16.20.3",
+    "fumadocs-mdx": "16.1.1",
+    "fumadocs-ui": "npm:@fumadocs/base-ui@16.20.3",
+    "lucide-react": "^1.72.0",
+    "motion": "^15.0.2",
+    "next": "16.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/mdx": "^2.0.14",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "oxlint": "^1.96.0",
+    "postcss": "^8.5.34",
+    "serve": "^14.2.8",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2"
+  },
+  "engines": {
+    "node": "^24.22.0 || >=26.12.0"
+  }
+}

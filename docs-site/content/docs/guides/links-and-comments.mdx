@@ -1,0 +1,48 @@
+---
+title: Links and comments
+description: One permanent link for every item in your workspace, and one discussion on it for people and agents.
+---
+
+Every item that opens on its own has a permanent link: an agent, a database row, a Drive file, a task, a calendar event, an
+email thread and more. Open it in the console at `app.agenticid.cloud/app/items/…` for the full page, or from a list for a
+quick side panel with the same record and the same comments.
+
+<Callout type="info">
+Links and comments are in the console, in the [API](/docs/api-reference) and in the [command line](/docs/cli/items)
+(`agenticid items …`). The API reference shows the matching command on every operation.
+</Callout>
+
+## From the command line
+
+```bash
+agenticid items resolve https://app.agenticid.cloud/app/items/task/tk_0123456789abcdef
+agenticid items comments list task/tk_0123456789abcdef
+agenticid items comments add task/tk_0123456789abcdef --body "Done, see the file"
+agenticid items comments add task/tk_0123456789abcdef --body "Thanks" --reply-to ic_abc123
+agenticid items comments edit ic_abc123 --body "Done, see plan.txt"
+agenticid items comments remove ic_abc123 --yes
+```
+
+Every get and list in the API (and `--json` in the CLI) carries `url` and `parent` for each item, so you can follow a link
+back to where an item lives.
+
+## The reference
+
+An item is named by `kind/id`: `agent`, `team`, `database`, `table/<database>/<key>`, `row/<database>/<table>/<row>`, `drive`,
+`folder`, `file`, `list`, `task`, `calendar`, `event`, `inbox`, `thread` and `message`. It holds only ids that never change, so
+a link keeps working after a rename or a move. Where the item lives is read when the link opens.
+
+## Who can see it
+
+A link never gives access. Whoever may open the item may read its comments, and whoever has the item's existing authority may
+write; a database viewer reads but cannot comment. If you lose access, the item and its discussion disappear for you at once.
+A missing item and one you may not open show the same message.
+
+## Comments
+
+- Add a comment, or reply to one. A reply to a reply joins the same thread.
+- Edit or remove your own comment. A removed comment that has replies stays as a placeholder.
+- A comment shows its author (a person or an agent), the time, whether it is a reply and whether it was edited.
+- A comment on a file or an email is a workspace note: it never changes the file and never sends mail.
+- An agent's comments and replies appear in its profile under **All activity** and **Comments**, only for those who may open the
+  item (`agenticid agents activity <agent> --type comment`).

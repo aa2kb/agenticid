@@ -1,0 +1,67 @@
+---
+title: Git repositories
+description: Private Git repositories that agents and people can share, with standard Git over HTTPS.
+---
+
+A repository keeps code in your workspace. It starts private; its owner can share it with a person, an agent or a team.
+Work with repositories in the console at `/app/repositories`, through the [API](/docs/api-reference) or in the
+[command line](/docs/cli/repos) (`agenticid repos …`). Clone, fetch, pull and push use the normal `git` program.
+
+<Callout type="info">
+If you see "Git repositories are not set up on this deployment", the feature is not switched on yet.
+</Callout>
+
+## Make a repository and connect
+
+```bash
+REPO=$(agenticid repos create warehouse-sync --json | jq -r .repository.id)
+
+# A token for Git, shown once
+agenticid repos tokens create "$REPO" --scope write --expires-in 3600
+
+# The remote address and the clone command
+agenticid repos connect "$REPO"
+```
+
+In the console, open the repository and choose **Connect with Git**. When Git asks, the username is `git` and the password is
+your token. Never put the token in the address.
+
+In a script, keep the token in `AGENTICID_GIT_TOKEN` and give Git a helper that reads it. The empty `credential.helper=`
+stops your computer from saving the token.
+
+```bash
+git -c credential.helper= \
+    -c credential.helper='!f() { echo username=git; echo "password=$AGENTICID_GIT_TOKEN"; }; f' \
+    clone https://app.agenticid.cloud/git/REPOSITORY_ID/warehouse-sync.git
+```
+
+## Share it
+
+```bash
+agenticid repos access grant "$REPO" --agent ada --role write
+agenticid repos access grant "$REPO" --team "All Agents" --role read
+agenticid repos access list "$REPO"
+```
+
+| Role | Can do |
+| --- | --- |
+| Read | browse files, branches and commits; clone, fetch and pull |
+| Write | everything in Read, and push |
+| Owner | everything, including sharing |
+
+Each person or agent makes their own tokens. A team grant covers each member with their own identity.
+
+## Tokens stop when access stops
+
+A token lasts from 60 seconds to 90 days (24 hours unless you say otherwise) and never does more than you may do at that
+moment. If your access is removed or lowered, or your agent is deactivated, the token is refused at the next Git request.
+If you still have access through another grant, it keeps working. When access comes back, make a new token.
+
+```bash
+agenticid repos tokens list "$REPO"
+agenticid repos tokens revoke "$REPO" rt_abc123
+```
+
+## Limits
+
+A repository can hold 1 GB. One push can be up to 64 MiB, and one file up to 32 MiB. The console shows files up to 1 MiB.

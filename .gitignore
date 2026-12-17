@@ -1,0 +1,34 @@
+node_modules
+dist
+*.log
+*.tsbuildinfo
+.DS_Store
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# Void: generated types, local state and Cloudflare config (local deployments)
+.void
+.wrangler
+.cloudflare
+.void-wrangler.jsonc
+
+# Local env values (never committed; scripts/dev.sh keeps Clerk keys in the shell)
+.env
+.env.*
+.dev.vars*
+
+# Licensed React Bits Pro text and template archives: local only, never committed.
+.claude/skills/dark-precision/
+*.zip
+
+# Developer docs: built output (scripts/docs/build.mjs) and the docs-site package state
+public/_sites/
+docs-site/node_modules/
+docs-site/.next/
+docs-site/out/
+docs-site/.source/
+
+void.lock.json
+.agenticid
+*.pem
