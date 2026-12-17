@@ -1,0 +1,16 @@
+import { z } from "zod";
+import { nameError, slugError } from "@/lib/workspace/rules";
+
+const checked = (text: z.ZodString, error: (value: string) => string | null) =>
+  text.superRefine((value, ctx) => {
+    const message = error(value);
+    if (message) ctx.addIssue({ code: "custom", message });
+  });
+
+/** Body of POST /api/workspaces. */
+export const workspaceInput = z.object({
+  name: checked(z.string().trim(), nameError),
+  slug: checked(z.string().trim().toLowerCase(), slugError),
+});
+
+export type WorkspaceInput = z.infer<typeof workspaceInput>;

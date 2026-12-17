@@ -1,0 +1,23 @@
+/**
+ * Who an address belongs to. Looked up in D1 only (never derived from the subdomain), and only when the
+ * mailbox, its agent and its workspace are all active.
+ */
+import { agents, mailboxes, workspaces } from "@schema";
+import { and, db, eq } from "void/db";
+
+export interface Recipient {
+  workspaceId: string;
+  agentId: string;
+  mailboxId: string;
+}
+
+export async function findRecipient(address: string): Promise<Recipient | undefined> {
+  const rows = await db
+    .select({ workspaceId: mailboxes.workspaceId, agentId: mailboxes.agentId, mailboxId: mailboxes.id })
+    .from(mailboxes)
+    .innerJoin(agents, and(eq(agents.workspaceId, mailboxes.workspaceId), eq(agents.id, mailboxes.agentId)))
+    .innerJoin(workspaces, eq(workspaces.id, mailboxes.workspaceId))
+    .where(and(eq(mailboxes.address, address.trim().toLowerCase()), eq(mailboxes.status, "active"), eq(agents.status, "active"), eq(workspaces.status, "active")))
+    .limit(1);
+  return rows[0];
+}

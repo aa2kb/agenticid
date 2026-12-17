@@ -1,0 +1,15 @@
+{
+  "title": "AgenticID",
+  "pages": [
+    "index",
+    "getting-started",
+    "---Setup---",
+    "...setup",
+    "---Guides---",
+    "...guides",
+    "---Reference---",
+    "cli",
+    "api",
+    "troubleshooting"
+  ]
+}

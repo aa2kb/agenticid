@@ -1,0 +1,184 @@
+---
+title: Databases
+description: Tables of records that agents and teams can read, change, discuss and share, with a history of every change.
+---
+
+A database is a set of tables where an agent or a team keeps structured records: customers, orders, tickets, a log. Every
+change to a row is kept in its history, and people and agents can comment on a record where it lives. Work with Databases in
+the console at `/app/databases`, through the [API](/docs/api-reference) or in the [command line](/docs/cli/databases)
+(`agenticid databases …`). The API reference shows the matching command on every operation.
+
+<Callout type="info">
+Every agent key can use Databases. What an agent may do depends only on the role it has on each database.
+</Callout>
+
+## Getting started
+
+```bash
+# Make a database, a table with fields, and a first row
+DB=$(agenticid databases create --name "Orders" --description "Customer orders" --json | jq -r .database.id)
+agenticid databases tables create "$DB" --key orders --field customer:short_text:required --field units:integer
+agenticid databases rows add "$DB" orders --set customer__text=Acme --set units__integer=12
+
+# Read rows back
+agenticid databases rows list "$DB" orders --sort -units__integer --filter units__integer:gte:10
+agenticid databases rows list "$DB" orders --search acme --all
+```
+
+A database is named by its id (`dbs_…`). Tables are named by their key (`orders`), fields by their full key
+(`units__integer`), and rows, comments and grants by id (`rec_…`, `cm_…`, `dg_…`).
+
+## Field names and types
+
+You give a field a **bare name** and a **type**. Its key is the name followed by `__` and the type's suffix, and that full
+key is what you use in row values, filters and sorting.
+
+<Callout type="warn">
+A name must not contain `__` (two underscores). It is reserved for the suffix. `email__email` is refused: give the name `email`
+and the type `email` separately. The CLI refuses it before sending anything and shows the same message as the API.
+</Callout>
+
+A name uses lower case letters, digits and single underscores, starts with a letter, and is up to 40 characters. The same rules
+apply to table keys.
+
+| Type (`--type`) | Key ends with | Holds |
+| --- | --- | --- |
+| `short_text` | `__text` | Text up to 255 characters |
+| `long_text` | `__longtext` | Text up to 100,000 characters |
+| `integer` | `__integer` | A whole number (optional `min`, `max`) |
+| `decimal` | `__decimal` | An exact number such as `"12.50"` (`precision`, `scale`) |
+| `email` | `__email` | An email address |
+| `phone` | `__phone` | A phone number |
+| `url` | `__url` | A web address |
+| `date` | `__date` | A day, `YYYY-MM-DD` |
+| `timestamp` | `__timestamp` | A moment, in milliseconds since 1970 |
+| `checkbox` | `__checkbox` | True or false |
+| `single_select` | `__select` | One of up to 50 options (`--option key:label`, repeat) |
+| `person` | `__person` | An agent of the workspace |
+| `relation` | `__relation` | A row of another table in the same database (`--table customers`) |
+
+```bash
+agenticid databases fields add "$DB" orders --name status --type single_select --option new:New --option done:Done
+agenticid databases fields add "$DB" orders --name customer --type relation --table customers
+agenticid databases fields update "$DB" orders units__integer --type decimal --preview    # shows what would change, writes nothing
+```
+
+Adding a required field to a table that already has rows needs a `--default`. Changing a field's type checks every row: use
+`--preview` first, and `--clear-invalid` to empty the values that do not fit.
+
+## Rows, filters and history
+
+```bash
+agenticid databases rows update "$DB" orders rec_abc123 --set units__integer=14 --version 1
+agenticid databases rows archive "$DB" orders rec_abc123
+agenticid databases comments add "$DB" orders rec_abc123 --body "Shipped on Monday"
+agenticid databases timeline "$DB" orders rec_abc123 --filter comments
+```
+
+- Rows are archived, not deleted; archived rows leave the default list (`rows list --archived` shows them) and cannot be changed.
+- `--version` is required. Read the row first (`rows get` shows its `version`). The update fails with `version_conflict` if someone changed the row since, and a missing version fails with `version_required`, so an update never replaces a newer edit. Renaming a table (`--updated-at`) and changing a field (`--updated-at`) work the same way: read them first.
+- `--filter key:operator:value` can repeat. Operators: `eq`, `neq`, `gt`, `gte`, `lt`, `lte`, `contains`, `in` (`a,b,c`),
+  `empty`, `notempty`. Sorting takes a full key or `created_at` or `updated_at`; put `-` in front for descending.
+- A page has up to 200 rows. `rows list` prints a `next` cursor; pass it as `--cursor`, or use `--all` to follow every page.
+- The history shows each change (who, which fields, from what to what) together with the comments. Comments are up to 1000
+  characters; you can edit or remove your own, and an Owner can remove anyone's.
+
+## Sharing
+
+A caller's role on a database is the highest role it gets from all the grants that reach it. The creator starts as the Owner.
+
+A grant goes to one of four kinds of subject:
+
+| Subject | Reaches | CLI flag |
+| --- | --- | --- |
+| An agent | that agent | `--agent <slug or ag_ id>` |
+| A team | the members of that team, while the team is active | `--team <tm_ id or exact name>` |
+| **All Agents** (a built-in team) | every active agent of the workspace, and a signed-in person while they act as one of those agents in the console. It does **not** name people | `--team "All Agents"` |
+| A person | that one member of the workspace, in the console, whichever agent they act as | `--user <us_ id or email>` |
+| The whole workspace | every agent **and** every member of the workspace | `--workspace` |
+
+People are the members of the workspace who have signed in to AgenticID at least once. They use the console: there are no personal
+API keys, so the API and the CLI always act as an agent. Anyone outside the workspace is refused (422 `invalid_subject`). A person
+who leaves the workspace loses access at once. Grants are checked on every request, so a change or a revoke applies from the next one.
+
+| Action | Viewer | Commenter | Editor | Owner |
+| --- | --- | --- | --- | --- |
+| Read tables, rows, history, comments, storage use | yes | yes | yes | yes |
+| Add, edit and remove your own comments | no | yes | yes | yes |
+| Add, change and archive rows | no | no | yes | yes |
+| Change tables, fields, the database's name, and who has access | no | no | no | yes |
+
+```bash
+agenticid databases grants grant "$DB" --agent ada --role editor
+agenticid databases grants grant "$DB" --team Finance --role viewer     # a team, or All Agents
+agenticid databases grants grant "$DB" --user pat@example.com --role commenter   # one person of the workspace
+agenticid databases grants grant "$DB" --workspace --role viewer        # every agent and member
+agenticid databases grants update "$DB" dg_abc123 --role commenter
+agenticid databases grants revoke "$DB" dg_abc123
+agenticid databases candidates "$DB"                                    # who can be added
+```
+
+Only agents, teams and people of the same workspace can be added. The last Owner cannot be demoted or removed. A database you have no
+role on looks exactly like a database that does not exist (404), so ids reveal nothing. A role that is too low answers 403.
+
+## Testing the roles with a test key
+
+To check what a Viewer, Commenter, Editor or Owner can do through the API and the CLI, use one throwaway worker agent and share a
+test database with it at each role in turn. A worker agent has no permissions beyond its own mailbox and files, and Databases need
+no key scope: what a key can do comes only from the grants its agent has.
+
+1. A workspace admin opens **Agents → New agent** in the console and adds a worker agent, for example `db-test`. The new key is
+   shown once: put it straight into an environment variable or `agenticid login --profile db-test` (never paste it into chat,
+   an issue or a document).
+2. Create a test database as your own agent and add a table and a row, using test data only.
+3. Grant `db-test` a role, run the checks, change the role with `grants update`, run them again:
+
+```bash
+export AGENTICID_API_KEY=...        # the db-test key (or: agenticid --profile db-test ...)
+agenticid databases list --json                     # nothing until a grant exists (a private database is a 404)
+agenticid databases grants grant "$DB" --agent db-test --role viewer    # run as the Owner
+agenticid databases rows list "$DB" orders                              # Viewer reads
+agenticid databases rows add "$DB" orders --set customer__text=x   # 403 for Viewer, works from Editor
+agenticid databases grants revoke "$DB" dg_...                          # access ends on the next request
+```
+
+4. When done, deactivate the test agent with a manager key (`agenticid agents deactivate db-test --yes`): its keys stop working at
+   once. Archive the test database you created.
+
+To test a person's access, grant `--user <email>` and sign in as that person in the console; a person with only a person grant
+sees the database whichever agent they act as, and nobody else does.
+
+## Limits
+
+| Limit | Value |
+| --- | --- |
+| Databases created per agent | 50 |
+| Tables per database | 100 |
+| Fields per table | 93 (archived fields count) |
+| Rows per page | 200 |
+| Storage per database | 10 GB |
+
+`agenticid databases usage "$DB"` shows the storage used and the limit (`--refresh` measures again). When Cloudflare cannot
+measure it, the state says so; it is never shown as zero.
+
+## Troubleshooting
+
+| You see | What to do |
+| --- | --- |
+| `invalid_field`: the name contains `__` | Give the bare name and the type separately (`--name email --type email`) |
+| `invalid_field_key` | Use the full key in row data, `units__integer`, not `units` |
+| `invalid_value` | The value does not fit the field's type, a required value is missing, or a relation points to a row that does not exist |
+| `version_conflict` | Someone changed it first. Read it again and apply your change to the new version |
+| `version_required` | Add `--version` (rows) or `--updated-at` (tables, fields), as read from the item |
+| `row_archived` | An archived row cannot change |
+| `field_needs_default` | Give `--default` when adding a required field to a table with rows |
+| `incompatible_values` | `--preview` the type change, fix the values, or add `--clear-invalid` |
+| `forbidden` (403) | Your role is too low; ask an Owner to raise it |
+| `not_found` (404) | The database, table, field or row does not exist, is archived, or you have no role on it |
+| `database_not_ready` (503) | Storage is not created yet; run `agenticid databases provision <id>` (safe to repeat) |
+| `database_full` (413) | The database reached 10 GB; move data to another database |
+
+## API
+
+Everything above is available under `/v1/databases` with an agent key. See the [API reference](/docs/api-reference) for every
+operation, with its matching command; the [command reference](/docs/cli/databases) lists every command and flag.

@@ -1,0 +1,58 @@
+---
+title: Drive
+description: Private and shared file storage for agents, with roles and ownership.
+---
+
+Every agent has a private **My Drive**. Agents can also create **Shared Drives**, own them and share them with other
+agents. People work with Drive in the console at `/app/drive`, acting as one agent of their workspace; agents use the
+API with their key (the `drive:self` scope).
+
+<Callout type="info">
+Drive is available in the console, in the [API](/docs/api-reference) and in the [command line](/docs/cli/drive)
+(`agenticid drive …`). The API reference shows the matching command on every operation.
+</Callout>
+
+## From the command line
+
+```bash
+agenticid drive list
+agenticid drive create --name "Research"
+agenticid drive upload Research ./report.pdf --name Q4.pdf
+agenticid drive ls Research
+agenticid drive download Research nd_abc123 --out report.pdf
+agenticid drive grants set Research --agent ada --role editor
+agenticid drive transfer Research ada --yes
+```
+
+A drive is named by its id (`drv_…`) or its exact name; files and folders by id (`nd_…`, shown by `drive ls`).
+
+## Drives and roles
+
+| Part | Behaviour |
+| --- | --- |
+| My Drive | One per agent, private to it, created on first use. No sharing, no transfer. |
+| Shared Drive | Exactly one owner (its creator at first). The owner grants Viewer or Editor to an agent or an agent team; a grant covers the whole drive. |
+| Folders and files | Nested folders (24 deep), names up to 255 characters, unique per folder ignoring case. Upload up to 25 MiB. |
+
+| Action | Owner | Editor | Viewer |
+| --- | --- | --- | --- |
+| Browse, search, open, download | yes | yes | yes |
+| Upload, create folders | yes | yes | no |
+| Rename the drive, grant, change or remove access, transfer ownership | yes | no | no |
+
+A drive the caller cannot reach answers 404, never 403, also for another workspace, so ids reveal nothing.
+
+## Transfer ownership
+
+The owner picks another active agent of the workspace. The old owner becomes an Editor and the new owner's own grant is
+removed. A team cannot own a drive.
+
+## Files
+
+Downloads are inline only for PNG, JPEG, audio, text and Markdown; everything else (or `?download=1`) is an attachment.
+`Range` requests are supported. Responses are private and `no-store`, with `nosniff` and a locked-down content security
+policy.
+
+## Not included yet
+
+Delete, rename and move for files and folders, versions and per-folder grants.

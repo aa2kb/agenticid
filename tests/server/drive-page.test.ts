@@ -1,0 +1,68 @@
+/** The Drive page loader: the session's agents only, and the agent in the address when it is one of them. */
+import { agents, mailboxes, workspaces } from "@schema";
+import { db } from "void/db";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { request } from "../support/app";
+import { sessionToken } from "../support/clerk";
+
+vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
+vi.mock("@clerk/backend", async (original) => (await import("../support/clerk-backend")).clerkBackendMock(await original()));
+vi.mock("void/storage", async () => (await import("../support/storage")).voidStorageMock());
+vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
+
+const createdAt = new Date("2026-12-08T10:00:00Z");
+
+async function seed(slug: string, bots: string[]) {
+  const workspaceId = `ws_${slug}`;
+  await db.insert(workspaces).values({ id: workspaceId, slug, name: `Name ${slug}`, clerkOrgId: `org_${slug}`, mailDomain: "agenticid.cloud", createdAt });
+  for (const bot of bots) {
+    await db.insert(agents).values({ id: `ag_${slug}_${bot}`, workspaceId, slug: bot, displayName: bot, createdAt });
+    await db.insert(mailboxes).values({ id: `mb_${slug}_${bot}`, workspaceId, agentId: `ag_${slug}_${bot}`, address: `${bot}.${slug}@agenticid.cloud`, createdAt });
+  }
+}
+
+const member = (org: string) => sessionToken({ sub: `user_${org}`, email: `member@${org}.example`, o: { id: `org_${org}` } });
+const page = async (path: string, org: string) => (await (await request(path, { cookie: member(org), document: true })).json()) as Record<string, any>;
+
+beforeAll(async () => {
+  await seed("alpha", ["ada", "bob"]);
+  await seed("beta", ["eve"]);
+  await seed("empty", []);
+});
+
+describe("drive page", () => {
+  it("opens on the first agent, and on the one named in the address", async () => {
+    expect((await page("/app/drive", "alpha")).agent).toBe("ada");
+    expect((await page("/app/drive?agent=bob", "alpha")).agent).toBe("bob");
+  });
+
+  it("ignores an agent that is not in the session's workspace", async () => {
+    const data = await page("/app/drive?agent=eve", "alpha");
+    expect(data.agent).toBe("ada");
+    expect(JSON.stringify(data)).not.toContain("eve");
+  });
+
+  it("has no agent to act as in a workspace without agents", async () => {
+    expect((await page("/app/drive", "empty")).agent).toBeNull();
+  });
+
+  it("lists Drive in the live console", async () => {
+    const data = await page("/app/drive", "alpha");
+    expect(data.console.mode).toBe("live");
+  });
+});
+
+describe("calendar and tasks pages", () => {
+  it("open on the first agent or the one in the address, and pass the overlay, list and task along", async () => {
+    expect(await page("/app/calendar", "alpha")).toMatchObject({ agent: "ada", deadlines: false, list: null, task: null });
+    expect(await page("/app/calendar?agent=bob&tasks=1", "alpha")).toMatchObject({ agent: "bob", deadlines: true });
+    expect(await page("/app/tasks?agent=bob&list=tl_1&task=tk_2", "alpha")).toMatchObject({ agent: "bob", list: "tl_1", task: "tk_2" });
+  });
+
+  it("do not reveal agents of another workspace, and tell a member who cannot write", async () => {
+    const data = await page("/app/tasks?agent=eve", "alpha");
+    expect(data.agent).toBe("ada");
+    expect(JSON.stringify(data)).not.toContain("eve");
+    expect(data.canWrite).toBe(false);
+  });
+});

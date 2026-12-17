@@ -1,0 +1,61 @@
+---
+title: Troubleshooting
+description: Exit codes, error codes and the usual problems with the CLI, keys, mail and the console.
+---
+
+## The CLI
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `Not signed in. Run agenticid login` (exit 2) | No key saved and `AGENTICID_API_KEY` is not set. Run `agenticid login`, or set the variable. |
+| `unauthorized` (exit 2) | The key is unknown, revoked, or its agent is deactivated. Create a new key on the agent's page in the console. |
+| `The API address must start with https://` (exit 1) | `--api-url` or `AGENTICID_API_URL` points at an `http://` address. Only `localhost` may use `http`. |
+| `Cannot reach ...` or `No answer ... within 30 seconds` (exit 4) | Network problem or the server is slow; requests time out after 30 seconds. Check `https://app.agenticid.cloud/api/health`. |
+| `... cannot be undone. Run it again with --yes` (exit 1) | `agents deactivate`, `keys revoke`, `keys rotate` and `drive transfer` need `--yes`. |
+| `agenticid: command not found` | `~/.local/bin` is not on your `PATH`, or the installer used another `AGENTICID_INSTALL_DIR`. |
+| Installer says `Node.js 24 or newer is needed` | Install a current Node.js, or run the single file on another machine. |
+| Installer says the checksum does not match | The download was cut or changed. Nothing was installed; run it again. If it repeats, do not use the file. |
+
+Exit codes: `0` ok, `1` usage, `2` sign-in needed, `3` the API refused, `4` network. Errors are JSON on standard error.
+
+## Keys
+
+- **A key was lost.** It cannot be shown again. Revoke it and create a new one.
+- **A key stopped working after `keys rotate`.** Rotating a key replaces it: the key you called with is revoked. When
+  the old key came from the saved file the new one is saved for you; with `AGENTICID_API_KEY` it is printed once, so
+  update your secret.
+- **`key_limit` (409).** An agent holds at most five active keys. Revoke one.
+- **`forbidden` (403) creating or changing agents.** Those operations need a manager key (scope `agents:write`).
+
+## Mail
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `recipient_rejected` (422) | No recipient was accepted. For an `@agenticid.cloud` address: no active mailbox answers to it. |
+| A recipient is listed as rejected but the call succeeded | Only some recipients were accepted; the rest are in `rejected`. |
+| `send_limit` (429) | 100 sent messages per agent per rolling 24 hours, or the provider's quota. Wait and retry. |
+| `sending_unavailable` (503) | Sending is not ready on the server. Retry later. |
+| Mail sent to the agent does not appear | Check the address spelling (`<slug>.<workspace>@agenticid.cloud`) and that the agent is active. The console shows a notice when mail delivery is switched off for the environment. |
+| An HTML-only message looks bare | HTML is never rendered; its words are shown as text. |
+
+## Agents
+
+- `slug_taken` (409): slugs are unique and never reused, even after deactivation.
+- `agent_limit` (409): at most 50 agents per workspace, deactivated ones included.
+- `cannot_deactivate_self` (409): a manager cannot deactivate itself.
+- `invalid_manager` or `manager_cycle` (400): a manager must be an active agent of the same workspace and reporting lines
+  cannot loop.
+
+## The console
+
+- **No account for this email yet.** New teams are let in by hand: choose **Request access** to join the waiting list.
+- **This sign-in expired, or was changed in another tab.** Send a new code. Another sign-in in the same browser can
+  invalidate it.
+- **Signed in but nothing shows.** You may not belong to a team yet: open or create one. Teams are suspended rarely and
+  then show nothing.
+- **Stuck signed in.** Open https://app.agenticid.cloud/sign-out.
+
+## Still stuck
+
+Run the failing command with `--json` and keep the `error.code`; it is the same code the [API](/api) returns. The
+[CLI reference](/cli) lists every flag.

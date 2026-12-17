@@ -1,0 +1,19 @@
+/**
+ * A table's index reads the text columns it was created with. When a database's layout changes, the next search re-reads the
+ * catalog (indexes.ts throttles that by the index's last change) and gives the instance its new query. Row changes need nothing
+ * here: a connected source is read by Cloudflare's own sync jobs.
+ */
+import { searchIndexes } from "@schema";
+import { and, db, eq, like } from "void/db";
+import { searchBackend } from "./backend";
+
+const LAYOUT_ACTIONS = /^(field|table)\./;
+
+export async function searchLayoutChanged(workspaceId: string, event: { databaseId: string; action: string }): Promise<void> {
+  try {
+    if (!LAYOUT_ACTIONS.test(event.action) || !(await searchBackend(workspaceId)).connected) return;
+    await db.update(searchIndexes).set({ updatedAt: new Date(0) }).where(and(eq(searchIndexes.workspaceId, workspaceId), eq(searchIndexes.kind, "table"), like(searchIndexes.sourceId, `${event.databaseId}/%`)));
+  } catch (error) {
+    console.error("Search could not note a change", error);
+  }
+}

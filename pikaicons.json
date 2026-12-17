@@ -1,0 +1,180 @@
+{
+  "framework": "react-tsx",
+  "dir": "src/components/icons",
+  "importAlias": "@/components/icons",
+  "variant": "stroke",
+  "icons": {
+    "alert-circle": {
+      "name": "alert-circle",
+      "variant": "stroke"
+    },
+    "arrow-left": {
+      "name": "arrow-left",
+      "variant": "stroke"
+    },
+    "arrow-right": {
+      "name": "arrow-right",
+      "variant": "stroke"
+    },
+    "arrow-up": {
+      "name": "arrow-up",
+      "variant": "stroke"
+    },
+    "bot": {
+      "name": "bot",
+      "variant": "stroke"
+    },
+    "calendar-default": {
+      "name": "calendar-default",
+      "variant": "stroke"
+    },
+    "check-tick-circle": {
+      "name": "check-tick-circle",
+      "variant": "stroke"
+    },
+    "chevron-down": {
+      "name": "chevron-down",
+      "variant": "stroke"
+    },
+    "chevron-right": {
+      "name": "chevron-right",
+      "variant": "stroke"
+    },
+    "cloud-arrow-download": {
+      "name": "cloud-arrow-download",
+      "variant": "stroke"
+    },
+    "cloud-default": {
+      "name": "cloud-default",
+      "variant": "stroke"
+    },
+    "copy-default": {
+      "name": "copy-default",
+      "variant": "stroke"
+    },
+    "database": {
+      "name": "database",
+      "variant": "stroke"
+    },
+    "delete-dustbin-01": {
+      "name": "delete-dustbin-01",
+      "variant": "stroke"
+    },
+    "download-down": {
+      "name": "download-down",
+      "variant": "stroke"
+    },
+    "envelope-default": {
+      "name": "envelope-default",
+      "variant": "stroke"
+    },
+    "file-default": {
+      "name": "file-default",
+      "variant": "stroke"
+    },
+    "filter-funnel": {
+      "name": "filter-funnel",
+      "variant": "stroke"
+    },
+    "folder-default": {
+      "name": "folder-default",
+      "variant": "stroke"
+    },
+    "git-branch": {
+      "name": "git-branch",
+      "variant": "stroke"
+    },
+    "grid-dashboard-02": {
+      "name": "grid-dashboard-02",
+      "variant": "stroke"
+    },
+    "home-default": {
+      "name": "home-default",
+      "variant": "stroke"
+    },
+    "key-left": {
+      "name": "key-left",
+      "variant": "stroke"
+    },
+    "layout-grid-stack-right": {
+      "name": "layout-grid-stack-right",
+      "variant": "stroke"
+    },
+    "log-out-right": {
+      "name": "log-out-right",
+      "variant": "stroke"
+    },
+    "minus-default": {
+      "name": "minus-default",
+      "variant": "stroke"
+    },
+    "multiple-cross-cancel-default": {
+      "name": "multiple-cross-cancel-default",
+      "variant": "stroke"
+    },
+    "paperclip-vertical": {
+      "name": "paperclip-vertical",
+      "variant": "stroke"
+    },
+    "pencil-edit": {
+      "name": "pencil-edit",
+      "variant": "stroke"
+    },
+    "photo-image-default": {
+      "name": "photo-image-default",
+      "variant": "stroke"
+    },
+    "plus-default": {
+      "name": "plus-default",
+      "variant": "stroke"
+    },
+    "refresh": {
+      "name": "refresh",
+      "variant": "stroke"
+    },
+    "search-default": {
+      "name": "search-default",
+      "variant": "stroke"
+    },
+    "send-plane-horizontal": {
+      "name": "send-plane-horizontal",
+      "variant": "stroke"
+    },
+    "settings-01": {
+      "name": "settings-01",
+      "variant": "stroke"
+    },
+    "sidebar-menu": {
+      "name": "sidebar-menu",
+      "variant": "stroke"
+    },
+    "sparkle-ai-01": {
+      "name": "sparkle-ai-01",
+      "variant": "stroke"
+    },
+    "speaker-on": {
+      "name": "speaker-on",
+      "variant": "stroke"
+    },
+    "three-dots-menu-horizontal": {
+      "name": "three-dots-menu-horizontal",
+      "variant": "stroke"
+    },
+    "upload-up": {
+      "name": "upload-up",
+      "variant": "stroke"
+    },
+    "user-circle": {
+      "name": "user-circle",
+      "variant": "stroke"
+    },
+    "user-default": {
+      "name": "user-default",
+      "variant": "stroke"
+    },
+    "user-plus": {
+      "name": "user-plus",
+      "variant": "stroke"
+    }
+  }
+}

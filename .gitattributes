@@ -1,0 +1,2 @@
+# LF everywhere: check:ui pins installed UI files by hash (it also normalises CRLF before hashing).
+* text=auto eol=lf
