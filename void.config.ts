@@ -1,14 +1,5 @@
 import { defineConfig } from "void/config";
 
-/** Restore display preferences before the console paints. */
-const APP_THEME_CLASSES = `(function(){try{
-if(!/^\\/(app|demo|sign-in|request-access|rsvp|preview\\/agentframe-app)(\\/|$)/.test(location.pathname))return;
-var q=new URLSearchParams(location.search),s=window.localStorage,r=document.documentElement,
-t=q.get("theme")||s.getItem("theme")||"system",d=q.get("density")||s.getItem("agenticid-density")||"default",
-dark=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);
-r.classList.toggle("dark",dark);r.classList.toggle("density-compact",d==="compact");
-}catch(e){}})();`;
-
 export default defineConfig({
   routing: { typedRoutes: true },
   head: {
@@ -20,7 +11,6 @@ export default defineConfig({
       // Not indexed unless a public page says otherwise: its head() sets "index, follow" (src/lib/seo/head.ts, docs/features/seo-and-blog.md).
       { name: "robots", content: "noindex, nofollow" },
     ],
-    script: [{ innerHTML: APP_THEME_CLASSES }],
     link: [
       { rel: "icon", href: "/favicon.ico", sizes: "48x48" },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
