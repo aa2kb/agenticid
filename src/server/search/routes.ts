@@ -51,7 +51,7 @@ export function searchRoutes(prefix: string, identify: MiddlewareHandler<ApiEnv>
       tags: ["Search"],
       summary: "Search the workspace",
       description:
-        "Finds drive files, mail, database rows, tasks, calendar events and agents by keyword and by meaning, only among what you may open right now. The server picks the sources: you never name an index. Every match is opened again with the same access check as its permanent link, so a revoked grant or a deleted item disappears on the next query. Pages are cursor-backed (`next`); the order is by relevance. Searches are recorded as an event (where and by whom) without the query or the results.",
+        "Finds drive files, mail, database rows, tasks, calendar events and agents by keyword and by meaning, only among what you may open right now. A number or code searched on its own must occur in the title or searchable text. Questions can match by meaning even when they include numbers. The server picks the sources: you never name an index. Every match is opened again with the same access check as its permanent link, so a revoked grant or a deleted item disappears on the next query. Pages are cursor-backed (`next`); the order is by relevance. Searches are recorded as an event (where and by whom) without the query or the results.",
       request: { query: searchQuery },
       responses: { 200: json(searchPageSchema, "A page of results") },
     }),
