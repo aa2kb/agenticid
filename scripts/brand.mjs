@@ -1,6 +1,6 @@
 // Run from the checkout with pnpm run favicon. All artwork comes from the approved master.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 
 const master = readFileSync("public/agenticid.svg", "utf8");
@@ -68,12 +68,3 @@ const card = svg(1200, 630, `<rect width="1200" height="630" fill="white"/>
 <text x="592" y="414" fill="#323c56" font-family="Arial, sans-serif" font-size="20">Email, files, calendar, tasks and databases, on one login.</text>
 <rect y="616" width="1200" height="14" fill="#13a3e1"/>`);
 writeFileSync("public/og/agenticid.png", await raster(card, 1200));
-
-// GitHub can select a different theme from the operating system.
-// Generate transparent, fixed-ink variants from the same horizontal artwork.
-if (existsSync(".github/assets")) {
-  for (const mode of ["light", "dark"]) {
-    const mark = header(`.mark{color:${ink[mode]}}`, "translate(0 0)", horizontal);
-    writeFileSync(`.github/assets/identity-${mode}.svg`, svg(1460, 360, `<g class="mark">${mark}</g>`));
-  }
-}

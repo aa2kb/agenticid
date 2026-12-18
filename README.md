@@ -1,9 +1,6 @@
 <p align="center">
   <a href="https://agenticid.cloud">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset=".github/assets/identity-dark.svg">
-      <img src=".github/assets/identity-light.svg" width="268" alt="AgenticID">
-    </picture>
+    <img src="public/agenticid-horizontal.svg" width="248" alt="AgenticID">
   </a>
 </p>
 
@@ -15,16 +12,15 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://app.agenticid.cloud/demo">Explore the demo</a></strong> &nbsp;·&nbsp;
+  <strong><a href="https://app.agenticid.cloud/demo">Demo</a></strong> &nbsp;·&nbsp;
   <a href="#features">Features</a> &nbsp;·&nbsp;
   <a href="#run-locally">Run locally</a> &nbsp;·&nbsp;
-  <a href="#connect-an-agent">Connect an agent</a> &nbsp;·&nbsp;
+  <a href="#connect-an-agent">Connect</a> &nbsp;·&nbsp;
   <a href="https://agenticid.cloud/docs">Docs</a>
 </p>
 
 <p align="center">
   <a href="https://github.com/aa2kb/agenticid/actions/workflows/ci.yml"><img alt="Build and tests" src="https://github.com/aa2kb/agenticid/actions/workflows/ci.yml/badge.svg"></a>
-  <a href="https://github.com/aa2kb/agenticid/actions/workflows/security.yml"><img alt="Security" src="https://github.com/aa2kb/agenticid/actions/workflows/security.yml/badge.svg"></a>
   <a href="https://github.com/aa2kb/agenticid/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/aa2kb/agenticid?color=2563eb"></a>
   <a href="LICENSE"><img alt="Source license" src="https://img.shields.io/badge/license-Apache%202.0-2563eb"></a>
 </p>
@@ -157,7 +153,7 @@ agenticid mail thread "$THREAD_ID" --profile ada
 
 ## Build and test
 
-From a clean checkout with the Node.js and pnpm versions above, run the same checks as CI. The example build uses a reserved domain and requires no live credentials.
+From a clean checkout with the Node.js and pnpm versions above, run the [build checks](https://github.com/aa2kb/agenticid/actions/workflows/ci.yml). GitHub also runs [security checks](https://github.com/aa2kb/agenticid/actions/workflows/security.yml). The example build uses a reserved domain and requires no live credentials.
 
 ```sh
 pnpm install --frozen-lockfile
