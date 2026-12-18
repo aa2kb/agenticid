@@ -330,3 +330,41 @@ it("returns the seven connected PDF passages and permanent links through each in
   expect((await check(w.bob, pdfCases[6][0])).results).toEqual([]);
   expect((await check(w.ann, pdfCases[6][0])).results).toHaveLength(1);
 });
+
+it("requires literal evidence for standalone numbers and codes across search clients", async () => {
+  const w = await seedWorld();
+  const drive = await privateDrive(w.ann);
+  const file = await upload(w.ann, drive, "Receipt-48153.txt", "Delivery tracking ABC19375");
+  const dbId = await database(w.ann, "Orders");
+  const row = await addRow(w.ann, dbId, { title__text: "Test River Wren 812549" });
+  await find(w.ann, "wren");
+  await firstSync();
+
+  // Simulate hybrid retrieval returning the nearest neighbours even on a miss.
+  // A stronger unrelated chunk must not hide a real match from the same file.
+  const search = backend.search.bind(backend);
+  vi.spyOn(backend, "search").mockImplementation(async input => {
+    const hits = await search({ ...input, query: "ann wren tracking" });
+    return hits.flatMap(hit => hit.key === "nodes/" + file
+      ? [{ ...hit, text: "Delivery schedule", score: 0.75 }, { ...hit, score: 0.45 }]
+      : [hit]);
+  });
+  const actor = (await actorForKey("Bearer " + w.ann.key))!;
+  const caller = { ...callerForActor(actor), actorType: "member" as const, actorId: "test-user", agentId: null, admin: true, readAll: true };
+  for (const query of ["8372019490268416372", "zzunmatched7819"]) {
+    const apiPage = await find(w.ann, query);
+    expect(apiPage.status).toBe(200);
+    expect(apiPage.data).toMatchObject({ query, scope: { value: "all" }, results: [], next: null });
+    expect((await cli(w.ann, "search", query)).data).toEqual(apiPage.data);
+    const res = await consoleSearch(new Request("https://app.test/api/search?query=" + query), { actor: { ...actor, userId: caller.actorId }, caller });
+    expect(await res.json()).toEqual(apiPage.data);
+  }
+  const rowRef = "row/" + dbId + "/requests/" + row.id;
+  expect((await find(w.ann, "in:drive abc19375")).data.results).toMatchObject([{ ref: "file/" + file }]);
+  expect((await find(w.ann, "in:databases abc19375")).data.results).toEqual([]);
+  expect((await find(w.ann, "Which parcel arrived in 2025?")).data.results).toContainEqual(expect.objectContaining({ ref: "file/" + file }));
+  expect((await find(w.ann, "812549")).data.results).toMatchObject([{ ref: rowRef }]);
+  expect((await find(w.ann, "abc19375")).data.results).toMatchObject([{ ref: "file/" + file, snippet: "Delivery tracking ABC19375" }]);
+  expect((await find(w.ann, "48153")).data.results).toMatchObject([{ ref: "file/" + file }]);
+  expect((await find(w.ann, "Test River Wren")).data.results).toContainEqual(expect.objectContaining({ ref: rowRef }));
+});

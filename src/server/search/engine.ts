@@ -250,6 +250,12 @@ async function nameMatches(ctx: ItemContext, rows: IndexRow[], query: string): P
   return files.map((f) => ({ id: f.id, name: f.name, at: f.updatedAt.getTime(), index: byDrive.get(f.driveId)! }));
 }
 
+// The nearest vector to a tracking number or code can be entirely unrelated.
+// Keep natural-language questions (even ones containing numbers) semantic.
+function literalLookup(query: string): string | null {
+  return /\p{N}/u.test(query) && /^[\p{L}\p{M}\p{N}._-]+$/u.test(query) ? query.toLowerCase() : null;
+}
+
 async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: Eligible[]): Promise<Candidate[]> {
   const backend = await searchBackend(ctx.workspaceId);
   const byInstance = new Map(found.map((e) => [e.row.instance, e.row]));
@@ -268,6 +274,7 @@ async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: El
   const limit = Math.min(MAX_WINDOW, MAX_RESULTS_PER_REQUEST);
   const lists = await Promise.all(batches.map((b) => b.on.search({ instances: b.instances, query, limit, ...(b.kind ? { kind: b.kind } : {}) })));
   const best = new Map<string, Candidate>();
+  const literal = literalLookup(query);
   const hits = lists.flat();
   const sections = await verifiedSections(ctx.workspaceId, hits);
   for (const hit of hits) {
@@ -276,6 +283,12 @@ async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: El
     const node = sectionNode(hit.key);
     const section = sections.get(hit.key);
     if (node && (!backend.connected || !served(index, backend) || index.kind !== "drive" || section?.driveId !== index.sourceId)) continue;
+    // Filter before deduplication so a higher-ranked, unrelated passage from
+    // the same file cannot displace the matching one. Names are searched below.
+    if (literal && index.kind === "drive") {
+      const passage = hit.text.replace(/<!--\s*page \d+\s*-->|\[\[page \d+\]\]/gi, " ");
+      if (!passage.toLowerCase().includes(literal)) continue;
+    }
     const ref = node ? itemRef("file", node) : refOf(index, hit);
     if (!ref) continue;
     const key = refString(ref);
@@ -285,6 +298,7 @@ async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: El
   }
   if (backend.connected) {
     for (const file of await nameMatches(ctx, filled.filter((e) => e.row.kind === "drive").map((e) => e.row), query)) {
+      if (literal && !file.name.toLowerCase().includes(literal)) continue;
       const ref = itemRef("file", file.id);
       const key = refString(ref);
       const have = best.get(key);
@@ -371,6 +385,12 @@ async function open(ctx: ItemContext, scope: Scope, query: string, c: Candidate,
     const current = live.text;
     if (item.kind !== "row" && overlaps(query, chunk) && !overlaps(query, plain(current))) return null;
     chunk = plain(current.includes("\n") ? current.slice(current.indexOf("\n") + 1) : "");
+  }
+  // Check the authorized, current text, never generated index IDs or metadata.
+  const literal = literalLookup(query);
+  if (literal && c.index.kind !== "drive") {
+    const content = item.kind === "row" ? text : chunk;
+    if (!item.title.toLowerCase().includes(literal) && !content?.toLowerCase().includes(literal)) return null;
   }
   const body = chunk.toLowerCase().startsWith(item.title.toLowerCase()) ? chunk.slice(item.title.length).trim() : chunk;
   const snippet = item.kind === "row" ? excerpt(text ?? "", query) : excerpt(body, query);
