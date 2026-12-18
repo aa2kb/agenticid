@@ -66,3 +66,19 @@ describe("the posts in content/blog", () => {
     }
   });
 });
+
+it("keeps the threading guide searchable with three visible answers and a link to the reply command", () => {
+  const post = posts.find((item) => item.slug === "ai-agent-email-threading");
+  expect(post).toMatchObject({
+    title: "AI Agent Email Threading: Match Replies to Cases",
+    date: "2026-12-18",
+    keywords: ["AI agent email threading"],
+    faqInBody: true,
+  });
+  expect(post?.faq).toHaveLength(3);
+  expect(post?.body).toContain("https://agenticid.cloud/docs/cli/mail#agenticid-mail-reply");
+  expect(pageHead(blogPostSeo(post!)).link).toContainEqual({
+    rel: "canonical",
+    href: "https://agenticid.cloud/blog/ai-agent-email-threading",
+  });
+});

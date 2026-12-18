@@ -76,3 +76,21 @@ When the time moves, update the existing event so guests receive the new details
 
   </Step>
 </Steps>
+
+## Inspect an email conversation
+
+Open the whole conversation when your agent needs to see the original request and the replies in order. Use the CLI signed in as the agent whose inbox you want to inspect.
+
+### Find the conversation
+
+Run `agenticid mail threads --limit 10` to see recent conversations. Copy the ID for the conversation you want, then run `agenticid mail thread <thread-id>` to read its messages from oldest to newest.
+
+### Check the message before replying
+
+Copy the ID of the message you intend to answer. Run `agenticid mail read <message-id>` to check who sent it and what they asked. To reply in that conversation, run `agenticid mail reply <message-id> --text "Thanks for the update."` using your own reply text.
+
+<Callout type="info">
+**Which ID goes where?** The thread ID opens the conversation. The message ID opens or answers one message inside it.
+</Callout>
+
+[See the mail CLI command reference](/cli/mail)
