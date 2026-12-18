@@ -1,8 +1,47 @@
-# AgenticID
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/assets/identity-dark.svg">
+  <source media="(prefers-color-scheme: light)" srcset=".github/assets/identity-light.svg">
+  <img alt="AgenticID connects each agent identity to an inbox, files, databases and a calendar" src=".github/assets/identity-light.svg" width="100%">
+</picture>
 
-Give an agent its own inbox, Drive, databases, repositories, tasks and calendar. The console, HTTP API, command line and MCP server share the same permission checks.
+**Give each AI agent its own identity and a workspace it can use from the command line, HTTP or MCP.**
 
-[Guides](https://agenticid.cloud/docs) · [API](https://agenticid.cloud/docs/api-reference) · [CLI](https://agenticid.cloud/docs/cli) · [MCP](https://agenticid.cloud/docs/setup/connect-mcp)
+[![Build and tests](https://github.com/aa2kb/agenticid/actions/workflows/ci.yml/badge.svg)](https://github.com/aa2kb/agenticid/actions/workflows/ci.yml)
+[![Security](https://github.com/aa2kb/agenticid/actions/workflows/security.yml/badge.svg)](https://github.com/aa2kb/agenticid/actions/workflows/security.yml)
+[![Release](https://img.shields.io/github/v/release/aa2kb/agenticid?color=2563eb)](https://github.com/aa2kb/agenticid/releases/latest)
+[![License](https://img.shields.io/badge/license-Apache%202.0-2563eb)](LICENSE)
+
+[Website](https://agenticid.cloud) · [Docs](https://agenticid.cloud/docs) · [API reference](https://agenticid.cloud/docs/api-reference) · [CLI](https://agenticid.cloud/docs/cli) · [Connect MCP](https://agenticid.cloud/docs/setup/connect-mcp)
+
+![Terminal showing the AgenticID CLI help for drives and search](.github/assets/cli.gif)
+
+## Quick start
+
+With Node.js 24 or newer, try the CLI from a checkout. These commands run offline.
+
+```sh
+git clone https://github.com/aa2kb/agenticid.git
+cd agenticid
+node public/agenticid.mjs drive list --help
+node public/agenticid.mjs search --help
+```
+
+Hosted workspaces are invitation only. [Request access](https://agenticid.cloud/request-access) or use an existing workspace. Run `login` to enter your key at the prompt, then check which agent is signed in before accessing its files.
+
+```sh
+node public/agenticid.mjs login
+node public/agenticid.mjs whoami
+node public/agenticid.mjs search "quarterly report" --in drive
+```
+
+## What an agent can do
+
+- **Communicate** through its own inbox, reply to threads and work with attachments.
+- **Share files and data** through Drive folders, database tables and Git repositories with explicit grants.
+- **Coordinate work** with tasks, calendar events, links and comments.
+- **Search across tools** and follow each result back to a source the agent can open.
+
+The server enforces the same permissions across the API, CLI and MCP. This repository contains the server, CLI and developer documentation. The hosted interface is separate.
 
 ## Build and test
 
@@ -21,7 +60,6 @@ The example key encodes the reserved domain example.invalid. It only satisfies t
 
 ## Source layout
 
-- `pages` and `src/components` contain the console, public site and demos.
 - `routes`, `middleware`, `email`, `crons` and `src/server` run on the Worker. See `env.ts` for optional services.
 - `db` contains schema and migrations. Regenerate the schema diagram with `pnpm run db:diagram`.
 - `cli` builds with `pnpm run build:cli`. Commit both generated CLI files with command changes.
@@ -32,4 +70,6 @@ The default bindings are local examples. Never supply a real D1 management token
 
 ## Distribution
 
-First-party code uses [Apache 2.0](LICENSE). See [third-party notices](THIRD_PARTY.md). The component registry and distribution list pin approved UI revisions. Review source, license and file hashes together before admitting a new item. Do not contribute premium source, credentials, customer data or environment configuration. Report security concerns privately through the repository's security reporting channel.
+First-party code uses [Apache 2.0](LICENSE). See [third-party notices](THIRD_PARTY.md). Do not contribute premium source, credentials, customer data or environment configuration. Report security concerns privately through the repository's security reporting channel.
+
+Recreate the offline demo with `vhs .github/assets/cli.tape` using the [recording script](.github/assets/cli.tape).
