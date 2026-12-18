@@ -20,3 +20,18 @@ describe("developer docs: the two phone menus have different names", () => {
     expect(build).toContain('"Close Menu": "Close API navigation"');
   });
 });
+
+it("follows the calendar walkthrough with the thread and message commands in reading order", () => {
+  const index = readFileSync("docs-site/content/docs/index.mdx", "utf8");
+  const calendar = index.indexOf("## Send and track a calendar invitation");
+  const section = index.indexOf("## Inspect an email conversation");
+  expect(calendar).toBeGreaterThan(-1);
+  expect(section).toBeGreaterThan(calendar);
+  const walkthrough = index.slice(section);
+  expect(walkthrough).toContain("agenticid mail threads --limit 10");
+  expect(walkthrough).toContain("agenticid mail thread <thread-id>");
+  expect(walkthrough).toContain("agenticid mail read <message-id>");
+  expect(walkthrough).toContain('agenticid mail reply <message-id> --text "Thanks for the update."');
+  expect(walkthrough).toContain('<Callout type="info">\n**Which ID goes where?**');
+  expect(walkthrough).toContain("[See the mail CLI command reference](/cli/mail)");
+});
