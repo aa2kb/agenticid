@@ -44,12 +44,12 @@ export const HEADER_HTML = `<header class="agid-header" id="agid-header">
 
 export const HEADER_CSS = `
 :root { --agid-h: ${HEADER_HEIGHT}px; --fd-banner-height: ${HEADER_HEIGHT}px; --scalar-custom-header-height: ${HEADER_HEIGHT}px; }
-.agid-header { --agid-bg: #ffffff; --agid-fg: #0a0a0a; --agid-muted: #525252; --agid-line: rgba(0,0,0,.1); --agid-accent: #2563eb; --agid-hover: rgba(0,0,0,.05);
+.agid-header { color-scheme: light; --agid-bg: #ffffff; --agid-fg: #0a0a0a; --agid-muted: #525252; --agid-line: rgba(0,0,0,.1); --agid-accent: #2563eb; --agid-hover: rgba(0,0,0,.05);
   position: sticky; top: 0; z-index: 60; width: 100%; box-sizing: border-box; background: var(--agid-bg); color: var(--agid-fg); border-bottom: 1px solid var(--agid-line);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; line-height: 1.4; }
-@media (prefers-color-scheme: dark) { .agid-header { --agid-bg: #0a0a0a; --agid-fg: #fafafa; --agid-muted: #a3a3a3; --agid-line: rgba(255,255,255,.12); --agid-accent: #60a5fa; --agid-hover: rgba(255,255,255,.08); } }
-html.light .agid-header, body.light-mode .agid-header { --agid-bg: #ffffff; --agid-fg: #0a0a0a; --agid-muted: #525252; --agid-line: rgba(0,0,0,.1); --agid-accent: #2563eb; --agid-hover: rgba(0,0,0,.05); }
-html.dark .agid-header, body.dark-mode .agid-header { --agid-bg: #0a0a0a; --agid-fg: #fafafa; --agid-muted: #a3a3a3; --agid-line: rgba(255,255,255,.12); --agid-accent: #60a5fa; --agid-hover: rgba(255,255,255,.08); }
+@media (prefers-color-scheme: dark) { .agid-header { color-scheme: dark; --agid-bg: #0a0a0a; --agid-fg: #fafafa; --agid-muted: #a3a3a3; --agid-line: rgba(255,255,255,.12); --agid-accent: #60a5fa; --agid-hover: rgba(255,255,255,.08); } }
+html.light .agid-header, body.light-mode .agid-header { color-scheme: light; --agid-bg: #ffffff; --agid-fg: #0a0a0a; --agid-muted: #525252; --agid-line: rgba(0,0,0,.1); --agid-accent: #2563eb; --agid-hover: rgba(0,0,0,.05); }
+html.dark .agid-header, body.dark-mode .agid-header { color-scheme: dark; --agid-bg: #0a0a0a; --agid-fg: #fafafa; --agid-muted: #a3a3a3; --agid-line: rgba(255,255,255,.12); --agid-accent: #60a5fa; --agid-hover: rgba(255,255,255,.08); }
 .agid-header * { box-sizing: border-box; }
 .agid-header a { color: inherit; text-decoration: none; }
 .agid-bar { display: flex; align-items: center; gap: 24px; height: var(--agid-h); max-width: 1400px; margin: 0 auto; padding: 0 20px; }

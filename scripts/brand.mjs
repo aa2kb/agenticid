@@ -16,7 +16,18 @@ const emblem = art.slice(0, boundary).trim();
 const svg = (width, height, body) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${body}</svg>\n`;
 const icon = svg(352, 352, `<rect width="352" height="352" rx="48" fill="white"/><g transform="translate(-336 -269)">${emblem}</g>`);
-const tile = svg(560, 520, `<rect width="560" height="520" rx="52" fill="white"/><g transform="translate(-232 -252)">${art}</g>`);
+// Keep the original geometry and apply one foreground ink to the header only.
+// An SVG image follows its embedding element's color-scheme, including site overrides.
+const ink = { light: "#131a29", dark: "#ffffff" };
+const header = (style, frame, transform) =>
+  `<style>${style}.mark path,.mark circle{fill:currentColor}</style>` +
+  `<rect ${frame} fill="none" stroke="currentColor" stroke-opacity=".32"/>` +
+  `<g transform="${transform}">${art}</g>`;
+const tile = svg(560, 520, `<g class="mark">${header(
+  `.mark{color:${ink.light}}@media (prefers-color-scheme: dark){.mark{color:${ink.dark}}}`,
+  'x="5" y="5" width="550" height="510" rx="50" stroke-width="10"',
+  "translate(-232 -252)",
+)}</g>`);
 writeFileSync("public/favicon.svg", icon);
 writeFileSync("public/agenticid-tile.svg", tile);
 
@@ -62,7 +73,10 @@ for (const mode of ["light","dark"]) {
   const start = banner.indexOf('<g class="mark">');
   const end = banner.indexOf('<g fill="none"><path d="M676', start);
   assert.ok(start > 0 && end > start);
-  const plate = mode === "dark" ? '<rect x="78" y="26" width="344" height="316" fill="white" rx="28"/>' : "";
-  const logo = `<g class="mark">${plate}<g transform="translate(-37 -103) scale(.56)">${art}</g></g>\n`;
+  const logo = `<g class="mark">${header(
+    `.mark{color:${ink[mode]}}`,
+    'x="78" y="26" width="344" height="316" rx="28" stroke-width="2"',
+    "translate(-37 -103) scale(.56)",
+  )}</g>\n`;
   writeFileSync(path, banner.slice(0,start) + logo + banner.slice(end));
 }
