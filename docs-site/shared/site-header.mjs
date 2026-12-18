@@ -21,7 +21,7 @@ const links = (cls) => sections.map((s) => `<a class="${cls}" data-section="${s.
 export const HEADER_HTML = `<header class="agid-header" id="agid-header">
   <div class="agid-bar">
     <a class="agid-brand" href="/" aria-label="AgenticID home">
-      <img src="/agenticid-tile.svg" alt="AgenticID" width="52" height="48">
+      <img src="/agenticid-horizontal.svg" alt="AgenticID" width="130" height="32">
       <span class="agid-tag">Docs</span>
     </a>
     <nav class="agid-nav" aria-label="Documentation sections">${links("agid-link")}</nav>
@@ -54,7 +54,7 @@ html.dark .agid-header, body.dark-mode .agid-header { color-scheme: dark; --agid
 .agid-header a { color: inherit; text-decoration: none; }
 .agid-bar { display: flex; align-items: center; gap: 24px; height: var(--agid-h); max-width: 1400px; margin: 0 auto; padding: 0 20px; }
 .agid-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; white-space: nowrap; }
-.agid-brand img { border-radius: 6px; display: block; }
+.agid-brand img { display: block; height: auto; }
 .agid-tag { font-weight: 500; font-size: 12px; color: var(--agid-muted); border: 1px solid var(--agid-line); border-radius: 999px; padding: 1px 8px; }
 .agid-nav { display: flex; align-self: stretch; gap: 4px; flex: 1; }
 .agid-nav .agid-link { display: flex; align-items: center; padding: 0 12px; color: var(--agid-muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .15s, background-color .15s; }
