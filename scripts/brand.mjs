@@ -19,13 +19,11 @@ const icon = svg(352, 352, `<rect width="352" height="352" rx="48" fill="white"/
 // Keep the original geometry and apply one foreground ink to the header only.
 // An SVG image follows its embedding element's color-scheme, including site overrides.
 const ink = { light: "#131a29", dark: "#ffffff" };
-const header = (style, frame, transform) =>
+const header = (style, transform) =>
   `<style>${style}.mark path,.mark circle{fill:currentColor}</style>` +
-  `<rect ${frame} fill="none" stroke="currentColor" stroke-opacity=".32"/>` +
   `<g transform="${transform}">${art}</g>`;
 const tile = svg(560, 520, `<g class="mark">${header(
   `.mark{color:${ink.light}}@media (prefers-color-scheme: dark){.mark{color:${ink.dark}}}`,
-  'x="5" y="5" width="550" height="510" rx="50" stroke-width="10"',
   "translate(-232 -252)",
 )}</g>`);
 writeFileSync("public/favicon.svg", icon);
@@ -75,7 +73,6 @@ for (const mode of ["light","dark"]) {
   assert.ok(start > 0 && end > start);
   const logo = `<g class="mark">${header(
     `.mark{color:${ink[mode]}}`,
-    'x="78" y="26" width="344" height="316" rx="28" stroke-width="2"',
     "translate(-37 -103) scale(.56)",
   )}</g>\n`;
   writeFileSync(path, banner.slice(0,start) + logo + banner.slice(end));

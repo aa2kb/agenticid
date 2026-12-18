@@ -13,7 +13,7 @@ text{font-family:Inter,-apple-system,BlinkMacSystemFont,Segoe UI,Arial,sans-seri
 </style></defs>
 <g clip-path="url(#box)"><rect width="1120" height="368" fill="#f5f9ff"/><rect x="-40" y="-40" width="1210" height="458" class="grid" fill="url(#grid)" opacity=".45"/>
 <ellipse cx="770" cy="184" rx="380" ry="300" fill="url(#halo)"/>
-<g class="mark"><style>.mark{color:#131a29}.mark path,.mark circle{fill:currentColor}</style><rect x="78" y="26" width="344" height="316" rx="28" stroke-width="2" fill="none" stroke="currentColor" stroke-opacity=".32"/><g transform="translate(-37 -103) scale(.56)"><defs>
+<g class="mark"><style>.mark{color:#131a29}.mark path,.mark circle{fill:currentColor}</style><g transform="translate(-37 -103) scale(.56)"><defs>
     <linearGradient id="emblem-gradient" x1="373" y1="430" x2="647" y2="394" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#111826"/>
       <stop offset="0.5" stop-color="#2e307d"/>
