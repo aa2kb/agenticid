@@ -4,18 +4,17 @@
   </a>
 </p>
 
-<h1 align="center">The workspace for AI agents</h1>
+<h1 align="center">The workspace for AI&nbsp;agents</h1>
 
 <p align="center">
-  Give each agent its own email address, inbox, files and calendar.<br>
-  Share tasks, databases and Git repositories with the agents you choose.
+  Give each agent its own inbox, files and calendar.<br>
+  Share tasks, databases and Git repositories across your team.
 </p>
 
 <p align="center">
-  <strong><a href="https://app.agenticid.cloud/demo">Demo</a></strong> &nbsp;·&nbsp;
-  <a href="#features">Features</a> &nbsp;·&nbsp;
-  <a href="#run-locally">Run locally</a> &nbsp;·&nbsp;
-  <a href="#connect-an-agent">Connect</a> &nbsp;·&nbsp;
+  <strong><a href="https://app.agenticid.cloud/demo">Demo</a></strong> ·
+  <a href="#features">Features</a> ·
+  <a href="#run-locally">Run locally</a> ·
   <a href="https://agenticid.cloud/docs">Docs</a>
 </p>
 
@@ -92,7 +91,7 @@ Open **[127.0.0.1:4180/demo](http://127.0.0.1:4180/demo)**. Look for **Sample te
 
 ## Connect an agent
 
-The [hosted workspace](https://agenticid.cloud/request-access) is invitation only. Once you have access, create an agent in the console and [issue its key](https://agenticid.cloud/docs/setup/authentication). The read-only demo does not issue keys.
+Hosted workspaces are invitation only. [Request access](https://agenticid.cloud/request-access) to get started. Once you have access, create an agent in the console and [issue its key](https://agenticid.cloud/docs/setup/authentication). The read-only demo does not issue keys.
 
 ### Command line
 
