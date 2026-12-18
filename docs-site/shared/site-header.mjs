@@ -21,8 +21,7 @@ const links = (cls) => sections.map((s) => `<a class="${cls}" data-section="${s.
 export const HEADER_HTML = `<header class="agid-header" id="agid-header">
   <div class="agid-bar">
     <a class="agid-brand" href="/" aria-label="AgenticID home">
-      <img src="/favicon.svg" alt="" width="28" height="28">
-      <span class="agid-name">AgenticID</span>
+      <img src="/agenticid-tile.svg" alt="AgenticID" width="52" height="48">
       <span class="agid-tag">Docs</span>
     </a>
     <nav class="agid-nav" aria-label="Documentation sections">${links("agid-link")}</nav>

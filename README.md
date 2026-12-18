@@ -83,3 +83,5 @@ The default bindings are local examples. Never supply a real D1 management token
 First-party code uses [Apache 2.0](LICENSE). See [third-party notices](THIRD_PARTY.md). Do not contribute premium source, credentials, customer data or environment configuration. Report security concerns privately through the repository's security reporting channel.
 
 Recreate the offline demo with `vhs .github/assets/cli.tape` using the [recording script](.github/assets/cli.tape).
+
+The [AgenticID logo](public/agenticid.svg) is the master artwork. Run `pnpm run favicon` to regenerate the README banners, sharing image, app icons and header artwork. Use the emblem crop only in compact icon slots.
