@@ -21,7 +21,7 @@ const links = (cls) => sections.map((s) => `<a class="${cls}" data-section="${s.
 export const HEADER_HTML = `<header class="agid-header" id="agid-header">
   <div class="agid-bar">
     <a class="agid-brand" href="/" aria-label="AgenticID home">
-      <img src="/agenticid-tile.svg" alt="AgenticID" width="52" height="48">
+      <img src="/agenticid-horizontal.svg" alt="AgenticID" width="130" height="32">
       <span class="agid-tag">Docs</span>
     </a>
     <nav class="agid-nav" aria-label="Documentation sections">${links("agid-link")}</nav>
@@ -44,17 +44,17 @@ export const HEADER_HTML = `<header class="agid-header" id="agid-header">
 
 export const HEADER_CSS = `
 :root { --agid-h: ${HEADER_HEIGHT}px; --fd-banner-height: ${HEADER_HEIGHT}px; --scalar-custom-header-height: ${HEADER_HEIGHT}px; }
-.agid-header { --agid-bg: #ffffff; --agid-fg: #0a0a0a; --agid-muted: #525252; --agid-line: rgba(0,0,0,.1); --agid-accent: #2563eb; --agid-hover: rgba(0,0,0,.05);
+.agid-header { color-scheme: light; --agid-bg: #ffffff; --agid-fg: #0a0a0a; --agid-muted: #525252; --agid-line: rgba(0,0,0,.1); --agid-accent: #2563eb; --agid-hover: rgba(0,0,0,.05);
   position: sticky; top: 0; z-index: 60; width: 100%; box-sizing: border-box; background: var(--agid-bg); color: var(--agid-fg); border-bottom: 1px solid var(--agid-line);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 14px; line-height: 1.4; }
-@media (prefers-color-scheme: dark) { .agid-header { --agid-bg: #0a0a0a; --agid-fg: #fafafa; --agid-muted: #a3a3a3; --agid-line: rgba(255,255,255,.12); --agid-accent: #60a5fa; --agid-hover: rgba(255,255,255,.08); } }
-html.light .agid-header, body.light-mode .agid-header { --agid-bg: #ffffff; --agid-fg: #0a0a0a; --agid-muted: #525252; --agid-line: rgba(0,0,0,.1); --agid-accent: #2563eb; --agid-hover: rgba(0,0,0,.05); }
-html.dark .agid-header, body.dark-mode .agid-header { --agid-bg: #0a0a0a; --agid-fg: #fafafa; --agid-muted: #a3a3a3; --agid-line: rgba(255,255,255,.12); --agid-accent: #60a5fa; --agid-hover: rgba(255,255,255,.08); }
+@media (prefers-color-scheme: dark) { .agid-header { color-scheme: dark; --agid-bg: #0a0a0a; --agid-fg: #fafafa; --agid-muted: #a3a3a3; --agid-line: rgba(255,255,255,.12); --agid-accent: #60a5fa; --agid-hover: rgba(255,255,255,.08); } }
+html.light .agid-header, body.light-mode .agid-header { color-scheme: light; --agid-bg: #ffffff; --agid-fg: #0a0a0a; --agid-muted: #525252; --agid-line: rgba(0,0,0,.1); --agid-accent: #2563eb; --agid-hover: rgba(0,0,0,.05); }
+html.dark .agid-header, body.dark-mode .agid-header { color-scheme: dark; --agid-bg: #0a0a0a; --agid-fg: #fafafa; --agid-muted: #a3a3a3; --agid-line: rgba(255,255,255,.12); --agid-accent: #60a5fa; --agid-hover: rgba(255,255,255,.08); }
 .agid-header * { box-sizing: border-box; }
 .agid-header a { color: inherit; text-decoration: none; }
 .agid-bar { display: flex; align-items: center; gap: 24px; height: var(--agid-h); max-width: 1400px; margin: 0 auto; padding: 0 20px; }
 .agid-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; white-space: nowrap; }
-.agid-brand img { border-radius: 6px; display: block; }
+.agid-brand img { display: block; height: auto; }
 .agid-tag { font-weight: 500; font-size: 12px; color: var(--agid-muted); border: 1px solid var(--agid-line); border-radius: 999px; padding: 1px 8px; }
 .agid-nav { display: flex; align-self: stretch; gap: 4px; flex: 1; }
 .agid-nav .agid-link { display: flex; align-items: center; padding: 0 12px; color: var(--agid-muted); font-weight: 500; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color .15s, background-color .15s; }
