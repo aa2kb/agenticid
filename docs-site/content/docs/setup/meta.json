@@ -1,1 +1,1 @@
-{ "title": "Setup", "pages": ["install-cli", "authentication", "connect-mcp"] }
+{ "title": "Setup", "pages": ["install-cli", "authentication", "connect-mcp", "self-host"] }

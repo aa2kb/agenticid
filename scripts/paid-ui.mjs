@@ -1,3 +1,4 @@
+import { inspect } from "./console-output.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync, lstatSync } from "node:fs";
@@ -18,6 +19,7 @@ const docsViews = new Set([
 
 export function violation(file, bytes) {
   const path = file.replaceAll("\\", "/");
+  if (path.startsWith("console/") && !path.split("/").includes("..")) return;
   if (/(^|\/)(ui-registry\.json|components\.json|reui(-premium)?|react-?bits(-pro|-starter)?|pikaicons\.json|src\/(templates|reui|hooks)|components\/(blocks|icons|ui)|ports?\/agentframe)(\/|$)/i.test(path)
       || (/\.(tsx|jsx|css|vue|svelte)$/i.test(path) && !docsViews.has(path))
       || (path.startsWith("pages/") && !path.endsWith(".server.ts"))) return "interface source";
@@ -29,6 +31,7 @@ export function violation(file, bytes) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (hashes.size < 400 || fingerprints.some(h => !/^[a-f0-9]{64}$/.test(h))) throw Error("Invalid inventory");
   const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
+  if (files.some(f => f.startsWith("console/"))) inspect("console");
   for (const file of files) {
     const reason = lstatSync(file).isFile() ? violation(file, readFileSync(file)) : "special file";
     if (reason) {

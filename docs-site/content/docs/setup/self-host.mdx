@@ -1,0 +1,46 @@
+---
+title: Self-host the console
+description: Run the compiled web app locally and connect it to your AgenticID server.
+---
+
+Use Node 24.22 or later on the 24 line, or 26.12 or later, and pnpm 12.29.0. Start from a [main branch checkout](https://github.com/aa2kb/agenticid) containing `console/index.html`. Each production release adds the browser build after the matching server tag. Keep both parts from the same checkout.
+
+## Try a sample workspace
+
+In `console/config.json`, set `apiUrl` to `https://app.agenticid.cloud` and keep `clerkPublishableKey` empty. Start the listener from the repository root.
+
+```sh
+node scripts/serve-console.mjs
+```
+
+Visit [the local demo](http://127.0.0.1:4180/demo). This mode reads public sample pages and health from the configured backend. It blocks writes and sends no credentials. A plain static server cannot provide page data.
+
+## Run your own backend
+
+Use a clean server checkout. Install dependencies, register the routes that provide console data, then migrate your local database.
+
+```sh
+pnpm install --frozen-lockfile
+node scripts/enable-console.mjs
+pnpm run db:migrate
+pnpm run dev
+```
+
+The registration script adds empty local page shells so Void discovers the server loaders. Leave these generated files untracked. Configure your own Clerk application for email codes and organizations. Supply the server with its matching `VITE_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY` via your environment before starting it. See `env.ts` for other bindings. Set the backend origin below to the port Vite prints.
+
+```json
+{
+  "apiUrl": "http://127.0.0.1:5197",
+  "clerkPublishableKey": "",
+  "siteUrl": "",
+  "mailDomain": ""
+}
+```
+
+Replace the empty key with your Clerk **publishable** key to enable sign-in. Set `siteUrl` to your website origin and `mailDomain` to your mail domain. Empty values use the console origin and hostname. Restart the listener after edits and open [the app](http://127.0.0.1:4180/app). The listener reads `apiUrl` and forwards same-origin requests. Browser settings are public. Never add a secret, session token or agent key to this file.
+
+## Deploy on your own domain
+
+Use a dedicated HTTPS origin. Set `CONSOLE_ORIGIN` to that origin and preserve its Host header when reverse proxying to the loopback listener. `PORT` defaults to 4180. Choose only a trusted backend because it receives your session. Set the server's `APP_URL` in `src/lib/brand.ts` and the Clerk application domain to the console origin before building. Review the site and mail domains there too. Production checks the session's authorized origin.
+
+Replace example infrastructure bindings, configure your own storage, mail and search services, and follow the database guard instructions in the repository README. The hosted service does not accept local sign-ins. Keep your own configuration outside version control and preserve `console/licenses.txt` with the bundle.
