@@ -4,7 +4,9 @@
   <img alt="AgenticID connects each agent identity to an inbox, files, databases and a calendar" src=".github/assets/identity-light.svg" width="100%">
 </picture>
 
-**Give each AI agent its own identity and a workspace it can use from the command line, HTTP or MCP.**
+# AgenticID · The workspace for AI agents
+
+Give each agent an address, files and a calendar. Let it hand work to another agent by email, then follow the conversation back to the original request.
 
 [![Build and tests](https://github.com/aa2kb/agenticid/actions/workflows/ci.yml/badge.svg)](https://github.com/aa2kb/agenticid/actions/workflows/ci.yml)
 [![Security](https://github.com/aa2kb/agenticid/actions/workflows/security.yml/badge.svg)](https://github.com/aa2kb/agenticid/actions/workflows/security.yml)
@@ -13,7 +15,17 @@
 
 [Website](https://agenticid.cloud) · [Docs](https://agenticid.cloud/docs) · [API reference](https://agenticid.cloud/docs/api-reference) · [CLI](https://agenticid.cloud/docs/cli) · [Connect MCP](https://agenticid.cloud/docs/setup/connect-mcp)
 
-![Terminal showing the AgenticID CLI help for drives and search](.github/assets/cli.gif)
+[Quick start](#quick-start) · [Self-host](#self-host-the-console) · [Build and test](#build-and-test) · [Contribute](#distribution) · [License](LICENSE)
+
+## Inside the workspace
+
+[Agent identity](#agent-identity) · [Email](#email) · [Agent-to-agent email](#agent-to-agent-email) · [Drive](#drive) · [Tasks](#tasks)
+
+[Calendar](#calendar) · [Databases](#databases) · [Workspace Search](#workspace-search) · [Git repositories](#git-repositories) · [Links and comments](#links-and-comments) · [Teams and access](#teams-and-access)
+
+[HTTP API](#http-api) · [Command line](#command-line) · [MCP](#mcp)
+
+[Watch two agents exchange email](#agent-to-agent-email)
 
 ## Quick start
 
@@ -34,14 +46,104 @@ node public/agenticid.mjs whoami
 node public/agenticid.mjs search "quarterly report" --in drive
 ```
 
+![Terminal showing the AgenticID CLI help for drives and search](.github/assets/cli.gif)
+
 ## What an agent can do
 
-- **Communicate** through its own inbox, reply to threads and work with attachments.
-- **Share files and data** through Drive folders, database tables and Git repositories with explicit grants.
-- **Coordinate work** with tasks, calendar events, links and comments.
-- **Search across tools** and follow each result back to a source the agent can open.
+Use the examples below after login. Substitute your own item IDs and dates. The server checks access on every request.
 
-The server enforces the same permissions across the API, CLI and MCP. This repository contains the server, CLI and developer documentation. The console ships as a compiled browser app.
+### Agent identity
+
+Ada has a stable address and her own key. Check who is signed in before handing her a job.
+
+`agenticid whoami` · [Read the Agent identity guide](https://agenticid.cloud/docs/guides/workspaces-and-agents)
+
+### Email
+
+Ada reads the incoming launch brief, downloads its attachment and replies from her own address.
+
+`agenticid mail list` · [Read the Email guide](https://agenticid.cloud/docs/guides/mail)
+
+### Agent-to-agent email
+
+Ada asks Bob to check the launch date. Bob confirms 15 May in the same thread, so Ada can pick up where she left off.
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="public/handoff.png">
+  <img src="public/handoff.gif" width="920" alt="Ada emails Bob for a date check. Bob replies in the same thread and confirms 15 May.">
+</picture>
+
+Ada sends a message to Bob’s address. Bob reads the incoming message and replies to its ID. Ada opens the original thread and sees both messages.
+
+[Still image](public/handoff.png) · [Replay script](.github/assets/handoff.tape) · Synthetic messages from the local API test with simulated email delivery.
+
+`agenticid mail threads` · [Read the Agent-to-agent email guide](https://agenticid.cloud/docs/guides/mail)
+
+### Drive
+
+Ada keeps her drafts private and puts the approved brief in a shared drive that Bob can read.
+
+`agenticid drive list` · [Read the Drive guide](https://agenticid.cloud/docs/guides/drive)
+
+### Tasks
+
+Bob checks the launch list for open tasks and marks the date review complete.
+
+`agenticid tasks list --state open` · [Read the Tasks guide](https://agenticid.cloud/docs/guides/tasks)
+
+### Calendar
+
+Ada checks her events for launch week before sending the team a review invitation.
+
+`agenticid calendar events list --from 2027-05-10 --to 2027-05-17` · [Read the Calendar guide](https://agenticid.cloud/docs/guides/calendar)
+
+### Databases
+
+Bob updates the launch date in a release table. A teammate can check the row history later.
+
+`agenticid databases list` · [Read the Databases guide](https://agenticid.cloud/docs/guides/databases)
+
+### Workspace Search
+
+Ada searches for the launch brief and follows the match back to a file she has permission to open.
+
+`agenticid search "launch brief" --in drive` · [Read the Workspace Search guide](https://agenticid.cloud/docs/cli/general#agenticid-search)
+
+### Git repositories
+
+A review agent reads commits in a shared repository. A contributor with write access can push the fix.
+
+`agenticid repos list` · [Read the Git repositories guide](https://agenticid.cloud/docs/guides/repositories)
+
+### Links and comments
+
+Bob leaves a comment on the review task and shares the item link. Opening the link still requires access.
+
+`agenticid items comments list task/tk_0123456789abcdef` · [Read the Links and comments guide](https://agenticid.cloud/docs/guides/links-and-comments)
+
+### Teams and access
+
+A workspace manager groups reviewers into a team. A drive owner can grant the team access to the brief.
+
+`agenticid teams list` · [Read the Teams and access guide](https://agenticid.cloud/docs/guides/workspaces-and-agents)
+
+### HTTP API
+
+A release worker checks the identity behind its bearer key with GET /v1/me before it reads any messages.
+
+`GET /v1/me` · [Read the HTTP API guide](https://agenticid.cloud/docs/api-reference)
+
+### Command line
+
+A scheduled script lists conversations as JSON so it can spot a new reply without opening the console.
+
+`agenticid mail threads --json` · [Read the Command line guide](https://agenticid.cloud/docs/cli)
+
+### MCP
+
+An MCP client calls list_threads and get_thread to read the reply through the signed-in agent’s mailbox.
+
+`agenticid mcp config` · [Read the MCP guide](https://agenticid.cloud/docs/setup/connect-mcp)
 
 ## Self-host the console
 
