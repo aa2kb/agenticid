@@ -18,7 +18,7 @@ for (const url of [api, origin]) {
 }
 if (api.origin === origin.origin) throw Error("Set apiUrl to the backend, not the console listener");
 if (!sample && !/^pk_(live|test)_[A-Za-z0-9+/=_-]+$/.test(config.clerkPublishableKey)) throw Error("Expected a Clerk publishable key");
-const types = {".html":"text/html", ".js":"text/javascript", ".css":"text/css", ".woff2":"font/woff2", ".json":"application/json", ".txt":"text/plain"};
+const types = {".html":"text/html", ".js":"text/javascript", ".css":"text/css", ".woff":"font/woff", ".woff2":"font/woff2", ".json":"application/json", ".txt":"text/plain"};
 const page = /^\/(app|sign-in|rsvp|demo)(\/|$)/;
 createServer((req, res) => {
   const fail = status => res.writeHead(status).end();
@@ -29,7 +29,7 @@ createServer((req, res) => {
   const read = ["GET","HEAD"].includes(req.method);
   const loader = req.headers["x-voidpages"] === "true";
   if (read && !loader && (path === "/" || page.test(path) ||
-      /^\/(config\.json|licenses\.txt|index\.html|assets\/[\w.-]+\.(js|css|woff2))$/.test(path))) {
+      /^\/(config\.json|licenses\.txt|index\.html|assets\/[\w.-]+\.(js|css|woff2?))$/.test(path))) {
     const file = path === "/" || page.test(path) ? "index.html" : path.slice(1);
     try {
       const data = readFileSync(resolve(root,file));

@@ -1,0 +1,51 @@
+name: Publish signed console
+on:
+  push:
+    branches: ['console-release/**']
+permissions:
+  contents: read
+jobs:
+  authenticate:
+    if: github.repository == 'aa2kb/agenticid' && !github.event.deleted
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Require a signed, console-only child of the current tagged main
+        run: |
+          set -euo pipefail
+          git show origin/main:.github/console-signers > "$RUNNER_TEMP/signers"
+          git -c gpg.ssh.allowedSignersFile="$RUNNER_TEMP/signers" verify-commit HEAD
+          [[ "$GITHUB_REF_NAME" =~ ^console-release/(v[0-9]+\.[0-9]+\.[0-9]+)-([a-f0-9]{40})$ ]]
+          version=${BASH_REMATCH[1]}
+          revision=${BASH_REMATCH[2]}
+          test "$(git log -1 --format=%B)" = "Publish console $version from main $revision"
+          test "$(git log -1 --format=%P)" = "$(git rev-parse origin/main)"
+          test "$(git rev-parse "refs/tags/$version^{commit}")" = "$(git rev-parse origin/main)"
+          git diff --exit-code --quiet origin/main HEAD -- . ':(exclude)console/**'
+          test "$(git rev-parse HEAD:console)" != "$(git rev-parse origin/main:console)"
+          node scripts/paid-ui.mjs
+  publish:
+    needs: authenticate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Open a pull request and let branch protection merge the checked revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          id=${GITHUB_REF_NAME#console-release/}
+          subject="Publish console ${id%-*} from main ${id##*-}"
+          pr=$(gh pr list --head "$GITHUB_REF_NAME" --base main --state open --json number --jq '.[0].number // empty')
+          if [[ -z "$pr" ]]; then
+            pr=$(gh pr create --base main --head "$GITHUB_REF_NAME" --title "$subject" \
+              --body 'Signed browser output. Only the compiled console directory changes. Required checks apply before merge.')
+          fi
+          gh pr merge "$pr" --auto --squash --match-head-commit "$GITHUB_SHA" --subject "$subject" --body ""
+          gh pr view "$pr" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"
