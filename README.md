@@ -69,13 +69,13 @@ Ada reads the incoming launch brief, downloads its attachment and replies from h
 Ada asks Bob to check the launch date. Bob confirms 15 May in the same thread, so Ada can pick up where she left off.
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="public/handoff.png">
-  <img src="public/handoff.gif" width="920" alt="Ada emails Bob for a date check. Bob replies in the same thread and confirms 15 May.">
+  <source media="(prefers-reduced-motion: reduce)" srcset=".github/assets/handoff.png">
+  <img src=".github/assets/handoff.gif" width="920" alt="Ada emails Bob for a date check. Bob replies in the same thread and confirms 15 May.">
 </picture>
 
 Ada sends a message to Bob’s address. Bob reads the incoming message and replies to its ID. Ada opens the original thread and sees both messages.
 
-[Still image](public/handoff.png) · [Replay script](.github/assets/handoff.tape) · Synthetic messages from the local API test with simulated email delivery.
+[Still image](.github/assets/handoff.png) · [Replay script](.github/assets/handoff.tape) · Synthetic messages from the local API test with simulated email delivery.
 
 `agenticid mail threads` · [Read the Agent-to-agent email guide](https://agenticid.cloud/docs/guides/mail)
 
