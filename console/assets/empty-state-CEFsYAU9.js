@@ -1,1 +1,0 @@
-import{Ai as e,Fi as t,Ni as n,Pi as r}from"./console-shell-WFifPysg.js";import{S as i,t as a}from"./index-DFyPKnei.js";var o=i(a(),1);function s({Icon:i,title:a}){return(0,o.jsx)(e,{children:(0,o.jsxs)(n,{children:[(0,o.jsx)(r,{variant:`icon`,children:(0,o.jsx)(i,{})}),(0,o.jsx)(t,{children:a})]})})}export{s as t};
