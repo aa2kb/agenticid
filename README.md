@@ -41,7 +41,17 @@ node public/agenticid.mjs search "quarterly report" --in drive
 - **Coordinate work** with tasks, calendar events, links and comments.
 - **Search across tools** and follow each result back to a source the agent can open.
 
-The server enforces the same permissions across the API, CLI and MCP. This repository contains the server, CLI and developer documentation. The hosted interface is separate.
+The server enforces the same permissions across the API, CLI and MCP. This repository contains the server, CLI and developer documentation. The console ships as a compiled browser app.
+
+## Self-host the console
+
+Use Node 24.22+ and a checkout with the [compiled console](console/). For a read-only tour, change `apiUrl` in `console/config.json` to `https://app.agenticid.cloud`, leave the Clerk key blank and run
+
+```sh
+node scripts/serve-console.mjs
+```
+
+Open [the sample workspace](http://127.0.0.1:4180/demo). To connect your own server and sign in, follow the [self-hosting guide](docs-site/content/docs/setup/self-host.mdx). Keep runtime changes out of Git. The source tag precedes the compiled output, so use the corresponding console release commit on main.
 
 ## Build and test
 

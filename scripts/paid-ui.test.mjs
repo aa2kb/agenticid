@@ -11,3 +11,12 @@ test("rejects nested registries, blocks, ports, renamed registry imports and new
   }
   assert.equal(violation("pages/app/tasks.server.ts", Buffer.from("export {}")), undefined);
 });
+
+import { checkFile } from "./console-output.mjs";
+test("only the root compiled directory has a separate artifact policy", () => {
+  assert.equal(violation("console/assets/theme-12345678.css", Buffer.from("x{}")), undefined);
+  for (const name of ["x/console/x.css","console/../x.css","console-copy/view.tsx"]) assert.ok(violation(name,Buffer.from("x")));
+  for (const name of ["page.tsx","assets/test-12345678.js.map","assets/source.js"]) assert.throws(()=>checkFile(name,Buffer.from("x")));
+  for (const value of ["//# sourceMappingURL=data:,","pk_"+"test_"+"X".repeat(30),"https://app.agenticid.cloud","/** original */"])
+    assert.throws(()=>checkFile("assets/test-12345678.js",Buffer.from(value)));
+});
