@@ -9,6 +9,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
+  icons: { icon: '/favicon.svg', apple: '/apple-touch-icon.png' },
   metadataBase: new URL('https://agenticid.cloud'),
   title: { default: 'AgenticID Docs', template: '%s | AgenticID Docs' },
   description: 'Guides, setup and the complete command-line reference for AgenticID: identity and email for AI agents.',

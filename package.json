@@ -19,6 +19,7 @@
     "check:ui": "node scripts/paid-ui.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
+    "favicon": "node scripts/brand.mjs",
     "db:generate": "void db generate && pnpm run db:diagram",
     "db:diagram": "node scripts/db-diagram/generate.ts",
     "db:migrate": "void db migrate",

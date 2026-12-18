@@ -1,6 +1,28 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#ffffff"/>
-  <g transform="translate(64 64) scale(16)" fill="none" stroke="#2563eb" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M5 17.65V19m0 0v1.35M5 19h1.35M5 19H3.65M12.9 3c.64 5.037 2.63 8.142 8.1 9-5.19.814-7.43 3.728-8.1 9-.67-5.272-2.91-8.186-8.1-9 5.19-.814 7.43-3.728 8.1-9ZM5.7 3c.248 1.506 1.151 2.445 2.7 2.7-1.549.255-2.452 1.194-2.7 2.7C5.452 6.894 4.548 5.955 3 5.7 4.506 5.452 5.445 4.548 5.7 3Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="352" height="352" viewBox="0 0 352 352"><rect width="352" height="352" rx="48" fill="white"/><g transform="translate(-336 -269)"><defs>
+    <linearGradient id="emblem-gradient" x1="373" y1="430" x2="647" y2="394" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#111826"/>
+      <stop offset="0.5" stop-color="#2e307d"/>
+      <stop offset="1" stop-color="#4e47df"/>
+    </linearGradient>
+    <linearGradient id="ring-gradient" x1="409" y1="410" x2="616" y2="410" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#13a2e1"/>
+      <stop offset="1" stop-color="#14a4e3"/>
+    </linearGradient>
+  </defs>
+  <g id="emblem">
+  <g id="emblem-outer-frame" fill="url(#emblem-gradient)">
+    <path d="M465 306.3 455 330.8 391 362C388.8 430 404 490 442.5 536.5L435 554.5C390 508 368 435 374.3 350.5Z"/>
+    <path d="M559 306.3 649.7 350.5C653 394 649 442 632.5 485L622.4 460C631 429 634.5 394 632.8 362L569 330.8Z"/>
+    <path d="M392 513 403.5 532.3 384.4 579.8H440.7L464.9 520.7C496 536 528 536 559.1 520.7L583.3 579.8H639.6L615.5 520.2C608 533 598 545 588.8 554.5L581.5 536.5C592 525 600 512 607 499L599 479 610.1 459.8 666 597.7H571.6L549.8 543.9C525 552 499 552 474 544L452.4 597.7H358Z"/>
   </g>
-</svg>
+  <g id="emblem-inner-ring" fill="url(#ring-gradient)">
+    <path d="M408.7 374.5C437 360 473 340.7 512 340.7 551 340.7 587 360 615.3 374.5 620 450 573 514.3 512 514.3 483 514.3 457 499 438 477L445.4 457.6C462 482 487 496.5 512 496.5 559 496.5 597.6 448 597.6 385.2C570 371 539 358.6 512 358.6 483 358.6 453 371 426.4 385.2 426.4 394 426.8 402 427.8 408.5Q420 418.5 414.2 430C410 413 407 395 408.7 374.5Z"/>
+  </g>
+  <g id="emblem-inner-arch" fill="url(#emblem-gradient)">
+    <path d="M441.5 394 475 312C482 295 496 284 512 284 528 284 542 295 549 312L586 402C585 414 582 425 578.3 433.2 562 409 539 394.3 512 394.3 475 394.3 444 420 422.4 485L413.2 460C430 410 468 376.4 512 376.4 531 376.4 548 382 562.8 392.1L531 315C527 306 520 302 512 302 504 302 497 306 493 315L468 375.5Q453 382.5 441.5 394Z"/>
+  </g>
+  <g id="emblem-central-ring" fill="url(#emblem-gradient)">
+    <path fill-rule="evenodd" d="M550.1 445.4a38.1 38.1 0 1 0-76.2 0 38.1 38.1 0 1 0 76.2 0ZM532.2 445.4a20.2 20.2 0 1 0-40.4 0 20.2 20.2 0 1 0 40.4 0Z"/>
+  </g>
+  <path fill="url(#emblem-gradient)" d="M476.8 566.8Q494 579 512 587.4Q530 579 547.2 566.8L554 583.6Q534 597.5 512 607Q490 597.5 470 583.6Z"/>
+  </g></g></svg>
