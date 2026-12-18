@@ -20,3 +20,9 @@ test("only the root compiled directory has a separate artifact policy", () => {
   for (const value of ["//# sourceMappingURL=data:,","pk_"+"test_"+"X".repeat(30),"https://app.agenticid.cloud","/** original */"])
     assert.throws(()=>checkFile("assets/test-12345678.js",Buffer.from(value)));
 });
+
+test("raw pictures and unrecognized font data cannot ship in console assets", () => {
+  for (const [ext, magic] of [["svg", "<svg/>"], ["woff", "wOFF"], ["woff2", "wOF2"]]) {
+    assert.throws(() => checkFile("assets/unknown-12345678." + ext, Buffer.from(magic)));
+  }
+});
