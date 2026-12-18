@@ -1,6 +1,6 @@
 // Run from the checkout with pnpm run favicon. All artwork comes from the approved master.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 
 const master = readFileSync("public/agenticid.svg", "utf8");
@@ -16,7 +16,22 @@ const emblem = art.slice(0, boundary).trim();
 const svg = (width, height, body) =>
   `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">${body}</svg>\n`;
 const icon = svg(352, 352, `<rect width="352" height="352" rx="48" fill="white"/><g transform="translate(-336 -269)">${emblem}</g>`);
-const tile = svg(560, 520, `<rect width="560" height="520" rx="52" fill="white"/><g transform="translate(-232 -252)">${art}</g>`);
+// Keep the original geometry and apply one foreground ink to the header only.
+// An SVG image follows its embedding element's color-scheme, including site overrides.
+const ink = { light: "#131a29", dark: "#ffffff" };
+const adaptiveInk = `.mark{color:${ink.light}}@media (prefers-color-scheme: dark){.mark{color:${ink.dark}}}`;
+const header = (style, transform, artwork) =>
+  `<style>${style}.mark path,.mark circle{fill:currentColor}</style>` +
+  `<g transform="${transform}">${artwork}</g>`;
+const tile = svg(560, 520, `<g class="mark">${header(
+  adaptiveInk, "translate(-232 -252)", art,
+)}</g>`);
+// Keep the original paths. Center the wordmark by its letter height, allowing for the g descender.
+const horizontal =
+  `<g transform="translate(165 180) scale(1.055) translate(-512 -445.5)">${emblem}</g>` +
+  `<g transform="translate(420 180) scale(2.08) translate(-263 -681)">${art.slice(boundary)}</g>`;
+const lockup = svg(1460, 360, `<g class="mark">${header(adaptiveInk, "translate(0 0)", horizontal)}</g>`);
+writeFileSync("public/agenticid-horizontal.svg", lockup);
 writeFileSync("public/favicon.svg", icon);
 writeFileSync("public/agenticid-tile.svg", tile);
 
@@ -53,16 +68,3 @@ const card = svg(1200, 630, `<rect width="1200" height="630" fill="white"/>
 <text x="592" y="414" fill="#323c56" font-family="Arial, sans-serif" font-size="20">Email, files, calendar, tasks and databases, on one login.</text>
 <rect y="616" width="1200" height="14" fill="#13a3e1"/>`);
 writeFileSync("public/og/agenticid.png", await raster(card, 1200));
-
-// The assembled app excludes repository presentation files.
-for (const mode of ["light","dark"]) {
-  const path = `.github/assets/identity-${mode}.svg`;
-  if (!existsSync(path)) continue;
-  const banner = readFileSync(path, "utf8");
-  const start = banner.indexOf('<g class="mark">');
-  const end = banner.indexOf('<g fill="none"><path d="M676', start);
-  assert.ok(start > 0 && end > start);
-  const plate = mode === "dark" ? '<rect x="78" y="26" width="344" height="316" fill="white" rx="28"/>' : "";
-  const logo = `<g class="mark">${plate}<g transform="translate(-37 -103) scale(.56)">${art}</g></g>\n`;
-  writeFileSync(path, banner.slice(0,start) + logo + banner.slice(end));
-}
