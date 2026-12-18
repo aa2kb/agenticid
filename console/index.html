@@ -1,2 +1,8 @@
-<!doctype html><html lang="en" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgenticID</title>  <script type="module" crossorigin src="/assets/index-DFyPKnei.js"></script>
+<!doctype html><html lang="en" class="dark"><head><meta name="release" content="0daac939ac654db8a664d6cae5e7ab4e8bd6ab14"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AgenticID</title><script>(function(){try{
+if(!/^\/(app|demo|sign-in|request-access|rsvp|preview\/agentframe-app)(\/|$)/.test(location.pathname))return;
+var q=new URLSearchParams(location.search),s=window.localStorage,r=document.documentElement,
+t=q.get("theme")||s.getItem("theme")||"system",d=q.get("density")||s.getItem("agenticid-density")||"default",
+dark=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);
+r.classList.add("theme-agentframe");r.classList.toggle("dark",dark);r.classList.toggle("density-compact",d==="compact");
+}catch(e){}})();</script>  <script type="module" crossorigin src="/assets/index-FxANfw3W.js"></script>
 </head><body><div id="app" data-void-ssr="false"></div></body></html>
