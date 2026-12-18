@@ -1,6 +1,6 @@
 # Offline replay of the two messages retrieved from a local API thread.
 # The mail transport was simulated. No credentials or server are required.
-Output public/handoff.gif
+Output .github/assets/handoff.gif
 Set Shell "bash"
 Set Width 920
 Set Height 380
