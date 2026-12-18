@@ -19,13 +19,19 @@ const icon = svg(352, 352, `<rect width="352" height="352" rx="48" fill="white"/
 // Keep the original geometry and apply one foreground ink to the header only.
 // An SVG image follows its embedding element's color-scheme, including site overrides.
 const ink = { light: "#131a29", dark: "#ffffff" };
-const header = (style, transform) =>
+const adaptiveInk = `.mark{color:${ink.light}}@media (prefers-color-scheme: dark){.mark{color:${ink.dark}}}`;
+const header = (style, transform, artwork) =>
   `<style>${style}.mark path,.mark circle{fill:currentColor}</style>` +
-  `<g transform="${transform}">${art}</g>`;
+  `<g transform="${transform}">${artwork}</g>`;
 const tile = svg(560, 520, `<g class="mark">${header(
-  `.mark{color:${ink.light}}@media (prefers-color-scheme: dark){.mark{color:${ink.dark}}}`,
-  "translate(-232 -252)",
+  adaptiveInk, "translate(-232 -252)", art,
 )}</g>`);
+// Keep the original paths. Center the wordmark by its letter height, allowing for the g descender.
+const horizontal =
+  `<g transform="translate(165 180) scale(1.055) translate(-512 -445.5)">${emblem}</g>` +
+  `<g transform="translate(420 180) scale(2.08) translate(-263 -681)">${art.slice(boundary)}</g>`;
+const lockup = svg(1460, 360, `<g class="mark">${header(adaptiveInk, "translate(0 0)", horizontal)}</g>`);
+writeFileSync("public/agenticid-horizontal.svg", lockup);
 writeFileSync("public/favicon.svg", icon);
 writeFileSync("public/agenticid-tile.svg", tile);
 
@@ -73,7 +79,7 @@ for (const mode of ["light","dark"]) {
   assert.ok(start > 0 && end > start);
   const logo = `<g class="mark">${header(
     `.mark{color:${ink[mode]}}`,
-    "translate(-37 -103) scale(.56)",
+    "translate(38 132) scale(.29)", horizontal,
   )}</g>\n`;
   writeFileSync(path, banner.slice(0,start) + logo + banner.slice(end));
 }
