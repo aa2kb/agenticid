@@ -69,17 +69,11 @@ const card = svg(1200, 630, `<rect width="1200" height="630" fill="white"/>
 <rect y="616" width="1200" height="14" fill="#13a3e1"/>`);
 writeFileSync("public/og/agenticid.png", await raster(card, 1200));
 
-// The assembled app excludes repository presentation files.
-for (const mode of ["light","dark"]) {
-  const path = `.github/assets/identity-${mode}.svg`;
-  if (!existsSync(path)) continue;
-  const banner = readFileSync(path, "utf8");
-  const start = banner.indexOf('<g class="mark">');
-  const end = banner.indexOf('<g fill="none"><path d="M676', start);
-  assert.ok(start > 0 && end > start);
-  const logo = `<g class="mark">${header(
-    `.mark{color:${ink[mode]}}`,
-    "translate(38 132) scale(.29)", horizontal,
-  )}</g>\n`;
-  writeFileSync(path, banner.slice(0,start) + logo + banner.slice(end));
+// GitHub can select a different theme from the operating system.
+// Generate transparent, fixed-ink variants from the same horizontal artwork.
+if (existsSync(".github/assets")) {
+  for (const mode of ["light", "dark"]) {
+    const mark = header(`.mark{color:${ink[mode]}}`, "translate(0 0)", horizontal);
+    writeFileSync(`.github/assets/identity-${mode}.svg`, svg(1460, 360, `<g class="mark">${mark}</g>`));
+  }
 }
