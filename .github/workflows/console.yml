@@ -34,10 +34,10 @@ jobs:
     needs: authenticate
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       pull-requests: write
     steps:
-      - name: Open a pull request and let branch protection merge the checked revision
+      - name: Open a pull request for the signed revision
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -50,6 +50,5 @@ jobs:
             pr=$(gh pr create --base main --head "$GITHUB_REF_NAME" --title "$subject" \
               --body 'Signed browser output. Only the compiled console directory changes. Required checks apply before merge.')
           fi
-          # Keep the signed change's author instead of attributing a squash to the PR opener.
-          gh pr merge "$pr" --auto --rebase --match-head-commit "$GITHUB_SHA"
+          test "$(gh pr view "$pr" --json headRefOid --jq .headRefOid)" = "$GITHUB_SHA"
           gh pr view "$pr" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"
