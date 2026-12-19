@@ -18,6 +18,9 @@ jobs:
           set -euo pipefail
           git show origin/main:.github/console-signers > "$RUNNER_TEMP/signers"
           git -c gpg.ssh.allowedSignersFile="$RUNNER_TEMP/signers" verify-commit HEAD
+          identity='aa2kb <5059604+aa2kb@users.noreply.github.com>'
+          test "$(git log -1 --format='%an <%ae>')" = "$identity"
+          test "$(git log -1 --format='%cn <%ce>')" = "$identity"
           [[ "$GITHUB_REF_NAME" =~ ^console-release/(v[0-9]+\.[0-9]+\.[0-9]+)-([a-f0-9]{40})$ ]]
           version=${BASH_REMATCH[1]}
           revision=${BASH_REMATCH[2]}
@@ -47,5 +50,6 @@ jobs:
             pr=$(gh pr create --base main --head "$GITHUB_REF_NAME" --title "$subject" \
               --body 'Signed browser output. Only the compiled console directory changes. Required checks apply before merge.')
           fi
-          gh pr merge "$pr" --auto --squash --match-head-commit "$GITHUB_SHA" --subject "$subject" --body ""
+          # Keep the signed change's author instead of attributing a squash to the PR opener.
+          gh pr merge "$pr" --auto --rebase --match-head-commit "$GITHUB_SHA"
           gh pr view "$pr" --json url --jq .url >> "$GITHUB_STEP_SUMMARY"
