@@ -43,9 +43,9 @@ const plain = (markdown: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-/** Questions and answers from a body section titled "Frequently asked questions": each `### question` and the paragraph after it, as plain text. */
+/** Questions and answers from a body section titled "FAQ" or "Frequently asked questions": each `### question` and the paragraph after it, as plain text. */
 export function faqFromSections(sections: PostSection[]): BlogFaq[] {
-  const section = sections.find((s) => /^frequently asked questions$/i.test(s.title));
+  const section = sections.find((s) => /^(?:faq|frequently asked questions)$/i.test(s.title));
   if (!section) return [];
   const items: BlogFaq[] = [];
   for (const chunk of section.body.split(/^###\s+/m).slice(1)) {
