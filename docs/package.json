@@ -16,7 +16,7 @@
     "fumadocs-core": "16.20.3",
     "fumadocs-mdx": "16.1.1",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.20.3",
-    "lucide-react": "^1.72.0",
+    "lucide-react": "^1.93.0",
     "motion": "^15.0.2",
     "next": "16.5.0",
     "react": "^19.3.1",
