@@ -1,0 +1,1 @@
+import{t as e}from"./settings-screen-C65LNKwv.js";import{S as t,t as n}from"./index-DpmcOToc.js";var r=t(n(),1);function i(t){return(0,r.jsx)(e,{...t})}export{i as default};
