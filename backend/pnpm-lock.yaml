@@ -229,7 +229,7 @@ importers:
         version: 1.8.1(@headless-tree/core@1.8.1)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@hono/zod-openapi':
         specifier: ^1.6.4
-        version: 1.6.4(hono@4.13.27)(zod@4.6.7)
+        version: 1.6.4(hono@5.0.3)(zod@4.6.7)
       '@hugeicons/core-free-icons':
         specifier: ^4.4.0
         version: 4.4.0
@@ -267,8 +267,8 @@ importers:
         specifier: 9.0.0
         version: 9.0.0
       hono:
-        specifier: ^4.13.23
-        version: 4.13.27
+        specifier: ^5.0.3
+        version: 5.0.3
       lucide-react:
         specifier: 1.72.0
         version: 1.72.0(@types/react@19.3.3)(react@19.3.1)
@@ -3780,6 +3780,10 @@ packages:
     resolution: {integrity: sha512-5C6wX4P3eIpQpE7bLNu5ED904q9OrKPP4DkXBlu/PAW20332ttTi/bbZF9j5PC60g7jkSxe6BOzkB6XLciq2mQ==}
     engines: {node: '>=16.9.0'}
 
+  hono@5.0.3:
+    resolution: {integrity: sha512-2xMH6gh8+aX9cAOtx+IflNZIwEHP5tvs7ENACWW07kyAIAdSqKl3XkfcTvZLfIgmAuPvhOSVcCW6toMOMpHANw==}
+    engines: {node: '>=22.12.0'}
+
   html-encoding-sniffer@7.0.0:
     resolution: {integrity: sha512-UikN5yr7xsCDAq87Or5or0PAlD3HJJOKVzM05az588WnpDJ4Ux7a2A53Qi6gofGg2/EtvF/H4hCi/TXfCW4Y6w==}
     engines: {node: ^22.13.0 || >=24.0.0}
@@ -6269,17 +6273,17 @@ snapshots:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
-  '@hono/zod-openapi@1.6.4(hono@4.13.27)(zod@4.6.7)':
+  '@hono/zod-openapi@1.6.4(hono@5.0.3)(zod@4.6.7)':
     dependencies:
       '@asteasolutions/zod-to-openapi': 9.1.0(zod@4.6.7)
-      '@hono/zod-validator': 0.9.1(hono@4.13.27)(zod@4.6.7)
-      hono: 4.13.27
+      '@hono/zod-validator': 0.9.1(hono@5.0.3)(zod@4.6.7)
+      hono: 5.0.3
       openapi3-ts: 4.6.3
       zod: 4.6.7
 
-  '@hono/zod-validator@0.9.1(hono@4.13.27)(zod@4.6.7)':
+  '@hono/zod-validator@0.9.1(hono@5.0.3)(zod@4.6.7)':
     dependencies:
-      hono: 4.13.27
+      hono: 5.0.3
       zod: 4.6.7
 
   '@hugeicons/core-free-icons@4.4.0': {}
@@ -8150,6 +8154,8 @@ snapshots:
       react-is: 16.13.1
 
   hono@4.13.27: {}
+
+  hono@5.0.3: {}
 
   html-encoding-sniffer@7.0.0(@noble/hashes@2.5.0):
     dependencies:

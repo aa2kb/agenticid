@@ -54,7 +54,7 @@
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
     "entities": "9.0.0",
-    "hono": "^4.13.23",
+    "hono": "^5.0.3",
     "lucide-react": "1.72.0",
     "motion": "^15.0.1",
     "postal-mime": "^4.2.1",
