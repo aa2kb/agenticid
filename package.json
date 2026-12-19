@@ -18,6 +18,7 @@
     "test": "pnpm -r test",
     "check:ui": "node scripts/paid-ui.mjs",
     "check:root": "node scripts/check-root.ts",
+    "check:timeouts": "node scripts/check-workflow-timeouts.ts",
     "favicon": "pnpm --filter ./backend favicon",
     "db:generate": "pnpm --filter ./backend db:generate",
     "db:diagram": "pnpm --filter ./backend db:diagram",

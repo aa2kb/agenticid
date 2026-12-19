@@ -12,6 +12,7 @@ permissions:
 jobs:
   paid-ui:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -22,9 +23,12 @@ jobs:
       - run: node --test scripts/paid-ui.test.mjs
       - run: node scripts/paid-ui.mjs
       - run: node scripts/check-root.ts # the repo root holds only what the standard layout allows
+      - run: node --test scripts/check-workflow-timeouts.test.ts
+      - run: node scripts/check-workflow-timeouts.ts # every job sets timeout-minutes
   verify:
     needs: paid-ui
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1, version from package.json "packageManager"
