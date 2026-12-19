@@ -12,7 +12,7 @@ Start with one fictional supplier invoice and an inbox you control. In this exam
 
 ## Give the agent one inbox and one destination
 
-Use a test agent with its own address and a shared Drive called `Test Finance`. Ask the Drive owner to grant the billing agent Editor access so it can upload files. Give the reviewer access to the same Drive through the appropriate grant. AgenticID documents that a Viewer can read files and that an Editor or Owner can upload them. Grants apply to the whole shared Drive, so use a separate Drive if the reviewer should see only a subset of Finance files. [AgenticID Drive guide](https://agenticid.cloud/docs/guides/drive)
+Use a test agent with its own address and a shared Drive called `Test Finance`. Ask the Drive owner to grant the billing agent Editor access so it can upload files. Give the reviewer access to the same Drive through the appropriate grant. AgenticID documents that a Viewer can read files and that an Editor or Owner can upload them. Grants apply to the whole shared Drive, so use a separate Drive if the reviewer should see only a subset of Finance files. [Shared Drive walkthrough and permissions](https://agenticid.cloud/docs/guides/drive#file-an-email-attachment-in-a-shared-drive)
 
 Pick a shared task list the reviewer can use. In AgenticID, a shared list accepts assignees from its team. Check membership with your test reviewer before relying on assignment as part of the workflow. [AgenticID Tasks guide](https://agenticid.cloud/docs/guides/tasks)
 
