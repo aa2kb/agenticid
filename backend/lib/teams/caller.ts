@@ -20,6 +20,7 @@ export type Caller = {
   admin: boolean;
   /** May see every team and its activity (admins, and the console's read-only members). */
   readAll: boolean;
+  keyAdmin?: boolean;
   actorType: "agent" | "member";
   actorId: string;
 };
@@ -30,7 +31,8 @@ export const callerForActor = (actor: Actor): Caller => ({
   mailDomain: actor.mailDomain,
   agentId: actor.agentId,
   admin: isManager(actor),
-  readAll: isManager(actor),
+  readAll: isManager(actor) || actor.role === "admin",
+  keyAdmin: actor.role === "admin",
   actorType: "agent",
   actorId: actor.agentId,
 });
@@ -48,5 +50,5 @@ export async function callerForSession(session: { userId: string; orgId: string 
     if (!agent || agent.status !== "active") throw new ApiProblem(404, "not_found", "Not found");
     agentId = agent.id;
   }
-  return { workspaceId: workspace.id, workspaceSlug: workspace.slug, mailDomain: workspace.mailDomain, agentId, admin, readAll: true, actorType: "member", actorId: session.userId };
+  return { workspaceId: workspace.id, workspaceSlug: workspace.slug, mailDomain: workspace.mailDomain, agentId, admin, keyAdmin: admin, readAll: true, actorType: "member", actorId: session.userId };
 }

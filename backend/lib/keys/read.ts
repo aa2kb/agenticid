@@ -1,12 +1,15 @@
 /** Safe key metadata: never the key or its hash. */
 import { apiKeys } from "@schema";
 import { and, db, desc, eq } from "void/db";
+import { requireAdmin } from "./access";
+import { getAgentByRef } from "../agents/read";
 import { notFound } from "../api/problem";
 import type { Actor } from "./actor";
 
 export type ApiKeyInfo = {
   id: string;
   agentId: string;
+  name: string;
   prefix: string;
   scopes: string[];
   createdAt: string;
@@ -19,6 +22,7 @@ type Row = typeof apiKeys.$inferSelect;
 export const toKeyInfo = (row: Row): ApiKeyInfo => ({
   id: row.id,
   agentId: row.agentId,
+  name: row.name,
   prefix: row.prefix,
   scopes: row.scopes.split(" "),
   createdAt: row.createdAt.toISOString(),
@@ -26,11 +30,17 @@ export const toKeyInfo = (row: Row): ApiKeyInfo => ({
   revokedAt: row.revokedAt?.toISOString() ?? null,
 });
 
-export async function listKeys(actor: Actor, agentId: string): Promise<ApiKeyInfo[]> {
+export async function listKeys(actor: Actor, ref?: string): Promise<ApiKeyInfo[]> {
+  const agentId = ref ? (await getAgentByRef(actor, ref)).id : actor.role === "admin" ? undefined : actor.agentId;
+  if (agentId !== actor.agentId) requireAdmin(actor);
+  return inventory(actor.workspaceId, agentId);
+}
+
+export async function inventory(workspaceId: string, agentId?: string): Promise<ApiKeyInfo[]> {
   const rows = await db
     .select()
     .from(apiKeys)
-    .where(and(eq(apiKeys.workspaceId, actor.workspaceId), eq(apiKeys.agentId, agentId)))
+    .where(and(eq(apiKeys.workspaceId, workspaceId), agentId ? eq(apiKeys.agentId, agentId) : undefined))
     .orderBy(desc(apiKeys.createdAt), desc(apiKeys.id));
   return rows.map(toKeyInfo);
 }

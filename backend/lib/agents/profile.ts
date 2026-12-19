@@ -4,14 +4,14 @@
  * stored twice. What a viewer sees, and what is counted, follow the same rules:
  *
  * - Email: the agent itself, and workspace admins and the console's members (they can already read every inbox).
- * - Files: a private drive's files only to its owner; a Shared Drive's files to agents with a role on it and to
+ * - Files: private files to the owner and an explicit Admin agent; a Shared Drive's files to agents with a role on it and to
  *   admins and console members (names and times only, never a link they cannot follow).
  * - Team actions: only for teams the viewer can see (a member, All Agents, or an admin).
  * - Calendar: the agent itself and operators. Tasks: whoever may open the task's list (see planning/activity.ts).
  * - Comments: those on items the viewer can open now (see items/activity.ts).
  * - Profile changes: anyone in the workspace who can see the agent.
  */
-import { agents, agentTeamMembers, agentTeams, auditLog, searchEvents, driveNodes, drives, messages, teamEvents } from "@schema";
+import { apiKeys, agents, agentTeamMembers, agentTeams, auditLog, searchEvents, driveNodes, drives, messages, teamEvents } from "@schema";
 import { and, db, desc, eq, inArray, or } from "void/db";
 import { AVATAR_COLORS, AVATAR_EYES, AVATAR_SHAPES, randomAvatar, type Avatar } from "@/lib/agent/avatar";
 import { allAgentsId } from "@/lib/teams/rules";
@@ -26,7 +26,7 @@ import { planningActivity } from "../planning/activity";
 import { ensureAllAgents, page } from "../teams/model";
 import type { Caller } from "../teams/caller";
 
-export const ACTIVITY_TYPES = ["email", "file", "team", "calendar", "tasks", "database", "repo", "comment", "search", "profile"] as const;
+export const ACTIVITY_TYPES = ["email", "file", "team", "calendar", "tasks", "database", "repo", "comment", "search", "keys", "profile"] as const;
 export type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
 export type ActivityEvent = {
@@ -46,14 +46,14 @@ export type ProfileTeam = { id: string; name: string; kind: "custom" | "all_agen
 export type Profile = {
   agent: ApiAgent;
   teams: ProfileTeam[];
-  counts: { all: number; email: number; files: number; teams: number; calendar: number; tasks: number; databases: number; repositories: number; comments: number; searches: number; profile: number };
+  counts: { all: number; email: number; files: number; teams: number; calendar: number; tasks: number; databases: number; repositories: number; comments: number; searches: number; keys: number; profile: number };
   can: { editAvatar: boolean; viewEmail: boolean };
 };
 
 const SCAN_CAP = 1000;
 
 const isSelf = (caller: Caller, agent: ApiAgent) => caller.agentId === agent.id;
-const canViewEmail = (caller: Caller, agent: ApiAgent) => isSelf(caller, agent) || caller.admin || caller.readAll;
+const canViewEmail = (caller: Caller, agent: ApiAgent) => isSelf(caller, agent) || (caller.actorType === "member" ? caller.readAll : caller.keyAdmin === true);
 const canEditAvatar = (caller: Caller, agent: ApiAgent) => isSelf(caller, agent) || caller.admin;
 
 async function subjectOf(caller: Caller, ref: string): Promise<ApiAgent> {
@@ -87,7 +87,7 @@ export async function getProfile(caller: Caller, ref: string): Promise<Profile> 
   }
   const shown = teams.filter((t) => visible === "all" || visible.has(t.id));
   const events = await collect(caller, agent, ACTIVITY_TYPES);
-  const counts = { all: events.length, email: 0, files: 0, teams: 0, calendar: 0, tasks: 0, databases: 0, repositories: 0, comments: 0, searches: 0, profile: 0 };
+  const counts = { all: events.length, email: 0, files: 0, teams: 0, calendar: 0, tasks: 0, databases: 0, repositories: 0, comments: 0, searches: 0, keys: 0, profile: 0 };
   for (const e of events) counts[e.type === "file" ? "files" : e.type === "team" ? "teams" : e.type === "database" ? "databases" : e.type === "repo" ? "repositories" : e.type === "comment" ? "comments" : e.type === "search" ? "searches" : e.type] += 1;
   return {
     agent: caller.admin ? agent : (({ manager: _m, canCreateTeams: _c, ...rest }) => rest as ApiAgent)(agent),
@@ -152,7 +152,7 @@ async function emailEvents(caller: Caller, agent: ApiAgent, limit: number): Prom
     title: `${m.direction === "in" ? "Received" : "Sent"}: ${m.subject || "(no subject)"}`,
     at: m.receivedAt.toISOString(),
     actor: null,
-    source: self ? `/v1/me/messages/${m.id}` : null,
+    source: self ? `/v1/me/messages/${m.id}` : caller.actorType === "agent" && caller.keyAdmin ? `/v1/me/messages/${m.id}?agent=${agent.id}` : null,
     detail: { from: m.fromAddress, fromName: m.fromName, subject: m.subject, snippet: m.snippet, to: safeList(m.toJson), cc: safeList(m.ccJson), sizeBytes: m.sizeBytes, attachmentCount: m.attachmentCount, threadId: m.threadId, direction: m.direction },
   }));
 }
@@ -181,10 +181,10 @@ async function fileEvents(caller: Caller, agent: ApiAgent): Promise<ActivityEven
   const events: ActivityEvent[] = [];
   for (const r of rows) {
     const hasRole = roles.has(r.driveId);
-    // A private drive belongs to its owner alone: not even a workspace admin sees what is in it.
-    const visible = r.kind === "private" ? r.ownerAgentId === caller.agentId : hasRole || sharedByAll;
+    // A private file can also be read with an explicit agent selector by a workspace Admin key.
+    const visible = r.kind === "private" ? (r.ownerAgentId === caller.agentId || (caller.actorType === "agent" && caller.keyAdmin)) : hasRole || sharedByAll;
     if (!visible) continue;
-    const base = { type: "file" as const, actor: { type: "agent" as const, id: agent.id, name: agent.displayName }, source: hasRole ? `/v1/drives/${r.driveId}/files/${r.id}` : null, detail: { name: r.name, drive: { id: r.driveId, name: r.driveName, kind: r.kind }, contentType: r.contentType, sizeBytes: r.sizeBytes } };
+    const base = { type: "file" as const, actor: { type: "agent" as const, id: agent.id, name: agent.displayName }, source: hasRole ? `/v1/drives/${r.driveId}/files/${r.id}` : caller.actorType === "agent" && caller.keyAdmin && r.kind === "private" ? `/v1/drives/${r.driveId}/files/${r.id}?agent=${agent.id}` : null, detail: { name: r.name, drive: { id: r.driveId, name: r.driveName, kind: r.kind }, contentType: r.contentType, sizeBytes: r.sizeBytes } };
     events.push({ ...base, id: `file:${r.id}:created`, action: "created", title: `Created ${r.name}`, at: r.createdAt.toISOString() });
     if (r.updatedAt.getTime() > r.createdAt.getTime()) events.push({ ...base, id: `file:${r.id}:edited`, action: "edited", title: `Edited ${r.name}`, at: r.updatedAt.toISOString() });
   }
@@ -235,7 +235,7 @@ async function profileEvents(caller: Caller, agent: ApiAgent): Promise<ActivityE
     .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
     .limit(SCAN_CAP);
   const people = await names(caller.workspaceId, rows.map((r) => r.actorId));
-  return rows.map((r) => ({
+  return rows.filter((r) => !r.action.startsWith("agent.role_")).map((r) => ({
     id: `profile:${r.id}`,
     type: "profile" as const,
     action: r.action.replace(/^agent\./, ""),
@@ -272,6 +272,27 @@ async function searchActivity(caller: Caller, agent: ApiAgent): Promise<Activity
   }));
 }
 
+const keyTitles: Record<string, string> = {
+  "api_key.issued": "Created access key", "api_key.revoked": "Revoked access key", "api_key.rotated": "Rotated access key",
+  "agent.role_agent": "Changed role to Agent", "agent.role_admin": "Changed role to Admin",
+};
+
+async function accessEvents(caller: Caller, agent: ApiAgent): Promise<ActivityEvent[]> {
+  if (!caller.keyAdmin && !isSelf(caller, agent)) return [];
+  const rows = await db.select({ audit: auditLog, label: apiKeys.name, owner: apiKeys.agentId })
+    .from(auditLog).leftJoin(apiKeys, and(eq(auditLog.workspaceId, apiKeys.workspaceId), eq(auditLog.targetType, "api_key"), eq(auditLog.targetId, apiKeys.id)))
+    .where(and(eq(auditLog.workspaceId, caller.workspaceId), inArray(auditLog.action, Object.keys(keyTitles)),
+      or(eq(apiKeys.agentId, agent.id), and(eq(auditLog.targetType, "agent"), eq(auditLog.targetId, agent.id)),
+        and(eq(auditLog.actorType, "agent"), eq(auditLog.actorId, agent.id)))))
+    .orderBy(desc(auditLog.createdAt), desc(auditLog.id)).limit(SCAN_CAP);
+  const people = await names(caller.workspaceId, rows.map(r => r.audit.actorId));
+  return rows.map(({ audit: r, label, owner }) => ({
+    id: `keys:${r.id}`, type: "keys", action: r.action, at: r.createdAt.toISOString(),
+    title: [keyTitles[r.action], label].filter(Boolean).join(" · "), actor: actorOf(people, r.actorType, r.actorId),
+    source: null, detail: { agentId: owner ?? r.targetId, target: r.targetId },
+  }));
+}
+
 const byNewest = (a: ActivityEvent, b: ActivityEvent) => (a.at === b.at ? (a.id < b.id ? 1 : -1) : a.at < b.at ? 1 : -1);
 
 /** Every event the viewer may see, newest first. The per-type lists are capped; counts use the same lists. */
@@ -285,6 +306,7 @@ async function collect(caller: Caller, agent: ApiAgent, types: readonly Activity
     types.includes("repo") ? repoProfileActivity(caller, agent) : [],
     types.includes("comment") ? commentEvents(caller, agent) : [],
     types.includes("search") ? searchActivity(caller, agent) : [],
+    types.includes("keys") ? accessEvents(caller, agent) : [],
     types.includes("profile") ? profileEvents(caller, agent) : [],
   ]);
   return parts.flat().sort(byNewest);

@@ -58,10 +58,10 @@ export const agentRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest
     async (c) => c.json({ agent: await getDirectoryAgent(c.var.actor, c.req.valid("param").id) }, 200),
   )
   .openapi(
-    keyRoute("manager", {
+    keyRoute("any key", {
       method: "patch",
       path: "/v1/agents/{id}",
-      summary: "Change name, title, team, manager or team-creation permission (agents:write). The address never changes",
+      summary: "Change role (Admin, affects all keys) or profile fields (agents:write)",
       request: { params: idParam, body: body(agentPatch) },
       responses: { 200: json(one, "The changed agent") },
     }),

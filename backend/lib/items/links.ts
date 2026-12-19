@@ -131,7 +131,7 @@ export const linkResponses = createMiddleware<ApiEnv>(async (c, next) => {
   if (c.req.path.includes(ITEM_PATH) || c.req.path.includes("/items/")) return;
   const body = await c.res.clone().json().catch(() => null);
   if (!isObj(body)) return;
-  addLinks(c.req.path, body, { agentId: c.var.actor?.agentId ?? null });
+  addLinks(c.req.path, body, { agentId: c.var.actor?.readAgentId ?? c.var.actor?.agentId ?? null });
   const headers = new Headers(c.res.headers);
   headers.delete("content-length");
   c.res = new Response(JSON.stringify(body), { status: 200, headers });

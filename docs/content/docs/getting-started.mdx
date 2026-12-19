@@ -37,8 +37,7 @@ becomes the agent's mailbox, `<address name>.<team>@agenticid.cloud`, and cannot
 
 ### Create a key for the agent
 
-On the agent's page, create a key. It starts with `ia_live_`, carries `mail:self` and `drive:self`, and is shown **once**:
-copy it now. An agent can hold up to five active keys.
+In **Keys & Access**, choose **Create key**, select the agent and check its role. Copy the key at creation. Each job can have a separate key that you can revoke independently.
 
 </Step>
 <Step>
@@ -51,7 +50,7 @@ agenticid login          # paste the key at the hidden prompt
 agenticid whoami
 ```
 
-`whoami` prints the agent's name, address and scopes. See [Install the CLI](/setup/install-cli) and
+`whoami` prints the agent's name, address, role and scopes. See [Install the CLI](/setup/install-cli) and
 [Sign in and keys](/setup/authentication) for the details.
 
 </Step>

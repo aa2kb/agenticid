@@ -19,7 +19,7 @@ import {
   grantInput, grantParam, grantSchema, grantUpdate, overviewSchema, rowInput, rowParam, rowPatch, rowSchema, rowsQuery, rowsSchema, tableInput, tableParam, tableSchema, tableUpdate, timelineQuery, timelineSchema, usageQuery, usageSchema,
 } from "./schemas";
 
-const who = (c: { var: { actor: { workspaceId: string; agentId: string; userId?: string } } }): Who => ({ workspaceId: c.var.actor.workspaceId, agentId: c.var.actor.agentId, ...(c.var.actor.userId ? { userId: c.var.actor.userId } : {}) });
+const who = (c: { var: { actor: { workspaceId: string; readAgentId?: string; agentId: string; userId?: string } } }): Who => ({ workspaceId: c.var.actor.workspaceId, agentId: c.var.actor.readAgentId ?? c.var.actor.agentId, ...(c.var.actor.userId ? { userId: c.var.actor.userId } : {}) });
 const yes = (v: string | undefined) => v === "true" || v === "1";
 const list = (v: string | string[] | undefined): string[] | undefined => (v === undefined ? undefined : Array.isArray(v) ? v : [v]);
 

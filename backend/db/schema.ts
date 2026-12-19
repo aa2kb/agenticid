@@ -57,6 +57,7 @@ export const agents = sqliteTable(
     managerId: text("manager_id"),
     status: text("status", { enum: ["active", "suspended", "deactivated"] }).notNull().default("active"),
     /** "" for a worker agent, "agents:write" for a manager agent. The API cannot grant it. */
+    role: text("role", { enum: ["agent", "admin"] }).notNull().default("agent"),
     permissions: text("permissions", { enum: ["", "agents:write"] }).notNull().default(""),
     /** Whether the agent may create teams (a workspace admin switches it off per agent). */
     canCreateTeams: integer("can_create_teams", { mode: "boolean" }).notNull().default(true),
@@ -150,6 +151,7 @@ export const apiKeys = sqliteTable(
     workspaceId: text("workspace_id").notNull(),
     agentId: text("agent_id").notNull(),
     hash: text("hash").notNull().unique(), // SHA-256 of the key, hex
+    name: text("name").notNull().default(""),
     prefix: text("prefix").notNull(), // first characters of the key, to recognise it
     scopes: text("scopes").notNull(), // space-separated
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

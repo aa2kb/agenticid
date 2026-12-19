@@ -240,6 +240,27 @@ describe("console keys", () => {
   }
   const json = { origin: TEST_ORIGIN, "content-type": "application/json" };
 
+  it("bootstraps Admin from a human session and can recover after demotion", async () => {
+    const t = await admin();
+    const path = "/api/agents/bot-one/keys";
+    const edit = (cookie: string, role: string) => request(path, { cookie, method: "PATCH", headers: json, body: JSON.stringify({ role }) });
+    const issue = await request(path, { cookie: t.admin, method: "POST", headers: json, body: JSON.stringify({ name: "Test recovery", role: "admin" }) });
+    expect(issue.status).toBe(201);
+    const { key, apiKey } = await issue.json() as { key: string; apiKey: { name: string } };
+    expect(apiKey.name).toBe("Test recovery");
+    const inventory = await (await request("/app/keys", { cookie: t.admin })).text();
+    expect(inventory).toContain("Test recovery");
+    expect(inventory).not.toContain(key);
+    expect(await (await request("/app/keys", { cookie: t.member })).text()).not.toContain("Test recovery");
+    const current = async () => (await call("GET", "/v1/me", { key })).data.agent.role;
+    expect(await current()).toBe("admin");
+    expect((await edit(t.member, "agent")).status).toBe(403);
+    expect((await edit(t.admin, "agent")).status).toBe(200);
+    expect(await current()).toBe("agent");
+    expect((await edit(t.admin, "admin")).status).toBe(200);
+    expect(await current()).toBe("admin");
+  });
+
   it("lets an admin issue a mail key once, use it, and revoke it", async () => {
     const t = await admin();
     const issued = await request("/api/agents/bot-one/keys", { cookie: t.admin, method: "POST", headers: json });
@@ -264,7 +285,7 @@ describe("console keys", () => {
     expect(audit).toEqual(expect.arrayContaining(["api_key.issued", "api_key.revoked"]));
   });
 
-  it("refuses members, other origins, unknown agents and too many keys", async () => {
+  it("refuses members, other origins, unknown agents and allows more than five keys for an admin", async () => {
     const t = await admin();
     expect((await request("/api/agents/bot-one/keys", { cookie: t.member, method: "POST", headers: json })).status).toBe(403);
     expect((await request("/api/agents/bot-one/keys", { cookie: t.member })).status).toBe(403);
@@ -272,6 +293,6 @@ describe("console keys", () => {
     expect((await request("/api/agents/bot-one/keys", { cookie: t.admin, method: "POST", headers: { ...json, origin: "https://evil.example" } })).status).toBe(403);
     expect((await request("/api/agents/nobody/keys", { cookie: t.admin, method: "POST", headers: json })).status).toBe(404);
     for (let i = 0; i < 5; i++) expect((await request("/api/agents/bot-one/keys", { cookie: t.admin, method: "POST", headers: json })).status).toBe(201);
-    expect((await request("/api/agents/bot-one/keys", { cookie: t.admin, method: "POST", headers: json })).status).toBe(409);
+    expect((await request("/api/agents/bot-one/keys", { cookie: t.admin, method: "POST", headers: json })).status).toBe(201);
   });
 });

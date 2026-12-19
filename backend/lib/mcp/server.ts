@@ -3,6 +3,7 @@
  * JSON-RPC by hand: initialize, notifications, ping, tools/list and tools/call are all it speaks.
  */
 import { z } from "@hono/zod-openapi";
+import { forReading } from "../keys/subject";
 import { actorForKey, type Actor } from "../keys/actor";
 import { ApiProblem } from "../api/problem";
 import { toolByName, tools, UNTRUSTED } from "./tools";
@@ -44,7 +45,9 @@ async function callTool(actor: Actor, params: unknown) {
     return { result: toolResult({ error: { code: "invalid_request", message: [field, issue?.message].filter(Boolean).join(": ") || "Invalid input" } }, false, true) };
   }
   try {
-    const { data, untrusted } = await tool.run(actor, parsed.data as never);
+    const { agent, ...input } = parsed.data as { agent?: string };
+    const reader = tool.annotations.readOnlyHint ? await forReading(actor, agent) : actor;
+    const { data, untrusted } = await tool.run(reader, input as never);
     return { result: toolResult(data, untrusted) };
   } catch (error) {
     if (error instanceof ApiProblem) return { result: toolResult({ error: { code: error.code, message: error.message } }, false, true) };

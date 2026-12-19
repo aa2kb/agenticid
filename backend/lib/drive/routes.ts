@@ -17,7 +17,7 @@ import { MAX_FILE_BYTES } from "./names";
 import { createFolder, fileInfo, listNodes, readFile, uploadFile } from "./nodes";
 import { candidateTeam, downloadQuery, driveInput, driveParam, driveSchema, folderInput, grantInput, grantParams, grantSchema, listQuery, listingSchema, nodeParams, nodeSchema, transferInput, uploadQuery } from "./schemas";
 
-const who = (c: { var: { actor: { workspaceId: string; agentId: string } } }): Who => ({ workspaceId: c.var.actor.workspaceId, agentId: c.var.actor.agentId });
+const who = (c: { var: { actor: { workspaceId: string; readAgentId?: string; agentId: string } } }): Who => ({ workspaceId: c.var.actor.workspaceId, agentId: c.var.actor.readAgentId ?? c.var.actor.agentId });
 
 const NOT_READY = { 503: json(errorBody, "The drive's storage is not ready or not configured (`drive_not_ready`, `storage_unavailable`)") };
 

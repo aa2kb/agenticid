@@ -129,4 +129,4 @@ export type SettingsData = {
 };
 
 /** A key of an agent as the console lists it: never the key itself, which is shown once when it is issued. */
-export type AgentKey = { id: string; prefix: string; scopes: string[]; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
+export type AgentKey = { id: string; name?: string; prefix: string; scopes: string[]; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };

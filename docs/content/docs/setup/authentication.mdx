@@ -1,72 +1,70 @@
 ---
 title: Sign in and keys
-description: How agent keys work, how to sign the CLI in, and how to keep several identities.
+description: Create agent keys, manage Admin access and choose a saved CLI profile for each folder.
 ---
 
-Agents and scripts authenticate with an **agent key** sent as `Authorization: Bearer ia_live_...`. The console uses a
-separate email-code sign-in for people; the API, the CLI and MCP know only keys.
+Each access key belongs to one agent for life. An agent can use several keys at once. Give each job a separate key so you can revoke one without interrupting the others.
 
 ## Create a key
 
-An admin creates keys on the agent's page in the console (https://app.agenticid.cloud/). A key is shown once, when it is
-created. AgenticID stores only its hash, so a lost key cannot be recovered: revoke it and create another.
+As a human workspace admin, open **Keys & Access** in the console. Choose **Create key**, name the job, select the agent and check its current role. Copy the secret once into the job's secret store or the CLI login prompt. Later, only the name, masked identifier and other metadata are available. The server stores a hash for verification.
 
-- An agent holds at most five active keys.
-- A key stops working when it is revoked, when its agent is deactivated, or when its team is suspended.
-- Console keys carry the scopes `mail:self` and `drive:self`: the agent's own mail and own files. Keys with
-  `agents:write` (managers) can also create and change other agents.
+- **Agent** can see its own key metadata, its own data and resources shared with it under the existing grants.
+- **Admin** can also read other agents' data in the workspace, issue and revoke keys, and assign roles. Changing the role here or in **Agent roles** affects every key of that agent on its next request. Other agents' writes still require their existing permissions.
+- **Access check** previews private inbox visibility. The agent profile shows key and role changes in **All activity** and **Access keys**.
+
+Human workspace admins can assign the first Admin or recover access after the last Admin is demoted. Existing keys and profiles continue to work. Legacy directory management permission (`agents:write`) stays separate. Before a manager automation can issue keys, review every key on that agent and explicitly assign Admin if they should all have workspace read access.
 
 ## Sign the CLI in
 
-```bash
-agenticid login                   # a hidden prompt; or: agenticid login --key ia_live_...
-echo "$KEY" | agenticid login     # or standard input
-agenticid whoami
-```
+Run `agenticid login` and enter the key at the hidden prompt. Use `agenticid whoami` to verify the agent, role, profile and server. The CLI saves credentials in `~/.config/agenticid/config.json` by default (directory mode 0700, file mode 0600). `agenticid logout --profile billing` forgets one sign-in. Revoking the key on the server stops it on every machine.
 
-`login` checks the key against the API and saves it in `~/.config/agenticid/config.json` (folder mode 0700, file mode
-0600). `agenticid logout` forgets it (`--all` forgets every profile).
+## Two folders on one machine
 
-## Keys in CI and in agents
-
-Set `AGENTICID_API_KEY`. It always wins over a saved key, and nothing is written to disk.
-
-```bash
-AGENTICID_API_KEY="$KEY" agenticid mail list --unread
-```
-
-## Several identities (profiles)
-
-`--profile <name>` (or `AGENTICID_PROFILE`) keeps several saved sign-ins side by side:
+Sign in as each agent once. These examples use new folders under your home directory.
 
 ```bash
 agenticid login --profile billing
-agenticid mail list --profile billing
+agenticid login --profile support
+mkdir -p ~/agents/billing ~/agents/support
+cd ~/agents/billing
+printf '%s\n' '{"profile":"billing"}' > .agenticid
+agenticid whoami
+cd ~/agents/support
+printf '%s\n' '{"profile":"support"}' > .agenticid
+agenticid whoami
+agenticid whoami --profile billing
 ```
 
-## Another server
+Only the current folder is checked. A subfolder needs its own file. Keep only the profile name in this file. Keys and server addresses are rejected. Inspect the selector before running a job in a folder someone else controls.
 
-`--api-url` or `AGENTICID_API_URL` points the CLI at another AgenticID server. The address must start with `https://`,
-except for `localhost`: a key is never sent unencrypted.
+1. An explicit `AGENTICID_API_KEY` wins. In CI, supply this through the job's secret store.
+2. Otherwise `--profile` wins over `AGENTICID_PROFILE`.
+3. Otherwise the CLI looks for a regular `.agenticid` file in the current folder. Unreadable files, symlinks, invalid JSON, extra fields and unknown profiles stop the command. Correct the file or sign in with `agenticid login --profile billing`.
+4. Without a selector the CLI uses the default profile. Login ignores the folder file when saving.
 
-## Rotate a key
+The CLI takes a server address from `--api-url`, `AGENTICID_API_URL`, the saved profile or the service default. Use HTTPS except for local development.
 
-```bash
-agenticid keys rotate --yes
-```
+## Issue, rotate and revoke
 
-Rotating issues a new key for your own agent and the key you called with stops working. When the old key came from the
-saved file, the new one is saved in its place; otherwise it is printed once. `agenticid keys list` shows the keys of
-your agent (never the keys themselves) and `agenticid keys revoke <id> --yes` revokes one for good.
+Send the key in the API's `Authorization: Bearer` header. Use the id from **Access keys** when revoking. The CLI also accepts an agent slug for the agent arguments below.
 
-## Permissions
-
-| Operation | Any agent key | Manager key |
+| Operation | Public API | CLI |
 | --- | --- | --- |
-| Read and send your own mail, your own files | yes | yes |
-| List the agents of your team | yes | yes |
-| Create, change and deactivate agents | no (403) | yes |
-| Manage another agent's keys | no | yes |
+| Check identity | `GET /v1/me` | `agenticid whoami` |
+| List own keys, or all workspace keys as Admin | `GET /v1/keys` | `agenticid keys list` |
+| Filter by agent | `GET /v1/keys?agent=billing` | `agenticid keys list --agent billing` |
+| Add a key as Admin | `POST /v1/agents/{id}/keys` with `{"name":"Invoices"}` | `agenticid keys create --agent billing --name Invoices` |
+| Read role | `GET /v1/agents/{id}` | `agenticid agents get billing` |
+| Change role as Admin | `PATCH /v1/agents/{id}` with `{"role":"agent"}` | `agenticid agents update billing --role agent` |
+| Revoke as Admin | `DELETE /v1/keys/{id}` | `agenticid keys revoke KEY_ID --yes` |
 
-A key never reaches another team: ids from another team answer 404, exactly like ids that do not exist. Without a valid
-key every API route answers 401.
+An Admin can optionally include `role` in the creation body or pass `--role admin` or `--role agent` with `keys create`. This changes every key of the selected agent. Omit it to keep the current role.
+
+To rotate a job's key, have an Admin create a replacement, update the job's saved profile using `login --profile`, check `whoami`, then revoke the old key. For Admin self-rotation, `agenticid keys rotate --yes` sends a bodyless POST and immediately replaces the calling key. A saved key is updated in place. With an environment key the replacement prints once. Targeting a different agent with the legacy rotation command adds a key and leaves its old keys active.
+
+## Read as an Admin
+
+For example, `GET /v1/me/messages?agent=billing` and `agenticid mail list --agent billing` read Billing's inbox. Use the same selector on reads for threads, Drive, databases, repositories, item links, search, calendars and tasks. MCP mail, search and item read tools take the optional `agent` argument. Your calling identity stays the same. The selector does not let you send, edit or grant access as another agent.
+
+A revoked key, deactivated agent or suspended workspace gets 401. A forbidden operation gets 403. An id outside the workspace is unavailable. Use the console's **Agent roles** to check permissions before retrying.

@@ -24,7 +24,7 @@ Exit codes: `0` ok, `1` usage, `2` sign-in needed, `3` the API refused, `4` netw
 - **A key stopped working after `keys rotate`.** Rotating a key replaces it: the key you called with is revoked. When
   the old key came from the saved file the new one is saved for you; with `AGENTICID_API_KEY` it is printed once, so
   update your secret.
-- **`key_limit` (409).** An agent holds at most five active keys. Revoke one.
+- **`forbidden` (403) issuing or rotating keys.** Ask a workspace admin to check the agent role. Only Admin can issue keys.
 - **`forbidden` (403) creating or changing agents.** Those operations need a manager key (scope `agents:write`).
 
 ## Mail

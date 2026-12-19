@@ -4,6 +4,8 @@
  * query). The console route is the same service for the signed-in person. The Cloudflare backend is exercised through a fake
  * namespace binding: batches of at most 10 instances, the answer mapped to permanent refs, errors as a clean 503.
  */
+import { searchEvents } from "@schema";
+import { db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useStore as useDatabases } from "@/server/databases/store";
 import { memoryStore, useStore as useDrive } from "@/server/drive/store";
@@ -205,5 +207,57 @@ describe("the Cloudflare backend", () => {
     expect(out.status).toBe(200);
     expect(out.data.results.map((r: { ref: string }) => r.ref)).toEqual([`task/${taskRef}`]);
     expect(JSON.stringify(out.data)).not.toMatch(/Secret|notmine/);
+  });
+});
+
+describe("Admin reads without manager permissions (#255)", () => {
+  it("selects the same private tasks and events in planning and search, then loses access on demotion", async () => {
+    const { boss, ann, bob, cy } = await seedWorld();
+    const event = { title: "Test skylark appointment", start: "2026-12-14T09:00:00+04:00", end: "2026-12-14T09:30:00+04:00" };
+    for (const owner of [ann, cy]) {
+      const list = (await api(owner, "POST", "/v1/tasks/lists", { name: "Test list" })).data.list.id;
+      expect((await api(owner, "POST", "/v1/tasks", { list, title: "Test skylark task " + owner.slug })).status).toBe(201);
+      expect((await api(owner, "POST", "/v1/calendar/events", { ...event, title: event.title + " " + owner.slug })).status).toBe(201);
+    }
+    const reads = [
+      { path: "/v1/tasks?", args: ["tasks", "list"], title: "Test skylark task ann" },
+      { path: "/v1/calendar/events?from=2026-12-14&to=2026-12-15&", args: ["calendar", "events", "list", "--from", "2026-12-14", "--to", "2026-12-15"], title: event.title + " ann" },
+      { path: "/v1/search?query=skylark&", args: ["search", "skylark"], title: "Test skylark task ann" },
+    ];
+    const foreign = (await seedWorld()).ann;
+    for (const role of ["admin", "agent"]) {
+      expect((await api(boss, "PATCH", "/v1/agents/" + bob.id, { role })).status).toBe(200);
+      const admin = role === "admin";
+      for (const { path, args, title } of reads) {
+        const rest = await api(bob, "GET", path + "agent=" + ann.id);
+        const cmd = await cli(bob, ...args, "--agent", ann.slug);
+        expect(rest.status, path).toBe(admin ? 200 : 403);
+        if (admin) {
+          expect(cmd.data, path).toEqual(rest.data);
+          expect(JSON.stringify(rest.data), path).toContain(title);
+          expect(JSON.stringify(rest.data), path).not.toContain("skylark task cy");
+          expect(JSON.stringify(rest.data), path).not.toContain("skylark appointment cy");
+          expect((await api(bob, "GET", path + "agent=" + foreign.id)).status).toBe(404);
+        } else expect(cmd.code, path).toBe("forbidden");
+      }
+      const search = await mcp(bob, { query: "skylark", agent: ann.id });
+      if (admin) {
+        const response = await api(bob, "GET", "/v1/search?query=skylark&agent=" + ann.id);
+        expect(search.structuredContent).toEqual(response.data);
+        expect(response.data.results.map((hit: { title: string }) => hit.title).sort()).toEqual([event.title + " ann", "Test skylark task ann"]);
+        const events = await db.select().from(searchEvents).where(eq(searchEvents.agentId, ann.id));
+        expect(events.map(row => row.via).sort()).toEqual(["api", "api", "api", "mcp"]);
+        expect(events.every(row => row.actorId === bob.id)).toBe(true);
+        for (const hit of response.data.results) {
+          const ref = "/v1/items/resolve?ref=" + encodeURIComponent(hit.ref);
+          const selected = await api(bob, "GET", ref + "&agent=ann");
+          expect(selected.data.item.access).toEqual({ read: true, comment: false });
+          expect((await api(bob, "GET", ref + "&agent=cy")).status).toBe(404);
+        }
+      } else expect(search.isError).toBe(true);
+      expect((await api(bob, "POST", "/v1/tasks/lists?agent=ann", { name: "Test denied" })).status).toBe(403);
+      expect((await api(bob, "POST", "/v1/calendar/events?agent=ann", event)).status).toBe(403);
+      expect((await api(bob, "GET", "/v1/me")).data.agent.id).toBe(bob.id);
+    }
   });
 });

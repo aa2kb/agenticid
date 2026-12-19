@@ -1,11 +1,32 @@
 /** A workspace admin lists and issues keys of an agent from the console (backend/lib/keys/console-keys.ts). */
+import { z } from "zod";
 import { defineHandler } from "void";
 import { requireSameOriginJson, requireUser, signedInUser } from "@/server/guards";
 import { consoleKeyAnswer } from "@/server/keys/console-answer";
-import { issueConsoleKey, listConsoleKeys } from "@/server/keys/console-keys";
+import { ApiProblem } from "@/server/api/problem";
+import { keyInput, accessRole } from "@/server/api/schemas";
+import { issueConsoleKey, listConsoleKeys, setConsoleRole } from "@/server/keys/console-keys";
 
 const session = (c: Parameters<typeof signedInUser>[0]) => ({ userId: signedInUser(c).id, orgId: c.get("orgId"), orgRole: c.get("orgRole") });
 
 export const GET = defineHandler(requireUser, (c) => consoleKeyAnswer(c, async () => ({ apiKeys: await listConsoleKeys(session(c), c.req.param("slug") ?? "") }), 200));
 
-export const POST = defineHandler(requireUser, requireSameOriginJson, (c) => consoleKeyAnswer(c, () => issueConsoleKey(session(c), c.req.param("slug") ?? ""), 201));
+export const POST = defineHandler(requireUser, requireSameOriginJson, (c) => consoleKeyAnswer(c, async () => {
+  const text = await c.req.text();
+  let payload: unknown;
+  try {
+    payload = text ? JSON.parse(text) : {};
+  } catch {
+    throw new ApiProblem(400, "invalid_request", "Invalid JSON");
+  }
+  const input = keyInput.or(z.strictObject({})).safeParse(payload);
+  if (!input.success) throw new ApiProblem(400, "invalid_request", "Invalid key label or role");
+  return issueConsoleKey(session(c), c.req.param("slug") ?? "", input.data);
+}, 201));
+
+export const PATCH = defineHandler(requireUser, requireSameOriginJson, (c) => consoleKeyAnswer(c, async () => {
+  const input = await c.req.json().catch(() => null);
+  const role = z.strictObject({ role: accessRole }).safeParse(input);
+  if (!role.success) throw new ApiProblem(400, "invalid_request", "Choose Agent or Admin");
+  return setConsoleRole(session(c), c.req.param("slug") ?? "", role.data.role);
+}, 200));

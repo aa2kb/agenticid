@@ -1,7 +1,7 @@
 /** `agenticid`: the command line for an agent's own mail. `run` is the whole program; bin.ts connects it to the real terminal. */
 import { parseArgs, GLOBAL_FLAGS } from "./args";
-import { commands, commandTree } from "./commands";
-import { DEFAULT_API_URL, readConfig } from "./config";
+import { canTarget, commands, commandTree } from "./commands";
+import { DEFAULT_API_URL, folderProfile, readConfig } from "./config";
 import { CliError, EXIT, type Command, type Context, type Io } from "./types";
 
 export const VERSION = "1.0.1";
@@ -110,7 +110,11 @@ export async function run(argv: string[], io: Io): Promise<number> {
     if (parsed.positionals.length > cmd.positionals.length) throw new CliError("usage", `Unexpected argument "${parsed.positionals[cmd.positionals.length]}"`, EXIT.usage);
 
     const config = await readConfig(io);
-    const profile = (parsed.flags.profile as string | undefined) ?? io.env.AGENTICID_PROFILE ?? "default";
+    const envKey = io.env.AGENTICID_API_KEY?.trim();
+    const explicit = (parsed.flags.profile as string | undefined) ?? io.env.AGENTICID_PROFILE;
+    // login never takes its destination or server from an untrusted working directory.
+    const select = !envKey && (cmd.auth || cmd.path[0] === "mcp" || (cmd.path[0] === "logout" && !parsed.flags.all));
+    const profile = explicit ?? (select ? await folderProfile(io, config) : undefined) ?? "default";
     const saved = config.profiles[profile];
     const apiUrl = stripSlash((parsed.flags["api-url"] as string | undefined) ?? io.env.AGENTICID_API_URL ?? saved?.apiUrl ?? DEFAULT_API_URL);
     let url: URL;
@@ -123,7 +127,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
       throw new CliError("usage", "The API address must start with https:// (a key is never sent unencrypted)", EXIT.usage);
     }
 
-    const envKey = io.env.AGENTICID_API_KEY?.trim();
+
     const key = envKey || saved?.key || null;
     const keySource = envKey ? "env" : saved?.key ? "file" : null;
     const fail = (code: string, message: string, exit: number): never => {
@@ -133,6 +137,10 @@ export async function run(argv: string[], io: Io): Promise<number> {
     const call: Context["call"] = async (method, path, body, keyOverride, raw, extra) => {
       const useKey = extra?.anonymous ? null : (keyOverride ?? key);
       if (!useKey && !extra?.anonymous) fail("not_signed_in", "Not signed in. Run `agenticid login`, or set AGENTICID_API_KEY", EXIT.signIn);
+      const target = parsed.flags.agent;
+      if (canTarget(cmd.path) && method === "GET" && typeof target === "string" && !path.startsWith("/v1/agents")) {
+        path += (path.includes("?") ? "&" : "?") + "agent=" + encodeURIComponent(target);
+      }
       let response: Response;
       try {
         response = await io.fetch(`${apiUrl}${path}`, {

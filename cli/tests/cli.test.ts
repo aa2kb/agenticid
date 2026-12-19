@@ -246,7 +246,7 @@ describe("agents and keys", () => {
     "POST /v1/agents": { status: 201, body: { agent } },
     "PATCH /v1/agents/ag_1": { body: { agent: { ...agent, title: "Boss" } } },
     "DELETE /v1/agents/ag_1": { body: { agent: { ...agent, status: "deactivated" } } },
-    "GET /v1/agents/ag_1/keys": { body: { apiKeys: [key] } },
+    "GET /v1/keys": { body: { apiKeys: [key] } },
     "POST /v1/agents/ag_1/keys": { status: 201, body: { key: "ia_live_newsecret", apiKey: key } },
     "DELETE /v1/keys/key_1": { body: { apiKey: { ...key, revokedAt: "2026-12-09T11:00:00.000Z" } } },
   };

@@ -1,21 +1,12 @@
-/**
- * Keys issued from the console by a workspace admin . They carry
- * `mail:self` only, never `agents:write`, so a console key can read and send its own agent's mail and nothing else.
- */
+import { mint, roleChange, type Options } from "./issue";
 import { agents, apiKeys } from "@schema";
-import { and, count, db, desc, eq, isNull } from "void/db";
+import { and, db, eq, isNull } from "void/db";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem } from "../api/problem";
-import { newId } from "../ids";
 import { ADMIN_ROLE } from "../session-claims";
 import { workspaceForOrg } from "../workspaces";
 import type { MemberSession } from "../agents/create-from-console";
-import { scopesFor } from "./scopes";
-import { hashKey, newKeySecret, shownPrefix } from "./secret";
-import { toKeyInfo, type ApiKeyInfo } from "./read";
-
-/** Active keys one agent may hold, so a lost key is replaced rather than piled up. */
-export const MAX_ACTIVE_KEYS_PER_AGENT = 5;
+import { inventory, toKeyInfo, type ApiKeyInfo } from "./read";
 
 async function adminAgent({ orgId, orgRole }: MemberSession, slug: string) {
   const workspace = await workspaceForOrg(orgId);
@@ -28,29 +19,21 @@ async function adminAgent({ orgId, orgRole }: MemberSession, slug: string) {
 
 export async function listConsoleKeys(session: MemberSession, slug: string): Promise<ApiKeyInfo[]> {
   const { workspace, agent } = await adminAgent(session, slug);
-  const rows = await db
-    .select()
-    .from(apiKeys)
-    .where(and(eq(apiKeys.workspaceId, workspace.id), eq(apiKeys.agentId, agent.id)))
-    .orderBy(desc(apiKeys.createdAt), desc(apiKeys.id));
-  return rows.map(toKeyInfo);
+  return inventory(workspace.id, agent.id);
 }
 
-export async function issueConsoleKey(session: MemberSession, slug: string): Promise<{ key: string; apiKey: ApiKeyInfo }> {
+export async function issueConsoleKey(session: MemberSession, slug: string, options: Options = {}) {
   const { workspace, agent } = await adminAgent(session, slug);
-  if (agent.status !== "active") throw new ApiProblem(409, "agent_not_active", "Keys are issued for active agents only");
-  const [active] = await db
-    .select({ total: count() })
-    .from(apiKeys)
-    .where(and(eq(apiKeys.workspaceId, workspace.id), eq(apiKeys.agentId, agent.id), isNull(apiKeys.revokedAt)));
-  if ((active?.total ?? 0) >= MAX_ACTIVE_KEYS_PER_AGENT) {
-    throw new ApiProblem(409, "key_limit", `An agent can hold ${MAX_ACTIVE_KEYS_PER_AGENT} active keys. Revoke one first`);
+  return mint({ workspaceId: workspace.id, actorType: "member", actorId: session.userId }, agent, options);
+}
+
+export async function setConsoleRole(session: MemberSession, slug: string, role: "admin" | "agent") {
+  const { workspace, agent } = await adminAgent(session, slug);
+  if (agent.role !== role) {
+    const [change, audit] = roleChange({ workspaceId: workspace.id, actorType: "member", actorId: session.userId }, agent, role);
+    await db.batch([change, audit]);
   }
-  const key = newKeySecret();
-  const createdAt = new Date();
-  const row = { id: newId("key"), workspaceId: workspace.id, agentId: agent.id, hash: await hashKey(key), prefix: shownPrefix(key), scopes: scopesFor("").join(" "), createdAt, lastUsedAt: null, revokedAt: null };
-  await db.batch([db.insert(apiKeys).values(row), auditEntry({ workspaceId: workspace.id, actorType: "member", actorId: session.userId }, "api_key.issued", "api_key", row.id, createdAt)]);
-  return { key, apiKey: toKeyInfo(row) };
+  return { role };
 }
 
 export async function revokeConsoleKey(session: MemberSession, slug: string, keyId: string): Promise<ApiKeyInfo> {

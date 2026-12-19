@@ -9,7 +9,7 @@ export async function consoleKeyAnswer(c: CloudContext, run: () => Promise<objec
     c.header("cache-control", "no-store");
     return c.json(body, status);
   } catch (error) {
-    if (error instanceof ApiProblem) return c.json(apiError(error.code, error.message), error.status as 403 | 404 | 409);
+    if (error instanceof ApiProblem) return c.json(apiError(error.code, error.message), error.status as 400 | 403 | 404 | 409);
     throw error;
   }
 }

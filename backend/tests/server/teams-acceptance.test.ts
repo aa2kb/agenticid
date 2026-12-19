@@ -173,7 +173,10 @@ describe("email and file events by permission", () => {
       return { can: profile.data.can, files: files.data.events.length, email: email.data.events.length };
     };
     expect(await view(w.ann)).toMatchObject({ files: 2, email: 1, can: { viewEmail: true, editAvatar: true } });
-    expect(await view(w.boss)).toMatchObject({ files: 1, email: 1, can: { viewEmail: true } }); // an admin: mail and Shared Drives, never a private drive
+    expect(await view(w.boss)).toMatchObject({ files: 2, email: 1, can: { viewEmail: true } });
+    // The same manager key after Admin removal retains its shared activity but loses private mail and files.
+    await db.update(agents).set({ role: "agent" }).where(eq(agents.id, w.boss.id));
+    expect(await view(w.boss)).toMatchObject({ files: 1, email: 0, can: { viewEmail: false } });
     // A teammate who is not on the Shared Drive sees neither mail nor files; sharing a team is not access.
     expect(await view(w.bob)).toMatchObject({ files: 0, email: 0, can: { viewEmail: false, editAvatar: false } });
     expect((await s.event(w.bob, "ann", `email:msg_${w.suffix}`)).code).toBe("not_found");

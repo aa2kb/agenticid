@@ -91,6 +91,7 @@ erDiagram
         text team
         text manager_id "nullable"
         text status
+        text role
         text permissions
         integer can_create_teams
         text avatar_shape
@@ -103,6 +104,7 @@ erDiagram
         text workspace_id FK
         text agent_id FK
         text hash UK
+        text name
         text prefix
         text scopes
         integer created_at

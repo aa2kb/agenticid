@@ -115,7 +115,7 @@ export async function agentPage(user: User, orgId: string | null, orgRole: strin
   return { console, agent, reports: agents.filter((a) => a.manager?.slug === slug), keys };
 }
 
-/** The domain and audit log are real; members and API keys are not built yet. */
+/** The domain and audit log are here. Live key management has its own admin-only page. */
 export async function settingsPage(user: User, orgId: string | null) {
   const workspace = await workspaceForOrg(orgId);
   const settings: SettingsData = {

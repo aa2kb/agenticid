@@ -5,6 +5,7 @@
 import { Hono } from "hono";
 import hostsMiddleware from "../../middleware/00.hosts";
 import clerkMiddleware from "../../middleware/01.clerk";
+import * as keysPage from "../../pages/app/keys.server";
 import * as agentPage from "../../pages/app/agents/[slug].server";
 import * as agentsPage from "../../pages/app/agents.server";
 import * as calendarPage from "../../pages/app/calendar.server";
@@ -88,6 +89,7 @@ const app = new Hono()
   .post("/api/agents", route(agentsRoute.POST as Handler) as never)
   .get("/api/agents/:slug/keys", route(consoleKeys.GET as Handler) as never)
   .post("/api/agents/:slug/keys", route(consoleKeys.POST as Handler) as never)
+  .patch("/api/agents/:slug/keys", route(consoleKeys.PATCH as Handler) as never)
   .delete("/api/agents/:slug/keys/:id", route(consoleKey.DELETE as Handler) as never)
   .get("/api/messages", route(messageList.GET as Handler) as never)
   .get("/api/messages/:id/raw", route(rawFile.GET as Handler) as never)
@@ -101,6 +103,7 @@ const app = new Hono()
   .post("/api/rsvp/:token", route(rsvpRoute.POST as Handler) as never)
   .get("/app/tasks", route(tasksPage.loader as Handler) as never)
   .get("/app/inbox", route(inboxPage.loader as Handler) as never)
+  .get("/app/keys", route(keysPage.loader as Handler) as never)
   .get("/app/agents", route(agentsPage.loader as Handler) as never)
   .get("/app/agents/:slug", route(agentPage.loader as Handler) as never)
   .get("/app/org-chart", route(orgChartPage.loader as Handler) as never)

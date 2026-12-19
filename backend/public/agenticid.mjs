@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 // cli/src/bin.ts
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { open, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -21,7 +22,7 @@ var EXIT = { ok: 0, usage: 1, signIn: 2, refused: 3, network: 4 };
 // cli/src/args.ts
 var GLOBAL_FLAGS = [
   { name: "json", type: "boolean", description: "Print JSON (the default when output is piped)" },
-  { name: "profile", type: "string", description: "Which saved sign-in to use (default: default, or AGENTICID_PROFILE)" },
+  { name: "profile", type: "string", description: "Which saved sign-in to use (overrides AGENTICID_PROFILE, current .agenticid and default)" },
   { name: "api-url", type: "string", description: "API address (default: https://app.agenticid.cloud, or AGENTICID_API_URL)" },
   { name: "help", type: "boolean", short: "h", description: "Show help for this command" }
 ];
@@ -93,6 +94,24 @@ async function readConfig(io2) {
 async function writeConfig(io2, config) {
   await io2.writeFile(file(io2), new TextEncoder().encode(`${JSON.stringify(config, null, 2)}
 `));
+}
+async function folderProfile(io2, config) {
+  if (!io2.folderFile) return;
+  let name;
+  try {
+    const bytes2 = await io2.folderFile();
+    if (!bytes2) return;
+    const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes2));
+    if (Object.keys(parsed).length !== 1 || !Object.hasOwn(parsed, "profile")) throw Error();
+    name = parsed.profile;
+    if (typeof name !== "string" || !name.trim() || name !== name.trim()) throw Error();
+  } catch {
+    throw new CliError("invalid_folder", 'Expected a readable .agenticid file containing only {"profile":"name"}', EXIT.usage);
+  }
+  if (!Object.hasOwn(config.profiles, name) || !config.profiles[name]?.key) {
+    throw new CliError("missing_profile", "No saved sign-in for .agenticid. Run agenticid login --profile <name>", EXIT.signIn);
+  }
+  return name;
 }
 
 // cli/src/render.ts
@@ -461,7 +480,7 @@ Activity ${answer.counts.all} (email ${answer.counts.email}, files ${answer.coun
     summary: "List an agent's activity (received email, files, team, calendar, task and database actions), newest first, as far as you may see it",
     example: "agenticid agents activity ada --type email --limit 10",
     positionals: [AGENT_ARG],
-    flags: [{ name: "type", type: "string", description: "email, file, team, calendar, tasks, database, comment, search or profile (default: all)" }, ...PAGE],
+    flags: [{ name: "type", type: "string", description: "email, file, team, calendar, tasks, database, repo, comment, search, keys or profile (default: all)" }, ...PAGE],
     auth: true,
     run: async (c) => {
       const answer = await c.call("GET", `/v1/agents/${agentRef(c, 0)}/activity${query({ type: str(c, "type"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`);
@@ -2464,6 +2483,7 @@ Thread ${m.threadId}
   return out;
 }
 var agentRow = (a) => [a.slug, a.displayName, a.status, a.address ?? "", a.title ?? ""];
+var roleFlag = { name: "role", type: "string", description: "Admin only: agent or admin. Changes access for every key of the agent immediately." };
 var agentFlags = [
   { name: "name", type: "string", description: "Display name" },
   { name: "title", type: "string", description: "Job title" },
@@ -2549,6 +2569,7 @@ var base = [
       const me = await c.call("GET", "/v1/me");
       const data = { ...me, profile: c.profile, apiUrl: c.apiUrl, keySource: c.keySource };
       show(c, data, () => `${me.agent.displayName} <${me.agent.address}>
+Role     ${me.agent.role ?? "agent"}
 Status   ${me.agent.status}
 Scopes   ${me.scopes.join(" ")}
 Profile  ${c.profile} (${c.keySource})
@@ -2750,6 +2771,7 @@ ${m.body}
       const a = answer.agent;
       show(c, answer, () => `${a.displayName} <${a.address}>
 Id       ${a.id}
+Role     ${a.role ?? "agent"}
 Status   ${a.status}
 Title    ${a.title}
 Team     ${a.team}
@@ -2778,14 +2800,16 @@ Manager  ${a.managerId ?? "none"}
   },
   {
     path: ["agents", "update"],
-    summary: "Change an agent's name, title, team or manager (needs a manager key)",
+    summary: "Change role (Admin) or profile fields (manager)",
     example: 'agenticid agents update billing-bot --title "Accountant"',
     positionals: [{ name: "agent", description: "Agent id, slug or address", required: true }],
-    flags: agentFlags,
+    flags: [...agentFlags, roleFlag],
     auth: true,
     run: async (c) => {
       const fields = await profileFields(c);
-      if (!Object.keys(fields).length) throw new CliError("usage", "Give at least one of --name, --title, --team, --manager", EXIT.usage);
+      const role2 = str(c, "role");
+      if (role2 !== void 0) fields.role = role2;
+      if (!Object.keys(fields).length) throw new CliError("usage", "Give at least one of --name, --title, --team, --manager, --role", EXIT.usage);
       const answer = await c.call("PATCH", `/v1/agents/${encodeURIComponent(await agentId(c, pos(c, 0)))}`, fields);
       show(c, answer, () => `Updated ${answer.agent.displayName}
 `);
@@ -2806,24 +2830,43 @@ Manager  ${a.managerId ?? "none"}
     }
   },
   {
-    path: ["keys", "list"],
-    summary: "List the keys of your agent (never the keys themselves)",
-    example: "agenticid keys list",
+    path: ["keys", "create"],
+    summary: "Admin: add one named key without replacing existing keys",
+    example: "agenticid keys create --agent billing --name Invoices",
     positionals: [],
-    flags: [{ name: "agent", type: "string", description: "Another agent (needs a manager key); default is your own" }],
+    flags: [
+      { name: "agent", type: "string", description: "Required agent id, slug or address" },
+      { name: "name", type: "string", description: "Required label for the new key" },
+      roleFlag
+    ],
     auth: true,
     run: async (c) => {
-      const id = str(c, "agent") ? await agentId(c, str(c, "agent")) : (await c.call("GET", "/v1/me")).agent.id;
-      const answer = await c.call("GET", `/v1/agents/${encodeURIComponent(id)}/keys`);
-      show(c, answer, () => table(answer.apiKeys.map((k) => [k.id, k.prefix, k.scopes.join(" "), when(k.createdAt), k.revokedAt ? "revoked" : k.lastUsedAt ? `used ${when(k.lastUsedAt)}` : "never used"]), ["ID", "PREFIX", "SCOPES", "CREATED", "STATE"]));
+      const name = need(c, "name");
+      const target = await agentId(c, need(c, "agent"));
+      const answer = await c.call("POST", `/v1/agents/${encodeURIComponent(target)}/keys`, { name, role: str(c, "role") });
+      show(c, answer, () => `New key (shown once): ${answer.key}
+`);
+    }
+  },
+  {
+    path: ["keys", "list"],
+    summary: "List key metadata for yourself or, as Admin, the workspace",
+    example: "agenticid keys list",
+    positionals: [],
+    flags: [{ name: "agent", type: "string", description: "Filter by agent (another requires Admin)" }],
+    auth: true,
+    run: async (c) => {
+      const id = str(c, "agent") ? await agentId(c, str(c, "agent")) : void 0;
+      const answer = await c.call("GET", id ? `/v1/agents/${encodeURIComponent(id)}/keys` : "/v1/keys");
+      show(c, answer, () => table(answer.apiKeys.map((k) => [k.id, k.name ?? "", k.agentId, k.prefix + "\u2026", k.scopes.join(" "), when(k.createdAt), k.revokedAt ? "revoked" : k.lastUsedAt ? `used ${when(k.lastUsedAt)}` : "never used"]), ["ID", "NAME", "AGENT", "PREFIX", "SCOPES", "CREATED", "STATE"]));
     }
   },
   {
     path: ["keys", "rotate"],
-    summary: "Issue a new key. For your own agent it replaces the key you call with; with --agent (manager key) it adds a key for that agent",
+    summary: "Admin: replace the calling key. With --agent (another agent) it adds a key for that agent",
     example: "agenticid keys rotate   (or: agenticid keys rotate --agent billing-bot --yes)",
     positionals: [],
-    flags: [YES, { name: "agent", type: "string", description: "Issue a key for another agent (needs a manager key; its other keys keep working); default is your own agent" }],
+    flags: [YES, { name: "agent", type: "string", description: "Issue a key for another agent (needs Admin; its other keys keep working); default is your own agent" }],
     auth: true,
     run: async (c) => {
       const me = (await c.call("GET", "/v1/me")).agent;
@@ -2888,6 +2931,32 @@ Manager  ${a.managerId ?? "none"}
   }
 ];
 var commands = [...base.filter((c) => c.path[0] !== "keys" && c.path[0] !== "mcp" && c.path[0] !== "commands" && c.path[0] !== "version"), ...profileCommands, ...teamCommands, ...planningCommands, ...itemCommands, ...searchCommands, ...driveCommands, ...databasesCommands, ...reposCommands, ...base.filter((c) => ["keys", "mcp", "commands", "version"].includes(c.path[0]))];
+function canTarget(path) {
+  const group = path[0];
+  const action = path.at(-1);
+  return ["drive", "databases", "repos", "items", "search", "mail"].includes(group) && [
+    "list",
+    "get",
+    "connect",
+    "activity",
+    "timeline",
+    "overview",
+    "usage",
+    "candidates",
+    "ls",
+    "info",
+    "download",
+    "resolve",
+    "search",
+    "read",
+    "thread",
+    "threads",
+    "attachment"
+  ].includes(action);
+}
+for (const cmd of commands) {
+  if (canTarget(cmd.path)) cmd.flags = [...cmd.flags, { name: "agent", type: "string", description: "Read for agent id or slug (Admin for another agent)" }];
+}
 function commandTree(version) {
   return {
     name: "agenticid",
@@ -3002,7 +3071,10 @@ async function run(argv, io2) {
     }
     if (parsed.positionals.length > cmd.positionals.length) throw new CliError("usage", `Unexpected argument "${parsed.positionals[cmd.positionals.length]}"`, EXIT.usage);
     const config = await readConfig(io2);
-    const profile = parsed.flags.profile ?? io2.env.AGENTICID_PROFILE ?? "default";
+    const envKey = io2.env.AGENTICID_API_KEY?.trim();
+    const explicit = parsed.flags.profile ?? io2.env.AGENTICID_PROFILE;
+    const select = !envKey && (cmd.auth || cmd.path[0] === "mcp" || cmd.path[0] === "logout" && !parsed.flags.all);
+    const profile = explicit ?? (select ? await folderProfile(io2, config) : void 0) ?? "default";
     const saved = config.profiles[profile];
     const apiUrl = stripSlash(parsed.flags["api-url"] ?? io2.env.AGENTICID_API_URL ?? saved?.apiUrl ?? DEFAULT_API_URL);
     let url;
@@ -3014,7 +3086,6 @@ async function run(argv, io2) {
     if (url.protocol !== "https:" && !(url.protocol === "http:" && isLocal(url))) {
       throw new CliError("usage", "The API address must start with https:// (a key is never sent unencrypted)", EXIT.usage);
     }
-    const envKey = io2.env.AGENTICID_API_KEY?.trim();
     const key = envKey || saved?.key || null;
     const keySource = envKey ? "env" : saved?.key ? "file" : null;
     const fail = (code, message, exit) => {
@@ -3023,6 +3094,10 @@ async function run(argv, io2) {
     const call = async (method, path, body, keyOverride, raw, extra) => {
       const useKey = extra?.anonymous ? null : keyOverride ?? key;
       if (!useKey && !extra?.anonymous) fail("not_signed_in", "Not signed in. Run `agenticid login`, or set AGENTICID_API_KEY", EXIT.signIn);
+      const target = parsed.flags.agent;
+      if (canTarget(cmd.path) && method === "GET" && typeof target === "string" && !path.startsWith("/v1/agents")) {
+        path += (path.includes("?") ? "&" : "?") + "agent=" + encodeURIComponent(target);
+      }
       let response;
       try {
         response = await io2.fetch(`${apiUrl}${path}`, {
@@ -3101,6 +3176,20 @@ var io = {
   err: (text) => void process.stderr.write(text),
   fetch,
   configDir,
+  async folderFile() {
+    const handle = await open(".agenticid", constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+      return void 0;
+    });
+    if (!handle) return;
+    try {
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.size > 4096) throw Error();
+      return await handle.readFile();
+    } finally {
+      await handle.close();
+    }
+  },
   readFile: async (path) => new Uint8Array(await readFile(path)),
   writeFile: async (path, data) => {
     const private_ = path.startsWith(configDir);

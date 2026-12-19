@@ -27,6 +27,8 @@ export async function deactivateAgent(actor: Actor, agentId: string): Promise<Ap
   if (owned.length) {
     throw new ApiProblem(409, "owns_teams", `This agent owns ${owned.map((n) => `"${n}"`).join(", ")}. Transfer ownership (teams transfer) or archive the team first; an admin can assign a replacement owner`);
   }
+  const liveKeys = await db.select({ id: apiKeys.id }).from(apiKeys)
+    .where(and(eq(apiKeys.workspaceId, actor.workspaceId), eq(apiKeys.agentId, agentId), isNull(apiKeys.revokedAt)));
   const at = new Date();
   await db.batch([
     db.update(agents).set({ status: "deactivated" }).where(and(eq(agents.workspaceId, actor.workspaceId), eq(agents.id, agentId))),
@@ -34,6 +36,7 @@ export async function deactivateAgent(actor: Actor, agentId: string): Promise<Ap
       .update(apiKeys)
       .set({ revokedAt: at })
       .where(and(eq(apiKeys.workspaceId, actor.workspaceId), eq(apiKeys.agentId, agentId), isNull(apiKeys.revokedAt))),
+    ...liveKeys.map(k => auditByAgent(actor, "api_key.revoked", "api_key", k.id, at)),
     auditByAgent(actor, "agent.deactivated", "agent", agentId, at),
   ]);
   return getAgent(actor, agentId);

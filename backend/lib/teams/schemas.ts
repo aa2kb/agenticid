@@ -158,7 +158,7 @@ export const activityEventSchema = z
   .openapi("ActivityEvent");
 
 export const activityQuery = z.object({
-  type: z.enum(ACTIVITY_TYPES).optional().openapi({ description: "email, file, team, calendar, tasks, database, repo, comment, search or profile; omit for all activity" }),
+  type: z.enum(ACTIVITY_TYPES).optional().openapi({ description: "email, file, team, calendar, tasks, database, repo, comment, search, keys or profile; omit for all activity" }),
   cursor: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(100).optional(),
 });

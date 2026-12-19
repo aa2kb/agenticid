@@ -2,6 +2,7 @@
 import { createRoute, type RouteConfig, type z } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
 import { createMiddleware } from "hono/factory";
+import { dataPath, forReading } from "../keys/subject";
 import { requireManager } from "../keys/access";
 import { actorForKey, type Actor } from "../keys/actor";
 import { linkResponses } from "../items/links";
@@ -14,7 +15,14 @@ export type ApiEnv = { Variables: { actor: Actor; caller: Caller } };
 const authenticate = createMiddleware<ApiEnv>(async (c, next) => {
   const actor = await actorForKey(c.req.header("authorization"));
   if (!actor) throw new ApiProblem(401, "unauthorized", "A valid API key is required");
-  c.set("actor", actor);
+  const targets = c.req.queries("agent") ?? [];
+  if (dataPath(c.req.path) && targets.length) {
+    if (c.req.method !== "GET" || targets.length !== 1)
+      throw new ApiProblem(400, "invalid_request", "An agent selector is only allowed once on a read");
+    c.set("actor", await forReading(actor, targets[0]));
+  } else {
+    c.set("actor", actor);
+  }
   await next();
 });
 

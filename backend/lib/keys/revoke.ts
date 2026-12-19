@@ -1,19 +1,15 @@
-/** Revocation is final. Repeating it changes nothing. A worker can revoke only its own agent's keys. */
+/** Revocation is final and idempotent. */
 import { apiKeys } from "@schema";
 import { and, db, eq, isNull } from "void/db";
 import { auditByAgent } from "../agents/audit-entry";
-import { forbidden } from "../api/problem";
+import { requireAdmin } from "./access";
 import type { Actor } from "./actor";
 import { findKey, toKeyInfo, type ApiKeyInfo } from "./read";
-import { AGENTS_WRITE } from "./scopes";
+
 
 export async function revokeKey(actor: Actor, keyId: string): Promise<ApiKeyInfo> {
-  const manager = actor.scopes.includes(AGENTS_WRITE);
-  // A worker hears "forbidden" for every key that is not its own, existing or not.
-  const row = await findKey(actor, keyId).catch((error) => {
-    throw manager ? error : forbidden();
-  });
-  if (!manager && row.agentId !== actor.agentId) throw forbidden();
+  requireAdmin(actor);
+  const row = await findKey(actor, keyId);
   if (row.revokedAt) return toKeyInfo(row);
   const revokedAt = new Date();
   await db.batch([

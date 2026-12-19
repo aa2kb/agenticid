@@ -11,6 +11,7 @@ export type Io = {
   err: (text: string) => void;
   fetch: typeof fetch;
   configDir: string;
+  folderFile?: () => Promise<Uint8Array | undefined>;
   readFile: (path: string) => Promise<Uint8Array>;
   writeFile: (path: string, data: Uint8Array) => Promise<void>;
 };

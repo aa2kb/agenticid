@@ -3,7 +3,7 @@ import { CliError, EXIT, type Flag, type Parsed } from "./types";
 /** The flags every command takes. */
 export const GLOBAL_FLAGS: Flag[] = [
   { name: "json", type: "boolean", description: "Print JSON (the default when output is piped)" },
-  { name: "profile", type: "string", description: "Which saved sign-in to use (default: default, or AGENTICID_PROFILE)" },
+  { name: "profile", type: "string", description: "Which saved sign-in to use (overrides AGENTICID_PROFILE, current .agenticid and default)" },
   { name: "api-url", type: "string", description: "API address (default: https://app.agenticid.cloud, or AGENTICID_API_URL)" },
   { name: "help", type: "boolean", short: "h", description: "Show help for this command" },
 ];

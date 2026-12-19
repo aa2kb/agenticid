@@ -7,7 +7,19 @@ import { and, db, eq, isNull } from "void/db";
 import { MAIL_SELF, scopesFor, type Scope } from "./scopes";
 import { hasKeyPrefix, hashKey } from "./secret";
 
-export type Actor = { workspaceId: string; workspaceSlug: string; mailDomain: string; agentId: string; keyId: string; scopes: Scope[]; /** Set only for a signed-in console person: their users.id, so grants to the person apply. */ userId?: string };
+export type Actor = {
+  workspaceId: string;
+  workspaceSlug: string;
+  mailDomain: string;
+  agentId: string;
+  keyId: string;
+  scopes: Scope[];
+  role?: "admin" | "agent";
+  /** A verified read-only subject. Never replaces the caller in audit records. */
+  readAgentId?: string;
+  /** Signed-in console member, for grants to a person. */
+  userId?: string;
+};
 
 /** "Last used" is written at most this often. */
 const USE_RESOLUTION_MS = 60_000;
@@ -16,7 +28,7 @@ export async function actorForKey(authorization: string | undefined): Promise<Ac
   const secret = authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!secret || !hasKeyPrefix(secret)) return null;
   const [row] = await db
-    .select({ key: apiKeys, permissions: agents.permissions, slug: workspaces.slug, mailDomain: workspaces.mailDomain })
+    .select({ key: apiKeys, role: agents.role, permissions: agents.permissions, slug: workspaces.slug, mailDomain: workspaces.mailDomain })
     .from(apiKeys)
     .innerJoin(agents, and(eq(agents.workspaceId, apiKeys.workspaceId), eq(agents.id, apiKeys.agentId)))
     .innerJoin(workspaces, eq(workspaces.id, apiKeys.workspaceId))
@@ -30,5 +42,5 @@ export async function actorForKey(authorization: string | undefined): Promise<Ac
   // A permission taken from the agent stops working at once, whatever the key was issued with.
   const allowed = scopesFor(row.permissions);
   const scopes = key.scopes.split(" ").filter((s): s is Scope => allowed.includes(s as Scope) || s === MAIL_SELF);
-  return { workspaceId: key.workspaceId, workspaceSlug: row.slug, mailDomain: row.mailDomain, agentId: key.agentId, keyId: key.id, scopes };
+  return { role: row.role, workspaceId: key.workspaceId, workspaceSlug: row.slug, mailDomain: row.mailDomain, agentId: key.agentId, keyId: key.id, scopes };
 }

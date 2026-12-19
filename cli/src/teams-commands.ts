@@ -300,7 +300,7 @@ export const profileCommands: Command[] = [
     summary: "List an agent's activity (received email, files, team, calendar, task and database actions), newest first, as far as you may see it",
     example: "agenticid agents activity ada --type email --limit 10",
     positionals: [AGENT_ARG],
-    flags: [{ name: "type", type: "string", description: "email, file, team, calendar, tasks, database, comment, search or profile (default: all)" }, ...PAGE],
+    flags: [{ name: "type", type: "string", description: "email, file, team, calendar, tasks, database, repo, comment, search, keys or profile (default: all)" }, ...PAGE],
     auth: true,
     run: async (c) => {
       const answer = (await c.call("GET", `/v1/agents/${agentRef(c, 0)}/activity${query({ type: str(c, "type"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`)) as Json;

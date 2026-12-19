@@ -293,7 +293,7 @@ export function teamRoutes(prefix: string, identify: MiddlewareHandler<ApiEnv>, 
             z.object({
               agent: z.object({ id: z.string(), slug: z.string(), displayName: z.string(), title: z.string(), team: z.string(), status: z.enum(["active", "suspended", "deactivated"]), address: z.string().nullable(), avatar: agentSchema.shape.avatar, createdAt: z.string() }).passthrough(),
               teams: z.array(profileTeamSchema),
-              counts: z.object({ all: z.number(), email: z.number(), files: z.number(), teams: z.number(), calendar: z.number(), tasks: z.number(), databases: z.number(), repositories: z.number(), profile: z.number() }),
+              counts: z.object({ all: z.number(), email: z.number(), files: z.number(), teams: z.number(), calendar: z.number(), tasks: z.number(), databases: z.number(), repositories: z.number(), comments: z.number(), searches: z.number(), keys: z.number(), profile: z.number() }),
               can: z.object({ editAvatar: z.boolean(), viewEmail: z.boolean() }),
             }),
             "The profile",

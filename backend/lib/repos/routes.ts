@@ -19,11 +19,11 @@ import {
 } from "./schemas";
 import { createToken, listTokens, revokeToken } from "./tokens";
 
-type Context = { var: { actor: { workspaceId: string; agentId: string; userId?: string } }; req: { url: string } };
+type Context = { var: { actor: { workspaceId: string; readAgentId?: string; agentId: string; userId?: string } }; req: { url: string } };
 /** An agent with its key, or (the console sets no agent) the signed-in person. */
 const who = (c: Context): Who => {
   const { workspaceId, agentId, userId } = c.var.actor;
-  return !agentId && userId ? { workspaceId, type: "user", id: userId } : { workspaceId, type: "agent", id: agentId };
+  return !agentId && userId ? { workspaceId, type: "user", id: userId } : { workspaceId, type: "agent", id: c.var.actor.readAgentId ?? agentId };
 };
 const origin = (c: Context) => new URL(c.req.url).origin;
 

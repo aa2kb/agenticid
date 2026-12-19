@@ -10,6 +10,7 @@ import { databaseRoutes, keyDatabaseIdentity } from "../databases/routes";
 import { driveRoutes, keyDriveIdentity } from "../drive/routes";
 import { keyRepoIdentity, repoRoutes } from "../repos/routes";
 import { apiError } from "../errors";
+import { dataPath } from "../keys/subject";
 import { itemRoutes } from "../items/routes";
 import { searchRoutes } from "../search/routes";
 import { planningRoutes } from "../planning/routes";
@@ -70,7 +71,15 @@ api.route("/", searchRoutes("/v1", keyTeamIdentity, true, "api"));
 api.route("/", rsvpRoutes());
 
 /** The OpenAPI document, with the CLI equivalent of each operation as `x-codeSamples` (cli-samples.ts). */
-export const apiDocument = () => withCliSamples(api.getOpenAPI31Document(DOCUMENT));
+export const apiDocument = () => {
+  const doc = api.getOpenAPI31Document(DOCUMENT);
+  for (const [path, item] of Object.entries(doc.paths ?? {})) {
+    if (item?.get && dataPath(path)) {
+      (item.get.parameters ??= []).push({ in: "query", name: "agent", schema: { type: "string" }, description: "Read data for this agent id or slug. Another agent requires Admin in the same workspace." });
+    }
+  }
+  return withCliSamples(doc);
+};
 export const apiLlmsText = () => llmsText(apiDocument());
 
 api.get("/v1/openapi.json", (c) => c.json(apiDocument()));

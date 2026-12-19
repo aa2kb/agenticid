@@ -329,9 +329,9 @@ describe("profile, activity and the avatar", () => {
     expect((await s.event(w.cy, "ann", `email:msg_${w.suffix}`)).code).toBe("not_found");
     expect((await s.event(w.cy, "ann", `file:${mine}:created`)).ok).toBe(false);
     expect((await s.agentActivity(w.cy, "ann", { type: "email" })).data.events).toHaveLength(0);
-    // An admin reads the mail and the shared drive but never a private drive.
+    // The explicit Admin role can read the selected agent’s mail, shared and private files.
     const admin = await s.profile(w.boss, "ann");
-    expect(admin.data.counts).toMatchObject({ email: 1, files: 1 });
+    expect(admin.data.counts).toMatchObject({ email: 1, files: 2 });
     expect(admin.data.can.viewEmail).toBe(true);
 
     // The avatar: the agent or an admin saves it, nobody else; what is left out keeps its value; it persists.

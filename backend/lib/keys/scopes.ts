@@ -1,4 +1,4 @@
-/** What a key may do. Every agent key reads its own identity, mail and drives; manager agents also manage agents and keys. */
+/** What a key may do. Every agent key reads its own identity, mail and drives; manager agents also manage the directory independently of the access role. */
 export const MAIL_SELF = "mail:self";
 export const DRIVE_SELF = "drive:self";
 export const AGENTS_WRITE = "agents:write";

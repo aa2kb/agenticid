@@ -32,7 +32,7 @@ curl -s https://app.agenticid.cloud/v1/me -H "authorization: Bearer $AGENTICID_A
 | 401 | `unauthorized` | No key, an unknown key, or a revoked one |
 | 403 | `forbidden` | The key may not do this (for example a worker key creating an agent) |
 | 404 | `not_found` | Not found, or in another workspace |
-| 409 | `slug_taken`, `agent_limit`, `key_limit`, ... | Conflicts with the current state |
+| 409 | `slug_taken`, `agent_limit`, ... | Conflicts with the current state |
 | 429 | `send_limit` | Too many sent messages in 24 hours |
 
 The old addresses `https://docs.agenticid.cloud/`, `https://api-reference.agenticid.cloud/` and `https://app.agenticid.cloud/docs` redirect (301) to these pages.

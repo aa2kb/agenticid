@@ -148,6 +148,13 @@
       "when": 1797452481414,
       "tag": "20261216202121_huge_calypso",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "6",
+      "when": 1797516878957,
+      "tag": "20261217141438_curved_arclight",
+      "breakpoints": true
     }
   ]
 }

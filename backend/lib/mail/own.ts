@@ -35,7 +35,7 @@ export const toSummary = (row: Row) => ({
   attachmentCount: row.attachmentCount,
 });
 
-const mine = (actor: Actor) => and(eq(messages.workspaceId, actor.workspaceId), eq(messages.agentId, actor.agentId));
+const mine = (actor: Actor) => and(eq(messages.workspaceId, actor.workspaceId), eq(messages.agentId, actor.readAgentId ?? actor.agentId));
 
 export async function findOwn(actor: Actor, id: string): Promise<Row> {
   const [row] = await db.select().from(messages).where(and(mine(actor), eq(messages.id, id))).limit(1);

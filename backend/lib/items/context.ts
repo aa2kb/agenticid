@@ -31,12 +31,16 @@ export function keyContext(actor: Actor, caller: Caller = callerForActor(actor))
   return {
     workspaceId: actor.workspaceId,
     workspaceSlug: actor.workspaceSlug,
-    caller,
+    // For a targeted read, evaluate private lists, teams and event invitations as the
+    // selected agent. Keep actorId and me bound to the authenticated key for audit.
+    caller: actor.readAgentId
+      ? { ...caller, agentId: actor.readAgentId, admin: false, readAll: false, keyAdmin: false }
+      : { ...caller, readAll: caller.admin },
     userId: null,
     me: { type: "agent", id: actor.agentId },
     console: false,
-    agentId: actor.agentId,
-    candidates: async () => [actor.agentId],
+    agentId: actor.readAgentId ?? actor.agentId,
+    candidates: async () => [actor.readAgentId ?? actor.agentId],
   };
 }
 

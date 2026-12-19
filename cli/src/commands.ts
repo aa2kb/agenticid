@@ -54,6 +54,7 @@ function sentLine(c: Context, answer: Json) {
 }
 
 const agentRow = (a: Json) => [a.slug, a.displayName, a.status, a.address ?? "", a.title ?? ""];
+const roleFlag: Flag = { name: "role", type: "string", description: "Admin only: agent or admin. Changes access for every key of the agent immediately." };
 const agentFlags: Flag[] = [
   { name: "name", type: "string", description: "Display name" },
   { name: "title", type: "string", description: "Job title" },
@@ -138,7 +139,7 @@ const base: Command[] = [
     run: async (c) => {
       const me = (await c.call("GET", "/v1/me")) as Json;
       const data = { ...me, profile: c.profile, apiUrl: c.apiUrl, keySource: c.keySource };
-      show(c, data, () => `${me.agent.displayName} <${me.agent.address}>\nStatus   ${me.agent.status}\nScopes   ${me.scopes.join(" ")}\nProfile  ${c.profile} (${c.keySource})\nAPI      ${c.apiUrl}\n`);
+      show(c, data, () => `${me.agent.displayName} <${me.agent.address}>\nRole     ${me.agent.role ?? "agent"}\nStatus   ${me.agent.status}\nScopes   ${me.scopes.join(" ")}\nProfile  ${c.profile} (${c.keySource})\nAPI      ${c.apiUrl}\n`);
     },
   },
   {
@@ -312,7 +313,7 @@ const base: Command[] = [
     run: async (c) => {
       const answer = (await c.call("GET", `/v1/agents/${encodeURIComponent(await agentId(c, pos(c, 0)!))}`)) as Json;
       const a = answer.agent;
-      show(c, answer, () => `${a.displayName} <${a.address}>\nId       ${a.id}\nStatus   ${a.status}\nTitle    ${a.title}\nTeam     ${a.team}\nManager  ${a.managerId ?? "none"}\n`);
+      show(c, answer, () => `${a.displayName} <${a.address}>\nId       ${a.id}\nRole     ${a.role ?? "agent"}\nStatus   ${a.status}\nTitle    ${a.title}\nTeam     ${a.team}\nManager  ${a.managerId ?? "none"}\n`);
     },
   },
   {
@@ -335,14 +336,16 @@ const base: Command[] = [
   },
   {
     path: ["agents", "update"],
-    summary: "Change an agent's name, title, team or manager (needs a manager key)",
+    summary: "Change role (Admin) or profile fields (manager)",
     example: 'agenticid agents update billing-bot --title "Accountant"',
     positionals: [{ name: "agent", description: "Agent id, slug or address", required: true }],
-    flags: agentFlags,
+    flags: [...agentFlags, roleFlag],
     auth: true,
     run: async (c) => {
       const fields = await profileFields(c);
-      if (!Object.keys(fields).length) throw new CliError("usage", "Give at least one of --name, --title, --team, --manager", EXIT.usage);
+      const role = str(c, "role");
+      if (role !== undefined) fields.role = role;
+      if (!Object.keys(fields).length) throw new CliError("usage", "Give at least one of --name, --title, --team, --manager, --role", EXIT.usage);
       const answer = (await c.call("PATCH", `/v1/agents/${encodeURIComponent(await agentId(c, pos(c, 0)!))}`, fields)) as Json;
       show(c, answer, () => `Updated ${answer.agent.displayName}\n`);
     },
@@ -361,24 +364,39 @@ const base: Command[] = [
     },
   },
   {
-    path: ["keys", "list"],
-    summary: "List the keys of your agent (never the keys themselves)",
-    example: "agenticid keys list",
+    path: ["keys", "create"],
+    summary: "Admin: add one named key without replacing existing keys",
+    example: "agenticid keys create --agent billing --name Invoices",
     positionals: [],
-    flags: [{ name: "agent", type: "string", description: "Another agent (needs a manager key); default is your own" }],
+    flags: [{ name: "agent", type: "string", description: "Required agent id, slug or address" },
+      { name: "name", type: "string", description: "Required label for the new key" }, roleFlag],
     auth: true,
     run: async (c) => {
-      const id = str(c, "agent") ? await agentId(c, str(c, "agent")!) : ((await c.call("GET", "/v1/me")) as Json).agent.id;
-      const answer = (await c.call("GET", `/v1/agents/${encodeURIComponent(id)}/keys`)) as Json;
-      show(c, answer, () => table(answer.apiKeys.map((k: Json) => [k.id, k.prefix, k.scopes.join(" "), when(k.createdAt), k.revokedAt ? "revoked" : k.lastUsedAt ? `used ${when(k.lastUsedAt)}` : "never used"]), ["ID", "PREFIX", "SCOPES", "CREATED", "STATE"]));
+      const name = need(c, "name");
+      const target = await agentId(c, need(c, "agent"));
+      const answer = await c.call("POST", `/v1/agents/${encodeURIComponent(target)}/keys`, { name, role: str(c, "role") }) as Json;
+      show(c, answer, () => `New key (shown once): ${answer.key}\n`);
+    },
+  },
+  {
+    path: ["keys", "list"],
+    summary: "List key metadata for yourself or, as Admin, the workspace",
+    example: "agenticid keys list",
+    positionals: [],
+    flags: [{ name: "agent", type: "string", description: "Filter by agent (another requires Admin)" }],
+    auth: true,
+    run: async (c) => {
+      const id = str(c, "agent") ? await agentId(c, str(c, "agent")!) : undefined;
+      const answer = (await c.call("GET", id ? `/v1/agents/${encodeURIComponent(id)}/keys` : "/v1/keys")) as Json;
+      show(c, answer, () => table(answer.apiKeys.map((k: Json) => [k.id, k.name ?? "", k.agentId, k.prefix + "…", k.scopes.join(" "), when(k.createdAt), k.revokedAt ? "revoked" : k.lastUsedAt ? `used ${when(k.lastUsedAt)}` : "never used"]), ["ID", "NAME", "AGENT", "PREFIX", "SCOPES", "CREATED", "STATE"]));
     },
   },
   {
     path: ["keys", "rotate"],
-    summary: "Issue a new key. For your own agent it replaces the key you call with; with --agent (manager key) it adds a key for that agent",
+    summary: "Admin: replace the calling key. With --agent (another agent) it adds a key for that agent",
     example: "agenticid keys rotate   (or: agenticid keys rotate --agent billing-bot --yes)",
     positionals: [],
-    flags: [YES, { name: "agent", type: "string", description: "Issue a key for another agent (needs a manager key; its other keys keep working); default is your own agent" }],
+    flags: [YES, { name: "agent", type: "string", description: "Issue a key for another agent (needs Admin; its other keys keep working); default is your own agent" }],
     auth: true,
     run: async (c) => {
       const me = ((await c.call("GET", "/v1/me")) as Json).agent;
@@ -442,6 +460,18 @@ const base: Command[] = [
 
 /** Every command, in help order: mail, agents, teams, drive, databases, repositories, then keys and mcp. */
 export const commands: Command[] = [...base.filter((c) => c.path[0] !== "keys" && c.path[0] !== "mcp" && c.path[0] !== "commands" && c.path[0] !== "version"), ...profileCommands, ...teamCommands, ...planningCommands, ...itemCommands, ...searchCommands, ...driveCommands, ...databasesCommands, ...reposCommands, ...base.filter((c) => ["keys", "mcp", "commands", "version"].includes(c.path[0]!))];
+
+/** Limit the data-owner flag to reads. Grant commands already have a different --agent. */
+export function canTarget(path: string[]) {
+  const group = path[0]!;
+  const action = path.at(-1)!;
+  return ["drive", "databases", "repos", "items", "search", "mail"].includes(group)
+    && ["list", "get", "connect", "activity", "timeline", "overview", "usage", "candidates", "ls", "info", "download",
+      "resolve", "search", "read", "thread", "threads", "attachment"].includes(action);
+}
+for (const cmd of commands) {
+  if (canTarget(cmd.path)) cmd.flags = [...cmd.flags, { name: "agent", type: "string", description: "Read for agent id or slug (Admin for another agent)" }];
+}
 
 export function commandTree(version: string) {
   return {

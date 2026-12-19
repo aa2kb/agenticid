@@ -42,8 +42,11 @@ export const agentInput = z
   })
   .openapi("AgentInput");
 
+export const accessRole = z.enum(["agent", "admin"]);
+export const keyInput = z.strictObject({ name: line(100).min(1), role: accessRole.optional() });
+
 export const agentPatch = z
-  .strictObject({ displayName: profile.displayName.optional(), title: profile.title.optional(), team: profile.team.optional(), managerId: profile.managerId.optional(), canCreateTeams: z.boolean().optional() })
+  .strictObject({ role: accessRole.optional(), displayName: profile.displayName.optional(), title: profile.title.optional(), team: profile.team.optional(), managerId: profile.managerId.optional(), canCreateTeams: z.boolean().optional() })
   .refine((patch) => Object.keys(patch).length > 0, "Send at least one field to change")
   .openapi("AgentPatch");
 
@@ -54,6 +57,7 @@ export type AgentPatch = z.output<typeof agentPatch>;
 export const agentEntry = z
   .object({
     id: z.string(),
+    role: accessRole,
     slug: z.string(),
     displayName: z.string(),
     title: z.string(),
@@ -70,7 +74,7 @@ export const agentEntry = z
 /** The full agent, for managers and for `GET /v1/me`. */
 export const agent = agentEntry
   .extend({
-    manager: z.boolean().openapi({ description: "Whether the agent may manage agents and keys" }),
+    manager: z.boolean().openapi({ description: "Legacy directory management permission. Key management requires the Admin role" }),
     canCreateTeams: z.boolean().openapi({ description: "Whether the agent may create teams" }),
   })
   .openapi("Agent");
@@ -92,6 +96,7 @@ export const apiKey = z
   .object({
     id: z.string(),
     agentId: z.string(),
+    name: z.string(),
     prefix: z.string(),
     scopes: z.array(z.string()),
     createdAt: z.string(),

@@ -359,12 +359,12 @@ async function eventItem(ctx: ItemContext, id: string): Promise<Resolved> {
   };
 }
 
-/** Mail: an agent key reaches only its own mailbox; the console reads the workspace's mail like the Inbox does. */
-const mailScope = (ctx: ItemContext) => (ctx.console ? eq(messages.workspaceId, ctx.workspaceId) : and(eq(messages.workspaceId, ctx.workspaceId), eq(messages.agentId, ctx.me.id)));
+/** Mail: the read subject defaults to the calling agent; the console reads the workspace's mail like the Inbox does. */
+const mailScope = (ctx: ItemContext) => (ctx.console ? eq(messages.workspaceId, ctx.workspaceId) : and(eq(messages.workspaceId, ctx.workspaceId), eq(messages.agentId, ctx.agentId ?? ctx.me.id)));
 
 async function inboxItem(ctx: ItemContext, ref: string): Promise<{ resolved: Resolved; canonical: string }> {
   const a = await agentRowFor(ctx, ref);
-  if (!ctx.console && a.id !== ctx.me.id) throw notFound();
+  if (!ctx.console && a.id !== (ctx.agentId ?? ctx.me.id)) throw notFound();
   const [box] = await db.select({ address: mailboxes.address }).from(mailboxes).where(and(eq(mailboxes.workspaceId, ctx.workspaceId), eq(mailboxes.agentId, a.id))).limit(1);
   return {
     canonical: a.id,
@@ -475,7 +475,7 @@ export async function resolveWithText(ctx: ItemContext, input: ItemRef): Promise
       url: itemUrl(ref),
       path: itemPath(ref),
       breadcrumbs: [...rest.breadcrumbs, { label: rest.title, path: itemPath(ref), ref: text }],
-      access: { read: true, comment },
+      access: { read: true, comment: comment && (ctx.console || ctx.agentId === ctx.me.id) },
     };
     return { item, text: shown ?? null };
   } catch (error) {

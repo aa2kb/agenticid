@@ -1,5 +1,6 @@
 /** The real terminal behind `run`: files, standard input, a hidden prompt. */
-import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import { open, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
@@ -41,6 +42,20 @@ const io: Io = {
   err: (text) => void process.stderr.write(text),
   fetch,
   configDir,
+  async folderFile() {
+    const handle = await open(".agenticid", constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK).catch((error) => {
+      if (error.code !== "ENOENT") throw error;
+      return undefined;
+    });
+    if (!handle) return;
+    try {
+      const stat = await handle.stat();
+      if (!stat.isFile() || stat.size > 4096) throw Error();
+      return await handle.readFile();
+    } finally {
+      await handle.close();
+    }
+  },
   readFile: async (path) => new Uint8Array(await readFile(path)),
   writeFile: async (path, data) => {
     // Sign-in files are for their owner only; anything else gets the default mode.

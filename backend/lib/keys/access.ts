@@ -23,3 +23,7 @@ export function requireMailSelf(actor: Actor): void {
 export function requireDriveSelf(actor: Actor): void {
   if (!actor.scopes.includes(DRIVE_SELF)) throw forbidden();
 }
+
+export function requireAdmin(actor: Actor) {
+  if (actor.role !== "admin") throw forbidden();
+}

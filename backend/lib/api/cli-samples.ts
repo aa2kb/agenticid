@@ -22,7 +22,7 @@ export const CLI_SAMPLES: Record<OperationKey, string[]> = {
   "GET /v1/agents": ["agenticid agents list"],
   "POST /v1/agents": ['agenticid agents create --slug billing-bot --name "Billing Bot" --teams Finance,Research --avatar-shape clover --avatar-eyes round --avatar-color rose'],
   "GET /v1/agents/{id}": ["agenticid agents get billing-bot"],
-  "PATCH /v1/agents/{id}": ['agenticid agents update billing-bot --title "Accountant"'],
+  "PATCH /v1/agents/{id}": ['agenticid agents update billing-bot --title "Accountant"', "agenticid agents update billing-bot --role agent"],
   "DELETE /v1/agents/{id}": ["agenticid agents deactivate billing-bot --yes"],
 
   "POST /v1/agents/{id}/reactivate": ["agenticid agents reactivate billing-bot"],
@@ -52,9 +52,9 @@ export const CLI_SAMPLES: Record<OperationKey, string[]> = {
   "POST /v1/teams/{id}/restore": ["agenticid teams restore Research --owner ada"],
   "GET /v1/teams/{id}/activity": ["agenticid teams activity Research --action ownership_transferred --since 2026-12-01"],
 
-  // --agent (manager key) lists or issues keys for any agent; without it the command acts on the signed-in agent.
+  "GET /v1/keys": ["agenticid keys list"],
   "GET /v1/agents/{id}/keys": ["agenticid keys list --agent billing-bot"],
-  "POST /v1/agents/{id}/keys": ["agenticid keys rotate --yes", "agenticid keys rotate --agent billing-bot --yes"],
+  "POST /v1/agents/{id}/keys": ["agenticid keys create --agent billing-bot --name Billing", "agenticid keys rotate --yes", "agenticid keys rotate --agent billing-bot --yes"],
   "DELETE /v1/keys/{id}": ["agenticid keys revoke key_abc123 --yes"],
 
   "GET /v1/drives": ["agenticid drive list"],
@@ -170,7 +170,7 @@ export const CLI_SAMPLES: Record<OperationKey, string[]> = {
   "DELETE /v1/databases/{id}/grants/{grantId}": ["agenticid databases grants revoke dbs_abc123 dg_abc123"],
   "GET /v1/databases/{id}/candidates": ["agenticid databases candidates dbs_abc123"],
 
-  "GET /v1/me/messages": ["agenticid mail list --unread --limit 10"],
+  "GET /v1/me/messages": ["agenticid mail list --unread --limit 10", "agenticid mail list --agent billing-bot"],
   "POST /v1/me/messages": ['agenticid mail send --to ada@example.com --subject "Invoice" --text "Attached." --attach invoice.pdf'],
   "GET /v1/me/messages/{id}": ["agenticid mail read msg_abc123"],
   "PATCH /v1/me/messages/{id}": ["agenticid mail mark msg_abc123 --unread"],

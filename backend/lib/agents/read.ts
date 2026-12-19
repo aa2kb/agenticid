@@ -14,6 +14,7 @@ const columns = {
   managerId: agents.managerId,
   status: agents.status,
   permissions: agents.permissions,
+  role: agents.role,
   canCreateTeams: agents.canCreateTeams,
   avatarShape: agents.avatarShape,
   avatarEyes: agents.avatarEyes,

@@ -1,5 +1,5 @@
 /** The saved sign-in: ~/.config/agenticid/config.json, readable only by its owner. */
-import type { Io } from "./types";
+import { CliError, EXIT, type Io } from "./types";
 
 export const DEFAULT_API_URL = "https://app.agenticid.cloud";
 
@@ -20,4 +20,25 @@ export async function readConfig(io: Io): Promise<Config> {
 /** Written by io.writeFile, which creates the folder as 0700 and the file as 0600. */
 export async function writeConfig(io: Io, config: Config): Promise<void> {
   await io.writeFile(file(io), new TextEncoder().encode(`${JSON.stringify(config, null, 2)}\n`));
+}
+
+
+/** Only a missing file may fall through. Never include untrusted file contents in errors. */
+export async function folderProfile(io: Io, config: Config): Promise<string | undefined> {
+  if (!io.folderFile) return;
+  let name: unknown;
+  try {
+    const bytes = await io.folderFile();
+    if (!bytes) return;
+    const parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+    if (Object.keys(parsed).length !== 1 || !Object.hasOwn(parsed, "profile")) throw Error();
+    name = parsed.profile;
+    if (typeof name !== "string" || !name.trim() || name !== name.trim()) throw Error();
+  } catch {
+    throw new CliError("invalid_folder", 'Expected a readable .agenticid file containing only {"profile":"name"}', EXIT.usage);
+  }
+  if (!Object.hasOwn(config.profiles, name) || !config.profiles[name]?.key) {
+    throw new CliError("missing_profile", "No saved sign-in for .agenticid. Run agenticid login --profile <name>", EXIT.signIn);
+  }
+  return name;
 }
