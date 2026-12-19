@@ -8,7 +8,7 @@
 
 ### Checks
 
-- [ ] `pnpm test` and the repo's build checks pass locally
+- [ ] The checks under "Project checks" in CONTRIBUTING.md pass locally
 - [ ] Docs, README and CLI help match the change
 - [ ] API and CLI still have the same operations and options
 - [ ] No secrets, personal data or licensed third-party UI source in the diff
