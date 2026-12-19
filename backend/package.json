@@ -86,7 +86,7 @@
     "esbuild": "0.28.2",
     "html-rewriter-wasm": "0.4.1",
     "jsdom": "^31.0.1",
-    "oxc-transform-react": ">=0.152.0 <0.157.0",
+    "oxc-transform-react": ">=0.152.0 <0.164.0",
     "oxlint": "^1.94.0",
     "sharp": "^0.35.6",
     "typescript": "~7.0.2",
