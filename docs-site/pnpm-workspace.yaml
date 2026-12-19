@@ -1,4 +1,0 @@
-# pnpm settings for the developer-docs site, a separate package with its own lockfile (docs/decisions/pnpm.md).
-# Install scripts run only for the packages listed here.
-allowBuilds:
-  vue-demi: false # Vue version switch for Vue apps; only Scalar's prebuilt browser bundle is used

@@ -1,0 +1,63 @@
+/** Sends each production host to what it serves, before Clerk looks at the request (backend/lib/shared/hosts.ts). */
+import { defineMiddleware } from "void";
+import { developerSite, hostRedirect, isAppHost, SITES_PREFIX, siteAssetPath, siteBasePath, type DeveloperSite } from "@/lib/hosts";
+
+/** Where the built API reference page takes its text list of operations (scripts/docs/build.mjs). */
+const API_FALLBACK_MARKER = "<!--api-fallback-->";
+
+type Assets = { fetch(request: Request): Promise<Response> };
+
+/** Serves one file of a developer site (apex /docs, /docs/api-reference) from the static assets (public/_sites/<site>/), or its own 404 page. */
+async function serveSite(assets: Assets, site: DeveloperSite, request: Request) {
+  const url = new URL(request.url);
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
+  const asset = new URL(siteAssetPath(site, url.pathname), url);
+  const answer = await assets.fetch(new Request(asset, { method: request.method, headers: request.headers, redirect: "manual" }));
+  const headers = new Headers(answer.headers);
+  if (answer.status >= 300 && answer.status < 400) {
+    // Never leak the internal prefix: send the visitor to the same site's path, under its base path on the apex.
+    const location = headers.get("location");
+    if (location) headers.set("location", siteBasePath(site) + new URL(location, url).pathname.slice(`${SITES_PREFIX}/${site}`.length));
+    return new Response(null, { status: answer.status, headers });
+  }
+  if (answer.status === 404) {
+    const missing = await assets.fetch(new Request(new URL(`${SITES_PREFIX}/${site}/404.html`, url)));
+    if (missing.ok) return new Response(request.method === "HEAD" ? null : missing.body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    return new Response("Not found", { status: 404 });
+  }
+  // The API reference page is drawn in the browser; its first HTML carries the list of operations as text for crawlers (backend/lib/shared/seo/api-fallback.ts).
+  if (site === "api-reference" && (answer.headers.get("content-type") ?? "").includes("text/html")) {
+    const html = await answer.text();
+    if (html.includes(API_FALLBACK_MARKER)) {
+      const { apiDocument } = await import("@/server/api/app");
+      const { apiFallbackHtml } = await import("@/lib/seo/api-fallback");
+      headers.delete("content-length");
+      return new Response(request.method === "HEAD" ? null : html.replace(API_FALLBACK_MARKER, () => apiFallbackHtml(apiDocument())), { status: answer.status, statusText: answer.statusText, headers });
+    }
+    return new Response(request.method === "HEAD" ? null : html, { status: answer.status, statusText: answer.statusText, headers });
+  }
+  // Fumadocs' hashed build files never change.
+  if (site === "docs" && url.pathname.startsWith(`${siteBasePath("docs")}/_next/static/`)) headers.set("cache-control", "public, max-age=31536000, immutable");
+  return new Response(request.method === "HEAD" ? null : answer.body, { status: answer.status, statusText: answer.statusText, headers });
+}
+
+export default defineMiddleware(async (c, next) => {
+  const url = new URL(c.req.url);
+  const redirect = hostRedirect(url);
+  if (redirect) return Response.redirect(redirect.location, redirect.status);
+  const site = developerSite(url);
+  if (site) {
+    const assets = (c.env as { ASSETS?: Assets } | undefined)?.ASSETS;
+    if (!assets) return new Response("Static assets are not available", { status: 503 });
+    return serveSite(assets, site, c.req.raw);
+  }
+  // The built files are reachable only through /docs, never by their internal path.
+  if (url.pathname.startsWith(`${SITES_PREFIX}/`)) return new Response("Not found", { status: 404 });
+  await next();
+  // The app is never indexed: crawlers may read it (robots.txt allows it) and are told to leave it out.
+  if (isAppHost(url)) {
+    const headers = new Headers(c.res.headers);
+    headers.set("x-robots-tag", "noindex, nofollow");
+    c.res = new Response(c.res.body, { status: c.res.status, statusText: c.res.statusText, headers });
+  }
+});

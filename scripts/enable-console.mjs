@@ -2,7 +2,7 @@
 // already compiled, so register an empty server shell for each data route.
 import { globSync, readFileSync, writeFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-process.chdir(fileURLToPath(new URL("..",import.meta.url)));
+process.chdir(fileURLToPath(new URL("../backend",import.meta.url)));
 const stub = "export default function ConsoleDataRoute() { return null; }\n";
 for (const source of globSync(["pages/app/**/*.server.ts","pages/demo/**/*.server.ts","pages/rsvp/**/*.server.ts","pages/sign-in.server.ts"])) {
   const view = source.replace(/\.server\.ts$/, ".tsx");

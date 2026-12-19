@@ -1,0 +1,53 @@
+{
+  "extends": [
+    "./.void/tsconfig.json",
+    "../tsconfig.base.json"
+  ],
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": [
+      "void/env",
+      "vite/client",
+      "node"
+    ],
+    "paths": {
+      "void/db": [
+        "./.void/db.d.ts"
+      ],
+      "@schema": [
+        "./db/schema.ts"
+      ],
+      "@schema/*": [
+        "./db/schema/*"
+      ],
+      "void/routes": [
+        "./.void/routes.d.ts"
+      ],
+      "@/server/*": [
+        "./lib/*"
+      ],
+      "@/lib/*": [
+        "./lib/shared/*"
+      ]
+    }
+  },
+  "include": [
+    "env.ts",
+    "void.config.ts",
+    "vite.config.ts",
+    "vitest.config.ts",
+    "lib",
+    "pages",
+    "routes",
+    "middleware",
+    "email",
+    "db",
+    "tests",
+    "scripts"
+  ],
+  "files": [
+    "./.void/routes.d.ts",
+    "./.void/db.d.ts",
+    "./.void/env.d.ts"
+  ]
+}

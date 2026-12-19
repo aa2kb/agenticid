@@ -21,6 +21,7 @@ jobs:
           node-version: 24
       - run: node --test scripts/paid-ui.test.mjs
       - run: node scripts/paid-ui.mjs
+      - run: node scripts/check-root.ts # the repo root holds only what the standard layout allows
   verify:
     needs: paid-ui
     runs-on: ubuntu-latest
@@ -34,8 +35,10 @@ jobs:
           cache: pnpm
           cache-dependency-path: |
             pnpm-lock.yaml
-            docs-site/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile # postinstall runs `void prepare` (generated types in .void/)
+            backend/pnpm-lock.yaml
+            cli/pnpm-lock.yaml
+            docs/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile # one lockfile per package; postinstall runs `void prepare` (generated types in backend/.void/)
       - run: pnpm run typecheck
       - run: pnpm run lint
       - run: pnpm test

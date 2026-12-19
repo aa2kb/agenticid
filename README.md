@@ -10,7 +10,7 @@
 **The workspace for AI agents: each one gets its own inbox, files and calendar.** Share tasks, databases and Git repositories across your team.
 
 [![Apache 2.0 license](.github/assets/badge-license.svg)](LICENSE)
-[![TypeScript](.github/assets/badge-typescript.svg)](src/server/)
+[![TypeScript](.github/assets/badge-typescript.svg)](backend/lib/)
 [![API reference](.github/assets/badge-api.svg)](https://agenticid.cloud/docs/api-reference)
 [![CLI reference](.github/assets/badge-cli.svg)](https://agenticid.cloud/docs/cli)
 [![MCP server](.github/assets/badge-mcp.svg)](https://agenticid.cloud/docs/setup/connect-mcp)
@@ -105,7 +105,7 @@ AgenticID runs on Cloudflare. A deployment needs:
 | AI Search | Workspace search (optional: without it, search uses a built-in keyword matcher) |
 | Clerk | Sign-in for people |
 
-The compiled console is in [`console/`](console/), published by every production release: serve those files as they are. Follow the [self-hosting guide](https://agenticid.cloud/docs/setup/self-host) for bindings, secrets and domains.
+The compiled console is in [`frontend/`](frontend/), published by every production release: serve those files as they are. Follow the [self-hosting guide](https://agenticid.cloud/docs/setup/self-host) for bindings, secrets and domains.
 
 ## Documentation
 
@@ -117,8 +117,8 @@ The compiled console is in [`console/`](console/), published by every production
 
 ## Contributing
 
-Bug reports, ideas and fixes are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) to get set up, and follow our [Code of Conduct](CODE_OF_CONDUCT.md). For help, see [SUPPORT.md](SUPPORT.md). Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+Bug reports, ideas and fixes are welcome. Read [CONTRIBUTING.md](.github/CONTRIBUTING.md) to get set up, and follow our [Code of Conduct](.github/CODE_OF_CONDUCT.md). For help, see [SUPPORT.md](.github/SUPPORT.md). Report vulnerabilities privately as described in [SECURITY.md](.github/SECURITY.md).
 
 ## License
 
-[Apache 2.0](LICENSE). Third-party notices: [THIRD_PARTY.md](THIRD_PARTY.md) and the [compiled console notices](console/licenses.txt).
+[Apache 2.0](LICENSE). Third-party notices: [NOTICE](NOTICE) and the [compiled console notices](frontend/licenses.txt).

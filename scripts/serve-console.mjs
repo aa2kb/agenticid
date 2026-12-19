@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = resolve(process.argv[2] ?? fileURLToPath(new URL("../console", import.meta.url)));
+const root = resolve(process.argv[2] ?? fileURLToPath(new URL("../frontend", import.meta.url)));
 const config = JSON.parse(readFileSync(resolve(root,"config.json"),"utf8"));
 const api = new URL(config.apiUrl);
 const port = Number(process.env.PORT || 4180);

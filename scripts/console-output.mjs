@@ -26,7 +26,7 @@ export function checkFile(name, bytes) {
 export function inspect(root) {
   const manifest = {};
   assert.ok(lstatSync(root).isDirectory());
-  const names = readdirSync(root).sort();
+  const names = readdirSync(root).filter(name => name !== "README.md").sort();
   assert.deepEqual(names,["assets","config.json","index.html","licenses.txt"]);
   assert.ok(lstatSync(join(root,"assets")).isDirectory());
   const assets = readdirSync(join(root,"assets")).sort().map(name => "assets/" + name);
@@ -41,4 +41,4 @@ export function inspect(root) {
   console.log("Verified",Object.keys(manifest).length,"compiled files. Zero maps, mapping directives or deployment settings.");
   return manifest;
 }
-if (import.meta.url === pathToFileURL(process.argv[1]).href) inspect(process.argv[2] ?? "console");
+if (import.meta.url === pathToFileURL(process.argv[1]).href) inspect(process.argv[2] ?? "frontend");

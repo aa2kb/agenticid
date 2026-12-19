@@ -1,20 +1,20 @@
-// Builds both developer-docs sites into public/_sites/ (generated, git-ignored), which
+// Builds both developer-docs sites into backend/public/_sites/ (generated, git-ignored), which
 // `vite build` copies into dist/client and the Worker serves through the ASSETS binding
 // (middleware/00.hosts.ts):
 //
-//   public/_sites/docs/           Fumadocs static export from docs-site/ (served at https://agenticid.cloud/docs)
-//   public/_sites/api-reference/  Scalar API Reference, bundled from npm, no CDN (served at https://agenticid.cloud/docs/api-reference)
+//   backend/public/_sites/docs/           Fumadocs static export from docs/ (served at https://agenticid.cloud/docs)
+//   backend/public/_sites/api-reference/  Scalar API Reference, bundled from npm, no CDN (served at https://agenticid.cloud/docs/api-reference)
 //
 // Run by `pnpm run build:docs`, which `pnpm run build`, CI and the deploy workflow call.
 import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { headerBlock, HEADER_CSS } from "../../docs-site/shared/site-header.mjs";
+import { headerBlock, HEADER_CSS } from "../../docs/shared/site-header.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const site = join(root, "docs-site");
-const out = join(root, "public/_sites");
+const site = join(root, "docs");
+const out = join(root, "backend/public/_sites");
 
 const PRODUCT = "https://agenticid.cloud";
 const DOCS_PATH = "/docs";
@@ -28,8 +28,8 @@ function run(args, cwd) {
   }
 }
 
-// 1. Fumadocs site (generates the CLI reference from cli/commands.ts first).
-run(["pnpm", "install", "--frozen-lockfile"], site); // its own lockfile and pnpm-workspace.yaml
+// 1. Fumadocs site (generates the CLI reference from cli/src/commands.ts first).
+run(["pnpm", "install", "--frozen-lockfile"], site); // its own lockfile (docs/pnpm-lock.yaml)
 run(["pnpm", "run", "build"], site);
 
 rmSync(out, { recursive: true, force: true });
@@ -38,7 +38,7 @@ cpSync(join(site, "out"), join(out, "docs"), { recursive: true });
 // 2. Scalar API Reference: the browser bundle from the @scalar/api-reference package (MIT).
 const scalar = join(site, "node_modules/@scalar/api-reference/dist/browser/standalone.js");
 if (!existsSync(scalar)) {
-  console.error("docs build: @scalar/api-reference is not installed in docs-site/");
+  console.error("docs build: @scalar/api-reference is not installed in docs/");
   process.exit(1);
 }
 const api = join(out, "api-reference");
@@ -164,33 +164,32 @@ html body [data-scalar-scroll-header] header > button.scalar-icon-button > .sr-o
 );
 
 // 3. The sitemap list: every public page of the landing site and the docs with the day it last changed in git. The Worker
-// adds the blog and its posts (routes/sitemap.xml.ts); public/_sites/pages.json is generated and git-ignored like the rest.
+// adds the blog and its posts (backend/routes/sitemap.xml.ts); backend/public/_sites/pages.json is generated and git-ignored like the rest.
 const today = new Date().toISOString().slice(0, 10);
 function lastChange(...paths) {
   const r = spawnSync("git", ["log", "-1", "--format=%cs", "--", ...paths], { cwd: root, encoding: "utf8" });
   const day = r.status === 0 ? r.stdout.trim() : "";
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : today;
 }
-const landing = "src";
-const { articles } = await import(pathToFileURL(join(root, landing, "lib/articles.ts")).href);
-const notesChanged = lastChange(`${landing}/lib/articles.ts`, `pages/notes`);
+const { articles } = await import(pathToFileURL(join(root, "backend/lib/shared/articles.ts")).href);
+const notesChanged = lastChange("backend/lib/shared/articles.ts", "backend/pages/notes");
 const pages = [
-  { path: "/", lastmod: lastChange(`${landing}/components`, "pages/index.tsx", "src/lib/seo/pages.ts") },
-  { path: "/about", lastmod: lastChange("pages/about.tsx") },
+  { path: "/", lastmod: lastChange("backend/lib/shared/seo/pages.ts") },
+  { path: "/about", lastmod: lastChange("backend/pages/about.server.ts") },
   { path: "/notes", lastmod: notesChanged },
   ...articles.map((article) => ({ path: `/notes/${article.slug}`, lastmod: notesChanged })),
 ];
-const cliChanged = lastChange("docs-site/content/docs", "cli");
+const cliChanged = lastChange("docs/content/docs", "cli");
 const htmlFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "_next" ? [] : htmlFiles(join(dir, e.name))) : e.name.endsWith(".html") ? [join(dir, e.name)] : []));
 const docsPaths = htmlFiles(join(out, "docs"))
   .map((file) => relative(join(out, "docs"), file).replace(/\.html$/, "").replace(/(^|\/)index$/, ""))
   .filter((path) => path !== "404" && path !== "_not-found")
   .sort();
 for (const path of docsPaths) {
-  const source = path ? [`docs-site/content/docs/${path}.mdx`, `docs-site/content/docs/${path}/index.mdx`] : ["docs-site/content/docs/index.mdx"];
+  const source = path ? [`docs/content/docs/${path}.mdx`, `docs/content/docs/${path}/index.mdx`] : ["docs/content/docs/index.mdx"];
   pages.push({ path: path ? `${DOCS_PATH}/${path}` : DOCS_PATH, lastmod: path.startsWith("cli") ? cliChanged : lastChange(...source) });
 }
-pages.push({ path: API_REFERENCE_PATH, lastmod: lastChange("src/server/api") });
+pages.push({ path: API_REFERENCE_PATH, lastmod: lastChange("backend/lib/api") });
 writeFileSync(join(out, "pages.json"), `${JSON.stringify(pages, null, 2)}\n`);
 
-console.log(`developer docs built into public/_sites (docs, api-reference); ${pages.length} pages listed for the sitemap`);
+console.log(`developer docs built into backend/public/_sites (docs, api-reference); ${pages.length} pages listed for the sitemap`);

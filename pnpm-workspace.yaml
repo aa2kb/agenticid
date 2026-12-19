@@ -1,5 +1,14 @@
-# pnpm settings for the app (docs/decisions/pnpm.md). Install scripts run only for the packages listed here.
+# pnpm settings for the whole repo (docs/decisions/pnpm.md in the private main repo).
+packages:
+  - backend
+  - cli
+  - docs
+# One lockfile per package (backend/, cli/, docs/ and the root). The production build swaps in the console's
+# backend/package.json and backend/pnpm-lock.yaml, and the other packages keep their own locks.
+sharedWorkspaceLockfile: false
+# Install scripts run only for the packages listed here.
 allowBuilds:
   esbuild: true # picks and checks the platform binary
   workerd: true # picks and checks the platform binary (Cloudflare's local runtime)
   core-js: false # prints a funding banner only
+  vue-demi: false # Vue version switch for Vue apps; only Scalar's prebuilt browser bundle is used

@@ -34,9 +34,13 @@ jobs:
       # Reads pnpm-lock.yaml only; no install. A high advisory without a fix needs a decision record with an
       # expiry, never a silent skip.
       - run: pnpm audit --prod --audit-level=high
-      # The developer-docs build (docs-site/) has its own lockfile.
+      # Each package has its own lockfile: backend/, cli/ and docs/.
       - run: pnpm audit --prod --audit-level=high
-        working-directory: docs-site
+        working-directory: backend
+      - run: pnpm audit --prod --audit-level=high
+        working-directory: cli
+      - run: pnpm audit --prod --audit-level=high
+        working-directory: docs
 
   workflow-lint:
     runs-on: ubuntu-latest

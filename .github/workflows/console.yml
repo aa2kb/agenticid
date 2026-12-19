@@ -27,8 +27,8 @@ jobs:
           test "$(git log -1 --format=%B)" = "Publish console $version from main $revision"
           test "$(git log -1 --format=%P)" = "$(git rev-parse origin/main)"
           test "$(git rev-parse "refs/tags/$version^{commit}")" = "$(git rev-parse origin/main)"
-          git diff --exit-code --quiet origin/main HEAD -- . ':(exclude)console/**'
-          test "$(git rev-parse HEAD:console)" != "$(git rev-parse origin/main:console)"
+          git diff --exit-code --quiet origin/main HEAD -- . ':(exclude)frontend/**'
+          test "$(git rev-parse HEAD:frontend)" != "$(git rev-parse origin/main:frontend)"
           node scripts/paid-ui.mjs
   publish:
     needs: authenticate

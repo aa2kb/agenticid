@@ -1,15 +1,21 @@
-/** Bundles the CLI into one file that Node 24 runs: public/agenticid.mjs, plus its SHA-256 for the installer. */
+/** Bundles the CLI into one file that Node 24 runs: backend/public/agenticid.mjs, plus its SHA-256 for the installer. */
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import { chmod, writeFile } from "node:fs/promises";
-import { pathToFileURL } from "node:url";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
-export const OUT = "public/agenticid.mjs";
+// The repo root, whatever folder the script runs from: module comments in the bundle name paths from here.
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+// Paths are relative to the repo root: the bundle is served from the backend's public/ folder.
+export const OUT = join(ROOT, "backend/public/agenticid.mjs");
 
 /** The bundle as text, built the same way every time. */
 export async function bundle() {
   const result = await build({
-    entryPoints: ["cli/bin.ts"],
+    absWorkingDir: ROOT,
+    entryPoints: ["cli/src/bin.ts"],
     write: false,
     bundle: true,
     platform: "node",
@@ -30,5 +36,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   await writeFile(OUT, code);
   await chmod(OUT, 0o755);
   await writeFile(`${OUT}.sha256`, `${sha256(code)}  agenticid.mjs\n`);
-  console.log(`${OUT} ${sha256(code).slice(0, 12)}`);
+  console.log(`backend/public/agenticid.mjs ${sha256(code).slice(0, 12)}`);
 }

@@ -22,12 +22,12 @@ dist
 .claude/skills/dark-precision/
 *.zip
 
-# Developer docs: built output (scripts/docs/build.mjs) and the docs-site package state
-public/_sites/
-docs-site/node_modules/
-docs-site/.next/
-docs-site/out/
-docs-site/.source/
+# Developer docs: built output (scripts/docs/build.mjs) and the docs package state
+backend/public/_sites/
+docs/node_modules/
+docs/.next/
+docs/out/
+docs/.source/
 
 void.lock.json
 .agenticid
