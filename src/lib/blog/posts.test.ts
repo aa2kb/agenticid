@@ -82,3 +82,21 @@ it("keeps the threading guide searchable with three visible answers and a link t
     href: "https://agenticid.cloud/blog/ai-agent-email-threading",
   });
 });
+
+it("publishes the attachment guide with one inline FAQ and a canonical address", () => {
+  const article = posts.find((item) => item.slug === "ai-agent-email-attachments");
+  expect(article).toMatchObject({
+    title: "AI Agent Email Attachments: From Inbox to Drive",
+    date: "2026-12-19",
+    keywords: ["AI agent email attachments"],
+    faqInBody: true,
+  });
+  expect(article?.faq).toHaveLength(3);
+  expect(article?.faq[2]?.answer).not.toContain("Try the workflow");
+  const seo = blogPostSeo(article!);
+  expect(seo.jsonLd).toContainEqual(expect.objectContaining({ "@type": "FAQPage" }));
+  expect(pageHead(seo).link).toContainEqual({
+    rel: "canonical",
+    href: "https://agenticid.cloud/blog/ai-agent-email-attachments",
+  });
+});
