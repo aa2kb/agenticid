@@ -14,7 +14,7 @@
     "@scalar/api-reference": "^1.87.1",
     "cn": "^0.5.2",
     "fumadocs-core": "16.20.3",
-    "fumadocs-mdx": "16.1.1",
+    "fumadocs-mdx": "16.1.4",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.20.3",
     "lucide-react": "^1.72.0",
     "motion": "^15.0.2",
