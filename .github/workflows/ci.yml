@@ -23,8 +23,8 @@ jobs:
       - run: node --test scripts/paid-ui.test.mjs
       - run: node scripts/paid-ui.mjs
       - run: node scripts/check-root.ts # the repo root holds only what the standard layout allows
-      - run: node --test scripts/check-workflow-timeouts.test.ts
-      - run: node scripts/check-workflow-timeouts.ts # every job sets timeout-minutes
+      - run: node --test scripts/check-workflows.test.ts
+      - run: node scripts/check-workflows.ts # every job stops within 5 minutes on a GitHub-hosted runner
   verify:
     needs: paid-ui
     runs-on: ubuntu-latest

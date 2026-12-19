@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkRepo, checkWorkflow } from "./check-workflow-timeouts.ts";
+import { checkRepo, checkWorkflow } from "./check-workflows.ts";
 
 const workflow = (jobs: string) => `name: CI\non: push\npermissions:\n  contents: read\njobs:\n${jobs}\n`;
 
@@ -54,6 +54,23 @@ test("stops at the next top-level key and ignores files without jobs", () => {
   assert.deepEqual(checkWorkflow("name: x\non: push\n"), []);
   const text = `jobs:\n  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\nenv:\n  b: 1\n`;
   assert.deepEqual(checkWorkflow(text), []);
+});
+
+test("public repos stay on GitHub-hosted runners; private repos run Linux jobs on Sengi", () => {
+  const job = (runner: string) => workflow(`  build:
+    runs-on: ${runner}
+    timeout-minutes: 5
+    steps: []`);
+  const priv = { private: true };
+  assert.deepEqual(checkWorkflow(job("ubuntu-latest")), []);
+  assert.deepEqual(checkWorkflow(job("macos-latest")), []);
+  assert.match(checkWorkflow(job("sengi-premium-2-ubuntu-2404"))[0].message, /public repos use GitHub-hosted/);
+  assert.deepEqual(checkWorkflow(job("sengi-premium-2-ubuntu-2404"), priv), []);
+  assert.deepEqual(checkWorkflow(job("sengi-premium-4-ubuntu-2404 # heavy build"), priv), []);
+  assert.deepEqual(checkWorkflow(job("windows-latest"), priv), []);
+  for (const runner of ["ubuntu-latest", "ubuntu-24.04", "'ubuntu-22.04'", "[ubuntu-latest]"]) {
+    assert.match(checkWorkflow(job(runner), priv)[0].message, /sengi-premium-2-ubuntu-2404/, runner);
+  }
 });
 
 test("this repository's workflows all set a timeout", () => {
