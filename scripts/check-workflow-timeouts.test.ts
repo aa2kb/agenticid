@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { checkRepo, checkWorkflow } from "./check-workflow-timeouts.ts";
+
+const workflow = (jobs: string) => `name: CI\non: push\npermissions:\n  contents: read\njobs:\n${jobs}\n`;
+
+test("passes jobs that set the timeout and skips reusable-workflow callers", () => {
+  const text = workflow(`  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "timeout-minutes: not a job key"
+  verify:
+    needs: build
+    uses: ./.github/workflows/ci.yml
+    secrets:
+      KEY: \${{ secrets.KEY }}`);
+  assert.deepEqual(checkWorkflow(text), []);
+});
+
+test("fails a job without timeout-minutes, even when a step mentions it", () => {
+  const text = workflow(`  first:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps: []
+  # a comment between jobs
+  second:
+    if: github.repository == 'x/y'
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo ok
+        timeout-minutes: 5`);
+  const problems = checkWorkflow(text);
+  assert.equal(problems.length, 1);
+  assert.equal(problems[0].job, "second");
+  assert.equal(problems[0].line, 11);
+});
+
+test("fails a limit above 5 or a value that is not a number, with no exceptions", () => {
+  const job = (value: string) => workflow(`  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: ${value}
+    steps: []`);
+  assert.deepEqual(checkWorkflow(job("5")), []);
+  assert.deepEqual(checkWorkflow(job("3 # quick")), []);
+  for (const value of ["6", "20 # needs longer", "0", "${{ inputs.minutes }}"]) {
+    assert.equal(checkWorkflow(job(value)).length, 1, value);
+    assert.match(checkWorkflow(job(value))[0].message, /from 1 to 5/);
+  }
+});
+
+test("stops at the next top-level key and ignores files without jobs", () => {
+  assert.deepEqual(checkWorkflow("name: x\non: push\n"), []);
+  const text = `jobs:\n  a:\n    runs-on: ubuntu-latest\n    timeout-minutes: 5\nenv:\n  b: 1\n`;
+  assert.deepEqual(checkWorkflow(text), []);
+});
+
+test("this repository's workflows all set a timeout", () => {
+  const { files, problems } = checkRepo(new URL("..", import.meta.url).pathname);
+  assert.ok(files > 0);
+  assert.deepEqual(problems, []);
+});
