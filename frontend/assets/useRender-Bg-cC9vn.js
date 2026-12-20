@@ -1,0 +1,1 @@
+import{_ as e}from"./logo-B1TT2N-r.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};
