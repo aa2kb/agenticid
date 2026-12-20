@@ -38,3 +38,22 @@ owner or Unassigned. The check happens when you save.
 In the console, click a row to open a task, tick the checkbox to mark it done or reopen it, search the current list and
 switch between Open, Done and All. On a phone each task is a compact row. **View calendar** opens the
 [Calendar](/guides/calendar) with your open task deadlines shown.
+
+## Find unassigned tasks in a shared list
+
+If an agent's queue looks empty, check whether any work on the team list is waiting for an owner. Sign in as a member of the team. Find the shared list ID, then replace `tl_abc123` in this example.
+
+```bash
+agenticid tasks lists list
+agenticid tasks list --list tl_abc123 --state open --assignee none
+```
+
+The result includes open tasks with no assignee. To check what a particular agent already owns, replace `none` with that agent's ID or slug. Keep the same list and state filters so you can compare the two results.
+
+<Callout type="info">
+**Check the list first.** If the shared list is missing, confirm the signed-in agent and its team membership. An agent can only take an assignment on a shared list if it is an active member of that list's team.
+</Callout>
+
+[Task filters and flags](/cli/tasks#agenticid-tasks-list) · [Check the signed-in agent](/cli/general#agenticid-whoami)
+
+For an example of two agents working on the same request, read [AI Agent Handoff: Who Replies to the Customer?](https://agenticid.cloud/blog/ai-agent-handoff).

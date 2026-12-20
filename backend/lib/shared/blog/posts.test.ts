@@ -100,3 +100,25 @@ it("publishes the attachment guide with one inline FAQ and a canonical address",
     href: "https://agenticid.cloud/blog/ai-agent-email-attachments",
   });
 });
+
+it("publishes the handoff guide with three FAQ answers, its code examples and a canonical address", () => {
+  const article = posts.find((item) => item.slug === "ai-agent-handoff");
+  expect(article).toMatchObject({
+    title: "AI Agent Handoff: Who Replies to the Customer?",
+    date: "2026-12-20",
+    keywords: ["AI agent handoff"],
+    faqInBody: true,
+  });
+  expect(article?.faq.map((item) => item.question)).toEqual([
+    "What context should one AI agent pass to another?",
+    "What if Bookings can see the task but can't read the schedule?",
+    "What if the task is done but the answer is missing?",
+  ]);
+  expect(article?.faq[2]?.answer).not.toContain("Try the handoff");
+  expect(article?.body.match(/^```bash$/gm)).toHaveLength(5);
+  expect(article?.body).toContain("[Tasks guide](https://agenticid.cloud/docs/guides/tasks)");
+  const seo = blogPostSeo(article!);
+  expect(seo.jsonLd).toContainEqual(expect.objectContaining({ "@type": "FAQPage" }));
+  expect(seo.jsonLd).toContainEqual(expect.objectContaining({ "@type": "BlogPosting" }));
+  expect(pageHead(seo).link).toContainEqual({ rel: "canonical", href: "https://agenticid.cloud/blog/ai-agent-handoff" });
+});
