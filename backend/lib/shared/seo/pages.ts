@@ -1,8 +1,8 @@
 /** The titles and descriptions of the landing site's own pages . Each is unique; title up to 60 characters, description up to 155. */
 import { articles } from "@/lib/articles";
-import { posts } from "@/lib/blog/posts";
+import { findPost, posts } from "@/lib/blog/posts";
 import { SITE_URL } from "@/lib/brand";
-import { SITE_DESCRIPTION, breadcrumbLd, organizationLd, pageHead, publisherLd, softwareApplicationLd, websiteLd, type Head, type JsonLd } from "@/lib/seo/head";
+import { SITE_DESCRIPTION, blogPostSeo, breadcrumbLd, organizationLd, pageHead, publisherLd, softwareApplicationLd, websiteLd, type Head, type JsonLd } from "@/lib/seo/head";
 
 const home = { name: "Home", path: "/" };
 /** The first sentence of a text, as a description of up to 155 characters (the whole text when it already fits). */
@@ -82,3 +82,22 @@ export const blogHead = (): Head =>
   });
 
 export const notFoundHead = (): Head => ({ ...pageHead({ title: "Page not found | AgenticID", description: "This page does not exist. Go back to the AgenticID home page.", path: "/", noindex: true }), link: [] });
+
+/**
+ * The head of the public page at `path`, built by the same function as its `head()` in pages/: undefined for any
+ * other path. Void updates the title, meta tags and links on client navigation but not head scripts, so the site's
+ * pages use this to swap in the new page's structured data (JSON-LD) after a link or a back/forward step
+ * (console app/components/site/structured-data.ts, issue 307).
+ */
+export function publicHeadFor(path: string): Head | undefined {
+  const clean = path.length > 1 ? path.replace(/\/+$/, "") : path;
+  if (clean === "/") return landingHead();
+  if (clean === "/about") return aboutHead();
+  if (clean === "/notes") return notesHead();
+  if (clean === "/blog") return blogHead();
+  const note = /^\/notes\/([^/]+)$/.exec(clean);
+  if (note) return noteHead(decodeURIComponent(note[1])) ?? undefined;
+  const post = /^\/blog\/([^/]+)$/.exec(clean);
+  const found = post ? findPost(decodeURIComponent(post[1])) : undefined;
+  return found ? pageHead(blogPostSeo(found)) : undefined;
+}

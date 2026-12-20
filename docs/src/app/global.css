@@ -12,3 +12,12 @@ html > body[data-scroll-locked] {
 }
 
 @custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * A heading reached from a link (#anchor) shows in full below the sticky bars: the site header, the docs bar and,
+ * on narrow screens, the "On this page" bar (issue 308). Fumadocs' own heading margin is a fixed 7rem, which the
+ * site header makes too short; --fd-docs-row-3 is Fumadocs' own height of those bars at each width.
+ */
+#nd-docs-layout :is(h1, h2, h3, h4, h5, h6)[id] {
+  scroll-margin-top: calc(var(--fd-docs-row-3, 7rem) + 1rem);
+}

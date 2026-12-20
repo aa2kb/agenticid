@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { articles } from "@/lib/articles";
-import { parsePost } from "@/lib/blog/posts";
+import { parsePost, posts } from "@/lib/blog/posts";
 import { apiFallbackHtml } from "@/lib/seo/api-fallback";
 import { robotsTxt, rssXml, sitemapEntries, sitemapXml } from "@/lib/seo/feeds";
 import { blogPostSeo, jsonLdScript, pageHead } from "@/lib/seo/head";
-import { aboutHead, blogHead, landingHead, noteHead, notesHead, notFoundHead } from "@/lib/seo/pages";
+import { aboutHead, blogHead, landingHead, noteHead, notesHead, notFoundHead, publicHeadFor } from "@/lib/seo/pages";
 
 const post = parsePost(
   "2026-12-15-agent-inbox.md",
@@ -52,6 +52,20 @@ describe("page heads", () => {
     expect(blogPostSeo({ ...post, seoTitle: "Agent inbox, explained" }).title).toBe("Agent inbox, explained");
     const long = "A very long title about giving every agent an inbox";
     expect(blogPostSeo({ ...post, title: long, seoTitle: long }).title).toBe(long);
+  });
+
+  it("gives client navigation the same head as each public page's server head, and none for other paths (issue 307)", () => {
+    expect(publicHeadFor("/")).toEqual(landingHead());
+    expect(publicHeadFor("/about")).toEqual(aboutHead());
+    expect(publicHeadFor("/notes")).toEqual(notesHead());
+    expect(publicHeadFor("/blog")).toEqual(blogHead());
+    expect(publicHeadFor("/blog/")).toEqual(blogHead());
+    for (const article of articles) expect(publicHeadFor(`/notes/${article.slug}`)).toEqual(noteHead(article.slug));
+    for (const item of posts) expect(publicHeadFor(`/blog/${item.slug}`)).toEqual(pageHead(blogPostSeo(item)));
+    const handoff = ld(publicHeadFor("/blog/ai-agent-handoff")!)["@graph"]!;
+    expect(handoff.map((node) => node["@type"])).toEqual(["BlogPosting", "BreadcrumbList", "FAQPage"]);
+    expect((handoff[2] as unknown as { mainEntity: unknown[] }).mainEntity).toHaveLength(3);
+    for (const other of ["/blog/nope", "/notes/nope", "/sign-in", "/app", "/demo", "/request-access"]) expect(publicHeadFor(other), other).toBeUndefined();
   });
 
   it("escapes a closing script tag in structured data", () => {
