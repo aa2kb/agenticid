@@ -1,0 +1,1 @@
+import{t as e}from"./repositories-screen-B1EiStzh.js";import{S as t,t as n}from"./index-PTeLVw4D.js";var r=t(n(),1);function i(t){return(0,r.jsx)(e,{console:t.console,repo:null})}export{i as default};

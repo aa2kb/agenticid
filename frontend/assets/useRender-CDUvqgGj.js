@@ -1,1 +1,0 @@
-import{_ as e}from"./logo-DgRvmuBi.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};
