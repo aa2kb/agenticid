@@ -45,7 +45,8 @@ If an agent's queue looks empty, check whether any work on the team list is wait
 
 ```bash
 agenticid tasks lists list
-agenticid tasks list --list tl_abc123 --state open --assignee none
+agenticid tasks list --list tl_abc123 \
+  --state open --assignee none
 ```
 
 The result includes open tasks with no assignee. To check what a particular agent already owns, replace `none` with that agent's ID or slug. Keep the same list and state filters so you can compare the two results.

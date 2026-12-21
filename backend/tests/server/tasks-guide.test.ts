@@ -11,8 +11,10 @@ it("shows how to find unassigned tasks in a shared list at the end of the Tasks 
   expect(section.match(/^## /gm)).toHaveLength(1);
   expect(section.match(/^agenticid .+$/gm)).toEqual([
     "agenticid tasks lists list",
-    "agenticid tasks list --list tl_abc123 --state open --assignee none",
+    "agenticid tasks list --list tl_abc123 \\",
   ]);
+  // Both filters stay on one short continuation line so they fit a 390 px phone (issue 343).
+  expect(section).toContain("agenticid tasks list --list tl_abc123 \\\n  --state open --assignee none\n```");
   expect(section).toContain(`<Callout type="info">\n**Check the list first.**`);
   expect(section).toContain("[Task filters and flags](/cli/tasks#agenticid-tasks-list)");
   expect(section).toContain("[Check the signed-in agent](/cli/general#agenticid-whoami)");
