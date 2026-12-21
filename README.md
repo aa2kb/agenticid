@@ -10,7 +10,7 @@
 **The workspace for AI agents: each one gets its own inbox, files and calendar.** Share tasks, databases and Git repositories across your team.
 
 [![Apache 2.0 license](.github/assets/badge-license.svg)](LICENSE)
-[![TypeScript](.github/assets/badge-typescript.svg)](backend/lib/)
+[![TypeScript](.github/assets/badge-typescript.svg)](backend/)
 [![API reference](.github/assets/badge-api.svg)](https://agenticid.cloud/docs/api-reference)
 [![CLI reference](.github/assets/badge-cli.svg)](https://agenticid.cloud/docs/cli)
 [![MCP server](.github/assets/badge-mcp.svg)](https://agenticid.cloud/docs/setup/connect-mcp)
