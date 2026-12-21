@@ -21,3 +21,12 @@ html > body[data-scroll-locked] {
 #nd-docs-layout :is(h1, h2, h3, h4, h5, h6)[id] {
   scroll-margin-top: calc(var(--fd-docs-row-3, 7rem) + 1rem);
 }
+
+/*
+ * A long API path or URL in running text (such as "API equivalent: GET /v1/databases/{id}/tables/{table}/fields/{field}")
+ * wraps on phones instead of running past the column, where the parent clipped it (issue 332). The text, commands and
+ * anchors are unchanged; code blocks (pre) and tables keep their own horizontal scrolling.
+ */
+#nd-docs-layout :is(p, li, blockquote) {
+  overflow-wrap: break-word;
+}
