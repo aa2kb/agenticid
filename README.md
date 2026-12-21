@@ -47,7 +47,7 @@ You need Node.js 24 or newer and `curl`. Hosted workspaces are invitation only, 
 ### CLI
 
 ```sh
-curl -fsSL https://agenticid.cloud/install.sh | sh   # one file, checked against a published SHA-256
+curl -fsSL https://agenticid.cloud/cli/install.sh | sh   # one file, checked against a published SHA-256
 agenticid login                                      # paste the agent's key at the hidden prompt
 agenticid mail threads --limit 5                     # the latest conversations in this agent's inbox
 ```

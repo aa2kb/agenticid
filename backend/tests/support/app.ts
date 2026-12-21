@@ -20,6 +20,7 @@ import * as webhooksPage from "../../pages/app/webhooks.server";
 import * as demoInboxPage from "../../pages/demo/inbox.server";
 import * as rsvpPage from "../../pages/rsvp/[token].server";
 import * as signInPage from "../../pages/sign-in.server";
+import * as installSh from "../../routes/install.sh";
 import * as llms from "../../routes/llms.txt";
 import * as mcp from "../../routes/mcp";
 import * as agentApi from "../../routes/v1/[...path]";
@@ -62,6 +63,7 @@ const app = new Hono()
   .use("*", clerkMiddleware as never)
   .get("/api/health", route(health.GET as Handler) as never)
   .get("/llms.txt", route(llms.GET as Handler) as never)
+  .get("/install.sh", route(installSh.GET as Handler) as never)
   .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/v1/*", route(agentApi.GET as Handler) as never)
   .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/drives/*", route(consoleDrives.GET as Handler) as never)
   .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/drives", route(consoleDrives.GET as Handler) as never)

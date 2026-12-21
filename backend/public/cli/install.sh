@@ -1,6 +1,7 @@
 #!/bin/sh
 # Installs the AgenticID command line: one file, checked against its published SHA-256.
-#   curl -fsSL https://agenticid.cloud/install.sh | sh
+#   curl -fsSL https://agenticid.cloud/cli/install.sh | sh
+# The old address, https://agenticid.cloud/install.sh, serves this same file (backend/routes/install.sh.ts).
 # AGENTICID_INSTALL_DIR chooses the folder (default ~/.local/bin); AGENTICID_SITE the download address.
 set -eu
 
@@ -39,4 +40,4 @@ case ":$PATH:" in
   *":$dir:"*) ;;
   *) echo "Add it to your PATH:  export PATH=\"$dir:\$PATH\"" ;;
 esac
-echo "Next: agenticid login"
+echo "Next: agenticid login --workspace <name> --agent <agent ID>   (keys are saved in ~/.agenticid/config.yaml)"
