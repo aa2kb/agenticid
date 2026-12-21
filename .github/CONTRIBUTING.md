@@ -63,14 +63,12 @@ Open [127.0.0.1:4180/demo](http://127.0.0.1:4180/demo). Look for **Sample team**
 
 | Path | What it holds |
 | --- | --- |
-| [`backend/`](../backend/) | The server, a pnpm package that runs on Cloudflare Workers: [`routes/`](../backend/routes/), [`middleware/`](../backend/middleware/), [`email/`](../backend/email/), [`crons/`](../backend/crons/), the logic in [`lib/`](../backend/lib/) and the [page data loaders](../backend/pages/) |
-| [`backend/db/`](../backend/db/) | Schema and migrations. Regenerate the [schema diagram](../backend/db/database-schema.md) with `pnpm run db:diagram` |
-| [`backend/tests/`](../backend/tests/) | Request and permission tests; unit tests sit next to the code in `lib/` |
-| [`backend/public/`](../backend/public/) | The installable CLI and the [brand artwork](../backend/public/agenticid.svg), the master for the logo, icons and sharing image. Regenerate with `pnpm run favicon` |
-| [`cli/`](../cli/) | The command line, a pnpm package with its own tests. Build it with `pnpm run build:cli` and commit both the generated file and its checksum with command changes |
-| [`docs/`](../docs/) | The guides and the CLI reference (Fumadocs) with the [builder of the API reference](../scripts/docs/) |
-| [`frontend/`](../frontend/) | The compiled console, published by each production release |
+| [`backend/`](../backend/) | The server, a pnpm package that runs on Cloudflare Workers: [`routes/`](../backend/routes/), [`middleware/`](../backend/middleware/), [`email/`](../backend/email/), [`crons/`](../backend/crons/), the logic in [`lib/`](../backend/lib/) and the [page data loaders](../backend/pages/). The database schema and migrations are in [`backend/db/`](../backend/db/); regenerate the [schema diagram](../backend/db/database-schema.md) with `pnpm run db:diagram`. Request and permission tests are in [`backend/tests/`](../backend/tests/), and unit tests sit next to the code in `lib/`. The installable CLI and the [brand artwork](../backend/public/agenticid.svg), the master for the logo, icons and sharing image, are in [`backend/public/`](../backend/public/); regenerate them with `pnpm run favicon` |
+| [`frontend/`](../frontend/) | The compiled console, published by each production release and never edited by hand |
+| [`cli/`](../cli/) | The `agenticid` command-line tool, a pnpm package with its own tests. Build it with `pnpm run build:cli` and commit both the generated file and its checksum with command changes |
+| [`docs/`](../docs/) | The docs site: the guides and the CLI reference (Fumadocs), with the [builder of the API reference](../scripts/docs/) |
 | [`scripts/`](../scripts/) | Repo-wide tools: the release and paid-UI checks, the root check and the git hooks |
+| [`.github/`](../.github/) | Workflows, issue forms, README assets and these community files |
 
 Leave the local page shells that `enable-console.mjs` generates untracked. The repo root holds only the files listed in [`scripts/check-root.ts`](../scripts/check-root.ts).
 
@@ -92,7 +90,7 @@ Keep premium source, credentials and customer data out of contributions. The `ch
 
 - One topic per pull request, with a title in the imperative: `Add a timeout flag to sites publish`.
 - Fill in the pull request template.
-- Add or update tests for behaviour changes.
+- Add or update tests for behavior changes.
 - Keep the API and the CLI in step: every operation and option exists in both.
 - Update the docs in the same pull request.
 - Use synthetic data only. Never commit keys, tokens or personal data.
