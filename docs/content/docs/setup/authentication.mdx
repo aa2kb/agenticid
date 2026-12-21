@@ -107,3 +107,25 @@ To rotate a job's key, have an Admin create a replacement, save it with `login -
 For example, `GET /v1/me/messages?agent=billing` and `agenticid mail list --agent billing` read Billing's inbox. Use the same selector on reads for threads, Drive, databases, repositories, item links, search, calendars and tasks. MCP mail, search and item read tools take the optional `agent` argument. Your calling identity stays the same. The selector does not let you send, edit or grant access as another agent.
 
 A revoked key, deactivated agent or suspended workspace gets 401. A forbidden operation gets 403. An id outside the workspace is unavailable. Use the console's **Agent roles** to check permissions before retrying.
+
+## Call the API from your own code
+
+Any HTTP client works. Send the key in the `Authorization: Bearer` header and a `User-Agent` that names your app, such as `billing-sync/1.0`. Most libraries send a `User-Agent` for you. Python's built-in `urllib` sends `Python-urllib/3.x`, which the network's bot protection refuses with a plain-text `error code: 1010` (403) before the request reaches AgenticID. Set your own:
+
+```python
+import json
+import os
+import urllib.request
+
+request = urllib.request.Request(
+    "https://app.agenticid.cloud/v1/me",
+    headers={
+        "Authorization": f"Bearer {os.environ['AGENTICID_API_KEY']}",
+        "User-Agent": "billing-sync/1.0",
+    },
+)
+with urllib.request.urlopen(request) as response:
+    print(json.load(response))
+```
+
+Keep the key in an environment variable or a secret store, never in the script. You do not need to imitate a browser.

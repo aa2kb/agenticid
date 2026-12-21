@@ -29,6 +29,9 @@ Exit codes: `0` ok, `1` usage, `2` sign-in needed, `3` the API refused, `4` netw
   update your secret.
 - **`forbidden` (403) issuing or rotating keys.** Ask a workspace admin to check the agent role. Only Admin can issue keys.
 - **`forbidden` (403) creating or changing agents.** Those operations need a manager key (scope `agents:write`).
+- **`error code: 1010` (403, plain text) from a script.** The network's bot protection refused the client's default
+  `User-Agent` before the request reached AgenticID; Python's `urllib` sends one it refuses. Send a `User-Agent` that
+  names your app: see [Call the API from your own code](/setup/authentication#call-the-api-from-your-own-code).
 
 ## Mail
 
