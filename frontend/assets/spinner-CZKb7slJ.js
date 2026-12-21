@@ -1,0 +1,1 @@
+import{p as e}from"./logo-C_umlE_Y.js";import{tn as t}from"./console-shell-Cinze8VL.js";import{S as n,t as r}from"./index-DFO9B452.js";var i=n(r(),1);function a({className:n,...r}){return(0,i.jsx)(t,{"data-slot":`spinner`,role:`status`,"aria-label":`Loading`,className:e(`size-4 animate-spin`,n),...r})}export{a as t};
