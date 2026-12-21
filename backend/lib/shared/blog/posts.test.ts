@@ -122,3 +122,28 @@ it("publishes the handoff guide with three FAQ answers, its code examples and a 
   expect(seo.jsonLd).toContainEqual(expect.objectContaining({ "@type": "BlogPosting" }));
   expect(pageHead(seo).link).toContainEqual({ rel: "canonical", href: "https://agenticid.cloud/blog/ai-agent-handoff" });
 });
+
+it("publishes the race conditions guide with three FAQ answers, both edit orders and a canonical address (issue 322)", () => {
+  const article = posts.find((item) => item.slug === "ai-agent-race-conditions");
+  expect(article).toMatchObject({
+    title: "AI Agent Race Conditions: Two Edits to One Order",
+    description: "See how two AI agents can update a shared order, catch a stale packing count and decide when to retry a database edit.",
+    date: "2026-12-21",
+    keywords: ["AI agent race conditions"],
+    faqInBody: true,
+  });
+  expect(article?.faq.map((item) => item.question)).toEqual([
+    "Can two agents edit different fields on the same row?",
+    "How does the version check work through the API?",
+    "Does a successful update mean the customer got an email?",
+  ]);
+  expect(article?.faq[2]?.answer).not.toContain("Try AgenticID");
+  expect(article?.body.match(/^```bash$/gm)).toHaveLength(5);
+  expect(article?.body).toContain("## Let the email arrive first");
+  expect(article?.body).toContain("## What if Packing saves first?");
+  expect(article?.body).toContain("(https://agenticid.cloud/docs/api-reference#tag/databases/PATCH/v1/databases/%7Bid%7D/tables/%7Btable%7D/rows/%7Brow%7D)");
+  const seo = blogPostSeo(article!);
+  expect(seo.jsonLd).toContainEqual(expect.objectContaining({ "@type": "FAQPage" }));
+  expect(seo.jsonLd).toContainEqual(expect.objectContaining({ "@type": "BlogPosting" }));
+  expect(pageHead(seo).link).toContainEqual({ rel: "canonical", href: "https://agenticid.cloud/blog/ai-agent-race-conditions" });
+});

@@ -83,6 +83,25 @@ agenticid databases timeline "$DB" orders rec_abc123 --filter comments
 - The history shows each change (who, which fields, from what to what) together with the comments. Comments are up to 1000
   characters; you can edit or remove your own, and an Owner can remove anyone's.
 
+## Check who changed a database row
+
+If an order total looks wrong, check the changes to that order before you edit it. A Viewer can do this check. Replace the example database ID, table key and row ID with your own.
+
+```bash
+agenticid databases rows get dbs_abc123 orders rec_abc123
+agenticid databases timeline dbs_abc123 orders rec_abc123 --filter activity
+```
+
+The first command shows the current values and version. The second shows the edits. Find the field you care about and check who changed it, the previous value and the new value. Omit `--filter activity` to read the comments alongside the changes.
+
+<Callout type="info">
+**Check the last page.** The timeline starts with the oldest entries. If the result includes a next cursor, add `--cursor` followed by that value to the same timeline command. Keep the filter unchanged and follow the pages until there is no next cursor.
+</Callout>
+
+[Find a row ID](/cli/databases#agenticid-databases-rows-list) · [Timeline filters and paging](/cli/databases#agenticid-databases-timeline)
+
+If two agents tried to update the order at once, see [AI Agent Race Conditions: Two Edits to One Order](https://agenticid.cloud/blog/ai-agent-race-conditions).
+
 ## Sharing
 
 A caller's role on a database is the highest role it gets from all the grants that reach it. The creator starts as the Owner.

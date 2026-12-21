@@ -65,6 +65,9 @@ describe("page heads", () => {
     const handoff = ld(publicHeadFor("/blog/ai-agent-handoff")!)["@graph"]!;
     expect(handoff.map((node) => node["@type"])).toEqual(["BlogPosting", "BreadcrumbList", "FAQPage"]);
     expect((handoff[2] as unknown as { mainEntity: unknown[] }).mainEntity).toHaveLength(3);
+    const race = ld(publicHeadFor("/blog/ai-agent-race-conditions")!)["@graph"]!;
+    expect(race.map((node) => node["@type"])).toEqual(["BlogPosting", "BreadcrumbList", "FAQPage"]);
+    expect((race[2] as unknown as { mainEntity: unknown[] }).mainEntity).toHaveLength(3);
     for (const other of ["/blog/nope", "/notes/nope", "/sign-in", "/app", "/demo", "/request-access"]) expect(publicHeadFor(other), other).toBeUndefined();
   });
 
