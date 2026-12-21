@@ -15,6 +15,6 @@ it("explains the attachment handoff between Files and the Drive limitations", ()
     'agenticid drive upload "Test Finance" ./invoice-sample.pdf --name invoice-sample.pdf',
   ]);
   expect(section).toContain(`<Callout type="info">\n**Check the reviewer's access.**`);
-  expect(section).toContain("[Mail command reference](/cli/mail)");
-  expect(section).toContain("[Drive command reference](/cli/drive)");
+  expect(section).toContain("[Mail command reference](/cli/mail#agenticid-mail-attachment)");
+  expect(section).toContain("[Drive command reference](/cli/drive#agenticid-drive-upload)");
 });
