@@ -1,0 +1,1 @@
+import{_ as e}from"./logo-JIM57Lmr.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};

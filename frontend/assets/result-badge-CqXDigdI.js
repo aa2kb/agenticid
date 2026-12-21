@@ -1,0 +1,1 @@
+import{mr as e}from"./console-shell-C2pr0rtN.js";import{S as t,t as n}from"./index-_lKm5SU3.js";var r=t(n(),1),i={delivered:{label:`Delivered`,variant:`success-light`},retrying:{label:`Retrying`,variant:`warning-light`},failed:{label:`Failed`,variant:`destructive-light`}};function a({result:t}){let{label:n,variant:a}=i[t];return(0,r.jsx)(e,{variant:a,children:n})}export{a as t};
