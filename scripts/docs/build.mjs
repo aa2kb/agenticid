@@ -99,8 +99,11 @@ writeFileSync(
   join(api, "index.html"),
   page(
     "API reference | AgenticID",
-    // The marker is replaced by the Worker with the text list of operations (middleware/00.hosts.ts); Scalar replaces it when it starts.
-    `<div id="app"><!--api-fallback--></div>
+    // The marker is replaced by the Worker with the text list of operations (middleware/00.hosts.ts). It sits outside Scalar's
+    // element: Scalar hydrates any HTML it finds inside, which logged "Hydration completed but contains mismatches". init.js
+    // removes the list when Scalar starts.
+    `<!--api-fallback-->
+<div id="app"></div>
 <script src="/docs/api-reference/assets/scalar.js"></script>
 <script src="/docs/api-reference/assets/init.js"></script>`,
     apiSeo("API reference | AgenticID"),
@@ -121,6 +124,9 @@ writeFileSync(
   join(api, "assets/init.js"),
   `// Same-origin spec (served by the Worker, with the CLI x-codeSamples). Nothing is loaded from a CDN and
 // no request goes to Scalar: fonts, telemetry, the proxy and the hosted agent are all off.
+// The text list of operations (for crawlers and readers without JavaScript) gives way to the interactive reference.
+var apiFallback = document.querySelector("main.api-fallback");
+if (apiFallback) apiFallback.remove();
 Scalar.createApiReference("#app", {
   url: "/api/openapi.json",
   withDefaultFonts: false,
