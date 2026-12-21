@@ -26,6 +26,15 @@ describe("faqFromSections", () => {
       { question: "Is it free?", answer: "No." },
     ]);
   });
+  it("keeps underscores in code and inside words, and drops emphasis", () => {
+    const faq = "## FAQ\n\n### What does `version_conflict` mean?\n\nThe write lost: send `version_required` again with **the new** _version_. Use `tk_abc123` or tk_abc123, and ``a `b` c``.";
+    expect(faqFromSections(splitPost(faq).sections)).toEqual([
+      {
+        question: "What does version_conflict mean?",
+        answer: "The write lost: send version_required again with the new version. Use tk_abc123 or tk_abc123, and a `b` c.",
+      },
+    ]);
+  });
   it("is empty without the section", () => {
     expect(faqFromSections(splitPost("## A\n\nx").sections)).toEqual([]);
   });

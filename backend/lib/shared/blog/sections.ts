@@ -35,13 +35,19 @@ export function splitPost(body: string): PostParts {
   return { intro: intro.join("\n").trim(), sections };
 }
 
-const plain = (markdown: string) =>
-  markdown
+/** Markdown as plain text. Code spans keep their text exactly (`version_conflict` stays `version_conflict`), and an underscore inside a word is not emphasis. */
+const plain = (markdown: string) => {
+  const code: string[] = [];
+  return markdown
+    .replace(/(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/g, (_, _ticks: string, text: string) => `\u0000${code.push(text.trim()) - 1}\u0000`)
     .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/[`*_]/g, "")
+    .replace(/\*/g, "")
+    .replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, "")
     .replace(/\s+/g, " ")
-    .trim();
+    .trim()
+    .replace(/\u0000(\d+)\u0000/g, (_, n: string) => code[Number(n)]!);
+};
 
 /** Questions and answers from a body section titled "FAQ" or "Frequently asked questions": each `### question` and the paragraph after it, as plain text. */
 export function faqFromSections(sections: PostSection[]): BlogFaq[] {
