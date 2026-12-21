@@ -3,32 +3,27 @@
  * - It sets `timeout-minutes` from 1 to 5. GitHub's default is 6 hours, so a stuck job would burn runner minutes for
  *   hours. 5 is a hard maximum with no exceptions: a job that needs longer is made faster (split into parallel jobs,
  *   cache, run only what a change affects).
- * - Its runner fits the repo. Public repos use GitHub-hosted runners (`ubuntu-latest`), which are free and safe for
- *   outside pull requests, so a Sengi label fails. Private repos (`--private`) run Linux jobs on Sengi
- *   (`sengi-premium-2-ubuntu-2404`, or `sengi-premium-4-ubuntu-2404` for a heavy job), so `ubuntu-*` fails.
- *   Windows and macOS jobs stay on GitHub-hosted runners in both.
+ * - It runs on a GitHub-hosted runner: `ubuntu-latest` for Linux, or a `windows-*` or `macos-*` image. Every
+ *   AgenticID repo, public and private, uses GitHub-hosted runners only, so a third-party or self-hosted label
+ *   (`sengi-*`, `self-hosted`, anything else) fails, and so does a label hidden in an expression.
  * A job that calls a reusable workflow (`uses:`) cannot set a timeout or runner; the called workflow sets them on its
  * own jobs, and this check reads those files too.
  *
- * Run by CI: `node scripts/check-workflows.ts [--private] [repo-root ...]` (default: the current directory).
- * The private AgenticID repos run this same file from their checkout of this repo, with `--private`.
+ * Run by CI: `node scripts/check-workflows.ts [repo-root ...]` (default: the current directory).
+ * The private AgenticID repos run this same file from their checkout of this repo.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const MAX_MINUTES = 5;
-export const PRIVATE_RUNNER = "sengi-premium-2-ubuntu-2404";
+/** GitHub-hosted runner images. */
+export const HOSTED_LABEL = /^(ubuntu|windows|macos)-[\w.-]+$/;
 
 export interface Problem {
   job: string;
   line: number;
   message: string;
-}
-
-export interface Options {
-  /** The repo is private: Linux jobs run on Sengi, never on GitHub-hosted `ubuntu-*`. */
-  private?: boolean;
 }
 
 const indentOf = (line: string) => line.length - line.trimStart().length;
@@ -43,20 +38,15 @@ function runnerLabels(value: string): string[] {
     .filter(Boolean);
 }
 
-function runnerProblem(value: string, options: Options): string | undefined {
+function runnerProblem(value: string): string | undefined {
   const labels = runnerLabels(value);
-  if (options.private) {
-    const hosted = labels.find((label) => /^ubuntu-/.test(label));
-    if (hosted) return `runs-on is "${hosted}": private repos run Linux jobs on \`${PRIVATE_RUNNER}\``;
-  } else {
-    const sengi = labels.find((label) => /^sengi-/.test(label));
-    if (sengi) return `runs-on is "${sengi}": public repos use GitHub-hosted runners (\`ubuntu-latest\`)`;
-  }
-  return undefined;
+  const other = labels.length === 0 ? "" : labels.find((label) => !HOSTED_LABEL.test(label));
+  if (other === undefined) return undefined;
+  return `runs-on is "${other || value}": every job runs on a GitHub-hosted runner (\`ubuntu-latest\` for Linux), never a third-party or self-hosted one`;
 }
 
 /** Checks one workflow file's text. Line numbers are 1-based. */
-export function checkWorkflow(text: string, options: Options = {}): Problem[] {
+export function checkWorkflow(text: string): Problem[] {
   const lines = text.split(/\r?\n/);
   const start = lines.findIndex((line) => /^jobs:\s*(#.*)?$/.test(line));
   if (start === -1) return [];
@@ -92,7 +82,7 @@ export function checkWorkflow(text: string, options: Options = {}): Problem[] {
 
     const runsOn = props.get("runs-on");
     if (!runsOn) continue; // a reusable-workflow caller; the called file is checked on its own
-    const runner = runnerProblem(runsOn.value, options);
+    const runner = runnerProblem(runsOn.value);
     if (runner) problems.push({ job, line: runsOn.number, message: runner });
 
     const timeout = props.get("timeout-minutes");
@@ -113,7 +103,7 @@ export function checkWorkflow(text: string, options: Options = {}): Problem[] {
 }
 
 /** Checks every workflow file under `<root>/.github/workflows`. */
-export function checkRepo(root: string, options: Options = {}): { files: number; problems: (Problem & { file: string })[] } {
+export function checkRepo(root: string): { files: number; problems: (Problem & { file: string })[] } {
   const dir = join(root, ".github", "workflows");
   let names: string[];
   try {
@@ -122,26 +112,28 @@ export function checkRepo(root: string, options: Options = {}): { files: number;
     return { files: 0, problems: [] };
   }
   const problems = names.flatMap((name) =>
-    checkWorkflow(readFileSync(join(dir, name), "utf8"), options).map((problem) => ({ ...problem, file: join(dir, name) })),
+    checkWorkflow(readFileSync(join(dir, name), "utf8")).map((problem) => ({ ...problem, file: join(dir, name) })),
   );
   return { files: names.length, problems };
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const args = process.argv.slice(2);
-  const options: Options = { private: args.includes("--private") };
-  const roots = args.filter((arg) => arg !== "--private");
-  const kind = options.private ? "private" : "public";
+  const roots = process.argv.slice(2);
+  const flag = roots.find((arg) => arg.startsWith("-"));
+  if (flag) {
+    console.error(`check-workflows: unknown option ${flag}; usage: node scripts/check-workflows.ts [repo-root ...]`);
+    process.exit(1);
+  }
   let failed = false;
   for (const root of roots.length > 0 ? roots : ["."]) {
-    const { files, problems } = checkRepo(root, options);
+    const { files, problems } = checkRepo(root);
     for (const problem of problems) console.error(`${problem.file}:${problem.line} job "${problem.job}": ${problem.message}`);
     if (files === 0) console.error(`check-workflows: ${root}: no workflow files found`);
     if (problems.length > 0 || files === 0) failed = true;
-    else console.log(`check-workflows: ${root}: ${files} workflow files, every job stops within ${MAX_MINUTES} minutes on a ${kind}-repo runner`);
+    else console.log(`check-workflows: ${root}: ${files} workflow files, every job stops within ${MAX_MINUTES} minutes on a GitHub-hosted runner`);
   }
   if (failed) {
-    console.error(`Every job with runs-on sets timeout-minutes of at most ${MAX_MINUTES} and a runner that fits a ${kind} repo (see scripts/check-workflows.ts).`);
+    console.error(`Every job with runs-on sets timeout-minutes of at most ${MAX_MINUTES} and a GitHub-hosted runner (see scripts/check-workflows.ts).`);
     process.exit(1);
   }
 }

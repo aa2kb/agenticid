@@ -56,20 +56,27 @@ test("stops at the next top-level key and ignores files without jobs", () => {
   assert.deepEqual(checkWorkflow(text), []);
 });
 
-test("public repos stay on GitHub-hosted runners; private repos run Linux jobs on Sengi", () => {
+test("every job runs on a GitHub-hosted runner; Sengi, self-hosted and other labels fail", () => {
   const job = (runner: string) => workflow(`  build:
     runs-on: ${runner}
     timeout-minutes: 5
     steps: []`);
-  const priv = { private: true };
-  assert.deepEqual(checkWorkflow(job("ubuntu-latest")), []);
-  assert.deepEqual(checkWorkflow(job("macos-latest")), []);
-  assert.match(checkWorkflow(job("sengi-premium-2-ubuntu-2404"))[0].message, /public repos use GitHub-hosted/);
-  assert.deepEqual(checkWorkflow(job("sengi-premium-2-ubuntu-2404"), priv), []);
-  assert.deepEqual(checkWorkflow(job("sengi-premium-4-ubuntu-2404 # heavy build"), priv), []);
-  assert.deepEqual(checkWorkflow(job("windows-latest"), priv), []);
-  for (const runner of ["ubuntu-latest", "ubuntu-24.04", "'ubuntu-22.04'", "[ubuntu-latest]"]) {
-    assert.match(checkWorkflow(job(runner), priv)[0].message, /sengi-premium-2-ubuntu-2404/, runner);
+  for (const runner of ["ubuntu-latest", "ubuntu-24.04", "'ubuntu-22.04'", "[ubuntu-latest]", "macos-latest", "windows-latest # Windows build"]) {
+    assert.deepEqual(checkWorkflow(job(runner)), [], runner);
+  }
+  for (const runner of [
+    "sengi-premium-2-ubuntu-2404",
+    "sengi-premium-4-ubuntu-2404 # heavy build",
+    "self-hosted",
+    "[self-hosted, linux]",
+    "[ubuntu-latest, sengi-premium-2-ubuntu-2404]",
+    "buildjet-4vcpu-ubuntu-2204",
+    "\${{ matrix.runner }}",
+    "",
+  ]) {
+    const problems = checkWorkflow(job(runner));
+    assert.equal(problems.length, 1, runner);
+    assert.match(problems[0].message, /GitHub-hosted runner/, runner);
   }
 });
 
