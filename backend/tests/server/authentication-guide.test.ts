@@ -19,3 +19,14 @@ it("explains the User-Agent a script needs to avoid Cloudflare error 1010 (issue
   expect(keys).toContain("**`error code: 1010` (403, plain text) from a script.**");
   expect(keys).toContain("(/setup/authentication#call-the-api-from-your-own-code)");
 });
+
+it("keeps the #permissions anchor that published posts link to (issue 336)", () => {
+  const guide = readFileSync("../docs/content/docs/setup/authentication.mdx", "utf8");
+  const heading = guide.match(/^### .+ \[#permissions\]$/m);
+  expect(heading).not.toBeNull();
+  const section = guide.slice(guide.indexOf(heading![0]), guide.indexOf("## Sign the CLI in"));
+  expect(section).toContain("- **Agent** can see");
+  expect(section).toContain("- **Admin** can also read");
+  const post = readFileSync("lib/shared/blog/posts/2026-12-17-ai-agent-permissions.md", "utf8");
+  expect(post).toContain("/docs/setup/authentication#permissions");
+});

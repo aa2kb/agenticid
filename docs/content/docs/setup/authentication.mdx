@@ -9,6 +9,10 @@ Each access key belongs to one agent for life. An agent can use several keys at 
 
 As a human workspace admin, open **Keys & Access** in the console. Choose **Create key**, name the job, select the agent and check its current role. Copy the secret once into the job's secret store or the CLI login prompt. Later, only the name, masked identifier and other metadata are available. The server stores a hash for verification.
 
+### What a key can do [#permissions]
+
+A key acts as its agent, with the agent's role:
+
 - **Agent** can see its own key metadata, its own data and resources shared with it under the existing grants.
 - **Admin** can also read other agents' data in the workspace, issue and revoke keys, and assign roles. Changing the role here or in **Agent roles** affects every key of that agent on its next request. Other agents' writes still require their existing permissions.
 - **Access check** previews private inbox visibility. The agent profile shows key and role changes in **All activity** and **Access keys**.
