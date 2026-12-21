@@ -1,4 +1,5 @@
 /** A fake terminal and a fake API for the CLI tests. */
+import { parse } from "yaml";
 import type { Io } from "../src/types";
 
 export type Seen = { method: string; path: string; headers: Record<string, string>; body: unknown };
@@ -39,12 +40,14 @@ export function harness(opts: { env?: Record<string, string>; tty?: boolean; fil
   };
   return {
     io,
+    answers,
     seen,
     files,
     out: () => out.join(""),
     err: () => err.join(""),
     bytes,
-    config: () => JSON.parse(new TextDecoder().decode(files.get("/cfg/config.json") ?? new TextEncoder().encode("null"))),
+    config: () => (files.has("/cfg/config.yaml") ? parse(new TextDecoder().decode(files.get("/cfg/config.yaml"))) : null),
+    configText: () => new TextDecoder().decode(files.get("/cfg/config.yaml") ?? new Uint8Array()),
   };
 }
 

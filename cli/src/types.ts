@@ -10,7 +10,10 @@ export type Io = {
   bytes: (data: Uint8Array) => void;
   err: (text: string) => void;
   fetch: typeof fetch;
+  /** The folder of config.yaml: ~/.agenticid (or AGENTICID_HOME). */
   configDir: string;
+  /** Where older versions kept sign-ins (~/.config/agenticid/config.json), for `agenticid config import`. */
+  legacyConfigFile?: string;
   folderFile?: () => Promise<Uint8Array | undefined>;
   readFile: (path: string) => Promise<Uint8Array>;
   writeFile: (path: string, data: Uint8Array) => Promise<void>;
@@ -37,11 +40,16 @@ export type Context = {
   io: Io;
   parsed: Parsed;
   json: boolean;
-  profile: string;
+  /** The workspace in ~/.agenticid/config.yaml. */
+  workspace: string;
+  /** The agent ID whose saved key is in use; null for the main key or AGENTICID_API_KEY. */
+  agent: string | null;
+  /** The agent named on purpose (--agent, AGENTICID_AGENT or the current .agenticid), never a default. */
+  chosenAgent: string | null;
   apiUrl: string;
   /** The key in use and where it came from, for commands that need one. */
   key: string | null;
-  keySource: "flag" | "env" | "file" | null;
+  keySource: "env" | "agent" | "main" | null;
   version: string;
   /**
    * One API request. `key` overrides the saved key (login); `raw` returns bytes instead of JSON. `extra.bytes` sends

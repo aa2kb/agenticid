@@ -14,7 +14,9 @@ const OUT = join(root, "docs", "content", "docs", "cli");
 
 /** Loads TypeScript sources of the CLI and the samples through esbuild, so their extensionless imports work. */
 async function load(entry) {
-  const result = await build({ entryPoints: [join(root, entry)], bundle: true, write: false, platform: "node", format: "esm", target: "node24", logLevel: "warning" });
+  const result = await build({ entryPoints: [join(root, entry)], bundle: true, write: false, platform: "node", format: "esm", target: "node24", logLevel: "warning",
+    // yaml's Node build is CommonJS and calls require(), which an ESM data: import lacks; its ESM build works the same.
+    alias: { yaml: join(root, "cli/node_modules/yaml/browser/index.js") } });
   const code = result.outputFiles[0].text;
   return import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
 }
@@ -118,7 +120,9 @@ ${GLOBAL_FLAGS.map((f) => `| \`${f.short ? `-${f.short}, ` : ""}${flagUsage(f)}\
 | Variable | Effect |
 | --- | --- |
 | \`AGENTICID_API_KEY\` | The key to use. Always wins over a saved key; use it in CI and in agents. |
-| \`AGENTICID_PROFILE\` | The saved sign-in to use (same as \`--profile\`). |
+| \`AGENTICID_WORKSPACE\` | The workspace in \`~/.agenticid/config.yaml\` to use (same as \`--workspace\`; \`AGENTICID_PROFILE\` is its older name). |
+| \`AGENTICID_AGENT\` | The agent ID to act as, with its saved key (same as the global \`--agent\`). |
+| \`AGENTICID_HOME\` | Keep the CLI's config folder here instead of \`~/.agenticid\`. |
 | \`AGENTICID_API_URL\` | API address (same as \`--api-url\`). Must be \`https://\`, except for localhost. |
 
 ## Output

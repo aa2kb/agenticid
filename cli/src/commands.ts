@@ -1,5 +1,6 @@
 /** Every command of `agenticid`: its help text and what it does. `commands` prints this tree as JSON. */
-import { DEFAULT_API_URL, readConfig, writeConfig } from "./config";
+import { readConfig, writeConfig } from "./config";
+import { configCommands, sourceLabel } from "./config-commands";
 import { clip, people, person, pretty, table, when } from "./render";
 import { CliError, EXIT, type Command, type Context, type Flag } from "./types";
 import { avatarFlags, avatarOptions, profileCommands, teamCommands, teamId } from "./teams-commands";
@@ -97,39 +98,6 @@ function mcpConfig(c: Context) {
 
 const base: Command[] = [
   {
-    path: ["login"],
-    summary: "Save a key so later commands are signed in",
-    example: "agenticid login --key ia_live_...   (or: agenticid login, then paste the key)",
-    positionals: [],
-    flags: [{ name: "key", type: "string", description: "The key (otherwise AGENTICID_API_KEY or a hidden prompt)" }],
-    run: async (c) => {
-      let key = str(c, "key") ?? c.io.env.AGENTICID_API_KEY;
-      if (!key) key = (await c.io.secret("AgenticID key: ")) ?? (await c.io.stdin()).trim();
-      key = key?.trim();
-      if (!key) throw new CliError("usage", "No key given. Create one on the agent's page in the console", EXIT.usage);
-      const me = (await c.call("GET", "/v1/me", undefined, key)) as Json;
-      const config = await readConfig(c.io);
-      config.profiles[c.profile] = { key, ...(c.apiUrl !== DEFAULT_API_URL ? { apiUrl: c.apiUrl } : {}) };
-      await writeConfig(c.io, config);
-      show(c, { profile: c.profile, agent: me.agent, scopes: me.scopes }, () => `Signed in as ${me.agent.displayName} <${me.agent.address}> (profile ${c.profile})\n`);
-    },
-  },
-  {
-    path: ["logout"],
-    summary: "Forget the saved key",
-    example: "agenticid logout --profile work",
-    positionals: [],
-    flags: [{ name: "all", type: "boolean", description: "Forget every profile" }],
-    run: async (c) => {
-      const config = await readConfig(c.io);
-      const had = bool(c, "all") ? Object.keys(config.profiles) : c.profile in config.profiles ? [c.profile] : [];
-      if (bool(c, "all")) config.profiles = {};
-      else delete config.profiles[c.profile];
-      await writeConfig(c.io, config);
-      show(c, { loggedOut: had }, () => (had.length ? `Signed out of ${had.join(", ")}\n` : "Nothing was saved\n"));
-    },
-  },
-  {
     path: ["whoami"],
     summary: "Show the agent this key belongs to",
     example: "agenticid whoami --json",
@@ -138,8 +106,8 @@ const base: Command[] = [
     auth: true,
     run: async (c) => {
       const me = (await c.call("GET", "/v1/me")) as Json;
-      const data = { ...me, profile: c.profile, apiUrl: c.apiUrl, keySource: c.keySource };
-      show(c, data, () => `${me.agent.displayName} <${me.agent.address}>\nRole     ${me.agent.role ?? "agent"}\nStatus   ${me.agent.status}\nScopes   ${me.scopes.join(" ")}\nProfile  ${c.profile} (${c.keySource})\nAPI      ${c.apiUrl}\n`);
+      const data = { ...me, workspace: c.workspace, agentKey: c.agent, apiUrl: c.apiUrl, keySource: c.keySource };
+      show(c, data, () => `${me.agent.displayName} <${me.agent.address}>\nId       ${me.agent.id}\nRole     ${me.agent.role ?? "agent"}\nStatus   ${me.agent.status}\nScopes   ${me.scopes.join(" ")}\nWorkspace ${c.workspace} (${sourceLabel(c)})\nAPI      ${c.apiUrl}\n`);
     },
   },
   {
@@ -369,12 +337,21 @@ const base: Command[] = [
     example: "agenticid keys create --agent billing --name Invoices",
     positionals: [],
     flags: [{ name: "agent", type: "string", description: "Required agent id, slug or address" },
-      { name: "name", type: "string", description: "Required label for the new key" }, roleFlag],
+      { name: "name", type: "string", description: "Required label for the new key" }, roleFlag,
+      { name: "save", type: "boolean", description: "Save the new key in ~/.agenticid/config.yaml under the agent ID (in the current team) instead of printing it" }],
     auth: true,
     run: async (c) => {
       const name = need(c, "name");
       const target = await agentId(c, need(c, "agent"));
       const answer = await c.call("POST", `/v1/agents/${encodeURIComponent(target)}/keys`, { name, role: str(c, "role") }) as Json;
+      if (bool(c, "save")) {
+        const config = await readConfig(c.io);
+        const workspace = (config.workspaces[c.workspace] ??= {});
+        workspace.agents = { ...workspace.agents, [target]: { api_key: answer.key, name } };
+        config.default_workspace ??= c.workspace;
+        await writeConfig(c.io, config);
+        return show(c, { apiKey: answer.apiKey, saved: true, workspace: c.workspace, agent: target }, () => `New key ${answer.apiKey?.prefix ?? ""}… saved to workspace ${c.workspace}, agent ${target}\n`);
+      }
       show(c, answer, () => `New key (shown once): ${answer.key}\n`);
     },
   },
@@ -405,15 +382,24 @@ const base: Command[] = [
       confirmed(c, own ? "Rotating a key (the current one stops working)" : "Issuing a key for another agent (it is shown once)");
       const answer = (await c.call("POST", `/v1/agents/${encodeURIComponent(target)}/keys`)) as Json;
       let saved = false;
-      if (own && c.keySource === "file") {
+      if (c.keySource === "agent" || c.keySource === "main") {
         const config = await readConfig(c.io);
-        config.profiles[c.profile] = { ...config.profiles[c.profile], key: answer.key };
-        await writeConfig(c.io, config);
-        saved = true;
+        const workspace = config.workspaces[c.workspace];
+        if (workspace && own) {
+          // The calling key was replaced: keep the new one where the old one was.
+          if (c.keySource === "agent" && workspace.agents?.[c.agent!]) workspace.agents[c.agent!]!.api_key = answer.key;
+          else workspace.main_key = answer.key;
+          saved = true;
+        } else if (workspace && !workspace.agents?.[target]) {
+          // A first key for another agent: save it under that agent ID. An agent already saved keeps its key.
+          workspace.agents = { ...workspace.agents, [target]: { api_key: answer.key } };
+          saved = true;
+        }
+        if (saved) await writeConfig(c.io, config);
       }
       // The new key is printed only when it was not saved, so it is never lost and never repeated on screen needlessly.
       const data = saved ? { apiKey: answer.apiKey, saved: true } : answer;
-      show(c, data, () => (saved ? `New key ${answer.apiKey.prefix}… saved to profile ${c.profile}\n` : `New key (shown once): ${answer.key}\n`));
+      show(c, data, () => (saved ? `New key ${answer.apiKey.prefix}… saved to workspace ${c.workspace}${own ? "" : `, agent ${target}`}\n` : `New key (shown once): ${answer.key}\n`));
     },
   },
   {
@@ -459,7 +445,7 @@ const base: Command[] = [
 ];
 
 /** Every command, in help order: mail, agents, teams, drive, databases, repositories, then keys and mcp. */
-export const commands: Command[] = [...base.filter((c) => c.path[0] !== "keys" && c.path[0] !== "mcp" && c.path[0] !== "commands" && c.path[0] !== "version"), ...profileCommands, ...teamCommands, ...planningCommands, ...itemCommands, ...searchCommands, ...driveCommands, ...databasesCommands, ...reposCommands, ...base.filter((c) => ["keys", "mcp", "commands", "version"].includes(c.path[0]!))];
+export const commands: Command[] = [...configCommands, ...base.filter((c) => c.path[0] !== "keys" && c.path[0] !== "mcp" && c.path[0] !== "commands" && c.path[0] !== "version"), ...profileCommands, ...teamCommands, ...planningCommands, ...itemCommands, ...searchCommands, ...driveCommands, ...databasesCommands, ...reposCommands, ...base.filter((c) => ["keys", "mcp", "commands", "version"].includes(c.path[0]!))];
 
 /** Limit the data-owner flag to reads. Grant commands already have a different --agent. */
 export function canTarget(path: string[]) {

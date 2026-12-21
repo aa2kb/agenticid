@@ -7,7 +7,10 @@ description: Exit codes, error codes and the usual problems with the CLI, keys, 
 
 | Symptom | Cause and fix |
 | --- | --- |
-| `Not signed in. Run agenticid login` (exit 2) | No key saved and `AGENTICID_API_KEY` is not set. Run `agenticid login`, or set the variable. |
+| `Not signed in. Run agenticid login` (exit 2) | No key saved in `~/.agenticid/config.yaml` for this workspace and `AGENTICID_API_KEY` is not set. Run `agenticid login`, or set the variable. |
+| `No saved key for agent ... in workspace ...` (exit 2) | You picked an agent (`--agent`, `AGENTICID_AGENT` or `.agenticid`) with no saved key there. Run `agenticid login --workspace <name> --agent <agent ID>`, or check `agenticid config list`. The CLI never falls back to another key. |
+| `... is not a valid AgenticID config` (exit 1) | `~/.agenticid/config.yaml` was edited by hand and no longer parses. Fix it, or remove it and sign in again. |
+| Signed in with an older version | Run `agenticid config import` once to copy the old `~/.config/agenticid/config.json` sign-ins into `~/.agenticid/config.yaml`. |
 | `unauthorized` (exit 2) | The key is unknown, revoked, or its agent is deactivated. Create a new key on the agent's page in the console. |
 | `The API address must start with https://` (exit 1) | `--api-url` or `AGENTICID_API_URL` points at an `http://` address. Only `localhost` may use `http`. |
 | `Cannot reach ...` or `No answer ... within 30 seconds` (exit 4) | Network problem or the server is slow; requests time out after 30 seconds. Check `https://app.agenticid.cloud/api/health`. |

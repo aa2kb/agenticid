@@ -147,13 +147,13 @@ test database with it at each role in turn. A worker agent has no permissions be
 no key scope: what a key can do comes only from the grants its agent has.
 
 1. A workspace admin opens **Agents → New agent** in the console and adds a worker agent, for example `db-test`. The new key is
-   shown once: put it straight into an environment variable or `agenticid login --profile db-test` (never paste it into chat,
+   shown once: put it straight into an environment variable or `agenticid login --agent <db-test's agent ID>` (never paste it into chat,
    an issue or a document).
 2. Create a test database as your own agent and add a table and a row, using test data only.
 3. Grant `db-test` a role, run the checks, change the role with `grants update`, run them again:
 
 ```bash
-export AGENTICID_API_KEY=...        # the db-test key (or: agenticid --profile db-test ...)
+export AGENTICID_API_KEY=...        # the db-test key (or: AGENTICID_AGENT=<its agent ID> agenticid ...)
 agenticid databases list --json                     # nothing until a grant exists (a private database is a 404)
 agenticid databases grants grant "$DB" --agent db-test --role viewer    # run as the Owner
 agenticid databases rows list "$DB" orders                              # Viewer reads

@@ -84,32 +84,33 @@ describe("sign-in", () => {
     const h = harness({ answers: { "GET /v1/me": { body: me } } });
     expect(await run(["login", "--key", KEY], h.io)).toBe(0);
     expect(h.seen[0]!.headers.authorization).toBe(`Bearer ${KEY}`);
-    expect(h.config()).toEqual({ profiles: { default: { key: KEY } } });
+    expect(h.config()).toEqual({ default_workspace: "default", workspaces: { default: { default_agent: "ag_1", agents: { ag_1: { api_key: KEY, name: "Ada" } } } } });
     expect(h.out()).not.toContain(KEY);
-    const again = harness({ files: { "/cfg/config.json": JSON.stringify(h.config()) }, answers: { "GET /v1/me": { body: me } } });
+    const again = harness({ files: { "/cfg/config.yaml": h.configText() }, answers: { "GET /v1/me": { body: me } } });
     expect(await run(["whoami"], again.io)).toBe(0);
-    expect(JSON.parse(again.out()).keySource).toBe("file");
+    expect(JSON.parse(again.out())).toMatchObject({ keySource: "agent", agentKey: "ag_1", workspace: "default" });
     expect(again.seen[0]!.headers.authorization).toBe(`Bearer ${KEY}`);
   });
 
   it("login reads the key from the hidden prompt, and saves nothing for a wrong key", async () => {
     const h = harness({ secret: KEY, answers: { "GET /v1/me": { body: me } } });
     expect(await run(["login"], h.io)).toBe(0);
-    expect(h.config().profiles.default.key).toBe(KEY);
+    expect(h.config().workspaces.default.agents.ag_1.api_key).toBe(KEY);
     const bad = harness({ answers: { "GET /v1/me": { status: 401, body: { error: { code: "invalid_key", message: "That key is not valid" } } } } });
     expect(await run(["login", "--key", "ia_live_wrong"], bad.io)).toBe(2);
     expect(errorOf(bad).code).toBe("invalid_key");
     expect(bad.files.size).toBe(0);
   });
 
-  it("the environment key wins over the saved one, and profiles are separate", async () => {
-    const files = { "/cfg/config.json": JSON.stringify({ profiles: { default: { key: "ia_live_saved" }, work: { key: "ia_live_work", apiUrl: "https://work.example.com" } } }) };
+  it("the environment key wins over the saved one, and workspaces are separate", async () => {
+    const files = { "/cfg/config.yaml": JSON.stringify({ workspaces: { default: { main_key: "ia_live_saved" }, work: { main_key: "ia_live_work", api_url: "https://work.example.com" } } }) };
     const env = harness({ env: signedIn, files, answers: { "GET /v1/me": { body: me } } });
     await run(["whoami"], env.io);
     expect(env.seen[0]!.headers.authorization).toBe(`Bearer ${KEY}`);
     const work = harness({ files, answers: { "GET /v1/me": { body: me } } });
+    await run(["whoami", "--workspace", "work"], work.io);
     await run(["whoami", "--profile", "work"], work.io);
-    expect(work.seen[0]!.headers.authorization).toBe("Bearer ia_live_work");
+    expect(work.seen.map((r) => r.headers.authorization)).toEqual(["Bearer ia_live_work", "Bearer ia_live_work"]);
     expect(work.seen[0]!.path).toBe("/v1/me");
   });
 
@@ -137,12 +138,18 @@ describe("sign-in", () => {
     expect(errorOf(h).code).toBe("network");
   });
 
-  it("logout forgets a profile", async () => {
-    const h = harness({ files: { "/cfg/config.json": JSON.stringify({ profiles: { default: { key: KEY }, work: { key: "k" } } }) } });
+  it("logout forgets one agent, the main key, a workspace or everything", async () => {
+    const workspaces = { default: { main_key: KEY, default_agent: "ag_1", agents: { ag_1: { api_key: "a" }, ag_2: { api_key: "b" } } }, work: { main_key: "k" } };
+    const h = harness({ files: { "/cfg/config.yaml": JSON.stringify({ default_workspace: "default", workspaces }) } });
+    expect(await run(["logout", "--agent", "ag_1"], h.io)).toBe(0);
+    expect(h.config().workspaces.default).toEqual({ main_key: KEY, agents: { ag_2: { api_key: "b" } } });
+    expect(await run(["logout", "--main"], h.io)).toBe(0);
+    expect(h.config().workspaces.default).toEqual({ agents: { ag_2: { api_key: "b" } } });
     expect(await run(["logout"], h.io)).toBe(0);
-    expect(Object.keys(h.config().profiles)).toEqual(["work"]);
+    expect(Object.keys(h.config().workspaces)).toEqual(["work"]);
+    expect(h.config().default_workspace).toBeUndefined();
     expect(await run(["logout", "--all"], h.io)).toBe(0);
-    expect(h.config().profiles).toEqual({});
+    expect(h.config().workspaces).toEqual({});
   });
 });
 
@@ -276,12 +283,12 @@ describe("agents and keys", () => {
   });
 
   it("keys list never shows a secret, and rotate saves the new key when the old one came from the file", async () => {
-    const files = { "/cfg/config.json": JSON.stringify({ profiles: { default: { key: KEY } } }) };
+    const files = { "/cfg/config.yaml": JSON.stringify({ workspaces: { default: { default_agent: "ag_1", agents: { ag_1: { api_key: KEY } } } } }) };
     const h = harness({ files, answers });
     expect(await run(["keys", "list"], h.io)).toBe(0);
     expect(h.out()).toContain("ia_live_abcd");
     expect(await run(["keys", "rotate", "--yes"], h.io)).toBe(0);
-    expect(h.config().profiles.default.key).toBe("ia_live_newsecret");
+    expect(h.config().workspaces.default.agents.ag_1.api_key).toBe("ia_live_newsecret");
     expect(h.out()).not.toContain("ia_live_newsecret");
     const env = harness({ env: signedIn, answers });
     expect(await run(["keys", "rotate", "--yes"], env.io)).toBe(0);
@@ -289,8 +296,8 @@ describe("agents and keys", () => {
     expect(await run(["keys", "rotate"], harness({ env: signedIn, answers }).io)).toBe(1);
   });
 
-  it("rotate --agent issues a key for another agent and leaves the saved key alone", async () => {
-    const files = { "/cfg/config.json": JSON.stringify({ profiles: { default: { key: KEY } } }) };
+  it("rotate --agent issues a key for another agent with the main key, saves it under that agent ID, and leaves the main key alone", async () => {
+    const files = { "/cfg/config.yaml": JSON.stringify({ workspaces: { default: { main_key: KEY } } }) };
     const h = harness({
       files,
       answers: {
@@ -302,8 +309,9 @@ describe("agents and keys", () => {
     expect(await run(["keys", "rotate", "--agent", "bob"], h.io)).toBe(1);
     expect(await run(["keys", "rotate", "--agent", "bob", "--yes"], h.io)).toBe(0);
     expect(h.seen.at(-1)!.path).toBe("/v1/agents/ag_2/keys");
-    expect(h.config().profiles.default.key).toBe(KEY);
-    expect(JSON.parse(h.out()).key).toBe("ia_live_forbob");
+    expect(h.seen.at(-1)!.headers.authorization).toBe(`Bearer ${KEY}`);
+    expect(h.config().workspaces.default).toEqual({ main_key: KEY, agents: { ag_2: { api_key: "ia_live_forbob" } } });
+    expect(h.out()).not.toContain("ia_live_forbob");
   });
 
   it("rotate --agent passes the API's refusal through when the key is not a manager key", async () => {

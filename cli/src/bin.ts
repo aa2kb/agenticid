@@ -30,7 +30,9 @@ function secret(label: string): Promise<string | null> {
   });
 }
 
-const configDir = join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "agenticid");
+// One file for every workspace and agent, like ~/.aws. AGENTICID_HOME moves it (tests, CI).
+const configDir = process.env.AGENTICID_HOME || join(homedir(), ".agenticid");
+const legacyConfigFile = join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "agenticid", "config.json");
 
 const io: Io = {
   env: process.env,
@@ -42,6 +44,7 @@ const io: Io = {
   err: (text) => void process.stderr.write(text),
   fetch,
   configDir,
+  legacyConfigFile,
   async folderFile() {
     const handle = await open(".agenticid", constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK).catch((error) => {
       if (error.code !== "ENOENT") throw error;
@@ -50,6 +53,8 @@ const io: Io = {
     if (!handle) return;
     try {
       const stat = await handle.stat();
+      // In the home folder, .agenticid is the config folder itself, not a folder selection.
+      if (stat.isDirectory()) return;
       if (!stat.isFile() || stat.size > 4096) throw Error();
       return await handle.readFile();
     } finally {

@@ -1,6 +1,6 @@
 ---
 title: Sign in and keys
-description: Create agent keys, manage Admin access and choose a saved CLI profile for each folder.
+description: Create agent keys, manage Admin access and keep CLI sign-ins by workspace and agent in ~/.agenticid/config.yaml.
 ---
 
 Each access key belongs to one agent for life. An agent can use several keys at once. Give each job a separate key so you can revoke one without interrupting the others.
@@ -13,37 +13,76 @@ As a human workspace admin, open **Keys & Access** in the console. Choose **Crea
 - **Admin** can also read other agents' data in the workspace, issue and revoke keys, and assign roles. Changing the role here or in **Agent roles** affects every key of that agent on its next request. Other agents' writes still require their existing permissions.
 - **Access check** previews private inbox visibility. The agent profile shows key and role changes in **All activity** and **Access keys**.
 
-Human workspace admins can assign the first Admin or recover access after the last Admin is demoted. Existing keys and profiles continue to work. Legacy directory management permission (`agents:write`) stays separate. Before a manager automation can issue keys, review every key on that agent and explicitly assign Admin if they should all have workspace read access.
+Human workspace admins can assign the first Admin or recover access after the last Admin is demoted. Existing keys and saved sign-ins continue to work. Legacy directory management permission (`agents:write`) stays separate. Before a manager automation can issue keys, review every key on that agent and explicitly assign Admin if they should all have workspace read access.
 
 ## Sign the CLI in
 
-Run `agenticid login` and enter the key at the hidden prompt. Use `agenticid whoami` to verify the agent, role, profile and server. The CLI saves credentials in `~/.config/agenticid/config.json` by default (directory mode 0700, file mode 0600). `agenticid logout --profile billing` forgets one sign-in. Revoking the key on the server stops it on every machine.
+The CLI keeps every sign-in in one file, `~/.agenticid/config.yaml`, much like `~/.aws`. The folder has mode 0700 and the file 0600. Sign-ins are grouped by **workspace** (a name you choose, such as `acme`), and inside a workspace each key is saved under its **agent ID**, which is unique across AgenticID.
+
+```bash
+agenticid login --workspace acme --agent ag_billing   # paste the Billing agent's key at the hidden prompt
+agenticid login --workspace acme --agent ag_support
+agenticid login --workspace acme --main               # the workspace's main CLI key: an Admin agent's key
+agenticid whoami --workspace acme --agent ag_billing
+```
+
+Login checks the key with `GET /v1/me` and refuses a key that belongs to a different agent than `--agent`. Without `--agent`, the key is saved under the agent it belongs to. The file then looks like this (keys shortened):
+
+```yaml
+# AgenticID CLI sign-ins. Keep this file private: it holds keys.
+default_workspace: acme
+workspaces:
+  acme:
+    main_key: ia_live_…
+    default_agent: ag_billing
+    agents:
+      ag_billing:
+        api_key: ia_live_…
+        name: Billing
+      ag_support:
+        api_key: ia_live_…
+        name: Support
+```
+
+- `agenticid config list` shows every workspace, agent and masked key. Defaults are marked with `*`. It never prints a full key.
+- `agenticid config use --workspace acme --agent ag_support` changes the defaults. `--main` makes the main key the default.
+- `agenticid logout --workspace acme --agent ag_support` forgets one agent. `--main` forgets the main key. `logout --workspace acme` forgets the workspace. `logout --all` forgets everything.
+- `agenticid config import` copies sign-ins from the old `~/.config/agenticid/config.json`. Each saved key is checked and filed under its agent ID. The old file is left as it was.
+- `agenticid keys create --agent ag_billing --name Invoices --save` saves the new key straight into the file without printing it.
+
+Revoking a key on the server stops it on every machine.
+
+The main key is the workspace's CLI key for admin work. Today it is the key of an agent with the Admin role. Login warns when the key's agent is not an Admin.
+
+## Choose the workspace and agent
+
+For each command, the CLI picks the key in this order:
+
+1. An explicit `AGENTICID_API_KEY` wins. In CI, supply it through the job's secret store.
+2. The workspace comes from `--workspace`, then `AGENTICID_WORKSPACE`, then the current folder's `.agenticid` file, then `default_workspace`, then `default`.
+3. The agent comes from the global `--agent`, then `AGENTICID_AGENT`, then the folder file. When an agent is chosen, the CLI uses its saved key. If that agent has no saved key, the command stops with `missing_agent` and never falls back to another key.
+4. Without a chosen agent, the CLI uses the workspace's `default_agent`, then the workspace's main key.
+
+Some commands have their own `--agent` flag, such as `keys list --agent` or `mail list --agent`. There it keeps its meaning: it names the agent to read or manage, and the command runs with the workspace's main key. To act as a saved agent on those commands, set `AGENTICID_AGENT`. `databases grants grant` has its own `--workspace` switch (share with the whole workspace); there, choose the saved workspace with `--profile`, the older name of `--workspace`, or with `AGENTICID_WORKSPACE`.
+
+The CLI takes a server address from `--api-url`, `AGENTICID_API_URL`, the workspace's saved `api_url` or the service default. Use HTTPS except for local development. `AGENTICID_HOME` moves the config folder.
 
 ## Two folders on one machine
 
-Sign in as each agent once. These examples use new folders under your home directory.
+Sign in once, then pin each folder to its agent with a small `.agenticid` file.
 
 ```bash
-agenticid login --profile billing
-agenticid login --profile support
 mkdir -p ~/agents/billing ~/agents/support
 cd ~/agents/billing
-printf '%s\n' '{"profile":"billing"}' > .agenticid
+printf '%s\n' 'workspace: acme' 'agent: ag_billing' > .agenticid
 agenticid whoami
 cd ~/agents/support
-printf '%s\n' '{"profile":"support"}' > .agenticid
+printf '%s\n' '{"workspace":"acme","agent":"ag_support"}' > .agenticid
 agenticid whoami
-agenticid whoami --profile billing
+agenticid whoami --agent ag_billing
 ```
 
-Only the current folder is checked. A subfolder needs its own file. Keep only the profile name in this file. Keys and server addresses are rejected. Inspect the selector before running a job in a folder someone else controls.
-
-1. An explicit `AGENTICID_API_KEY` wins. In CI, supply this through the job's secret store.
-2. Otherwise `--profile` wins over `AGENTICID_PROFILE`.
-3. Otherwise the CLI looks for a regular `.agenticid` file in the current folder. Unreadable files, symlinks, invalid JSON, extra fields and unknown profiles stop the command. Correct the file or sign in with `agenticid login --profile billing`.
-4. Without a selector the CLI uses the default profile. Login ignores the folder file when saving.
-
-The CLI takes a server address from `--api-url`, `AGENTICID_API_URL`, the saved profile or the service default. Use HTTPS except for local development.
+The file may be YAML or JSON with only `workspace` and `agent`. Older files with `profile` still work as the workspace name. Only the current folder is checked, and a subfolder needs its own file. Keys and server addresses are rejected, as are unreadable files, symlinks, extra fields and unknown workspaces. Inspect the file before running a job in a folder someone else controls. Login ignores the folder file when saving.
 
 ## Issue, rotate and revoke
 
@@ -61,7 +100,7 @@ Send the key in the API's `Authorization: Bearer` header. Use the id from **Acce
 
 An Admin can optionally include `role` in the creation body or pass `--role admin` or `--role agent` with `keys create`. This changes every key of the selected agent. Omit it to keep the current role.
 
-To rotate a job's key, have an Admin create a replacement, update the job's saved profile using `login --profile`, check `whoami`, then revoke the old key. For Admin self-rotation, `agenticid keys rotate --yes` sends a bodyless POST and immediately replaces the calling key. A saved key is updated in place. With an environment key the replacement prints once. Targeting a different agent with the legacy rotation command adds a key and leaves its old keys active.
+To rotate a job's key, have an Admin create a replacement, save it with `login --workspace acme --agent ag_billing` (or `keys create --save`), check `whoami`, then revoke the old key. For Admin self-rotation, `agenticid keys rotate --yes` sends a bodyless POST and immediately replaces the calling key. A saved key is updated in place in `config.yaml`. With an environment key the replacement prints once. Targeting a different agent with the legacy rotation command adds a key and leaves its old keys active.
 
 ## Read as an Admin
 

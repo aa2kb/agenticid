@@ -48,18 +48,20 @@ describe("the shipped CLI file", () => {
     afterAll(() => void server.close());
 
     const cli = (args: string[], env: Record<string, string> = {}) =>
-      exec(process.execPath, [FILE, ...args], { env: { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: join(home, "cfg"), AGENTICID_API_URL: url, ...env } }).then(
+      exec(process.execPath, [FILE, ...args], { cwd: home, env: { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: join(home, "cfg"), AGENTICID_API_URL: url, ...env } }).then(
         (r) => ({ code: 0, out: r.stdout, err: r.stderr }),
         (e: { code: number; stdout: string; stderr: string }) => ({ code: e.code, out: e.stdout, err: e.stderr }),
       );
 
-    it("logs in, keeps the key private on disk, and signs later calls with it", async () => {
-      const login = await cli(["login", "--key", KEY]);
+    it("logs in, keeps the key private in ~/.agenticid/config.yaml, and signs later calls with it, even from the home folder", async () => {
+      const login = await cli(["login", "--workspace", "acme", "--agent", "ag_1", "--key", KEY]);
       expect(login.code).toBe(0);
-      const dir = join(home, "cfg", "agenticid");
+      const dir = join(home, ".agenticid");
       expect((await stat(dir)).mode & 0o777).toBe(0o700);
-      expect((await stat(join(dir, "config.json"))).mode & 0o777).toBe(0o600);
-      const me = await cli(["whoami"]);
+      expect((await stat(join(dir, "config.yaml"))).mode & 0o777).toBe(0o600);
+      expect(await readFile(join(dir, "config.yaml"), "utf8")).toContain("ag_1:");
+      // The working folder is home, where .agenticid is the config folder: it must not count as a folder selection.
+      const me = await cli(["whoami", "--agent", "ag_1"]);
       expect(me.code).toBe(0);
       expect(JSON.parse(me.out).agent.displayName).toBe("Ada");
       expect(seen.at(-1)).toMatchObject({ path: "/v1/me", auth: `Bearer ${KEY}` });

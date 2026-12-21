@@ -1,16 +1,16 @@
 /** `agenticid`: the command line for an agent's own mail. `run` is the whole program; bin.ts connects it to the real terminal. */
-import { parseArgs, GLOBAL_FLAGS } from "./args";
+import { parseArgs, globalFlags } from "./args";
 import { canTarget, commands, commandTree } from "./commands";
-import { DEFAULT_API_URL, folderProfile, readConfig } from "./config";
+import { DEFAULT_API_URL, DEFAULT_WORKSPACE, folderSelection, readConfig } from "./config";
 import { CliError, EXIT, type Command, type Context, type Io } from "./types";
 
 export const VERSION = "1.0.1";
 
 const FOOTER = `Output is JSON when piped or with --json. Errors are JSON on stderr: {"error":{"code","message"}}.
 Exit codes: 0 ok, 1 usage, 2 sign-in needed, 3 the API refused, 4 network.
-Sign in once with \`agenticid login\`, or set AGENTICID_API_KEY. Machine-readable help: \`agenticid commands\`.`;
+Sign in once with \`agenticid login --workspace <workspace> --agent <agent-id>\` (keys live in ~/.agenticid/config.yaml), or set AGENTICID_API_KEY. Machine-readable help: \`agenticid commands\`.`;
 
-const groups = ["mail", "agents", "keys", "mcp", "teams", "drive", "databases", "repos"];
+const groups = ["config", "mail", "agents", "keys", "mcp", "teams", "drive", "databases", "repos"];
 
 function flagLine(name: string, type: string, description: string, short?: string) {
   const left = `${short ? `-${short}, ` : "    "}--${name}${type === "boolean" ? "" : type === "list" ? " <a,b>" : type === "repeat" ? " <text>…" : type === "number" ? " <n>" : " <text>"}`;
@@ -35,7 +35,7 @@ ${FOOTER}
 
 export function commandHelp(cmd: Command) {
   const args = cmd.positionals.map((p) => (p.required ? `<${p.name}>` : `[${p.name}]`)).join(" ");
-  const flags = [...cmd.flags, ...GLOBAL_FLAGS];
+  const flags = [...cmd.flags, ...globalFlags(cmd.flags)];
   const argLines = cmd.positionals.map((p) => `  ${`<${p.name}>`.padEnd(30)}${p.description}`);
   return `agenticid ${cmd.path.join(" ")}: ${cmd.summary}
 
@@ -101,7 +101,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
       return EXIT.ok;
     }
 
-    const parsed = parseArgs(rest, [...cmd.flags, ...GLOBAL_FLAGS]);
+    const parsed = parseArgs(rest, [...cmd.flags, ...globalFlags(cmd.flags)]);
     const required = cmd.positionals.filter((p) => p.required).length;
     if (parsed.positionals.length < required) {
       const missing = cmd.positionals[parsed.positionals.length]!;
@@ -111,12 +111,40 @@ export async function run(argv: string[], io: Io): Promise<number> {
 
     const config = await readConfig(io);
     const envKey = io.env.AGENTICID_API_KEY?.trim();
-    const explicit = (parsed.flags.profile as string | undefined) ?? io.env.AGENTICID_PROFILE;
-    // login never takes its destination or server from an untrusted working directory.
+    const blank = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+    // A command with its own --agent or --workspace (a read for another agent, sharing with the whole workspace) keeps that meaning.
+    const own = (name: string) => cmd.flags.some((f) => f.name === name);
+    const targetGiven = own("agent") && blank(parsed.flags.agent) !== undefined;
+    const explicitWorkspace = (own("workspace") ? undefined : blank(parsed.flags.workspace)) ?? blank(parsed.flags.profile) ?? blank(io.env.AGENTICID_WORKSPACE) ?? blank(io.env.AGENTICID_PROFILE);
+    const explicitAgent = (own("agent") ? undefined : blank(parsed.flags.agent)) ?? blank(io.env.AGENTICID_AGENT);
+    // login never takes its destination or server from an untrusted working directory. An explicit choice skips the folder.
     const select = !envKey && (cmd.auth || cmd.path[0] === "mcp" || (cmd.path[0] === "logout" && !parsed.flags.all));
-    const profile = explicit ?? (select ? await folderProfile(io, config) : undefined) ?? "default";
-    const saved = config.profiles[profile];
-    const apiUrl = stripSlash((parsed.flags["api-url"] as string | undefined) ?? io.env.AGENTICID_API_URL ?? saved?.apiUrl ?? DEFAULT_API_URL);
+    const folder = select && !explicitWorkspace && !explicitAgent ? await folderSelection(io) : undefined;
+    const workspace = explicitWorkspace ?? folder?.workspace ?? config.default_workspace ?? DEFAULT_WORKSPACE;
+    const saved = config.workspaces[workspace];
+    if (folder?.workspace && !saved) throw new CliError("missing_workspace", "No saved workspace for .agenticid. Run agenticid login --workspace <name>", EXIT.signIn);
+    const pickedAgent = explicitAgent ?? folder?.agent;
+    const agentKey = (id: string | undefined) => (id ? saved?.agents?.[id]?.api_key : undefined);
+
+    let key: string | null = null;
+    let keySource: Context["keySource"] = null;
+    let agent: string | null = null;
+    if (envKey) {
+      [key, keySource] = [envKey, "env"];
+    } else if (targetGiven && saved?.main_key) {
+      [key, keySource] = [saved.main_key, "main"];
+    } else if (pickedAgent) {
+      // An agent picked on purpose never falls back to another key.
+      if (!agentKey(pickedAgent) && cmd.auth) {
+        throw new CliError("missing_agent", `No saved key for agent ${pickedAgent} in workspace ${workspace}. Run agenticid login --workspace ${workspace} --agent ${pickedAgent}`, EXIT.signIn);
+      }
+      [key, keySource, agent] = [agentKey(pickedAgent) ?? null, agentKey(pickedAgent) ? "agent" : null, pickedAgent];
+    } else if (agentKey(saved?.default_agent)) {
+      [key, keySource, agent] = [agentKey(saved?.default_agent)!, "agent", saved!.default_agent!];
+    } else if (saved?.main_key) {
+      [key, keySource] = [saved.main_key, "main"];
+    }
+    const apiUrl = stripSlash((parsed.flags["api-url"] as string | undefined) ?? io.env.AGENTICID_API_URL ?? saved?.api_url ?? DEFAULT_API_URL);
     let url: URL;
     try {
       url = new URL(apiUrl);
@@ -128,15 +156,13 @@ export async function run(argv: string[], io: Io): Promise<number> {
     }
 
 
-    const key = envKey || saved?.key || null;
-    const keySource = envKey ? "env" : saved?.key ? "file" : null;
     const fail = (code: string, message: string, exit: number): never => {
       throw new CliError(code, message, exit);
     };
 
     const call: Context["call"] = async (method, path, body, keyOverride, raw, extra) => {
       const useKey = extra?.anonymous ? null : (keyOverride ?? key);
-      if (!useKey && !extra?.anonymous) fail("not_signed_in", "Not signed in. Run `agenticid login`, or set AGENTICID_API_KEY", EXIT.signIn);
+      if (!useKey && !extra?.anonymous) fail("not_signed_in", "Not signed in. Run `agenticid login --workspace <workspace> --agent <agent-id>` (or `--main`), or set AGENTICID_API_KEY", EXIT.signIn);
       const target = parsed.flags.agent;
       if (canTarget(cmd.path) && method === "GET" && typeof target === "string" && !path.startsWith("/v1/agents")) {
         path += (path.includes("?") ? "&" : "?") + "agent=" + encodeURIComponent(target);
@@ -175,8 +201,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
       return response.json();
     };
 
-    const ctx: Context = { io, parsed, json: parsed.flags.json === true || !io.tty, profile, apiUrl, key, keySource, version: VERSION, call, fail };
-    if (cmd.auth && !key) fail("not_signed_in", "Not signed in. Run `agenticid login`, or set AGENTICID_API_KEY", EXIT.signIn);
+    const ctx: Context = { io, parsed, json: parsed.flags.json === true || !io.tty, workspace, agent, chosenAgent: pickedAgent ?? null, apiUrl, key, keySource, version: VERSION, call, fail };
+    if (cmd.auth && !key) fail("not_signed_in", "Not signed in. Run `agenticid login --workspace <workspace> --agent <agent-id>` (or `--main`), or set AGENTICID_API_KEY", EXIT.signIn);
     await cmd.run(ctx);
     return EXIT.ok;
   } catch (e) {

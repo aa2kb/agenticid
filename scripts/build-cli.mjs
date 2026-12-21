@@ -25,6 +25,9 @@ export async function bundle() {
     legalComments: "none",
     logLevel: "warning",
     outfile: OUT,
+    // yaml's Node build is CommonJS and needs require(), which an ES module bundle lacks; its plain ES module build
+    // (published as the "default" export, no browser APIs) bundles cleanly.
+    alias: { yaml: "./cli/node_modules/yaml/browser/index.js" },
   });
   return result.outputFiles[0].text;
 }

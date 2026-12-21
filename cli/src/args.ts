@@ -3,10 +3,15 @@ import { CliError, EXIT, type Flag, type Parsed } from "./types";
 /** The flags every command takes. */
 export const GLOBAL_FLAGS: Flag[] = [
   { name: "json", type: "boolean", description: "Print JSON (the default when output is piped)" },
-  { name: "profile", type: "string", description: "Which saved sign-in to use (overrides AGENTICID_PROFILE, current .agenticid and default)" },
+  { name: "workspace", type: "string", description: "Which workspace in ~/.agenticid/config.yaml (overrides AGENTICID_WORKSPACE, current .agenticid and default_workspace)" },
+  { name: "agent", type: "string", description: "Act as this agent ID, with its saved key (overrides AGENTICID_AGENT, current .agenticid and default_agent; without one, the workspace's main key)" },
+  { name: "profile", type: "string", description: "Same as --workspace (its older name); use it on commands with their own --workspace" },
   { name: "api-url", type: "string", description: "API address (default: https://app.agenticid.cloud, or AGENTICID_API_URL)" },
   { name: "help", type: "boolean", short: "h", description: "Show help for this command" },
 ];
+
+/** The global flags for one command: a command's own flag of the same name (like a target --agent) wins. */
+export const globalFlags = (own: Flag[]) => GLOBAL_FLAGS.filter((g) => !own.some((f) => f.name === g.name));
 
 const usage = (message: string) => new CliError("usage", message, EXIT.usage);
 
