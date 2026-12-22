@@ -53,11 +53,8 @@ const isDocsPath = (pathname: string) => under(pathname, DOCS_PATH);
 /** The landing site's own pages (pages/about.tsx, pages/notes, pages/blog): public, no sign-in, served on the apex like `/`. */
 const isLandingPage = (pathname: string) => under(pathname, "/about") || under(pathname, "/notes") || under(pathname, "/blog");
 
-/**
- * The retired console prefix: `/app` and anything below it is a real 404 on every host, never a redirect (docs/domains.md).
- * No page or route lives there; this only keeps an old link from being sent on to the app host.
- */
-export const isRetiredAppPath = (pathname: string) => under(pathname, "/app");
+/** The retired console prefix (lib/shared/safe-path.ts): a real 404 on every host, never a redirect (docs/domains.md). */
+export { isRetiredAppPath } from "@/lib/safe-path";
 
 /**
  * The first path segments that belong to the app host (pages and APIs): an apex address under one of them still goes there.

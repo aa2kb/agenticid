@@ -1,6 +1,5 @@
 import { APP_PATH, APP_URL, SIGN_IN_PATH } from "@/lib/brand";
-import { isRetiredAppPath } from "@/lib/hosts";
-import { safePath } from "@/lib/safe-path";
+import { isRetiredAppPath, safePath } from "@/lib/safe-path";
 
 /** The single top-right nav action: "Log in" for visitors, "Open app" (the app host's root) for signed-in users. */
 export function authNavAction(isSignedIn: boolean | undefined) {
