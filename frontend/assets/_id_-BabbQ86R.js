@@ -1,0 +1,1 @@
+import{t as e}from"./repositories-screen-CNKe4FID.js";import{S as t,t as n}from"./index-B5FNuGg-.js";var r=t(n(),1);function i(t){return(0,r.jsx)(e,{console:t.console,repo:t.repo},t.repo)}export{i as default};
