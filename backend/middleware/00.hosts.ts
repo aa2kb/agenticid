@@ -1,6 +1,6 @@
 /** Sends each production host to what it serves, before Clerk looks at the request (backend/lib/shared/hosts.ts). */
 import { defineMiddleware } from "void";
-import { developerSite, hostRedirect, isAppHost, SITES_PREFIX, siteAssetPath, siteBasePath, type DeveloperSite } from "@/lib/hosts";
+import { developerSite, hostRedirect, isAppHost, isRetiredAppPath, SITES_PREFIX, siteAssetPath, siteBasePath, type DeveloperSite } from "@/lib/hosts";
 
 /** Where the built API reference page takes its text list of operations (scripts/docs/build.mjs). */
 const API_FALLBACK_MARKER = "<!--api-fallback-->";
@@ -60,6 +60,12 @@ async function serveSite(assets: Assets, site: DeveloperSite, request: Request) 
   return new Response(request.method === "HEAD" ? null : answer.body, { status: answer.status, statusText: answer.statusText, headers });
 }
 
+/** A plain 404 for a retired /app address the page router would otherwise redirect. */
+function retiredNotFound(method: string) {
+  const body = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page not found | AgenticID</title><meta name="robots" content="noindex, nofollow"></head><body><h1>Page not found</h1><p><a href="/">Go to AgenticID</a></p></body></html>';
+  return new Response(method === "HEAD" ? null : body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+}
+
 export default defineMiddleware(async (c, next) => {
   const url = new URL(c.req.url);
   const redirect = hostRedirect(url);
@@ -73,6 +79,9 @@ export default defineMiddleware(async (c, next) => {
   // The built files are reachable only through /docs, never by their internal path.
   if (url.pathname.startsWith(`${SITES_PREFIX}/`)) return new Response("Not found", { status: 404 });
   await next();
+  // /app and everything below it is retired: a real 404, never a redirect. The page router answers "/app/" with a 301 to
+  // "/app" (its trailing-slash rule), so answer that one here instead (docs/domains.md).
+  if (isRetiredAppPath(url.pathname) && c.res.status >= 300 && c.res.status < 400) c.res = retiredNotFound(c.req.method);
   // The app is never indexed: crawlers may read it (robots.txt allows it) and are told to leave it out.
   if (isAppHost(url)) {
     const headers = new Headers(c.res.headers);

@@ -19,7 +19,8 @@ for (const url of [api, origin]) {
 if (api.origin === origin.origin) throw Error("Set apiUrl to the backend, not the console listener");
 if (!sample && !/^pk_(live|test)_[A-Za-z0-9+/=_-]+$/.test(config.clerkPublishableKey)) throw Error("Expected a Clerk publishable key");
 const types = {".html":"text/html", ".js":"text/javascript", ".css":"text/css", ".woff":"font/woff", ".woff2":"font/woff2", ".json":"application/json", ".txt":"text/plain"};
-const page = /^\/(app|sign-in|rsvp|demo)(\/|$)/;
+// Console screens sit at the root ("/" is the console home); there is no /app path.
+const page = /^\/(agents|calendar|databases|drive|inbox|items|keys|org-chart|repositories|search|settings|tasks|webhooks|sign-in|rsvp|demo)(\/|$)/;
 createServer((req, res) => {
   const fail = status => res.writeHead(status).end();
   res.setHeader("Cache-Control","no-store");
@@ -38,7 +39,7 @@ createServer((req, res) => {
     return;
   }
   if (sample && !(read && (path === "/api/health" || (loader && /^\/demo(?:\/[\w-]+)*$/.test(path))))) return fail(403);
-  if (!(loader && page.test(path)) && !/^\/(api|sign-out)(\/|$)/.test(path)) return fail(404);
+  if (!(loader && (path === "/" || page.test(path))) && !/^\/(api|sign-out)(\/|$)/.test(path)) return fail(404);
   if ((!read || req.headers.origin) && req.headers.origin !== origin.origin) return fail(403);
   const headers = {};
   for (const [key,value] of Object.entries(req.headers)) {
