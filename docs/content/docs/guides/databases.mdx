@@ -88,8 +88,11 @@ agenticid databases timeline "$DB" orders rec_abc123 --filter comments
 If an order total looks wrong, check the changes to that order before you edit it. A Viewer can do this check. Replace the example database ID, table key and row ID with your own.
 
 ```bash
-agenticid databases rows get dbs_abc123 orders rec_abc123
-agenticid databases timeline dbs_abc123 orders rec_abc123 --filter activity
+agenticid databases rows get \
+  dbs_abc123 orders rec_abc123
+agenticid databases timeline \
+  dbs_abc123 orders rec_abc123 \
+  --filter activity
 ```
 
 The first command shows the current values and version. The second shows the edits. Find the field you care about and check who changed it, the previous value and the new value. Omit `--filter activity` to read the comments alongside the changes.
