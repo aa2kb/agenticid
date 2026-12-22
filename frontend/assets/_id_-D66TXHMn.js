@@ -1,1 +1,0 @@
-import{t as e}from"./repositories-screen-CO22_DwN.js";import{S as t,t as n}from"./index-Akop3dhF.js";var r=t(n(),1);function i(t){return(0,r.jsx)(e,{console:t.console,repo:t.repo},t.repo)}export{i as default};
