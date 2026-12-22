@@ -1,4 +1,5 @@
 import { APP_PATH, APP_URL, SIGN_IN_PATH } from "@/lib/brand";
+import { isRetiredAppPath } from "@/lib/hosts";
 import { safePath } from "@/lib/safe-path";
 
 /** The single top-right nav action: "Log in" for visitors, "Open app" (the app host's root) for signed-in users. */
@@ -16,9 +17,10 @@ export function emailFromSearch(search: string) {
   return new URLSearchParams(search).get("email") ?? undefined;
 }
 
-/** Where to go after signing in: a same-site path from ?redirect=, else the app. */
+/** Where to go after signing in: a same-site path from ?redirect=, else the app. A retired /app path goes to the app root, never through /app. */
 export function redirectFromSearch(search: string) {
-  return safePath(new URLSearchParams(search).get("redirect")) ?? APP_PATH;
+  const path = safePath(new URLSearchParams(search).get("redirect"));
+  return path && !isRetiredAppPath(new URL(path, "https://app.invalid").pathname) ? path : APP_PATH;
 }
 
 /** The waiting list page, with the email filled in when we have one. */
