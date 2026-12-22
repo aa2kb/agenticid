@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { APP_SECTIONS, hostRedirect } from "@/lib/hosts";
 
 /**
- * The apex serves the landing site and answers an unknown path with a real 404 ; a path in an app
+ * The apex serves the landing site (the landing Worker's pages, LANDING) and answers an unknown path with a real 404; a path in an app
  * section goes to the app host. So every top-level page or route folder must be a landing page, an app section, or a file
  * with an extension: a new top-level page that is none of these would be a public page nobody listed (or an app page the apex
  * would 404). This test fails until the new page is placed in one of them (backend/lib/shared/hosts.ts).

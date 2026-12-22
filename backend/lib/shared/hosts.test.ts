@@ -10,8 +10,16 @@ describe("hostRedirect", () => {
     }
   });
 
-  it("serves the landing's own pages, About, Field notes and the blog, on the apex", () => {
+  it("leaves the landing's own pages, About, Field notes and the blog, on the apex (the landing Worker serves them)", () => {
     for (const path of ["/about", "/notes", "/notes/connect-an-agent-to-its-inbox", "/blog", "/blog/a-post", "/blog/rss.xml", "/sitemap.xml", "/robots.txt"]) expect(to(`https://agenticid.cloud${path}`), path).toBeNull();
+  });
+
+  it("sends an app-host address of a landing page to the apex, path and query kept", () => {
+    for (const path of ["/about", "/notes", "/notes/connect-an-agent-to-its-inbox", "/blog", "/blog/a-post?x=1", "/blog/rss.xml"]) {
+      expect(hostRedirect(new URL(`https://app.agenticid.cloud${path}`)), path).toEqual({ location: `https://agenticid.cloud${path}`, status: 301 });
+    }
+    // Only whole path segments count, and the console's own root stays on the app host.
+    for (const path of ["/", "/aboutx", "/blogx", "/notes-x"]) expect(hostRedirect(new URL(`https://app.agenticid.cloud${path}`)), path).toBeNull();
   });
 
   it("answers an unknown apex path itself, so it is a real 404 and not a redirect to the app", () => {

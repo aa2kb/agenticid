@@ -1,6 +1,7 @@
 /**
- * Production has three hosts on one Worker (docs/domains.md): the landing page and the developer docs on the apex
- * (`/docs` is Fumadocs, `/docs/api-reference` is Scalar), the landing's own pages (`/about`, `/notes`), and the app on `app.`. The two hosts the docs used to have
+ * Production has three hosts on one Worker (docs/domains.md): the developer docs on the apex (`/docs` is Fumadocs,
+ * `/docs/api-reference` is Scalar) and the app on `app.`. The landing site's pages on the apex (`/`, `/about`, `/notes`, `/blog`)
+ * are served by the landing repo's own Worker in front of this one; this Worker never draws them. The two hosts the docs used to have
  * (`docs.` and `api-reference.`) only redirect to the apex. Hostnames are compared exactly and the target host is fixed,
  * so previews are untouched and nothing redirects away.
  */
@@ -50,7 +51,7 @@ export function siteAssetPath(site: DeveloperSite, pathname: string): string {
 
 const isDocsPath = (pathname: string) => under(pathname, DOCS_PATH);
 
-/** The landing site's own pages (pages/about.tsx, pages/notes, pages/blog): public, no sign-in, served on the apex like `/`. */
+/** The landing site's own pages, served on the apex by the landing Worker (docs/domains.md); the app host sends them there. */
 const isLandingPage = (pathname: string) => under(pathname, "/about") || under(pathname, "/notes") || under(pathname, "/blog");
 
 /** The retired console prefix (lib/shared/safe-path.ts): a real 404 on every host, never a redirect (docs/domains.md). */
@@ -80,8 +81,8 @@ export function hostRedirect(url: URL): Redirect | null {
     return { location: API_REFERENCE_URL + tail(url.pathname), status: 301 };
   }
   const onSite = isSiteHost(url);
-  // The docs live on the apex; an old app-host /docs address goes there.
-  if (url.hostname === APP_HOST && isDocsPath(url.pathname)) return { location: SITE_URL + url.pathname + url.search, status: 301 };
+  // The docs and the landing site's pages live on the apex; an old app-host address of either goes there.
+  if (url.hostname === APP_HOST && (isDocsPath(url.pathname) || isLandingPage(url.pathname))) return { location: SITE_URL + url.pathname + url.search, status: 301 };
   if (onSite) {
     if (url.pathname === "/" || isStaticFile(url.pathname) || isDocsPath(url.pathname) || isLandingPage(url.pathname)) return null;
     return isAppPath(url.pathname) ? { location: APP_URL + url.pathname + url.search, status: 302 } : null;

@@ -175,6 +175,7 @@ html body [data-scalar-scroll-header] header > button.scalar-icon-button > .sr-o
 
 // 3. The sitemap list: every public page of the landing site and the docs with the day it last changed in git. The Worker
 // adds the blog and its posts (backend/routes/sitemap.xml.ts); backend/public/_sites/pages.json is generated and git-ignored like the rest.
+// The landing pages themselves are the landing repo's (served by its own Worker); their addresses stay listed here.
 const today = new Date().toISOString().slice(0, 10);
 function lastChange(...paths) {
   const r = spawnSync("git", ["log", "-1", "--format=%cs", "--", ...paths], { cwd: root, encoding: "utf8" });
@@ -182,10 +183,10 @@ function lastChange(...paths) {
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : today;
 }
 const { articles } = await import(pathToFileURL(join(root, "backend/lib/shared/articles.ts")).href);
-const notesChanged = lastChange("backend/lib/shared/articles.ts", "backend/pages/notes");
+const notesChanged = lastChange("backend/lib/shared/articles.ts");
 const pages = [
   { path: "/", lastmod: lastChange("backend/lib/shared/seo/pages.ts") },
-  { path: "/about", lastmod: lastChange("backend/pages/about.server.ts") },
+  { path: "/about", lastmod: lastChange("backend/lib/shared/seo/pages.ts") },
   { path: "/notes", lastmod: notesChanged },
   ...articles.map((article) => ({ path: `/notes/${article.slug}`, lastmod: notesChanged })),
 ];

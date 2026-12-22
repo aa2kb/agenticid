@@ -1,4 +1,4 @@
-/** Splits a post's Markdown at its `## ` headings, for the article layout's "On this page" list . */
+/** Splits a post's Markdown at its `## ` headings, which its FAQ is read from (posts.ts). */
 import type { BlogFaq } from "./posts";
 
 export type PostSection = { slug: string; title: string; minutes: number; body: string };

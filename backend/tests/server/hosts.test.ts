@@ -21,10 +21,10 @@ const visitor = { document: true, cookie: sessionToken({ sub: "user_hosts" }, -1
 describe("apex", () => {
   it("passes the landing page and its files through without asking Clerk", async () => {
     authenticate.mockClear();
-    // "/" is the landing page on the apex, never the console or a redirect to it.
+    // "/" on the apex is the landing Worker's page; should it reach this Worker, it is a real 404, never the console or a redirect to it.
     const home = await request("/", { origin: SITE, ...visitor });
-    expect(home.status).toBe(200);
-    expect(await home.json()).toEqual({ screen: "landing" });
+    expect(home.status).toBe(404);
+    expect(home.headers.get("location")).toBeNull();
     // The test app has no static files: 404 means no middleware answered for it.
     expect((await request("/favicon.svg", { origin: SITE, ...visitor })).status).toBe(404);
     expect(authenticate).not.toHaveBeenCalled();
@@ -53,6 +53,14 @@ describe("app host", () => {
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/sign-in?redirect=%2F");
     for (const path of ["/app", "/app/settings"]) expect((await request(path, { origin: APP })).status, path).toBe(404);
+  });
+
+  it("sends the landing site's pages to the apex", async () => {
+    for (const path of ["/about", "/notes", "/blog", "/blog/rss.xml"]) {
+      const res = await request(path, { origin: APP });
+      expect(res.status, path).toBe(301);
+      expect(res.headers.get("location"), path).toBe(`${SITE}${path}`);
+    }
   });
 
   it("serves its own paths, with Clerk", async () => {
