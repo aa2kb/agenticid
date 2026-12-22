@@ -59,13 +59,13 @@ beforeAll(async () => {
 
 describe("console pages", () => {
   it("shows only the session workspace's agents and messages", async () => {
-    const { console, inbox } = await page("/app/inbox?message=msg_alpha", "alpha");
+    const { console, inbox } = await page("/inbox?message=msg_alpha", "alpha");
     expect(console.workspaceName).toBe("Name alpha");
     expect(inbox.agents.map((a: { slug: string }) => a.slug)).toEqual(["bot-alpha"]);
     expect(inbox.messages.map((m: { id: string }) => m.id)).toEqual(["msg_alpha"]);
     expect(inbox.selected).toMatchObject({ body: "Body of alpha.", rawHref: "/api/messages/msg_alpha/raw" });
     expect(inbox.selected.files).toMatchObject([{ href: "/api/messages/msg_alpha/attachments/att_alpha" }]);
-    const { agents: list } = await page("/app/agents", "alpha");
+    const { agents: list } = await page("/agents", "alpha");
     expect(list).toEqual([
       {
         slug: "bot-alpha",
@@ -81,16 +81,16 @@ describe("console pages", () => {
   });
 
   it("finds nothing for another workspace's message or agent", async () => {
-    const { inbox } = await page("/app/inbox?message=msg_beta&agent=bot-beta", "alpha");
+    const { inbox } = await page("/inbox?message=msg_beta&agent=bot-beta", "alpha");
     expect(inbox.selected).toBeNull();
     expect(inbox.agentFilter).toBeNull();
     expect(JSON.stringify(inbox)).not.toContain("beta");
   });
 
   it("shows nothing to an unlinked organization or a suspended workspace", async () => {
-    expect((await page("/app/inbox", "unlinked")).inbox.messages).toEqual([]);
+    expect((await page("/inbox", "unlinked")).inbox.messages).toEqual([]);
     await db.update(workspaces).set({ status: "suspended" }).where(eq(workspaces.id, "ws_beta"));
-    const { console, inbox } = await page("/app/inbox?message=msg_beta", "beta");
+    const { console, inbox } = await page("/inbox?message=msg_beta", "beta");
     expect(console.workspaceName).toBeNull();
     expect(inbox).toEqual({ agents: [], agentFilter: null, q: "", messages: [], next: null, selected: null, deliveryOn: false });
     await db.update(workspaces).set({ status: "active" }).where(eq(workspaces.id, "ws_beta"));
@@ -108,12 +108,12 @@ describe("console pages", () => {
 
 describe("home, org chart, profile and settings", () => {
   it("counts, charts and records only the session workspace", async () => {
-    const { home } = await page("/app", "alpha");
+    const { home } = await page("/", "alpha");
     expect(home).toMatchObject({ agentCount: 1, activeAgents: 1, messageCount: 1, storedBytes: 15, deliveryOn: false });
     expect(home.activity).toMatchObject([{ id: "au_alpha" }]);
     expect(JSON.stringify(home)).not.toContain("beta");
-    expect((await page("/app/org-chart", "alpha")).agents.map((a: { slug: string }) => a.slug)).toEqual(["bot-alpha"]);
-    const { settings } = await page("/app/settings", "alpha");
+    expect((await page("/org-chart", "alpha")).agents.map((a: { slug: string }) => a.slug)).toEqual(["bot-alpha"]);
+    const { settings } = await page("/settings", "alpha");
     expect(settings.domain).toEqual({ name: "agenticid.cloud", addressPattern: "<agent>.alpha@agenticid.cloud" });
     expect(settings.audit).toMatchObject([{ id: "au_alpha", actor: "system", target: "message “Secret alpha”" }]);
     expect(settings).toMatchObject({ members: null, apiKeys: null });
@@ -121,8 +121,8 @@ describe("home, org chart, profile and settings", () => {
   });
 
   it("shows a profile only for an agent of the session workspace", async () => {
-    expect((await page("/app/agents/bot-alpha", "alpha")).agent).toMatchObject({ name: "Bot alpha" });
-    const other = await page("/app/agents/bot-beta", "alpha");
+    expect((await page("/agents/bot-alpha", "alpha")).agent).toMatchObject({ name: "Bot alpha" });
+    const other = await page("/agents/bot-beta", "alpha");
     expect(other.agent).toBeNull();
     expect(JSON.stringify(other)).not.toContain("Bot beta");
   });
@@ -130,7 +130,7 @@ describe("home, org chart, profile and settings", () => {
   it("links a manager and its reports, and refuses a manager from another workspace", async () => {
     await db.insert(agents).values({ id: "ag_report", workspaceId: "ws_alpha", slug: "report", displayName: "Report", managerId: "ag_alpha", createdAt });
     await db.insert(mailboxes).values({ id: "mb_report", workspaceId: "ws_alpha", agentId: "ag_report", address: "report.alpha@agenticid.cloud", createdAt });
-    const profile = await page("/app/agents/bot-alpha", "alpha");
+    const profile = await page("/agents/bot-alpha", "alpha");
     expect(profile.reports).toMatchObject([{ slug: "report", manager: { slug: "bot-alpha", name: "Bot alpha" } }]);
     for (const managerId of ["ag_beta", "ag_report", "ag_missing"]) {
       await expect(db.update(agents).set({ managerId }).where(eq(agents.id, "ag_report"))).rejects.toThrow();
@@ -141,7 +141,7 @@ describe("home, org chart, profile and settings", () => {
   });
 });
 
-const PAGES = ["/app", "/app/agents", "/app/agents/bot-beta", "/app/org-chart", "/app/inbox?message=msg_beta", "/app/webhooks", "/app/settings"];
+const PAGES = ["/", "/agents", "/agents/bot-beta", "/org-chart", "/inbox?message=msg_beta", "/webhooks", "/settings"];
 const FILES = ["/api/messages/msg_beta/raw", "/api/messages/msg_beta/attachments/att_beta"];
 
 /** Nothing of workspace beta in any page, and no file. */
@@ -234,7 +234,7 @@ describe("inbox search, filter and older pages", () => {
   });
 
   it("pages through all mail, newest first, with no repeat and no gap", async () => {
-    const { inbox } = await page("/app/inbox", "gamma");
+    const { inbox } = await page("/inbox", "gamma");
     expect(inbox.messages).toHaveLength(PAGE_SIZE);
     const { res, body } = await api({ before: inbox.next }, "gamma");
     expect(res.headers.get("cache-control")).toBe("private, no-store");
@@ -250,20 +250,20 @@ describe("inbox search, filter and older pages", () => {
     expect(await subjects("report 7 100%")).toEqual(["Report 7 100% done"]);
     expect(await subjects("100_")).toEqual([]);
     expect(await subjects("weekly news")).toHaveLength(PAGE_SIZE);
-    const { inbox } = await page(`/app/inbox?q=${"x".repeat(MAX_QUERY_CHARS + 50)}`, "gamma");
+    const { inbox } = await page(`/inbox?q=${"x".repeat(MAX_QUERY_CHARS + 50)}`, "gamma");
     expect(inbox.q).toHaveLength(MAX_QUERY_CHARS);
   });
 
   it("combines the agent filter with the search", async () => {
     expect((await api({ agent: "bot-gamma" }, "gamma")).body.messages).toHaveLength(1);
     expect((await api({ agent: "bot-gamma", q: "report" }, "gamma")).body.messages).toEqual([]);
-    const { inbox } = await page("/app/inbox?agent=second&q=report", "gamma");
+    const { inbox } = await page("/inbox?agent=second&q=report", "gamma");
     expect(inbox).toMatchObject({ agentFilter: "second", q: "report" });
     expect((await api({ agent: "second", q: "report", before: inbox.next }, "gamma")).body.messages).toHaveLength(total - 1 - PAGE_SIZE);
   });
 
   it("never returns another workspace's mail through a search, filter or cursor", async () => {
-    const cursor = (await page("/app/inbox", "gamma")).inbox.next as string;
+    const cursor = (await page("/inbox", "gamma")).inbox.next as string;
     const queries: Record<string, string>[] = [{ q: "gamma" }, { q: "report" }, { agent: "second" }, { before: cursor }];
     for (const query of queries) {
       const { body } = await api(query, "alpha");
@@ -279,13 +279,13 @@ describe("inbox search, filter and older pages", () => {
   it("says delivery is on only when the setting is exactly on", async () => {
     for (const [value, on] of [["on", true], ["off", false], [undefined, false]] as const) {
       testEnv.MAIL_DELIVERY = value;
-      expect((await page("/app/inbox", "alpha")).inbox.deliveryOn).toBe(on);
-      expect((await page("/app", "alpha")).home.deliveryOn).toBe(on);
+      expect((await page("/inbox", "alpha")).inbox.deliveryOn).toBe(on);
+      expect((await page("/", "alpha")).home.deliveryOn).toBe(on);
     }
   });
 
   it("lists the workspace's own agents for the console search", async () => {
-    const { console } = await page("/app/settings", "alpha");
+    const { console } = await page("/settings", "alpha");
     expect(console.agents.map((a: { slug: string }) => a.slug)).toContain("bot-alpha");
     expect(JSON.stringify(console)).not.toMatch(/beta|gamma/);
   });
@@ -298,7 +298,7 @@ describe("one person, two workspaces", () => {
 
   it("shows, downloads and writes only in the active one", async () => {
     for (const [active, other] of [["beta", "alpha"], ["alpha", "beta"]] as const) {
-      for (const path of ["/app", "/app/agents", `/app/agents/bot-${other}`, `/app/inbox?message=msg_${other}&agent=bot-${other}`, "/app/settings"]) {
+      for (const path of ["/", "/agents", `/agents/bot-${other}`, `/inbox?message=msg_${other}&agent=bot-${other}`, "/settings"]) {
         const body = await read(path, active);
         expect(body).toContain(`Name ${active}`);
         expect(body).not.toMatch(new RegExp(`Name ${other}|Secret ${other}|Body of ${other}|\\.${other}@`));
@@ -354,27 +354,27 @@ describe("sent mail in the console inbox (issue #32)", () => {
   });
 
   it("lists sent and received mail together, newest first", async () => {
-    const { inbox } = await page("/app/inbox", "sigma");
+    const { inbox } = await page("/inbox", "sigma");
     expect(inbox.messages.map((m: { id: string; direction: string }) => [m.id, m.direction])).toEqual([["msg_sigma_out", "out"], ["msg_sigma", "in"]]);
     expect(inbox.messages[0]).toMatchObject({ toName: "The Sender", toAddress: "sender@example.com", agent: { slug: "bot-sigma" } });
   });
 
   it("finds sent mail by its recipient", async () => {
-    const { inbox } = await page("/app/inbox?q=the%20sender", "sigma");
+    const { inbox } = await page("/inbox?q=the%20sender", "sigma");
     expect(inbox.messages.map((m: { id: string }) => m.id)).toEqual(["msg_sigma_out"]);
   });
 
   it("opens a sent message with its text, recipients and the whole conversation, and offers no raw download", async () => {
-    const { inbox } = await page("/app/inbox?message=msg_sigma_out", "sigma");
+    const { inbox } = await page("/inbox?message=msg_sigma_out", "sigma");
     expect(inbox.selected).toMatchObject({ body: "We will pay on Friday.", rawHref: null, recipients: [{ address: "sender@example.com", name: "The Sender" }] });
     expect(inbox.selected.conversation.map((m: { id: string }) => m.id)).toEqual(["msg_sigma", "msg_sigma_out"]);
     expect((await request("/api/messages/msg_sigma_out/raw", { cookie: member("sigma") })).status).toBe(404);
-    const received = (await page("/app/inbox?message=msg_sigma", "sigma")).inbox.selected;
+    const received = (await page("/inbox?message=msg_sigma", "sigma")).inbox.selected;
     expect(received.conversation.map((m: { id: string }) => m.id)).toEqual(["msg_sigma", "msg_sigma_out"]);
   });
 
   it("does not show another workspace's conversation", async () => {
-    const { inbox } = await page("/app/inbox?message=msg_sigma_out", "alpha");
+    const { inbox } = await page("/inbox?message=msg_sigma_out", "alpha");
     expect(inbox.selected).toBeNull();
   });
 });
@@ -393,7 +393,7 @@ describe("audit log names", () => {
       row(3, "agent", "ag_named", "workspace.created", "workspace", "ws_named"),
       row(4, "member", "us_gone", "agent.created", "agent", "ag_gone"),
     ]);
-    const { settings } = await page("/app/settings", "named");
+    const { settings } = await page("/settings", "named");
     const byId = Object.fromEntries(settings.audit.map((a: { id: string; actor: string; target: string }) => [a.id, a]));
     expect(byId.au_named_1).toMatchObject({ actor: "Gina Gamma", target: "agent Bot named" });
     expect(byId.au_named_2).toMatchObject({ actor: "Gina Gamma", target: "key aid_ab12… (Bot named)" });

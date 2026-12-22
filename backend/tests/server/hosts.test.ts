@@ -21,11 +21,12 @@ const visitor = { document: true, cookie: sessionToken({ sub: "user_hosts" }, -1
 describe("apex", () => {
   it("passes the landing page and its files through without asking Clerk", async () => {
     authenticate.mockClear();
-    for (const path of ["/", "/favicon.svg"]) {
-      const res = await request(path, { origin: SITE, ...visitor });
-      // The test app has no landing page route: 404 means no middleware answered for it.
-      expect(res.status, path).toBe(404);
-    }
+    // "/" is the landing page on the apex, never the console or a redirect to it.
+    const home = await request("/", { origin: SITE, ...visitor });
+    expect(home.status).toBe(200);
+    expect(await home.json()).toEqual({ screen: "landing" });
+    // The test app has no static files: 404 means no middleware answered for it.
+    expect((await request("/favicon.svg", { origin: SITE, ...visitor })).status).toBe(404);
     expect(authenticate).not.toHaveBeenCalled();
   });
 
@@ -33,14 +34,25 @@ describe("apex", () => {
     const res = await request("/sign-in?email=a%40b.c", { origin: SITE, ...visitor });
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(`${APP}/sign-in?email=a%40b.c`);
+    const screen = await request("/repositories?x=1", { origin: SITE, ...visitor });
+    expect(screen.headers.get("location")).toBe(`${APP}/repositories?x=1`);
+  });
+
+  it("answers the retired /app paths with a 404, never sending them on", async () => {
+    for (const path of ["/app", "/app/", "/app/inbox?view=all"]) {
+      const res = await request(path, { origin: SITE, ...visitor });
+      expect(res.status, path).toBe(404);
+      expect(res.headers.get("location"), path).toBeNull();
+    }
   });
 });
 
 describe("app host", () => {
-  it("opens the app at its root", async () => {
+  it("is the console at its root: visitors go to sign-in and back to it", async () => {
     const res = await request("/", { origin: APP });
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe(`${APP}/app`);
+    expect(res.headers.get("location")).toBe("/sign-in?redirect=%2F");
+    for (const path of ["/app", "/app/settings"]) expect((await request(path, { origin: APP })).status, path).toBe(404);
   });
 
   it("serves its own paths, with Clerk", async () => {

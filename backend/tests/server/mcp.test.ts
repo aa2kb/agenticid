@@ -128,7 +128,7 @@ describe("tools", () => {
   it("opens items and runs the comment lifecycle through the same services as the API", async () => {
     const calendar = `calendar/${who.ann!.id}`;
     const opened = data(await call(who.ann!.key, "resolve_item", { ref: calendar })).item;
-    expect(opened).toMatchObject({ kind: "calendar", ref: calendar, url: `https://app.agenticid.cloud/app/items/${calendar}`, access: { comment: true } });
+    expect(opened).toMatchObject({ kind: "calendar", ref: calendar, url: `https://app.agenticid.cloud/items/${calendar}`, access: { comment: true } });
     const added = data(await call(who.ann!.key, "add_item_comment", { ref: calendar, body: "Planning notes" })).comment;
     const reply = data(await call(who.ann!.key, "add_item_comment", { ref: calendar, body: "Agreed", parentId: added.id })).comment;
     expect(reply.parentId).toBe(added.id);

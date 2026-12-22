@@ -4,7 +4,7 @@ import { safePath } from "./safe-path";
 
 describe("safePath", () => {
   it("keeps a path of this site, with its query and hash", () => {
-    expect(safePath("/app/inbox?agent=billing#top")).toBe("/app/inbox?agent=billing#top");
+    expect(safePath("/inbox?agent=billing#top")).toBe("/inbox?agent=billing#top");
   });
 
   it.each(["//evil.example", "/\\evil.example", "/\t/evil.example", "/\n/evil.example", "/.//evil.example", "https://evil.example", "javascript:alert(1)", "app", "", null])(
@@ -15,6 +15,6 @@ describe("safePath", () => {
   );
 
   it("sends a crafted sign-in link to the app instead", () => {
-    expect(redirectFromSearch("?redirect=%2F%5Cevil.example")).toBe("/app");
+    expect(redirectFromSearch("?redirect=%2F%5Cevil.example")).toBe("/");
   });
 });

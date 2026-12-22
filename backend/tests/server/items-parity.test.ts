@@ -24,7 +24,7 @@ describe("items: API and CLI parity", () => {
     const list = (await api(w.ann, "POST", "/v1/tasks/lists", { name: "Launch" })).data.list.id as string;
     const task = (await api(w.ann, "POST", "/v1/tasks", { list, title: "Write notes" })).data.task.id as string;
     const ref = `task/${task}`;
-    const link = `https://app.agenticid.cloud/app/items/${ref}`;
+    const link = `https://app.agenticid.cloud/items/${ref}`;
 
     const viaApi = await api(w.ann, "GET", `/v1/items/resolve?ref=${encodeURIComponent(link)}`);
     const viaCli = await cli(w.ann, "items", "resolve", link);

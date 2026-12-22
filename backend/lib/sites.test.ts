@@ -70,13 +70,13 @@ describe("developer docs on the apex", () => {
 
   it("lets the apex reach the Worker for the OpenAPI document and sends other paths to the app", async () => {
     expect(await (await get("https://agenticid.cloud/api/openapi.json")).text()).toBe("worker");
-    expect((await get("https://agenticid.cloud/app", { redirect: "manual" })).status).toBe(302);
+    expect((await get("https://agenticid.cloud/inbox", { redirect: "manual" })).status).toBe(302);
   });
 
   it("keeps the built files off every host's own paths", async () => {
     expect((await get("https://app.agenticid.cloud/_sites/docs/cli")).status).toBe(404);
     expect((await get("https://agenticid.cloud/_sites/docs/_next/static/a.js")).status).toBe(404);
-    expect(await (await get("https://app.agenticid.cloud/app")).text()).toBe("worker");
+    expect(await (await get("https://app.agenticid.cloud/")).text()).toBe("worker");
   });
 
   it("redirects the old docs hosts and the old app /docs address with a 301", async () => {

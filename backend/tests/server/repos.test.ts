@@ -78,7 +78,7 @@ describe("a repository and real Git", () => {
 
   it("starts private and empty, and clones, pushes, fetches and pulls with the owner's own token", async () => {
     repo = await newRepo(w.ann, "warehouse-sync");
-    expect((await api(w.ann, "GET", `/v1/repos/${repo.id}`)).data.repository).toMatchObject({ role: "owner", shared: false, defaultBranch: "main", url: `https://app.agenticid.cloud/app/repositories/${repo.id}`, cloneUrl: `${TEST_ORIGIN}/git/${repo.id}/warehouse-sync.git` });
+    expect((await api(w.ann, "GET", `/v1/repos/${repo.id}`)).data.repository).toMatchObject({ role: "owner", shared: false, defaultBranch: "main", url: `https://app.agenticid.cloud/repositories/${repo.id}`, cloneUrl: `${TEST_ORIGIN}/git/${repo.id}/warehouse-sync.git` });
     expect((await api(w.bob, "GET", `/v1/repos/${repo.id}`)).status).toBe(404);
     expect((await api(w.ann, "GET", `/v1/repos/${repo.id}/files`)).data).toMatchObject({ commit: null, commitCount: 0, entries: [] });
 

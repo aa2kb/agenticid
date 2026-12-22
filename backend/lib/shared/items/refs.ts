@@ -1,6 +1,6 @@
 /**
  * The permanent reference of a workspace item . One short string, `kind/id…`,
- * names an item in the console link (`/app/items/<ref>`), in the API (`ref`) and in the CLI. It holds only ids that never
+ * names an item in the console link (`/items/<ref>`), in the API (`ref`) and in the CLI. It holds only ids that never
  * change, so a rename or a move never breaks a link; the parent is read from the data each time the link is opened.
  */
 import { APP_URL } from "../brand";
@@ -30,7 +30,7 @@ export const ITEM_KIND_LIST = Object.keys(ITEM_KINDS) as ItemKind[];
 export type ItemRef = { kind: ItemKind; ids: string[] };
 
 /** The console address of every item: a full page in the workspace. */
-export const ITEM_PATH = "/app/items";
+export const ITEM_PATH = "/items";
 
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 
@@ -58,7 +58,8 @@ export const itemPath = (ref: ItemRef | string): string =>
   `${ITEM_PATH}/${typeof ref === "string" ? ref : refString(ref)}`;
 
 /**
- * Reads a ref string, or a full permanent link (any origin, with `/app/items/` in front), and returns it canonical.
+ * Reads a ref string, or a full permanent link (any origin, with `/items/` in front; a link from before the console moved to the root, with
+ * `/app/items/`, still reads), and returns it canonical.
  * Returns null for anything that is not a well-formed ref; it never guesses.
  */
 export function parseRef(input: string): ItemRef | null {

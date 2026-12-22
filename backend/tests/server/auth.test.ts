@@ -63,34 +63,46 @@ describe("Clerk session to users row", () => {
 });
 
 describe("pages", () => {
-  it("sends visitors of /app to sign-in and back afterwards", async () => {
-    const res = await request("/app?tab=1", { document: true });
+  it("sends visitors of the console home to sign-in and back afterwards", async () => {
+    const res = await request("/?tab=1", { document: true });
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/sign-in?redirect=%2Fapp%3Ftab%3D1");
+    expect(res.headers.get("location")).toBe("/sign-in?redirect=%2F%3Ftab%3D1");
   });
 
   it("opens the console home and inbox for the signed-in user", async () => {
     const cookie = signIn(email("page"), "Page", "User").token;
-    const res = await request("/app", { cookie, document: true });
+    const res = await request("/", { cookie, document: true });
     expect(await res.json()).toMatchObject({ console: { mode: "live" }, home: { agentCount: 0, messageCount: 0 } });
-    const inbox = await request("/app/inbox", { cookie, document: true });
+    const inbox = await request("/inbox", { cookie, document: true });
     expect(await inbox.json()).toMatchObject({ console: { mode: "live", workspaceName: null, account: { name: "Page User" } } });
   });
 
   it("refreshes an expired session cookie through Clerk's handshake", async () => {
-    const res = await request("/app", { cookie: sessionToken({ sub: "user_old", email: email("old") }, -120), document: true });
+    const res = await request("/", { cookie: sessionToken({ sub: "user_old", email: email("old") }, -120), document: true });
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toMatch(/^https:\/\/clerk\.example\.com\/v1\/client\/handshake\?/);
   });
 
   it("skips the sign-in page for signed-in users with a name", async () => {
-    const res = await request("/sign-in?redirect=%2Fapp%2Fsettings", { cookie: signIn(email("back")).token, document: true });
+    const res = await request("/sign-in?redirect=%2Fsettings", { cookie: signIn(email("back")).token, document: true });
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toBe("/app/settings");
+    expect(res.headers.get("location")).toBe("/settings");
   });
 
   it("passes the pre-filled email and redirect target to the sign-in page", async () => {
     const res = await request("/sign-in?email=me%40example.com", { document: true });
-    expect(await res.json()).toEqual({ email: "me@example.com", redirectTo: "/app" });
+    expect(await res.json()).toEqual({ email: "me@example.com", redirectTo: "/" });
+  });
+
+  it("answers the retired /app paths with a 404 in every session state, never a redirect or a handshake", async () => {
+    const fresh = signIn(email("retired")).token;
+    const stale = sessionToken({ sub: "user_old", email: email("old") }, -120);
+    for (const path of ["/app", "/app/", "/app/inbox?view=all", "/app/items/task/tk_1"]) {
+      for (const cookie of [undefined, fresh, stale]) {
+        const res = await request(path, { cookie, document: true });
+        expect(res.status, `${path} ${cookie ? "signed in" : "signed out"}`).toBe(404);
+        expect(res.headers.get("location")).toBeNull();
+      }
+    }
   });
 });

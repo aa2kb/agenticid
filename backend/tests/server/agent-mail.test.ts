@@ -248,10 +248,10 @@ describe("console keys", () => {
     expect(issue.status).toBe(201);
     const { key, apiKey } = await issue.json() as { key: string; apiKey: { name: string } };
     expect(apiKey.name).toBe("Test recovery");
-    const inventory = await (await request("/app/keys", { cookie: t.admin })).text();
+    const inventory = await (await request("/keys", { cookie: t.admin })).text();
     expect(inventory).toContain("Test recovery");
     expect(inventory).not.toContain(key);
-    expect(await (await request("/app/keys", { cookie: t.member })).text()).not.toContain("Test recovery");
+    expect(await (await request("/keys", { cookie: t.member })).text()).not.toContain("Test recovery");
     const current = async () => (await call("GET", "/v1/me", { key })).data.agent.role;
     expect(await current()).toBe("admin");
     expect((await edit(t.member, "agent")).status).toBe(403);

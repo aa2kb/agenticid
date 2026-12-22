@@ -66,7 +66,7 @@ describe("what search finds", () => {
     expect(out.data.results.map((r: { kind: string }) => r.kind)).toEqual(expect.arrayContaining(["task", "file", "row", "event"]));
 
     const hit = out.data.results.find((r: { ref: string }) => r.ref === `file/${file}`);
-    expect(hit).toMatchObject({ kind: "file", title: "march-invoice.txt", url: `https://app.agenticid.cloud/app/items/file/${file}` });
+    expect(hit).toMatchObject({ kind: "file", title: "march-invoice.txt", url: `https://app.agenticid.cloud/items/file/${file}` });
     expect(hit.snippet.toLowerCase()).toContain("invoice");
     expect(hit.snippet.length).toBeLessThanOrEqual(220);
     expect(hit.path.map((p: { label: string }) => p.label)).toContain("Finance");

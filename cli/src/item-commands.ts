@@ -23,7 +23,7 @@ export const itemCommands: Command[] = [
   {
     path: ["items", "resolve"],
     summary: "Open an item from its reference or permanent link: title, parent, breadcrumbs and whether you may comment",
-    example: "agenticid items resolve https://app.agenticid.cloud/app/items/task/tk_abc123",
+    example: "agenticid items resolve https://app.agenticid.cloud/items/task/tk_abc123",
     positionals: [REF_ARG],
     flags: [],
     auth: true,

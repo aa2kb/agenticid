@@ -17,13 +17,13 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
 
 /** Top-level pages of the console, for items that have no parent item. */
 const AREA = {
-  agents: `${APP_URL}/app/agents`,
-  "org-chart": `${APP_URL}/app/org-chart`,
-  databases: `${APP_URL}/app/databases`,
-  drive: `${APP_URL}/app/drive`,
-  tasks: `${APP_URL}/app/tasks`,
-  calendar: `${APP_URL}/app/calendar`,
-  inbox: `${APP_URL}/app/inbox`,
+  agents: `${APP_URL}/agents`,
+  "org-chart": `${APP_URL}/org-chart`,
+  databases: `${APP_URL}/databases`,
+  drive: `${APP_URL}/drive`,
+  tasks: `${APP_URL}/tasks`,
+  calendar: `${APP_URL}/calendar`,
+  inbox: `${APP_URL}/inbox`,
 } as const;
 
 const area = (name: keyof typeof AREA): LinkParent => ({ ref: null, url: AREA[name] });

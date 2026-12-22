@@ -20,7 +20,7 @@ describe("hostRedirect", () => {
   });
 
   it("sends the app's own paths on the apex to the app host, path and query kept", () => {
-    for (const path of ["/sign-in?email=a%40b.c", "/app", "/app/agents", "/demo/inbox", "/v1/me", "/api/me", "/request-access", "/pricing"]) {
+    for (const path of ["/sign-in?email=a%40b.c", "/agents", "/items/task/tk_1", "/repositories?x=1", "/demo/inbox", "/v1/me", "/api/me", "/request-access", "/pricing"]) {
       expect(hostRedirect(new URL(`https://agenticid.cloud${path}`)), path).toEqual({
         location: `https://app.agenticid.cloud${path}`,
         status: 302,
@@ -28,10 +28,12 @@ describe("hostRedirect", () => {
     }
   });
 
-  it("opens the app at the root of the app host", () => {
-    expect(to("https://app.agenticid.cloud/")).toBe("https://app.agenticid.cloud/app");
-    expect(to("https://app.agenticid.cloud/?ref=x")).toBe("https://app.agenticid.cloud/app?ref=x");
-    for (const path of ["/app", "/demo", "/sign-in", "/v1/me"]) expect(to(`https://app.agenticid.cloud${path}`), path).toBeNull();
+  it("serves the console at the root of the app host, with no redirect", () => {
+    for (const path of ["/", "/?ref=x", "/inbox", "/demo", "/sign-in", "/v1/me"]) expect(to(`https://app.agenticid.cloud${path}`), path).toBeNull();
+  });
+
+  it("sends the retired /app paths nowhere on either host (they are a 404)", () => {
+    for (const host of ["agenticid.cloud", "app.agenticid.cloud"]) for (const path of ["/app", "/app/", "/app/agents"]) expect(to(`https://${host}${path}`), host + path).toBeNull();
   });
 
   it("serves the developer docs on the apex under /docs, with no redirect", () => {

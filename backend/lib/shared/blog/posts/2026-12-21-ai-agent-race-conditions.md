@@ -109,4 +109,4 @@ Read the row with `GET /v1/databases/{id}/tables/{table}/rows/{row}`. Send a `PA
 
 No. A saved order and a customer reply are separate actions. Decide [which agent owns the reply](https://agenticid.cloud/blog/ai-agent-handoff) and have it check the order and the original conversation before promising a pickup time.
 
-[Try AgenticID](https://app.agenticid.cloud/app/databases) with a test order. Run the edits in both directions and check that the final ready flag agrees with the latest count.
+[Try AgenticID](https://app.agenticid.cloud/databases) with a test order. Run the edits in both directions and check that the final ready flag agrees with the latest count.

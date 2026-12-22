@@ -26,7 +26,7 @@ export type ApiRepo = {
 };
 
 export const cloneUrlOf = (origin: string, repo: { id: string; name: string }) => `${origin}/git/${repo.id}/${repo.name}.git`;
-export const repoUrl = (repoId: string) => `${APP_URL}/app/repositories/${repoId}`;
+export const repoUrl = (repoId: string) => `${APP_URL}/repositories/${repoId}`;
 
 async function present(who: Who, origin: string, rows: RepoRow[]): Promise<ApiRepo[]> {
   if (!rows.length) return [];

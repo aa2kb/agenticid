@@ -58,4 +58,4 @@ Set access on GitHub for a GitHub-hosted repository. GitHub documents single-rep
 
 Yes. On an AgenticID repository, the owner can share Read with a reviewer and Write with a contributor. Each identity makes its own token within the access it has. When an agent can reach the repository through more than one grant, check what remains after you remove one. [AgenticID repository sharing guide](https://agenticid.cloud/docs/guides/repositories#share-it)
 
-[Open AgenticID](https://app.agenticid.cloud/app/repositories), make a private test repository, and run the reviewer exercise. Once the agent can fetch the README and a push is refused, you have a baseline for granting Write to a job that needs it.
+[Open AgenticID](https://app.agenticid.cloud/repositories), make a private test repository, and run the reviewer exercise. Once the agent can fetch the README and a push is refused, you have a baseline for granting Write to a job that needs it.

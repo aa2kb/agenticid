@@ -27,7 +27,7 @@ async function owner() {
 const add = (cookie: string | undefined, input: unknown, headers: Record<string, string> = JSON_HEADERS) =>
   request("/api/agents", { cookie, method: "POST", body: JSON.stringify(input), headers });
 
-const agentsPage = async (token: string) => (await (await request("/app/agents", { cookie: token, document: true })).json()) as Record<string, any>;
+const agentsPage = async (token: string) => (await (await request("/agents", { cookie: token, document: true })).json()) as Record<string, any>;
 const agentsOf = (workspaceId: string) => db.select().from(agents).where(eq(agents.workspaceId, workspaceId));
 const bot = { firstName: " Billing ", lastName: "Bot", slug: "billing-bot" };
 

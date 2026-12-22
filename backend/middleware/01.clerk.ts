@@ -5,7 +5,7 @@
  */
 import { defineMiddleware } from "void";
 import { SIGN_OUT_PATH } from "@/lib/brand";
-import { isSiteHost } from "@/lib/hosts";
+import { isRetiredAppPath, isSiteHost } from "@/lib/hosts";
 import { clerkKeys } from "@/server/auth-config";
 import { authenticate } from "@/server/clerk";
 import "@/server/context";
@@ -16,7 +16,8 @@ export default defineMiddleware(async (c, next) => {
   // (backend/lib/repos/git.ts), so no CSRF either.
   // The apex serves only the landing page and the public static developer docs (/docs), and Clerk's handshake there is for an origin `authorizedParties` rejects.
   // /sign-out only expires cookies, so a stale session must not send it through a handshake first.
-  if (c.req.path.startsWith("/v1/") || c.req.path.startsWith("/git/") || c.req.path === "/mcp" || c.req.path === SIGN_OUT_PATH || isSiteHost(new URL(c.req.url))) {
+  // The retired /app paths are a plain 404 in every session state, so a stale session must not be sent round a handshake either.
+  if (c.req.path.startsWith("/v1/") || c.req.path.startsWith("/git/") || c.req.path === "/mcp" || c.req.path === SIGN_OUT_PATH || isRetiredAppPath(c.req.path) || isSiteHost(new URL(c.req.url))) {
     c.set("currentUser", null);
     c.set("orgId", null);
     c.set("orgRole", null);

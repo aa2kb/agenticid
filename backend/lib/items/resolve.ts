@@ -57,13 +57,13 @@ type Resolved = Omit<ResolvedItem, "ref" | "kind" | "id" | "url" | "path" | "typ
 };
 
 const AREAS: Record<Area, Crumb> = {
-  agents: { label: "Agents", path: "/app/agents", ref: null },
-  "org-chart": { label: "Org chart", path: "/app/org-chart", ref: null },
-  databases: { label: "Databases", path: "/app/databases", ref: null },
-  drive: { label: "Drive", path: "/app/drive", ref: null },
-  tasks: { label: "Tasks", path: "/app/tasks", ref: null },
-  calendar: { label: "Calendar", path: "/app/calendar", ref: null },
-  inbox: { label: "Inbox", path: "/app/inbox", ref: null },
+  agents: { label: "Agents", path: "/agents", ref: null },
+  "org-chart": { label: "Org chart", path: "/org-chart", ref: null },
+  databases: { label: "Databases", path: "/databases", ref: null },
+  drive: { label: "Drive", path: "/drive", ref: null },
+  tasks: { label: "Tasks", path: "/tasks", ref: null },
+  calendar: { label: "Calendar", path: "/calendar", ref: null },
+  inbox: { label: "Inbox", path: "/inbox", ref: null },
 };
 
 const crumb = (label: string, ref: ItemRef): Crumb => ({ label, path: itemPath(ref), ref: refString(ref) });
@@ -86,7 +86,7 @@ async function agentItem(ctx: ItemContext, id: string): Promise<{ resolved: Reso
     title: a.displayName,
     subtitle: [a.title, a.team].filter(Boolean).join(" · ") || "AI agent",
     area: "agents",
-    nativePath: `/app/agents/${a.slug}`,
+    nativePath: `/agents/${a.slug}`,
     parent: AREAS.agents,
     breadcrumbs: [AREAS.agents],
     details: [
@@ -107,7 +107,7 @@ async function teamItem(ctx: ItemContext, id: string): Promise<Resolved> {
     title: t.name,
     subtitle: t.description || "Team",
     area: "org-chart",
-    nativePath: "/app/org-chart",
+    nativePath: "/org-chart",
     parent: AREAS["org-chart"],
     breadcrumbs: [AREAS["org-chart"]],
     details: [
@@ -130,7 +130,7 @@ async function databaseItem(ctx: ItemContext, id: string): Promise<Resolved> {
     title: d.name,
     subtitle: d.description || (d.scope.type === "team" ? `Team database · ${d.scope.teamName ?? ""}`.trim() : "Personal database"),
     area: "databases",
-    nativePath: `/app/databases${query({ agent: slug, database: d.id })}`,
+    nativePath: `/databases${query({ agent: slug, database: d.id })}`,
     parent: AREAS.databases,
     breadcrumbs: [AREAS.databases],
     details: [
@@ -154,7 +154,7 @@ async function tableItem(ctx: ItemContext, databaseId: string, key: string): Pro
     title: t.label,
     subtitle: `Table in ${d.name}`,
     area: "databases",
-    nativePath: `/app/databases${query({ agent: slug, database: d.id, table: t.key })}`,
+    nativePath: `/databases${query({ agent: slug, database: d.id, table: t.key })}`,
     parent: crumb(d.name, itemRef("database", d.id)),
     breadcrumbs: databaseCrumbs(d.id, d.name),
     details: [
@@ -178,7 +178,7 @@ async function rowItem(ctx: ItemContext, databaseId: string, key: string, rowId:
     title: primary,
     subtitle: `Row in ${t.label}`,
     area: "databases",
-    nativePath: `/app/databases${query({ agent: slug, database: d.id, table: t.key, row: r.id })}`,
+    nativePath: `/databases${query({ agent: slug, database: d.id, table: t.key, row: r.id })}`,
     parent: crumb(t.label, itemRef("table", d.id, t.key)),
     breadcrumbs: [...databaseCrumbs(d.id, d.name), crumb(t.label, itemRef("table", d.id, t.key))],
     details: [...fields.map((f) => ({ label: f.label, value: shown(f) || "—" })), { label: "Last updated", value: when(r.updatedAt) }],
@@ -196,7 +196,7 @@ async function driveItem(ctx: ItemContext, id: string): Promise<Resolved> {
     title: d.name,
     subtitle: d.kind === "private" ? "Private drive" : "Shared drive",
     area: "drive",
-    nativePath: `/app/drive${query({ agent: slug })}`,
+    nativePath: `/drive${query({ agent: slug })}`,
     parent: AREAS.drive,
     breadcrumbs: [AREAS.drive],
     details: [{ label: "Your role", value: d.role }, { label: "Owner", value: d.owner.name }, { label: "Created", value: when(d.createdAt) }],
@@ -233,7 +233,7 @@ async function nodeItem(ctx: ItemContext, kind: "folder" | "file", id: string): 
     title: n.name,
     subtitle: `${kind === "folder" ? "Folder" : "File"} in ${above.at(-1)?.name ?? info.d.name}`,
     area: "drive",
-    nativePath: `/app/drive${query({ agent: slug })}`,
+    nativePath: `/drive${query({ agent: slug })}`,
     parent: chain.at(-1)!,
     breadcrumbs: [AREAS.drive, ...chain],
     details: [
@@ -267,7 +267,7 @@ async function listItem(ctx: ItemContext, id: string): Promise<Resolved> {
     title: row.name,
     subtitle: row.teamId ? "Shared task list" : `${owner}'s task list`,
     area: "tasks",
-    nativePath: `/app/tasks${query({ agent: slug, list: id })}`,
+    nativePath: `/tasks${query({ agent: slug, list: id })}`,
     parent: AREAS.tasks,
     breadcrumbs: [AREAS.tasks],
     details: [
@@ -291,7 +291,7 @@ async function taskItem(ctx: ItemContext, id: string): Promise<Resolved> {
     title: t.title,
     subtitle: `Task in ${list.name}`,
     area: "tasks",
-    nativePath: `/app/tasks${query({ agent: slug, list: list.id, task: t.id })}`,
+    nativePath: `/tasks${query({ agent: slug, list: list.id, task: t.id })}`,
     parent: crumb(list.name, itemRef("list", list.id)),
     breadcrumbs: [AREAS.tasks, crumb(list.name, itemRef("list", list.id))],
     details: [
@@ -321,7 +321,7 @@ async function calendarItem(ctx: ItemContext, ref: string): Promise<{ resolved: 
       title: `${a.name}'s calendar`,
       subtitle: "Calendar",
       area: "calendar",
-      nativePath: `/app/calendar${query({ agent: a.slug })}`,
+      nativePath: `/calendar${query({ agent: a.slug })}`,
       parent: AREAS.calendar,
       breadcrumbs: [AREAS.calendar],
       details: [{ label: "Agent", value: a.name }],
@@ -343,7 +343,7 @@ async function eventItem(ctx: ItemContext, id: string): Promise<Resolved> {
     title: e.title,
     subtitle: `Event on ${owner.name}'s calendar`,
     area: "calendar",
-    nativePath: `/app/calendar${query({ agent: owner.slug })}`,
+    nativePath: `/calendar${query({ agent: owner.slug })}`,
     parent: crumb(`${owner.name}'s calendar`, itemRef("calendar", owner.id)),
     breadcrumbs: [AREAS.calendar, crumb(`${owner.name}'s calendar`, itemRef("calendar", owner.id))],
     details: [
@@ -372,7 +372,7 @@ async function inboxItem(ctx: ItemContext, ref: string): Promise<{ resolved: Res
       title: `${a.name}'s inbox`,
       subtitle: box?.address ?? "Inbox",
       area: "inbox",
-      nativePath: `/app/inbox${query({ agent: a.slug })}`,
+      nativePath: `/inbox${query({ agent: a.slug })}`,
       parent: AREAS.inbox,
       breadcrumbs: [AREAS.inbox],
       details: [{ label: "Address", value: box?.address ?? "No mailbox" }, { label: "Agent", value: a.name }],
@@ -392,7 +392,7 @@ async function threadItem(ctx: ItemContext, id: string): Promise<Resolved> {
     title: first.subject || "(no subject)",
     subtitle: `Email thread in ${owner.name}'s inbox`,
     area: "inbox",
-    nativePath: `/app/inbox${query({ agent: owner.slug, message: first.id })}`,
+    nativePath: `/inbox${query({ agent: owner.slug, message: first.id })}`,
     parent: inbox,
     breadcrumbs: [AREAS.inbox, inbox],
     details: [
@@ -415,7 +415,7 @@ async function messageItem(ctx: ItemContext, id: string): Promise<Resolved> {
     title: m.subject || "(no subject)",
     subtitle: `${m.direction === "out" ? "Sent" : "Received"} email in ${owner.name}'s inbox`,
     area: "inbox",
-    nativePath: `/app/inbox${query({ agent: owner.slug, message: m.id })}`,
+    nativePath: `/inbox${query({ agent: owner.slug, message: m.id })}`,
     parent: thread,
     breadcrumbs: [AREAS.inbox, crumb(`${owner.name}'s inbox`, itemRef("inbox", owner.id)), thread],
     details: [

@@ -98,7 +98,7 @@ it("maps ranges back to the original and drops stale hits, even before the sourc
     const page = await check(w.bob, term);
     expect(page.results).toHaveLength(count);
     expect(page.results[0].snippet).toContain(passage);
-    expect(page.results[0].link).toBe("/app/items/file/" + file);
+    expect(page.results[0].link).toBe("/items/file/" + file);
     expect(page.results[0].url.endsWith(page.results[0].link)).toBe(true);
     expect(await consolePage(term)).toEqual(page);
     expect(await check(w.ann, term)).toEqual(page);

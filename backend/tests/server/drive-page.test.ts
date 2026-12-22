@@ -32,35 +32,35 @@ beforeAll(async () => {
 
 describe("drive page", () => {
   it("opens on the first agent, and on the one named in the address", async () => {
-    expect((await page("/app/drive", "alpha")).agent).toBe("ada");
-    expect((await page("/app/drive?agent=bob", "alpha")).agent).toBe("bob");
+    expect((await page("/drive", "alpha")).agent).toBe("ada");
+    expect((await page("/drive?agent=bob", "alpha")).agent).toBe("bob");
   });
 
   it("ignores an agent that is not in the session's workspace", async () => {
-    const data = await page("/app/drive?agent=eve", "alpha");
+    const data = await page("/drive?agent=eve", "alpha");
     expect(data.agent).toBe("ada");
     expect(JSON.stringify(data)).not.toContain("eve");
   });
 
   it("has no agent to act as in a workspace without agents", async () => {
-    expect((await page("/app/drive", "empty")).agent).toBeNull();
+    expect((await page("/drive", "empty")).agent).toBeNull();
   });
 
   it("lists Drive in the live console", async () => {
-    const data = await page("/app/drive", "alpha");
+    const data = await page("/drive", "alpha");
     expect(data.console.mode).toBe("live");
   });
 });
 
 describe("calendar and tasks pages", () => {
   it("open on the first agent or the one in the address, and pass the overlay, list and task along", async () => {
-    expect(await page("/app/calendar", "alpha")).toMatchObject({ agent: "ada", deadlines: false, list: null, task: null });
-    expect(await page("/app/calendar?agent=bob&tasks=1", "alpha")).toMatchObject({ agent: "bob", deadlines: true });
-    expect(await page("/app/tasks?agent=bob&list=tl_1&task=tk_2", "alpha")).toMatchObject({ agent: "bob", list: "tl_1", task: "tk_2" });
+    expect(await page("/calendar", "alpha")).toMatchObject({ agent: "ada", deadlines: false, list: null, task: null });
+    expect(await page("/calendar?agent=bob&tasks=1", "alpha")).toMatchObject({ agent: "bob", deadlines: true });
+    expect(await page("/tasks?agent=bob&list=tl_1&task=tk_2", "alpha")).toMatchObject({ agent: "bob", list: "tl_1", task: "tk_2" });
   });
 
   it("do not reveal agents of another workspace, and tell a member who cannot write", async () => {
-    const data = await page("/app/tasks?agent=eve", "alpha");
+    const data = await page("/tasks?agent=eve", "alpha");
     expect(data.agent).toBe("ada");
     expect(JSON.stringify(data)).not.toContain("eve");
     expect(data.canWrite).toBe(false);

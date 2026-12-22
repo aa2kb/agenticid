@@ -22,7 +22,7 @@ export async function liveConsole(user: User, workspace: Workspace | null, known
   const name = `${user.firstName} ${user.lastName}`.trim();
   return {
     mode: "live",
-    basePath: "/app",
+    basePath: "",
     workspaceName: workspace?.name ?? null,
     ...(workspace?.clerkOrgId ? { orgId: workspace.clerkOrgId } : {}),
     account: { name: name || user.email, email: user.email },

@@ -5,18 +5,18 @@
 import { Hono } from "hono";
 import hostsMiddleware from "../../middleware/00.hosts";
 import clerkMiddleware from "../../middleware/01.clerk";
-import * as keysPage from "../../pages/app/keys.server";
-import * as agentPage from "../../pages/app/agents/[slug].server";
-import * as agentsPage from "../../pages/app/agents.server";
-import * as calendarPage from "../../pages/app/calendar.server";
-import * as databasesPage from "../../pages/app/databases.server";
-import * as drivePage from "../../pages/app/drive.server";
-import * as tasksPage from "../../pages/app/tasks.server";
-import * as inboxPage from "../../pages/app/inbox.server";
-import * as appPage from "../../pages/app/index.server";
-import * as orgChartPage from "../../pages/app/org-chart.server";
-import * as settingsPage from "../../pages/app/settings.server";
-import * as webhooksPage from "../../pages/app/webhooks.server";
+import * as keysPage from "../../pages/keys.server";
+import * as agentPage from "../../pages/agents/[slug].server";
+import * as agentsPage from "../../pages/agents.server";
+import * as calendarPage from "../../pages/calendar.server";
+import * as databasesPage from "../../pages/databases.server";
+import * as drivePage from "../../pages/drive.server";
+import * as tasksPage from "../../pages/tasks.server";
+import * as inboxPage from "../../pages/inbox.server";
+import * as appPage from "../../pages/index.server";
+import * as orgChartPage from "../../pages/org-chart.server";
+import * as settingsPage from "../../pages/settings.server";
+import * as webhooksPage from "../../pages/webhooks.server";
 import * as demoInboxPage from "../../pages/demo/inbox.server";
 import * as rsvpPage from "../../pages/rsvp/[token].server";
 import * as signInPage from "../../pages/sign-in.server";
@@ -96,21 +96,21 @@ const app = new Hono()
   .get("/api/messages", route(messageList.GET as Handler) as never)
   .get("/api/messages/:id/raw", route(rawFile.GET as Handler) as never)
   .get("/api/messages/:id/attachments/:attachmentId", route(attachmentFile.GET as Handler) as never)
-  .get("/app", route(appPage.loader as Handler) as never)
-  .get("/app/drive", route(drivePage.loader as Handler) as never)
-  .get("/app/databases", route(databasesPage.loader as Handler) as never)
-  .get("/app/calendar", route(calendarPage.loader as Handler) as never)
+  .get("/", route(appPage.loader as Handler) as never)
+  .get("/drive", route(drivePage.loader as Handler) as never)
+  .get("/databases", route(databasesPage.loader as Handler) as never)
+  .get("/calendar", route(calendarPage.loader as Handler) as never)
   .get("/rsvp/:token", route(rsvpPage.loader as Handler) as never)
   .get("/api/rsvp/:token", route(rsvpRoute.GET as Handler) as never)
   .post("/api/rsvp/:token", route(rsvpRoute.POST as Handler) as never)
-  .get("/app/tasks", route(tasksPage.loader as Handler) as never)
-  .get("/app/inbox", route(inboxPage.loader as Handler) as never)
-  .get("/app/keys", route(keysPage.loader as Handler) as never)
-  .get("/app/agents", route(agentsPage.loader as Handler) as never)
-  .get("/app/agents/:slug", route(agentPage.loader as Handler) as never)
-  .get("/app/org-chart", route(orgChartPage.loader as Handler) as never)
-  .get("/app/settings", route(settingsPage.loader as Handler) as never)
-  .get("/app/webhooks", route(webhooksPage.loader as Handler) as never)
+  .get("/tasks", route(tasksPage.loader as Handler) as never)
+  .get("/inbox", route(inboxPage.loader as Handler) as never)
+  .get("/keys", route(keysPage.loader as Handler) as never)
+  .get("/agents", route(agentsPage.loader as Handler) as never)
+  .get("/agents/:slug", route(agentPage.loader as Handler) as never)
+  .get("/org-chart", route(orgChartPage.loader as Handler) as never)
+  .get("/settings", route(settingsPage.loader as Handler) as never)
+  .get("/webhooks", route(webhooksPage.loader as Handler) as never)
   .get("/demo/inbox", route(demoInboxPage.loader as Handler) as never)
   .get("/sign-in", route(signInPage.loader as Handler) as never);
 

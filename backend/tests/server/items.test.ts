@@ -35,7 +35,7 @@ describe("opening an item by its ref", () => {
 
     const t = await resolve(w.ann, `task/${task}`);
     expect(t.status).toBe(200);
-    expect(t.data.item).toMatchObject({ kind: "task", title: "Write notes", url: `https://app.agenticid.cloud/app/items/task/${task}`, parent: { ref: `list/${list}` }, access: { read: true, comment: true } });
+    expect(t.data.item).toMatchObject({ kind: "task", title: "Write notes", url: `https://app.agenticid.cloud/items/task/${task}`, parent: { ref: `list/${list}` }, access: { read: true, comment: true } });
     expect(t.data.item.breadcrumbs.at(-1).label).toBe("Write notes");
 
     const l = await resolve(w.ann, `list/${list}`);
@@ -106,7 +106,7 @@ describe("opening an item by its ref", () => {
   it("accepts the full link as the ref", async () => {
     const w = await seedWorld();
     const list = (await api(w.ann, "POST", "/v1/tasks/lists", { name: "Launch" })).data.list.id as string;
-    const out = await resolve(w.ann, `https://app.agenticid.cloud/app/items/list/${list}?x=1`);
+    const out = await resolve(w.ann, `https://app.agenticid.cloud/items/list/${list}?x=1`);
     expect(out.status).toBe(200);
     expect(out.data.item.ref).toBe(`list/${list}`);
   });
@@ -248,7 +248,7 @@ describe("comments", () => {
 });
 
 describe("url and parent on what the API already reads", () => {
-  const APP = "https://app.agenticid.cloud/app/items";
+  const APP = "https://app.agenticid.cloud/items";
 
   it("adds the permanent link and the parent to tasks, lists and events", async () => {
     const w = await seedWorld();
@@ -258,7 +258,7 @@ describe("url and parent on what the API already reads", () => {
 
     expect((await api(w.ann, "GET", `/v1/tasks/${task}`)).data.task).toMatchObject({ url: `${APP}/task/${task}`, parent: { ref: `list/${list}`, url: `${APP}/list/${list}` } });
     expect((await api(w.ann, "GET", "/v1/tasks")).data.tasks[0]).toMatchObject({ url: `${APP}/task/${task}`, parent: { ref: `list/${list}` } });
-    expect((await api(w.ann, "GET", `/v1/tasks/lists/${list}`)).data.list).toMatchObject({ url: `${APP}/list/${list}`, parent: { ref: null, url: "https://app.agenticid.cloud/app/tasks" } });
+    expect((await api(w.ann, "GET", `/v1/tasks/lists/${list}`)).data.list).toMatchObject({ url: `${APP}/list/${list}`, parent: { ref: null, url: "https://app.agenticid.cloud/tasks" } });
     expect((await api(w.ann, "GET", `/v1/calendar/events/${event}`)).data.event).toMatchObject({ url: `${APP}/event/${event}`, parent: { ref: `calendar/${w.ann.id}` } });
   });
 

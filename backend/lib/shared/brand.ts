@@ -14,8 +14,8 @@ export const LEGACY_API_REFERENCE_URL = "https://api-reference.agenticid.cloud";
 /** Shared mail domain: `<agent>.<workspace>@agenticid.cloud`. */
 export const MAIL_DOMAIN = "agenticid.cloud";
 
-/** Where signed-in users land. */
-export const APP_PATH = "/app";
+/** Where signed-in users land: the console home, the root of the app host. There is no `/app` path (docs/domains.md). */
+export const APP_PATH = "/";
 export const SIGN_IN_PATH = "/sign-in";
 /** Ends the server's session, then shows sign-in (routes/sign-out.ts). */
 export const SIGN_OUT_PATH = "/sign-out";

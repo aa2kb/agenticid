@@ -27,5 +27,7 @@ describe("apex paths", () => {
   it("sends each app section to the app host and serves each landing page on the apex", () => {
     for (const name of APP_SECTIONS) expect(hostRedirect(new URL(`https://agenticid.cloud/${name}`))?.location, name).toBe(`https://app.agenticid.cloud/${name}`);
     for (const name of LANDING) expect(hostRedirect(new URL(`https://agenticid.cloud/${name}`)), name).toBeNull();
+    // There is no /app section: the console is at the app host's root, and /app is a 404 on both hosts.
+    for (const host of ["agenticid.cloud", "app.agenticid.cloud"]) for (const path of ["/app", "/app/inbox"]) expect(hostRedirect(new URL(`https://${host}${path}`)), host + path).toBeNull();
   });
 });

@@ -5,7 +5,7 @@ describe("auth links", () => {
   it("shows Log in to visitors and Open app to signed-in users", () => {
     expect(authNavAction(false)).toEqual({ name: "Log in", href: "/sign-in" });
     expect(authNavAction(undefined)).toEqual({ name: "Log in", href: "/sign-in" });
-    expect(authNavAction(true)).toEqual({ name: "Open app", href: "/app" });
+    expect(authNavAction(true)).toEqual({ name: "Open app", href: "https://app.agenticid.cloud/" });
   });
 
   it("round-trips the email through the sign-in URL", () => {
@@ -16,9 +16,9 @@ describe("auth links", () => {
   });
 
   it("only redirects to same-site paths after sign-in", () => {
-    expect(redirectFromSearch("?redirect=%2Fapp%2Fsettings")).toBe("/app/settings");
-    expect(redirectFromSearch("?redirect=https%3A%2F%2Fevil.example")).toBe("/app");
-    expect(redirectFromSearch("?redirect=%2F%2Fevil.example")).toBe("/app");
-    expect(redirectFromSearch("")).toBe("/app");
+    expect(redirectFromSearch("?redirect=%2Fsettings")).toBe("/settings");
+    expect(redirectFromSearch("?redirect=https%3A%2F%2Fevil.example")).toBe("/");
+    expect(redirectFromSearch("?redirect=%2F%2Fevil.example")).toBe("/");
+    expect(redirectFromSearch("")).toBe("/");
   });
 });

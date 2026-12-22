@@ -33,7 +33,7 @@ describe("item refs", () => {
       ),
     ).toEqual({ kind: "row", ids: ["db_1", "orders", "rw_9"] });
     expect(
-      parseRef("http://mac-mini.ts.net:5197/app/items/file/nd_2/"),
+      parseRef("http://mac-mini.ts.net:5197/items/file/nd_2/"),
     ).toEqual({ kind: "file", ids: ["nd_2"] });
   });
 
@@ -54,8 +54,8 @@ describe("item refs", () => {
 
   it("builds the link and the path", () => {
     expect(itemUrl(itemRef("task", "tk_1"))).toBe(
-      "https://app.agenticid.cloud/app/items/task/tk_1",
+      "https://app.agenticid.cloud/items/task/tk_1",
     );
-    expect(itemPath("task/tk_1")).toBe("/app/items/task/tk_1");
+    expect(itemPath("task/tk_1")).toBe("/items/task/tk_1");
   });
 });

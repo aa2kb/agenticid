@@ -81,8 +81,8 @@ export type WorkspaceSetup = { open: { orgId: string; name: string }[]; canCreat
 
 export type Console = {
   mode: "live" | "sample";
-  /** "/preview/agentframe-app" is the Agentframe redesign preview (issue 140): sample data, nothing signed in. */
-  basePath: "/app" | "/demo" | "/preview/agentframe-app";
+  /** "": the signed-in console, at the root of the app host. "/preview/agentframe-app" is the Agentframe redesign preview (issue 140): sample data, nothing signed in. */
+  basePath: "" | "/demo" | "/preview/agentframe-app";
   /** Null: the session has no workspace yet. */
   workspaceName: string | null;
   /** The Clerk organization of the open workspace (signed-in console only). */

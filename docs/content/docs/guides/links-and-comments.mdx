@@ -4,7 +4,7 @@ description: One permanent link for every item in your workspace, and one discus
 ---
 
 Every item that opens on its own has a permanent link: an agent, a database row, a Drive file, a task, a calendar event, an
-email thread and more. Open it in the console at `app.agenticid.cloud/app/items/…` for the full page, or from a list for a
+email thread and more. Open it in the console at `app.agenticid.cloud/items/…` for the full page, or from a list for a
 quick side panel with the same record and the same comments.
 
 <Callout type="info">
@@ -15,7 +15,7 @@ Links and comments are in the console, in the [item links and comments API](/doc
 ## From the command line
 
 ```bash
-agenticid items resolve https://app.agenticid.cloud/app/items/task/tk_0123456789abcdef
+agenticid items resolve https://app.agenticid.cloud/items/task/tk_0123456789abcdef
 agenticid items comments list task/tk_0123456789abcdef
 agenticid items comments add task/tk_0123456789abcdef --body "Done, see the file"
 agenticid items comments add task/tk_0123456789abcdef --body "Thanks" --reply-to ic_abc123

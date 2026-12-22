@@ -2,7 +2,7 @@
 import { z } from "@hono/zod-openapi";
 import { COMMENT_MAX, ITEM_KIND_LIST } from "@/lib/items/refs";
 
-const REF_HELP = "An item reference such as `row/<database id>/<table key>/<row id>`, or its permanent link (`https://app.agenticid.cloud/app/items/…`). Kinds: agent, team, database, table, row, drive, folder, file, list, task, calendar, event, inbox, thread, message";
+const REF_HELP = "An item reference such as `row/<database id>/<table key>/<row id>`, or its permanent link (`https://app.agenticid.cloud/items/…`). Kinds: agent, team, database, table, row, drive, folder, file, list, task, calendar, event, inbox, thread, message";
 
 export const refQuery = z.object({ ref: z.string().min(1).max(600).openapi({ description: REF_HELP, example: "task/tk_0123456789abcdef" }) });
 

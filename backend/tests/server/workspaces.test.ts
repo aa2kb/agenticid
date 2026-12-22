@@ -42,7 +42,7 @@ describe("POST /api/workspaces", () => {
     const log = await db.select().from(auditLog).where(eq(auditLog.workspaceId, workspace.id));
     expect(log).toMatchObject([{ action: "workspace.created", actorType: "member", actorId: me?.id, targetId: workspace.id }]);
 
-    const home = await page("/app/settings", inOrg(ada, workspace.orgId));
+    const home = await page("/settings", inOrg(ada, workspace.orgId));
     expect(home.console.workspaceName).toBe("Acme Labs");
     expect(home.console.setup).toBeUndefined();
     expect(home.settings.domain.addressPattern).toBe("<agent>.acme-labs@agenticid.cloud");
@@ -157,9 +157,9 @@ describe("POST /api/workspaces", () => {
 describe("a signed-in session without an active workspace", () => {
   it("offers to create one only to people who may", async () => {
     const ada = person();
-    expect((await page("/app", ada.token)).console.setup).toEqual({ open: [], canCreate: true });
+    expect((await page("/", ada.token)).console.setup).toEqual({ open: [], canCreate: true });
     testEnv.WORKSPACE_CREATORS = "";
-    expect((await page("/app", ada.token)).console.setup).toEqual({ open: [], canCreate: false });
+    expect((await page("/", ada.token)).console.setup).toEqual({ open: [], canCreate: false });
   });
 
   it("offers only the workspaces of the person's own organizations", async () => {
@@ -167,12 +167,12 @@ describe("a signed-in session without an active workspace", () => {
     const bob = person();
     const made = (await (await create(ada, { name: "Ada Co", slug: "ada-co" })).json()) as { workspace: { orgId: string } };
     await create(bob, { name: "Bob Co", slug: "bob-co" });
-    expect((await page("/app/agents", ada.token)).console.setup).toEqual({ open: [{ orgId: made.workspace.orgId, name: "Ada Co" }], canCreate: true });
+    expect((await page("/agents", ada.token)).console.setup).toEqual({ open: [{ orgId: made.workspace.orgId, name: "Ada Co" }], canCreate: true });
   });
 
   it("offers nothing to create while the memberships cannot be read", async () => {
     clerkApi.getOrganizationMembershipList.mockRejectedValueOnce(new Error("Clerk is down"));
-    expect((await page("/app", person().token)).console.setup).toEqual({ open: [], canCreate: false, unchecked: true });
+    expect((await page("/", person().token)).console.setup).toEqual({ open: [], canCreate: false, unchecked: true });
   });
 
   it("answers the same choices on GET /api/workspaces, to signed-in people only", async () => {
