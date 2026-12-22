@@ -1,1 +1,0 @@
-import{hr as e}from"./console-shell-CWs-AxT9.js";import{S as t,t as n}from"./index-DNrJBPpl.js";var r=t(n(),1),i={delivered:{label:`Delivered`,variant:`success-light`},retrying:{label:`Retrying`,variant:`warning-light`},failed:{label:`Failed`,variant:`destructive-light`}};function a({result:t}){let{label:n,variant:a}=i[t];return(0,r.jsx)(e,{variant:a,children:n})}export{a as t};
