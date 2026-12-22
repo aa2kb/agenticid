@@ -1,0 +1,1 @@
+import{_ as e}from"./logo-D6D6EYLx.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};

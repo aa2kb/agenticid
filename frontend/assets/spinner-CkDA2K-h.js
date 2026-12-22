@@ -1,1 +1,0 @@
-import{p as e}from"./logo-HSyos1Q6.js";import{nn as t}from"./console-shell-sTsUL_19.js";import{S as n,t as r}from"./index-CQEjl371.js";var i=n(r(),1);function a({className:n,...r}){return(0,i.jsx)(t,{"data-slot":`spinner`,role:`status`,"aria-label":`Loading`,className:e(`size-4 animate-spin`,n),...r})}export{a as t};
