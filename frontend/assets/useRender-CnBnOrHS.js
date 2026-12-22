@@ -1,1 +1,0 @@
-import{_ as e}from"./logo-C40LJTTI.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};
