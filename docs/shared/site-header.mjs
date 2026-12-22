@@ -66,7 +66,7 @@ html.dark .agid-header, body.dark-mode .agid-header { color-scheme: dark; --agid
 .agid-console { padding: 6px 12px; border-radius: 6px; border: 1px solid var(--agid-line); font-weight: 600; transition: background-color .15s; }
 .agid-console:hover { background: var(--agid-hover); }
 .agid-header a:focus-visible, .agid-burger:focus-visible { outline: 2px solid var(--agid-accent); outline-offset: 2px; border-radius: 6px; }
-.agid-burger { display: none; margin-left: auto; height: 40px; padding: 0 12px; gap: 8px; align-items: center; justify-content: center; font: inherit; font-weight: 500; border: 1px solid var(--agid-line); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+.agid-burger { display: none; margin-left: auto; min-width: 44px; height: 44px; padding: 0 12px; gap: 8px; align-items: center; justify-content: center; font: inherit; font-weight: 500; border: 1px solid var(--agid-line); border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
 .agid-burger .agid-close { display: none; }
 .agid-header[data-open="true"] .agid-burger .agid-open { display: none; }
 .agid-header[data-open="true"] .agid-burger .agid-close { display: block; }

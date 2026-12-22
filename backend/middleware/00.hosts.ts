@@ -7,12 +7,31 @@ const API_FALLBACK_MARKER = "<!--api-fallback-->";
 
 type Assets = { fetch(request: Request): Promise<Response> };
 
+/** Whether two spellings of a path name the same file ("$" and "%24"). */
+function sameFile(a: string, b: string): boolean {
+  if (a === b) return false;
+  try {
+    return decodeURIComponent(a) === decodeURIComponent(b);
+  } catch {
+    return false;
+  }
+}
+
 /** Serves one file of a developer site (apex /docs, /docs/api-reference) from the static assets (public/_sites/<site>/), or its own 404 page. */
 async function serveSite(assets: Assets, site: DeveloperSite, request: Request) {
   const url = new URL(request.url);
   if (request.method !== "GET" && request.method !== "HEAD") return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
   const asset = new URL(siteAssetPath(site, url.pathname), url);
-  const answer = await assets.fetch(new Request(asset, { method: request.method, headers: request.headers, redirect: "manual" }));
+  let answer = await assets.fetch(new Request(asset, { method: request.method, headers: request.headers, redirect: "manual" }));
+  // Static assets redirect a file name with "$" (Next's docs prefetch files, "__next.….$oc$slug.__PAGE__.txt") to its "%24"
+  // spelling: the same file. Serve that file at once instead of sending the browser round a redirect, which Next's prefetch
+  // sometimes drops (ERR_FAILED in the console).
+  const moved = answer.status >= 300 && answer.status < 400 ? answer.headers.get("location") : null;
+  if (moved) {
+    const target = new URL(moved, asset);
+    if (target.origin === asset.origin && sameFile(target.pathname, asset.pathname))
+      answer = await assets.fetch(new Request(target, { method: request.method, headers: request.headers, redirect: "manual" }));
+  }
   const headers = new Headers(answer.headers);
   if (answer.status >= 300 && answer.status < 400) {
     // Never leak the internal prefix: send the visitor to the same site's path, under its base path on the apex.

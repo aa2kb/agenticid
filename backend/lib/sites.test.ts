@@ -11,11 +11,20 @@ const files: Record<string, { body: string; type: string }> = {
   "/_sites/api-reference/": { body: "<html>reference</html>", type: "text/html" },
   "/_sites/api-reference/assets/scalar.js": { body: "scalar", type: "text/javascript" },
   "/_sites/api-reference/404.html": { body: "<html>reference missing</html>", type: "text/html" },
+  "/_sites/docs/cli/__next.%24oc%24slug.__PAGE__.txt": { body: "prefetch", type: "text/plain" },
+};
+
+/** Static assets answer a "$" file name with a redirect to its "%24" spelling, and a folder without its slash with a redirect. */
+const moves: Record<string, string> = {
+  "/_sites/docs/cli/__next.$oc$slug.__PAGE__.txt": "/_sites/docs/cli/__next.%24oc%24slug.__PAGE__.txt",
+  "/_sites/docs/guides": "/_sites/docs/guides/",
 };
 
 const asset = {
   fetch: async (request: Request) => {
-    const file = files[new URL(request.url).pathname];
+    const path = new URL(request.url).pathname;
+    if (moves[path]) return new Response(null, { status: 307, headers: { location: moves[path] } });
+    const file = files[path];
     return file ? new Response(file.body, { headers: { "content-type": file.type } }) : new Response("nope", { status: 404 });
   },
 };
@@ -44,6 +53,15 @@ describe("developer docs on the apex", () => {
     const referenceMissing = await get("https://agenticid.cloud/docs/api-reference/nothing");
     expect(referenceMissing.status).toBe(404);
     expect(await referenceMissing.text()).toBe("<html>reference missing</html>");
+  });
+
+  it("serves a docs prefetch file named with $ directly instead of redirecting to its %24 spelling", async () => {
+    const response = await get("https://agenticid.cloud/docs/cli/__next.$oc$slug.__PAGE__.txt", { redirect: "manual" });
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe("prefetch");
+    const moved = await get("https://agenticid.cloud/docs/guides", { redirect: "manual" });
+    expect(moved.status).toBe(307);
+    expect(moved.headers.get("location")).toBe("/docs/guides/");
   });
 
   it("only reads", async () => {
