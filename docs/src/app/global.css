@@ -40,3 +40,34 @@ button[aria-label='Open Sidebar'] {
   min-width: 44px;
   min-height: 44px;
 }
+
+/*
+ * Mobile docs drawer (issue 359): Fumadocs' drawer is fixed from the top of the window, under the sticky site header
+ * (z-index 60), which hid its first row (Close Sidebar and the theme switch) and took their taps and keyboard focus.
+ * The drawer now starts below the site header. Its close button gets the same 44px hit area as the other sidebar
+ * buttons; the theme switch keeps its visible pill and gets an invisible 44px-high hit area (its items are rounded
+ * themselves, so dropping the pill's overflow clip changes nothing visible).
+ */
+#nd-sidebar-mobile {
+  top: var(--agid-h, 56px);
+}
+
+#nd-sidebar-mobile button[aria-label='Close Sidebar'] {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+#nd-sidebar-mobile button[aria-label='Toggle Theme'] {
+  position: relative;
+  overflow: visible;
+}
+
+#nd-sidebar-mobile button[aria-label='Toggle Theme']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+}
