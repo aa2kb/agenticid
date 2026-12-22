@@ -63,7 +63,7 @@ async function serveSite(assets: Assets, site: DeveloperSite, request: Request) 
 /** A plain 404 for a retired /app address the page router would otherwise redirect. */
 function retiredNotFound(method: string) {
   const body = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page not found | AgenticID</title><meta name="robots" content="noindex, nofollow"></head><body><h1>Page not found</h1><p><a href="/">Go to AgenticID</a></p></body></html>';
-  return new Response(method === "HEAD" ? null : body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+  return new Response(method === "HEAD" ? null : body, { status: 404, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
 }
 
 export default defineMiddleware(async (c, next) => {
@@ -81,7 +81,11 @@ export default defineMiddleware(async (c, next) => {
   await next();
   // /app and everything below it is retired: a real 404, never a redirect. The page router answers "/app/" with a 301 to
   // "/app" (its trailing-slash rule), so answer that one here instead (docs/domains.md).
-  if (isRetiredAppPath(url.pathname) && c.res.status >= 300 && c.res.status < 400) c.res = retiredNotFound(c.req.method);
+  // Clear c.res first: Hono's setter copies the old response's headers onto the new one, which would keep the redirect's Location.
+  if (isRetiredAppPath(url.pathname) && c.res.status >= 300 && c.res.status < 400) {
+    c.res = undefined as unknown as Response;
+    c.res = retiredNotFound(c.req.method);
+  }
   // The app is never indexed: crawlers may read it (robots.txt allows it) and are told to leave it out.
   if (isAppHost(url)) {
     const headers = new Headers(c.res.headers);
