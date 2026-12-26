@@ -1,7 +1,7 @@
 /**
- * Production has three hosts on one Worker (docs/domains.md): the developer docs on the apex (`/docs` is Fumadocs,
+ * The backend handles specific paths on the apex and app hosts (docs/domains.md): the developer docs on the apex (`/docs` is Fumadocs,
  * `/docs/api-reference` is Scalar) and the app on `app.`. The landing site's pages on the apex (`/`, `/about`, `/notes`, `/blog`)
- * are served by the landing repo's own Worker in front of this one; this Worker never draws them. The two hosts the docs used to have
+ * are served by the landing repo's own Worker on the apex catch-all route; this Worker never draws them. The two hosts the docs used to have
  * (`docs.` and `api-reference.`) only redirect to the apex. Hostnames are compared exactly and the target host is fixed,
  * so previews are untouched and nothing redirects away.
  */
@@ -84,6 +84,8 @@ export function hostRedirect(url: URL): Redirect | null {
   // The docs and the landing site's pages live on the apex; an old app-host address of either goes there.
   if (url.hostname === APP_HOST && (isDocsPath(url.pathname) || isLandingPage(url.pathname))) return { location: SITE_URL + url.pathname + url.search, status: 301 };
   if (onSite) {
+    // Serve health, API clients, Git and MCP directly. A redirect can drop the method or Authorization header.
+    if (["/api", "/v1", "/git", "/mcp"].some((path) => under(url.pathname, path))) return null;
     if (url.pathname === "/" || isStaticFile(url.pathname) || isDocsPath(url.pathname) || isLandingPage(url.pathname)) return null;
     return isAppPath(url.pathname) ? { location: APP_URL + url.pathname + url.search, status: 302 } : null;
   }

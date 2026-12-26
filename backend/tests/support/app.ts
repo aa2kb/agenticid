@@ -38,6 +38,9 @@ import * as consoleKeys from "../../routes/api/agents/[slug]/keys";
 import * as consoleKey from "../../routes/api/agents/[slug]/keys/[id]";
 import * as accessRequests from "../../routes/api/access-requests";
 import * as rsvpRoute from "../../routes/api/rsvp/[token]";
+import * as homeData from "../../routes/api/console";
+import * as signInData from "../../routes/api/console/sign-in";
+import * as agentsData from "../../routes/api/console/agents";
 import * as health from "../../routes/api/health";
 import * as me from "../../routes/api/me";
 import * as messageList from "../../routes/api/messages";
@@ -61,6 +64,9 @@ const route = (handler: Handler) => async (c: { json: (value: unknown) => Respon
 const app = new Hono()
   .use("*", hostsMiddleware as never)
   .use("*", clerkMiddleware as never)
+  .get("/api/console", route(homeData.GET) as never)
+  .get("/api/console/agents", route(agentsData.GET) as never)
+  .get("/api/console/sign-in", route(signInData.GET) as never)
   .get("/api/health", route(health.GET as Handler) as never)
   .get("/llms.txt", route(llms.GET as Handler) as never)
   .get("/install.sh", route(installSh.GET as Handler) as never)

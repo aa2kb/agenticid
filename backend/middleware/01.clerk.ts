@@ -3,6 +3,7 @@
  * It never blocks; access is decided per handler with requireUser / requirePageUser (backend/lib/guards.ts).
  * Page requests with a stale session get Clerk's handshake redirect, which refreshes the cookie and returns.
  */
+import { screenUrl } from "@/server/console-page";
 import { defineMiddleware } from "void";
 import { SIGN_OUT_PATH } from "@/lib/brand";
 import { isRetiredAppPath, isSiteHost } from "@/lib/hosts";
@@ -14,7 +15,7 @@ import { toPublicUser, userForSession } from "@/server/users";
 export default defineMiddleware(async (c, next) => {
   // No Clerk session in three places. The agent API and MCP server know only agent keys (backend/lib/keys/actor.ts) and Git only its own tokens
   // (backend/lib/repos/git.ts), so no CSRF either.
-  // The apex serves only the landing page and the public static developer docs (/docs), and Clerk's handshake there is for an origin `authorizedParties` rejects.
+  // The apex serves public docs and agent endpoints. Browser sessions and handshakes belong to the app origin.
   // /sign-out only expires cookies, so a stale session must not send it through a handshake first.
   // The retired /app paths are a plain 404 in every session state, so a stale session must not be sent round a handshake either.
   if (c.req.path.startsWith("/v1/") || c.req.path.startsWith("/git/") || c.req.path === "/mcp" || c.req.path === SIGN_OUT_PATH || isRetiredAppPath(c.req.path) || isSiteHost(new URL(c.req.url))) {
@@ -25,7 +26,9 @@ export default defineMiddleware(async (c, next) => {
     c.set("shared", { user: null });
     return next();
   }
-  const result = await authenticate(c.req.raw, clerkKeys());
+  const url = screenUrl(new URL(c.req.url));
+  const request = c.req.method !== "GET" || url.href === c.req.url ? c.req.raw : new Request(url, { headers: c.req.raw.headers });
+  const result = await authenticate(request, clerkKeys());
   if (result.kind === "handshake") return new Response(null, { status: 307, headers: result.headers });
   const user = result.kind === "signed-in" ? await userForSession(result.claims) : null;
   c.set("currentUser", user);

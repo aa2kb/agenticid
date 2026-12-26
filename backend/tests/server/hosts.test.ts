@@ -69,3 +69,20 @@ describe("app host", () => {
     expect(authenticate).toHaveBeenCalledOnce();
   });
 });
+
+describe("screen API", () => {
+  it("keeps guards and query strings on the screen URL", async () => {
+    for (const path of ["", "/agents?q=a%20b"]) {
+      const res = await request("/api/console" + path, { origin: APP });
+      expect(res.status).toBe(302);
+      expect(res.headers.get("location")).toBe("/sign-in?" + new URLSearchParams({ redirect: path || "/" }));
+    }
+  });
+
+  it("serves only projected props and public session state, without caching", async () => {
+    const res = await request("/api/console/sign-in?redirect=/app/x", { origin: APP });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(await res.json()).toMatchObject({ props: { email: "", redirectTo: "/" }, shared: { user: null } });
+  });
+});

@@ -4,6 +4,7 @@
  * - Page loaders: export const loader = defineHandler(requirePageUser, (c) => …)
  * Inside a guarded handler, signedInUser(c) returns the row.
  */
+import { screenUrl } from "@/server/console-page";
 import type { User } from "@schema";
 import { defineMiddleware, type CloudContext } from "void";
 import { APP_PATH, SIGN_IN_PATH } from "@/lib/brand";
@@ -38,7 +39,7 @@ export function signInPath(path: string): string {
 /** Page guard: sends visitors to sign-in and back to this page afterwards. */
 export const requirePageUser = defineMiddleware(async (c, next) => {
   if (!c.get("currentUser")) {
-    const url = new URL(c.req.url);
+    const url = screenUrl(new URL(c.req.url));
     return c.redirect(signInPath(url.pathname + url.search) as never);
   }
   await next();

@@ -1,3 +1,4 @@
+import { screenUrl } from "@/server/console-page";
 import { defineHandler, defineHead, type InferProps } from "void";
 import { isSiteHost } from "@/lib/hosts";
 import { notFoundHead } from "@/lib/seo/pages";
@@ -12,7 +13,7 @@ export type Props = InferProps<typeof loader>;
  * is a real 404, never the console or a redirect to the app. The console home sends visitors to sign-in and back here.
  */
 export const loader = defineHandler(async (c) => {
-  const url = new URL(c.req.url);
+  const url = screenUrl(new URL(c.req.url));
   if (isSiteHost(url)) return c.notFound();
   const user = c.get("currentUser");
   if (!user) return c.redirect(signInPath(url.pathname + url.search) as never);
