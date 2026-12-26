@@ -28,11 +28,17 @@ describe("hostRedirect", () => {
   });
 
   it("sends the app's own paths on the apex to the app host, path and query kept", () => {
-    for (const path of ["/sign-in?email=a%40b.c", "/agents", "/items/task/tk_1", "/repositories?x=1", "/demo/inbox", "/v1/me", "/api/me", "/request-access", "/pricing"]) {
+    for (const path of ["/sign-in?email=a%40b.c", "/agents", "/items/task/tk_1", "/repositories?x=1", "/demo/inbox", "/request-access", "/pricing"]) {
       expect(hostRedirect(new URL(`https://agenticid.cloud${path}`)), path).toEqual({
         location: `https://app.agenticid.cloud${path}`,
         status: 302,
       });
+    }
+  });
+
+  it("keeps API methods and credentials on the requested origin", () => {
+    for (const path of ["/v1/me", "/api/me", "/api/health", "/mcp", "/git/repo/info/refs"]) {
+      expect(to(`https://agenticid.cloud${path}`), path).toBeNull();
     }
   });
 
