@@ -7,8 +7,10 @@
  * Two implementations: the REST one (production) and an in-memory one for tests (backend/tests/support/memory-d1.ts), set with
  * useStore().
  */
-import { databaseInstances } from "@schema";
-import { db, eq } from "void/db";
+import { notFound } from "../api/problem";
+import { grantApplies, type Who } from "./access";
+import { databaseGrants, databaseInstances, databases } from "@schema";
+import { and, asc, db, eq, gt, inArray } from "void/db";
 import { env } from "void/env";
 
 export type Statement = { sql: string; params?: (string | number | null)[] };
@@ -44,13 +46,13 @@ export const D1_NAME_PREFIX = "agenticid-db-";
  * `owns` answers whether a D1 UUID is one of ours: it is in database_instances. The REST client refuses every other
  * UUID, and the main database always, so a bug upstream cannot make it touch a database that is not a customer's.
  */
-export function restStore(account: string, token: string, owns: (uuid: string) => Promise<boolean>): DatabaseStore {
+export function restStore(account: string, token: string, owns: (uuid: string) => Promise<boolean>, deadline?: AbortSignal): DatabaseStore {
   const guard = async (uuid: string) => {
     if (uuid.toLowerCase() === MAIN_D1_UUID || !(await owns(uuid))) throw new D1Error("Refused: that D1 database is not a database created by this feature", "platform");
   };
   const base = `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database`;
   const call = async <T>(path: string, init: RequestInit = {}): Promise<{ status: number; body: Envelope<T> | null }> => {
-    const response = await fetch(`${base}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init.headers ?? {}) }, signal: AbortSignal.timeout(28_000) });
+    const response = await fetch(`${base}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init.headers ?? {}) }, signal: deadline ?? AbortSignal.timeout(28_000) });
     const body = (await response.json().catch(() => null)) as Envelope<T> | null;
     return { status: response.status, body };
   };
@@ -77,7 +79,10 @@ export function restStore(account: string, token: string, owns: (uuid: string) =
         method: "POST",
         body: JSON.stringify({ batch: statements.map((s) => ({ sql: s.sql, params: s.params ?? [] })) }),
       });
-      if (status < 300 && body?.success) return body.result.map((r) => r.results ?? []);
+      if (status < 300 && body?.success) {
+        if (body.result.some((r) => r.success === false)) throw new D1Error("Database statement failed", "sql");
+        return body.result.map((r) => r.results ?? []);
+      }
       // 400 with an SQLite message: the SQL was refused; anything else is the platform.
       throw new D1Error(problem("the query", status, body), status === 400 ? "sql" : "platform");
     },
@@ -104,4 +109,40 @@ export function databaseStore(): DatabaseStore | null {
     return Boolean(row);
   });
   return null;
+}
+
+/** Resolve grants and D1 mappings together. Only the mapped, ready databases on this page can be queried. */
+export async function navigationPage(who: Who, options: { databaseId?: string; cursor?: string; limit?: number }) {
+  const limit = options.limit ?? 25;
+  const granted = db.select({ id: databaseGrants.databaseId }).from(databaseGrants).where(and(eq(databaseGrants.workspaceId, who.workspaceId), grantApplies(who)));
+  const rows = await db.select({ id: databases.id, status: databaseInstances.status, uuid: databaseInstances.d1Uuid })
+    .from(databases)
+    .innerJoin(databaseInstances, and(eq(databaseInstances.workspaceId, databases.workspaceId), eq(databaseInstances.databaseId, databases.id)))
+    .where(and(eq(databases.workspaceId, who.workspaceId), eq(databases.status, "active"), inArray(databases.id, granted),
+      options.databaseId ? eq(databases.id, options.databaseId) : undefined,
+      options.cursor ? gt(databases.id, options.cursor) : undefined))
+    .orderBy(asc(databases.id)).limit(limit + 1);
+  if (options.databaseId && !rows.length) throw notFound();
+  const page = rows.slice(0, limit);
+  const allowed = new Set(page.flatMap((r) => r.status === "ready" && r.uuid ? [r.uuid] : []));
+  // Each catalog lives in its own D1. Bound the whole page so one slow store cannot hold the others indefinitely.
+  const store = override ?? (env.D1_ACCOUNT_ID && env.D1_API_TOKEN && allowed.size
+    ? restStore(env.D1_ACCOUNT_ID, env.D1_API_TOKEN, async (uuid) => allowed.has(uuid), AbortSignal.timeout(3000))
+    : null);
+  const entries = await Promise.all(page.map(async ({ id, uuid, status }) => {
+    const unavailable = { id, state: "unavailable" as const, tables: [], can: { open: false, retry: true } };
+    if (!store || status !== "ready" || !uuid) return unavailable;
+    try {
+      const [result] = await store.batch(uuid, [{ sql: 'SELECT "key", "label" FROM "_ag_tables" WHERE "archived_at" IS NULL ORDER BY "position", "key"' }]);
+      if (!result) return unavailable;
+      const tables = result.map(({ key, label }) => {
+        if (typeof key !== "string" || typeof label !== "string") throw new Error("Invalid table metadata");
+        return { key, label };
+      });
+      return { id, state: "ready" as const, tables, can: { open: true, retry: false } };
+    } catch {
+      return unavailable;
+    }
+  }));
+  return { databases: entries, next: rows.length > limit ? page[limit - 1]!.id : null };
 }

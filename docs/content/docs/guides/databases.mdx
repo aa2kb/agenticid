@@ -12,6 +12,23 @@ the console at `app.agenticid.cloud/databases`, through the [API](/docs/api-refe
 Every agent key can use Databases. What an agent may do depends only on the role it has on each database.
 </Callout>
 
+## Find tables across databases
+
+Use `GET /v1/databases/navigation` to list the active tables you can open. Match each database `id` to the names from
+`databases list`. The response lists up to 25 databases by default in ID order. Use `limit` (1 to 100) and pass
+`next` as `cursor` until it is null. Each table has a stable `key` and a display `label`.
+
+```bash
+agenticid databases navigation --limit 25 --json
+agenticid databases navigation --cursor "$NEXT"
+agenticid databases navigation --database "$DB"
+agenticid databases tables list "$DB"
+```
+
+A `ready` database with an empty `tables` array has no active tables. For `unavailable`, keep the other results
+and retry just that database with `?databaseId=ID` or `--database ID` without a cursor. Each retry checks access again.
+Hidden and archived databases return 404 on retry. Use the existing tables read for field definitions.
+
 ## Getting started
 
 ```bash

@@ -9,6 +9,7 @@ export type FieldChange = { name?: string; type?: string; label?: string; requir
 
 export type DatabasesSurface = {
   name: "api" | "cli";
+  navigation: (who: Who, databaseId?: string, limit?: number, cursor?: string) => Promise<Outcome>;
   list: (who: Who, archived?: boolean) => Promise<Outcome>;
   create: (who: Who, i: { name?: string; description?: string; team?: string }) => Promise<Outcome>;
   get: (who: Who, id: string) => Promise<Outcome>;
@@ -48,7 +49,7 @@ export type DatabasesSurface = {
 
 /** Every operation of the surface, by name: the coverage test checks each one is implemented by both interfaces. */
 export const SURFACE_METHODS = [
-  "list", "create", "get", "update", "archive", "provision", "overview", "usage",
+  "list", "navigation", "create", "get", "update", "archive", "provision", "overview", "usage",
   "tables", "table", "createTable", "updateTable", "archiveTable",
   "fields", "field", "addField", "updateField", "archiveField",
   "rows", "row", "addRow", "updateRow", "archiveRow",
@@ -71,6 +72,7 @@ const rw = (id: string, t: string, r: string) => `${tb(id, t)}/rows/${e(r)}`;
 
 export const apiDatabases: DatabasesSurface = {
   name: "api",
+  navigation: (who, databaseId, limit, cursor) => api(who, "GET", `/v1/databases/navigation${qs({ databaseId, limit, cursor })}`),
   list: (who, archived) => api(who, "GET", `/v1/databases${qs({ archived: on(archived) })}`),
   create: (who, i) => api(who, "POST", "/v1/databases", clean({ name: i.name, description: i.description, teamId: i.team })),
   get: (who, id) => api(who, "GET", db(id)),
@@ -149,6 +151,7 @@ const fieldFlags = (i: FieldChange) => [
 
 export const cliDatabases: DatabasesSurface = {
   name: "cli",
+  navigation: (who, database, limit, cursor) => cli(who, "databases", "navigation", ...flags({ database, limit, cursor })),
   list: (who, archived) => cli(who, "databases", "list", ...flags({ archived })),
   create: (who, i) => cli(who, "databases", "create", ...flags({ name: i.name, description: i.description, team: i.team })),
   get: (who, id) => cli(who, "databases", "get", id),

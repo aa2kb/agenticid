@@ -10,13 +10,15 @@ import { body, json, keyIdentity, routeWith, type ApiEnv } from "../api/route";
 import { errorBody } from "../api/schemas";
 import { addField, archiveField, archiveTable, createTable, getField, getTable, listFields, listTables, overview, updateField, updateTable } from "./catalog";
 import { archiveDatabase, createDatabase, databaseInfo, listDatabases, retryProvision, updateDatabase, usage } from "./databases";
+import { ApiProblem } from "../api/problem";
+import { navigationPage } from "./store";
 import type { Who } from "./access";
 import { candidates, listGrants, putGrant, revokeGrant, updateGrant } from "./grants";
 import { addRow, archiveRow, getRow, listRows, updateRow } from "./rows";
 import { addComment, editComment, getComment, removeComment, timeline } from "./timeline";
 import {
   candidatesSchema, commentInput, commentParam, commentSchema, databaseInput, databaseListQuery, databaseParam, databaseSchema, databaseUpdate, fieldInput, fieldParam, fieldSchema, fieldUpdate, fieldUpdateSchema,
-  grantInput, grantParam, grantSchema, grantUpdate, overviewSchema, rowInput, rowParam, rowPatch, rowSchema, rowsQuery, rowsSchema, tableInput, tableParam, tableSchema, tableUpdate, timelineQuery, timelineSchema, usageQuery, usageSchema,
+  grantInput, grantParam, grantSchema, grantUpdate, navigationQuery, navigationSchema, overviewSchema, rowInput, rowParam, rowPatch, rowSchema, rowsQuery, rowsSchema, tableInput, tableParam, tableSchema, tableUpdate, timelineQuery, timelineSchema, usageQuery, usageSchema,
 } from "./schemas";
 
 const who = (c: { var: { actor: { workspaceId: string; readAgentId?: string; agentId: string; userId?: string } } }): Who => ({ workspaceId: c.var.actor.workspaceId, agentId: c.var.actor.readAgentId ?? c.var.actor.agentId, ...(c.var.actor.userId ? { userId: c.var.actor.userId } : {}) });
@@ -53,6 +55,20 @@ export function databaseRoutes(prefix: string, identify: MiddlewareHandler<ApiEn
         responses: { 201: one("database", databaseSchema, "The new database"), ...INVALID },
       }),
       async (c) => c.json({ database: await createDatabase(who(c), c.req.valid("json")) }, 201),
+    )
+    .openapi(
+      route({ method: "get", path: p("/navigation"), tags, summary: "List active table keys and labels across visible databases",
+        description: "In database ID order. A ready database with no tables is empty. If storage is unavailable, retry just that database with databaseId. Hidden and archived databases are omitted and return 404 on direct retry. Read fields separately with the tables endpoint.",
+        request: { query: navigationQuery }, responses: { 200: json(navigationSchema, "Navigation page with per-database availability") } }),
+      async (c) => {
+        const start = performance.now();
+        const options = c.req.valid("query");
+        if (options.databaseId && options.cursor) throw new ApiProblem(400, "invalid_request", "Use databaseId or cursor, not both");
+        const page = await navigationPage(who(c), options);
+        c.header("Cache-Control", "private, no-store");
+        c.header("Server-Timing", `navigation;dur=${(performance.now() - start).toFixed(1)}`);
+        return c.json(page, 200);
+      },
     )
     .openapi(
       route({ method: "get", path: p("/{id}"), tags, summary: "One database you can see", request: { params: databaseParam }, responses: { 200: one("database", databaseSchema, "The database") } }),

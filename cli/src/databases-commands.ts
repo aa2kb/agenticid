@@ -253,6 +253,25 @@ export const databasesCommands: Command[] = [
     },
   },
   {
+    path: ["databases", "navigation"],
+    summary: "List active table keys and labels across visible databases",
+    example: "agenticid databases navigation --limit 25",
+    positionals: [],
+    flags: [
+      { name: "database", type: "string", description: "Retry one database by id, without a cursor" },
+      { name: "limit", type: "number", description: "Databases per page (default 25, at most 100)" },
+      PAGE[1]!,
+    ],
+    auth: true,
+    run: async (c) => {
+      const params = query({ databaseId: str(c, "database"), limit: num(c, "limit"), cursor: str(c, "cursor") });
+      const answer = (await c.call("GET", `/v1/databases/navigation${params}`)) as Json;
+      show(c, answer, () => lines(answer.databases.flatMap((d: Json) => d.tables.length
+        ? d.tables.map((t: Json) => [d.id, d.state, t.key, t.label])
+        : [[d.id, d.state, "", ""]]), ["Database", "State", "Table", "Label"], "No databases") + more(answer));
+    },
+  },
+  {
     path: ["databases", "create"],
     summary: "Create a database; you are its first Owner",
     example: 'agenticid databases create --name "Orders" --description "Customer orders"',
