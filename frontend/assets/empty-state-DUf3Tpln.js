@@ -1,0 +1,1 @@
+import{Qt as e,Xt as t,Zt as n,qt as r}from"./console-shell-BJolQKTl.js";import{S as i,t as a}from"./index-D8UebBCY.js";var o=i(a(),1);function s({Icon:i,title:a}){return(0,o.jsx)(r,{children:(0,o.jsxs)(t,{children:[(0,o.jsx)(n,{variant:`icon`,children:(0,o.jsx)(i,{})}),(0,o.jsx)(e,{children:a})]})})}export{s as t};

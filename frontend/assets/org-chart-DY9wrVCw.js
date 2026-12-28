@@ -1,0 +1,1 @@
+import{t as e}from"./org-chart-screen-CcVGtAe7.js";import{S as t,t as n}from"./index-D8UebBCY.js";var r=t(n(),1);function i(t){return(0,r.jsx)(e,{...t})}export{i as default};
