@@ -1,20 +1,19 @@
+import { consoleShell } from "./console-shell";
+import { consolePart } from "./console-parts";
+import { screenUrl } from "./screen-url";
 import { defineHandler, type CloudContext } from "void";
 import "./context";
-
-const prefix = "/api/console";
-
-/** Clerk and page guards must return a browser to the screen, never to its JSON endpoint. */
-export function screenUrl(url: URL) {
-  const screen = new URL(url);
-  if (screen.pathname === prefix || screen.pathname.startsWith(prefix + "/")) {
-    screen.pathname = screen.pathname.slice(prefix.length) || "/";
-  }
-  return screen;
-}
 
 /** Read-only screen data. Use the same session, workspace checks and projection as the original page. */
 export function consolePage(load: (c: CloudContext) => unknown) {
   return defineHandler(async (c) => {
+    c.header("cache-control", "private, no-store");
+    const part = c.req.header("x-console-part");
+    if (part && c.req.path === "/api/console") return consolePart(c, part);
+    if (c.req.header("x-console-shell") === "1") {
+      const props = await consoleShell(c, screenUrl(new URL(c.req.url)).pathname);
+      if (props) return c.json({ props, shared: c.get("shared") });
+    }
     const result = await load(c);
     c.header("cache-control", "private, no-store");
     // Void turns composed loaders into Responses. Preserve redirects and errors without exposing them as props.

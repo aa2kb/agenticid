@@ -544,3 +544,19 @@ describe("times in tables", () => {
     expect(when("2026-12-09T12:14:33Z")).toBe("2026-12-09 12:14Z");
   });
 });
+
+describe("console sections", () => {
+  it("never substitutes an agent key for a member session", async () => {
+    const h = harness({ env: signedIn });
+    expect(await run(["console", "read", "keys"], h.io)).toBe(2);
+    expect(h.seen).toHaveLength(0);
+  });
+  it("maps section, filters, pagination and denial to the member API", async () => {
+    const h = harness({ env: { AGENTICID_SESSION_TOKEN: "test-session" }, answers: {
+      "GET /api/console": { status: 403, body: { error: { code: "forbidden", message: "Section unavailable" } } },
+    } });
+    expect(await run(["console", "read", "keys", "--slug", "test", "--offset", "25"], h.io)).toBe(3);
+    expect(h.seen[0]).toMatchObject({ path: "/api/console?offset=25&slug=test", headers: { "x-console-part": "keys", authorization: "Bearer test-session" } });
+    expect(h.err()).not.toContain("test-session");
+  });
+});

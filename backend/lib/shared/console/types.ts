@@ -80,6 +80,8 @@ export type InboxData = MessagePage & {
 export type WorkspaceSetup = { open: { orgId: string; name: string }[]; canCreate: boolean; atLimit?: boolean; unchecked?: true };
 
 export type Console = {
+  /** A guarded shell with section reads enabled. */
+  progressive?: boolean;
   mode: "live" | "sample";
   /** "": the signed-in console, at the root of the app host. "/preview/agentframe-app" is the Agentframe redesign preview (issue 140): sample data, nothing signed in. */
   basePath: "" | "/demo" | "/preview/agentframe-app";

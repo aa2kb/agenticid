@@ -9036,6 +9036,29 @@ ${typeof value === "string" ? value : JSON.stringify(value, null, 2)}
 }
 var base = [
   {
+    path: ["console", "read"],
+    summary: "Read one workspace section using a member session",
+    example: "agenticid console read audit --offset 25",
+    positionals: [{ name: "part", required: true, description: "counts, days, total, storage, busiest, activity, audit, domain, directory, org, agent, reports, people, keys or message" }],
+    flags: [
+      { name: "offset", type: "number", description: "Rows to skip (pages of 25)" },
+      { name: "slug", type: "string", description: "Agent for agent, reports or keys" },
+      { name: "message", type: "string", description: "Message ID for message" }
+    ],
+    run: async (c) => {
+      const part = pos(c, 0);
+      if (!/^[a-z]+$/.test(part)) throw new CliError("usage", "Invalid section name", EXIT.usage);
+      const token = c.io.env.AGENTICID_SESSION_TOKEN?.trim();
+      if (!token) throw new CliError("not_signed_in", "Set AGENTICID_SESSION_TOKEN to a short-lived member session", EXIT.signIn);
+      if (c.apiUrl !== "https://app.agenticid.cloud" && c.parsed.flags["api-url"] !== c.apiUrl) {
+        throw new CliError("usage", "Specify a custom server explicitly with --api-url for a member session", EXIT.usage);
+      }
+      const params = query({ offset: num(c, "offset"), slug: str(c, "slug"), message: str(c, "message") });
+      const data = await c.call("GET", "/api/console" + params, void 0, token, false, { headers: { "x-console-part": part } });
+      c.io.out(pretty(data));
+    }
+  },
+  {
     path: ["whoami"],
     summary: "Show the agent this key belongs to",
     example: "agenticid whoami --json",
@@ -9474,7 +9497,7 @@ var VERSION = "1.0.1";
 var FOOTER = `Output is JSON when piped or with --json. Errors are JSON on stderr: {"error":{"code","message"}}.
 Exit codes: 0 ok, 1 usage, 2 sign-in needed, 3 the API refused, 4 network.
 Sign in once with \`agenticid login --workspace <workspace> --agent <agent-id>\` (keys live in ~/.agenticid/config.yaml), or set AGENTICID_API_KEY. Machine-readable help: \`agenticid commands\`.`;
-var groups = ["config", "mail", "agents", "keys", "mcp", "teams", "drive", "databases", "repos"];
+var groups = ["console", "config", "mail", "agents", "keys", "mcp", "teams", "drive", "databases", "repos"];
 function flagLine(name, type, description, short) {
   const left = `${short ? `-${short}, ` : "    "}--${name}${type === "boolean" ? "" : type === "list" ? " <a,b>" : type === "repeat" ? " <text>\u2026" : type === "number" ? " <n>" : " <text>"}`;
   return `  ${left.padEnd(30)}${description}`;

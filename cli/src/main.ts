@@ -10,7 +10,7 @@ const FOOTER = `Output is JSON when piped or with --json. Errors are JSON on std
 Exit codes: 0 ok, 1 usage, 2 sign-in needed, 3 the API refused, 4 network.
 Sign in once with \`agenticid login --workspace <workspace> --agent <agent-id>\` (keys live in ~/.agenticid/config.yaml), or set AGENTICID_API_KEY. Machine-readable help: \`agenticid commands\`.`;
 
-const groups = ["config", "mail", "agents", "keys", "mcp", "teams", "drive", "databases", "repos"];
+const groups = ["console", "config", "mail", "agents", "keys", "mcp", "teams", "drive", "databases", "repos"];
 
 function flagLine(name: string, type: string, description: string, short?: string) {
   const left = `${short ? `-${short}, ` : "    "}--${name}${type === "boolean" ? "" : type === "list" ? " <a,b>" : type === "repeat" ? " <text>…" : type === "number" ? " <n>" : " <text>"}`;

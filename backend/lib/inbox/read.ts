@@ -36,12 +36,11 @@ export async function textOf(row: Pick<MessageRow, "direction" | "rawKey">): Pro
 export async function readMessage(workspaceId: string, messageId: string): Promise<MessageDetail | null> {
   const row = await findMessage(workspaceId, messageId);
   if (!row) return null;
-  const files = await listAttachments(workspaceId, row.id);
-  const conversation = await listConversation(workspaceId, row);
+  const [files, conversation, body] = await Promise.all([listAttachments(workspaceId, row.id), listConversation(workspaceId, row), textOf(row)]);
   const base = `/api/messages/${row.id}` as const;
   return {
     ...toInboxMessage(row),
-    body: await textOf(row),
+    body,
     recipients: recipientsOf(row),
     conversation: conversation.length > 1 ? conversation : [],
     files: files.map((f) => ({ id: f.id, filename: f.filename || "attachment", sizeBytes: f.sizeBytes, href: `${base}/attachments/${f.id}` })),

@@ -12,7 +12,7 @@ import { ADMIN_ROLE } from "./session-claims";
 import { workspaceSetup } from "./workspace-setup";
 import { workspaceForOrg, type Workspace } from "./workspaces";
 
-const mailDeliveryOn = () => env.MAIL_DELIVERY === "on";
+export const mailDeliveryOn = () => env.MAIL_DELIVERY === "on";
 
 const refs = (agents: AgentRef[]): AgentRef[] => agents.map(({ slug, name, address }) => ({ slug, name, address }));
 
@@ -78,7 +78,7 @@ export async function agentsPage(user: User, orgId: string | null) {
   return { console: await liveConsole(user, workspace, agents), agents };
 }
 
-const creationFor = (workspace: Workspace | null, orgRole: string | null): AgentCreation | null =>
+export const creationFor = (workspace: Workspace | null, orgRole: string | null): AgentCreation | null =>
   workspace && { allowed: orgRole === ADMIN_ROLE, suffix: `.${workspace.slug}@${workspace.mailDomain}` };
 
 /** The Agents screen: the list, and who may add to it (POST /api/agents checks again). */

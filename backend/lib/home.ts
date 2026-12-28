@@ -21,13 +21,13 @@ export const NO_STATS: HomeStats = {
 /** The first moment of the `days` UTC days ending `today`. */
 const since = (today: number, days: number) => new Date((today - days + 1) * DAY_MS);
 
-async function agentCounts(workspaceId: string) {
+export async function agentCounts(workspaceId: string) {
   const rows = await db.select({ status: agents.status, count: count() }).from(agents).where(eq(agents.workspaceId, workspaceId)).groupBy(agents.status);
   const of = (status: "active" | "deactivated") => rows.find((r) => r.status === status)?.count ?? 0;
   return { activeAgents: of("active"), deactivatedAgents: of("deactivated") };
 }
 
-async function messagesPerDay(workspaceId: string, today: number) {
+export async function messagesPerDay(workspaceId: string, today: number) {
   // The day length is written into the query: bound as a number it would divide as a fraction on D1.
   const day = sql<number>`cast(${messages.receivedAt} / ${sql.raw(String(DAY_MS))} as integer)`;
   const rows = await db
@@ -40,12 +40,14 @@ async function messagesPerDay(workspaceId: string, today: number) {
 
 /** All messages ever, received and sent, and what they take up: the raw mails plus the attachments stored beside them. */
 async function storedMail(workspaceId: string) {
-  const [mail] = await db.select({ count: count(), bytes: sum(messages.sizeBytes) }).from(messages).where(eq(messages.workspaceId, workspaceId));
-  const [files] = await db.select({ bytes: sum(attachments.sizeBytes) }).from(attachments).where(eq(attachments.workspaceId, workspaceId));
+  const [[mail], [files]] = await Promise.all([
+    db.select({ count: count(), bytes: sum(messages.sizeBytes) }).from(messages).where(eq(messages.workspaceId, workspaceId)),
+    db.select({ bytes: sum(attachments.sizeBytes) }).from(attachments).where(eq(attachments.workspaceId, workspaceId)),
+  ]);
   return { messageCount: mail?.count ?? 0, storedBytes: Number(mail?.bytes ?? 0) + Number(files?.bytes ?? 0) };
 }
 
-async function busiestAgents(workspaceId: string, today: number) {
+export async function busiestAgents(workspaceId: string, today: number) {
   const received = count();
   return db
     .select({ slug: agents.slug, name: agents.displayName, count: received })
