@@ -9,6 +9,8 @@ import { db } from "void/db";
 import { agentTeamMembers, users, workspaces } from "@schema";
 import { eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { consoleDatabases } from "@/server/databases/console";
+import { navigationSchema } from "@/server/databases/schemas";
 import { apiDocument } from "@/server/api/app";
 import { useStore as installStore } from "@/server/databases/store";
 import { apiDatabases, cliDatabases, databasesSurfaces, SURFACE_METHODS, type DatabasesSurface, type FieldIn } from "../support/databases-surfaces";
@@ -156,6 +158,8 @@ async function scenario(s: DatabasesSurface): Promise<Step[]> {
   const labelKept = await run("the first label remains", s.table(w.ann, id, "orders"), null);
   expect(labelKept.data.table.label).toBe("Customer orders");
   expect(labelKept.data.table.updatedAt).toBeGreaterThan(tableSeen);
+  await run("navigate", s.navigation(w.ann, id), null);
+  await run("denied: retry hidden database", s.navigation(w.cy, id), "not_found");
   await run("overview", s.overview(w.ann, id), null);
 
   // ---- fields ----
@@ -617,6 +621,7 @@ const d = (c: Ctx) => `/v1/databases/${c.id}`;
 /** Every operation with the lowest role that may use it. Operations that destroy something make their own target first. */
 const OPERATIONS: Op[] = [
   { name: "GET database", min: "viewer", run: (w, c) => api(w, "GET", d(c)) },
+  { name: "GET navigation", min: "viewer", run: (w, c) => api(w, "GET", `/v1/databases/navigation?databaseId=${c.id}`) },
   { name: "GET overview", min: "viewer", run: (w, c) => api(w, "GET", `${d(c)}/overview`) },
   { name: "GET usage", min: "viewer", run: (w, c) => api(w, "GET", `${d(c)}/usage`) },
   { name: "GET tables", min: "viewer", run: (w, c) => api(w, "GET", `${d(c)}/tables`) },
@@ -783,6 +788,7 @@ describe("Databases: what a stranger learns", () => {
       ["PATCH", `/v1/databases/${id}`, { name: "Mine" }],
       ["POST", `/v1/databases/${id}/archive`],
       ["POST", `/v1/databases/${id}/provision`],
+      ["GET", `/v1/databases/navigation?databaseId=${id}`],
       ["GET", `/v1/databases/${id}/overview`],
       ["GET", `/v1/databases/${id}/usage`],
       ["GET", `/v1/databases/${id}/tables`],
@@ -811,7 +817,7 @@ describe("Databases: what a stranger learns", () => {
       ["DELETE", `/v1/databases/${id}/grants/dg_x`],
       ["GET", `/v1/databases/${id}/candidates`],
     ] as [string, string, unknown?][];
-    expect(targets(f.id)).toHaveLength(31);
+    expect(targets(f.id)).toHaveLength(32);
     for (const [label, who] of strangers) {
       for (const [method, path, body] of targets(f.id)) {
         const out = await api(who, method, path, body);
@@ -838,6 +844,7 @@ describe("Databases: what a stranger learns", () => {
 
 /** Every public operation of Databases and the surface method that drives it (both interfaces implement each one). */
 const COVERED: Record<string, keyof DatabasesSurface> = {
+  "GET /v1/databases/navigation": "navigation",
   "GET /v1/databases": "list",
   "POST /v1/databases": "create",
   "GET /v1/databases/{id}": "get",
@@ -880,7 +887,7 @@ describe("coverage", () => {
       .filter(([path]) => /^\/v1\/databases(\/|$)/.test(path))
       .flatMap(([path, methods]) => Object.keys(methods).filter((m) => ["get", "post", "put", "patch", "delete"].includes(m)).map((m) => `${m.toUpperCase()} ${path}`));
     expect(served.sort()).toEqual(Object.keys(COVERED).sort());
-    expect(Object.keys(COVERED)).toHaveLength(33);
+    expect(Object.keys(COVERED)).toHaveLength(34);
     expect([...new Set(Object.values(COVERED))].sort()).toEqual([...SURFACE_METHODS].sort());
     for (const surface of databasesSurfaces) for (const method of Object.values(COVERED)) expect(typeof surface[method], `${surface.name}.${String(method)}`).toBe("function");
   });
@@ -888,7 +895,90 @@ describe("coverage", () => {
   it("the role matrix drives every operation of the API", () => {
     const names = OPERATIONS.map((o) => o.name);
     expect(new Set(names).size).toBe(names.length);
-    // 33 operations: list and create have no database yet, and archive of the database has its own test.
-    expect(names.length).toBe(30);
+    // 34 operations: list and create have no database yet, and archive of the database has its own test.
+    expect(names.length).toBe(31);
+  });
+});
+
+describe("database navigation", () => {
+  it("pages visible databases on both interfaces and isolates a failed catalog without loading fields", async () => {
+    const store = memoryD1();
+    installStore(store);
+    const w = await seedWorld();
+    const make = async (name: string) => (await apiDatabases.create(w.ann, { name })).data.database.id as string;
+    const id = await make("Orders");
+    const empty = await make("Empty");
+    const archived = await make("Archived");
+    await apiDatabases.archive(w.ann, archived);
+    await apiDatabases.createTable(w.ann, id, { key: "orders", label: "My orders", fields: CUSTOMERS });
+    await apiDatabases.createTable(w.ann, id, { key: "old" });
+    expect((await apiDatabases.archiveTable(w.ann, id, "old")).ok).toBe(true);
+    const batch = vi.spyOn(store, "batch");
+    for (const surface of databasesSurfaces) {
+      batch.mockClear();
+      const page = await surface.navigation(w.ann, undefined, 1);
+      expect(batch).toHaveBeenCalledTimes(1);
+      expect(batch.mock.calls[0]![1]).toEqual([{ sql: expect.stringMatching(/^SELECT "key", "label" FROM "_ag_tables"/) }]);
+      expect(page.data.next).toBe(page.data.databases[0].id);
+      const last = await surface.navigation(w.ann, undefined, 1, page.data.next);
+      expect(last.data.next).toBeNull();
+      expect([...page.data.databases, ...last.data.databases]).toEqual([
+        { id, state: "ready", tables: [{ key: "orders", label: "My orders" }], can: { open: true, retry: false } },
+        { id: empty, state: "ready", tables: [], can: { open: true, retry: false } },
+      ].sort((a, b) => a.id.localeCompare(b.id)));
+      expect((await surface.navigation(w.ann, archived)).code).toBe("not_found");
+      expect((await surface.navigation(w.ann, undefined, 101)).code).toBe("invalid_request");
+      expect((await surface.navigation(w.ann, id, undefined, page.data.next)).code).toBe("invalid_request");
+      store.failBatch.times = 1;
+      const partial = navigationSchema.parse((await surface.navigation(w.ann)).data);
+      const first = partial.databases[0]!;
+      expect(first).toEqual({ id: page.data.next, state: "unavailable", tables: [], can: { open: false, retry: true } });
+      expect(partial.databases[1]).toEqual(last.data.databases[0]);
+      batch.mockClear();
+      expect((await surface.navigation(w.ann, first.id)).data).toEqual({ databases: page.data.databases, next: null });
+      expect(batch).toHaveBeenCalledTimes(1);
+      expect((await surface.navigation(w.cy)).data).toEqual({ databases: [], next: null });
+      expect(batch).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it("never provisions storage on a navigation read and starts independent catalogs together", async () => {
+    const store = memoryD1();
+    installStore(store);
+    const w = await seedWorld();
+    await apiDatabases.create(w.ann, { name: "First" });
+    await apiDatabases.create(w.ann, { name: "Second" });
+    store.failCreate.times = 1;
+    const failed = (await apiDatabases.create(w.ann, { name: "Offline" })).data.database.id;
+    let release!: () => void;
+    const wait = new Promise<void>((resolve) => { release = resolve; });
+    const batch = vi.spyOn(store, "batch").mockImplementationOnce(async () => {
+      await wait;
+      return [[]];
+    }).mockImplementationOnce(async () => {
+      release();
+      return [[]];
+    });
+    const page = await apiDatabases.navigation(w.ann);
+    expect(page.data.databases).toContainEqual({ id: failed, state: "unavailable", tables: [], can: { open: false, retry: true } });
+    expect(batch).toHaveBeenCalledTimes(2);
+    expect(store.creates).toHaveLength(3);
+  });
+
+  it("honors the acting agent and console person grant, and checks access again on retry", async () => {
+    const w = await seedWorld();
+    const h = await seedHumans(w, await seedWorld());
+    const id = (await apiDatabases.create(w.ann, { name: "Personal" })).data.database.id;
+    const g = await apiDatabases.grant(w.ann, id, { user: h.eve, role: "viewer" });
+    const read = () => consoleDatabases(new Request(`https://example.com/api/databases/navigation?agent=bob&databaseId=${id}`),
+      { agentId: w.bob.id, userId: h.eve, workspaceId: w.workspaceId, workspaceSlug: w.suffix, mailDomain: "example.com", keyId: "", scopes: [] });
+    const res = await read();
+    expect(res.headers.get("server-timing")).toMatch(/^navigation;dur=/);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(navigationSchema.parse(await res.json()).databases[0]?.id).toBe(id);
+    expect((await apiDatabases.navigation(w.bob, id)).code).toBe("not_found");
+    expect((await api(w.boss, "GET", "/v1/databases/navigation?agent=ann")).data.databases[0].id).toBe(id);
+    await apiDatabases.revoke(w.ann, id, g.data.grant.id);
+    expect((await read()).status).toBe(404);
   });
 });

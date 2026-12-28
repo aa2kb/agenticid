@@ -7,6 +7,21 @@ const role = z.enum(["viewer", "commenter", "editor", "owner"]);
 const value = z.union([z.string(), z.number(), z.boolean(), z.null()]);
 const path = (name: string, description: string) => z.string().openapi({ param: { name, in: "path" }, description });
 
+export const navigationQuery = z.object({
+  databaseId: z.string().min(1).max(128).optional().openapi({ description: "Retry just this visible database. Omit cursor." }),
+  cursor: z.string().regex(/^dbs_[a-zA-Z0-9_-]{1,120}$/).optional().openapi({ description: "The previous page's next value" }),
+  limit: z.coerce.number().int().min(1).max(100).optional().openapi({ description: "Databases per page (default 25)" }),
+});
+export const navigationSchema = z.object({
+  databases: z.array(z.object({
+    id: z.string(),
+    state: z.enum(["ready", "unavailable"]),
+    tables: z.array(z.object({ key: z.string(), label: z.string() })),
+    can: z.object({ open: z.boolean(), retry: z.boolean() }),
+  })),
+  next: z.string().nullable(),
+}).openapi("DatabaseNavigation");
+
 export const databaseParam = z.object({ id: path("id", "The database id (dbs_…)") });
 export const tableParam = databaseParam.extend({ table: path("table", "The table key, like `orders`") });
 export const fieldParam = tableParam.extend({ field: path("field", "The full field key, like `contact_email__email`") });

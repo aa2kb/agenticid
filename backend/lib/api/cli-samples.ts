@@ -124,6 +124,7 @@ export const CLI_SAMPLES: Record<OperationKey, string[]> = {
   "DELETE /v1/repos/{id}/tokens/{tokenId}": ["agenticid repos tokens revoke rp_abc123 rt_abc123"],
   "GET /v1/repos/{id}/activity": ["agenticid repos activity rp_abc123 --limit 20"],
 
+  "GET /v1/databases/navigation": ["agenticid databases navigation --limit 25", "agenticid databases navigation --database dbs_abc123"],
   "GET /v1/databases": ["agenticid databases list", "agenticid databases list --archived"],
   "POST /v1/databases": ['agenticid databases create --name "Orders" --description "Customer orders"', 'agenticid databases create --name "Support log" --team tm_abc123'],
   "GET /v1/databases/{id}": ["agenticid databases get dbs_abc123"],
