@@ -50,13 +50,13 @@ const targetLabel = (r: Row, names: Names) => {
   return `${type} ${name ?? r.targetId}`;
 };
 
-export async function listAudit(workspaceId: string, limit = AUDIT_PAGE_SIZE): Promise<AuditEntry[]> {
+export async function listAudit(workspaceId: string, limit = AUDIT_PAGE_SIZE, offset = 0): Promise<AuditEntry[]> {
   const rows = await db
     .select()
     .from(auditLog)
     .where(eq(auditLog.workspaceId, workspaceId))
     .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
-    .limit(limit);
+    .limit(limit).offset(offset);
   const names = await namesFor(workspaceId, rows);
   return rows.map((r) => ({ id: r.id, at: r.createdAt.getTime(), action: r.action, actor: actorLabel(r, names), target: targetLabel(r, names) }));
 }

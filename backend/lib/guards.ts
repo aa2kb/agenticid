@@ -4,7 +4,7 @@
  * - Page loaders: export const loader = defineHandler(requirePageUser, (c) => …)
  * Inside a guarded handler, signedInUser(c) returns the row.
  */
-import { screenUrl } from "@/server/console-page";
+import { screenUrl } from "@/server/screen-url";
 import type { User } from "@schema";
 import { defineMiddleware, type CloudContext } from "void";
 import { APP_PATH, SIGN_IN_PATH } from "@/lib/brand";

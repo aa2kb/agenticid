@@ -6,11 +6,11 @@ import { agents, attachments, mailboxes, messages } from "@schema";
 import { and, asc, count, db, desc, eq, lt, or, sql } from "void/db";
 import type { AgentEntry, InboxMessage, MessagePage } from "@/lib/console/types";
 
-export const PAGE_SIZE = 50;
+export const PAGE_SIZE = 25;
 export const MAX_QUERY_CHARS = 100;
 
 export async function listAgents(workspaceId: string): Promise<AgentEntry[]> {
-  const rows = await db
+  const [rows, counts] = await Promise.all([db
     .select({
       id: agents.id,
       slug: agents.slug,
@@ -24,12 +24,13 @@ export async function listAgents(workspaceId: string): Promise<AgentEntry[]> {
     .from(agents)
     .innerJoin(mailboxes, and(eq(mailboxes.workspaceId, agents.workspaceId), eq(mailboxes.agentId, agents.id)))
     .where(eq(agents.workspaceId, workspaceId))
-    .orderBy(asc(agents.displayName), asc(mailboxes.createdAt));
-  const counts = await db
+    .orderBy(asc(agents.displayName), asc(mailboxes.createdAt)),
+    db
     .select({ agentId: messages.agentId, total: count() })
     .from(messages)
     .where(eq(messages.workspaceId, workspaceId))
-    .groupBy(messages.agentId);
+    .groupBy(messages.agentId),
+  ]);
   const totals = new Map(counts.map((c) => [c.agentId, c.total]));
   // One entry per agent, with its first mailbox.
   const first = new Map(rows.toReversed().map((r) => [r.id, r]));

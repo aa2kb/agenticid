@@ -36,12 +36,13 @@ export async function listKeys(actor: Actor, ref?: string): Promise<ApiKeyInfo[]
   return inventory(actor.workspaceId, agentId);
 }
 
-export async function inventory(workspaceId: string, agentId?: string): Promise<ApiKeyInfo[]> {
-  const rows = await db
+export async function inventory(workspaceId: string, agentId?: string, offset?: number): Promise<ApiKeyInfo[]> {
+  const query = db
     .select()
     .from(apiKeys)
     .where(and(eq(apiKeys.workspaceId, workspaceId), agentId ? eq(apiKeys.agentId, agentId) : undefined))
     .orderBy(desc(apiKeys.createdAt), desc(apiKeys.id));
+  const rows = await (offset === undefined ? query : query.limit(25).offset(offset));
   return rows.map(toKeyInfo);
 }
 

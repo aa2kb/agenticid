@@ -1,4 +1,4 @@
-import { screenUrl } from "@/server/console-page";
+import { screenUrl } from "@/server/screen-url";
 import { defineHandler, defineHead, type InferProps } from "void";
 import { isSiteHost } from "@/lib/hosts";
 import { notFoundHead } from "@/lib/seo/pages";
