@@ -1,1 +1,0 @@
-import{_ as e}from"./logo-CqgH07-O.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};
