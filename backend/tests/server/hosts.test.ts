@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { request } from "../support/app";
-import { sessionToken } from "../support/clerk";
+import { sessionToken, signIn } from "../support/clerk";
 
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
@@ -71,6 +71,14 @@ describe("app host", () => {
 });
 
 describe("screen API", () => {
+  it.each(["agents", "search", "inbox", "drive", "databases", "repositories", "calendar", "tasks", "keys", "settings"])("serves signed-in %s data after the page guard runs", async (screen) => {
+    const who = signIn("reader@example.com");
+    const res = await request(`/api/console/${screen}?q=hello`, { origin: APP, cookie: who.token, document: true });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(await res.json()).toMatchObject({ props: { console: expect.any(Object) }, shared: { user: { email: who.email } } });
+  });
+
   it("keeps guards and query strings on the screen URL", async () => {
     for (const path of ["", "/agents?q=a%20b"]) {
       const res = await request("/api/console" + path, { origin: APP });
