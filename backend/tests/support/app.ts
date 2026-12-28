@@ -40,6 +40,15 @@ import * as accessRequests from "../../routes/api/access-requests";
 import * as rsvpRoute from "../../routes/api/rsvp/[token]";
 import * as homeData from "../../routes/api/console";
 import * as signInData from "../../routes/api/console/sign-in";
+import * as searchScreen from "../../routes/api/console/search";
+import * as inboxScreen from "../../routes/api/console/inbox";
+import * as driveScreen from "../../routes/api/console/drive";
+import * as databasesScreen from "../../routes/api/console/databases";
+import * as repositoriesScreen from "../../routes/api/console/repositories";
+import * as calendarScreen from "../../routes/api/console/calendar";
+import * as tasksScreen from "../../routes/api/console/tasks";
+import * as keysScreen from "../../routes/api/console/keys";
+import * as settingsScreen from "../../routes/api/console/settings";
 import * as agentsData from "../../routes/api/console/agents";
 import * as health from "../../routes/api/health";
 import * as me from "../../routes/api/me";
@@ -65,6 +74,15 @@ const app = new Hono()
   .use("*", hostsMiddleware as never)
   .use("*", clerkMiddleware as never)
   .get("/api/console", route(homeData.GET) as never)
+  .get("/api/console/search", route(searchScreen.GET) as never)
+  .get("/api/console/inbox", route(inboxScreen.GET) as never)
+  .get("/api/console/drive", route(driveScreen.GET) as never)
+  .get("/api/console/databases", route(databasesScreen.GET) as never)
+  .get("/api/console/repositories", route(repositoriesScreen.GET) as never)
+  .get("/api/console/calendar", route(calendarScreen.GET) as never)
+  .get("/api/console/tasks", route(tasksScreen.GET) as never)
+  .get("/api/console/keys", route(keysScreen.GET) as never)
+  .get("/api/console/settings", route(settingsScreen.GET) as never)
   .get("/api/console/agents", route(agentsData.GET) as never)
   .get("/api/console/sign-in", route(signInData.GET) as never)
   .get("/api/health", route(health.GET as Handler) as never)
