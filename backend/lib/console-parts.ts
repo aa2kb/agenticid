@@ -53,7 +53,7 @@ export async function consolePart(c: CloudContext, name: string) {
   const id = workspace.id;
   const today = dayOf(Date.now());
   switch (part) {
-    case "counts": return c.json(await agentCounts(id));
+    case "counts": return c.json(await agentCounts(id, true));
     case "days": return c.json(await messagesPerDay(id, today));
     case "total": {
       const [row] = await db.select({ total: count() }).from(messages).where(eq(messages.workspaceId, id));

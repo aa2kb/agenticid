@@ -21,10 +21,10 @@ export const NO_STATS: HomeStats = {
 /** The first moment of the `days` UTC days ending `today`. */
 const since = (today: number, days: number) => new Date((today - days + 1) * DAY_MS);
 
-export async function agentCounts(workspaceId: string) {
+export async function agentCounts(workspaceId: string, includeTotal = false) {
   const rows = await db.select({ status: agents.status, count: count() }).from(agents).where(eq(agents.workspaceId, workspaceId)).groupBy(agents.status);
   const of = (status: "active" | "deactivated") => rows.find((r) => r.status === status)?.count ?? 0;
-  return { activeAgents: of("active"), deactivatedAgents: of("deactivated") };
+  return { ...(includeTotal ? { agentCount: rows.reduce((total, row) => total + row.count, 0) } : {}), activeAgents: of("active"), deactivatedAgents: of("deactivated") };
 }
 
 export async function messagesPerDay(workspaceId: string, today: number) {
