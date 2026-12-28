@@ -1,1 +1,0 @@
-import{V as e}from"./logo-CK_r1zvl.js";function t(t){return e(t.defaultTagName??`div`,t,t)}export{t};

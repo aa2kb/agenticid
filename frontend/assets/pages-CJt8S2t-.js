@@ -1,0 +1,1 @@
+import{t as e}from"./home-screen-C8lBE5x3.js";import{S as t,t as n}from"./index-Bp1oEB3T.js";var r=t(n(),1);function i({screen:t,...n}){return(0,r.jsx)(e,{...n})}export{i as default};
