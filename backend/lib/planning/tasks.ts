@@ -4,6 +4,7 @@
  * removed (or a team that is archived) loses it, and that includes the list's tasks, activity and calendar deadlines.
  * Assignees: a personal list assigns to its owner or nobody; a shared list to an active member of its team or nobody.
  */
+import { owners } from "../workspace/sharing";
 import { agents, agentTeamMembers, agentTeams, taskLists, tasks } from "@schema";
 import { and, asc, db, eq, inArray, isNull, or } from "void/db";
 import { isDay } from "@/lib/planning/time";
@@ -75,12 +76,13 @@ export async function listVisibleTo(caller: Caller, lists: ListRow[]): Promise<S
   return new Set(lists.filter((l) => (l.teamId ? teams.has(l.teamId) : l.ownerAgentId === caller.agentId)).map((l) => l.id));
 }
 
-function present(subject: Subject, rows: ListRow[], teams: Awaited<ReturnType<typeof teamsOf>>, counts: Map<string, { open: number; total: number }>) {
+function present(people: Awaited<ReturnType<typeof owners>>, subject: Subject, rows: ListRow[], teams: Awaited<ReturnType<typeof teamsOf>>, counts: Map<string, { open: number; total: number }>) {
   return rows.map((r) => {
     const team = r.teamId ? teams.get(r.teamId) : undefined;
     const lead = r.teamId ? r.ownerAgentId === subject.id || team?.role === "owner" || team?.role === "manager" : r.ownerAgentId === subject.id;
     return {
       id: r.id,
+      owner: people.get(r.ownerAgentId)!,
       name: r.name,
       access: r.teamId ? ("shared" as const) : ("personal" as const),
       team: team ? { id: team.id, name: team.name, default: team.kind === "all_agents" } : null,
@@ -110,7 +112,8 @@ async function countsFor(workspaceId: string, listIds: string[]) {
 export async function listLists(caller: Caller, query: { agent?: string }) {
   const subject = await resolveSubject(caller, query.agent, "read");
   const { rows, teams } = await listsOf(caller.workspaceId, subject);
-  return { agent: { id: subject.id, slug: subject.slug, name: subject.name }, lists: present(subject, rows, teams, await countsFor(caller.workspaceId, rows.map((r) => r.id))) };
+  const [people, counts] = await Promise.all([owners(caller.workspaceId, rows.map((r) => r.ownerAgentId)), countsFor(caller.workspaceId, rows.map((r) => r.id))]);
+  return { agent: { id: subject.id, slug: subject.slug, name: subject.name }, lists: present(people, subject, rows, teams, counts) };
 }
 
 /** The teams the agent may share a new list with. */
@@ -123,7 +126,8 @@ export async function listShareTargets(caller: Caller, query: { agent?: string }
 export async function getList(caller: Caller, id: string, agent?: string) {
   const subject = await resolveSubject(caller, agent, "read");
   const { row, teams } = await openList(caller.workspaceId, subject, id);
-  return present(subject, [row], teams, await countsFor(caller.workspaceId, [id]))[0]!;
+  const [people, counts] = await Promise.all([owners(caller.workspaceId, [row.ownerAgentId]), countsFor(caller.workspaceId, [id])]);
+  return present(people, subject, [row], teams, counts)[0]!;
 }
 
 function cleanListName(raw: string): { name: string; key: string } {

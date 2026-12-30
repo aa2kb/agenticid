@@ -38,7 +38,7 @@ export const teamSchema = z
     automatic: z.boolean().openapi({ description: "True when membership follows the agents' status and nobody edits it" }),
     status,
     memberCount: z.number(),
-    owner: z.object({ id: z.string(), slug: z.string(), name: z.string() }).nullable(),
+    owner: z.object({ avatar: avatarSchema, id: z.string(), slug: z.string(), name: z.string() }).nullable(),
     role: role.nullable().openapi({ description: "The caller's role; null for an admin or reader who is not a member" }),
     can: abilities,
     createdAt: z.string(),

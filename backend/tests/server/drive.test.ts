@@ -65,6 +65,16 @@ beforeEach(() => {
   useStore(store);
 });
 
+it("only the owner sees a shared drive roster, with the members’ actual avatars", async () => {
+  const { ann, bob, cy } = await seed();
+  const id = await shared(ann);
+  await grant(ann, id, bob.id, "viewer");
+  await grant(ann, id, cy.id, "editor");
+  const list = async (person: Person) => (await call(person.key, "/v1/drives")).data.drives.find((d: { id: string }) => d.id === id).sharing;
+  expect(await list(ann)).toMatchObject({ shared: true, owner: { id: ann.id }, overflow: 0, members: expect.arrayContaining([expect.objectContaining({ id: bob.id, avatar: expect.objectContaining({ shape: "cloud" }) })]) });
+  expect(await list(bob)).toMatchObject({ shared: true, owner: { id: ann.id }, members: [], overflow: 0 });
+});
+
 describe("My Drive", () => {
   it("is created on first use, private to its agent and one per agent", async () => {
     const w = await seed();

@@ -4,6 +4,7 @@
  * Owner; an archived team keeps its rows but confers nothing; every change writes its team event and audit row in
  * the same batch as the change.
  */
+import { avatarColumn } from "../workspace/sharing";
 import { agents, agentTeamMembers, agentTeams, teamEvents } from "@schema";
 import { and, db, eq, inArray, or } from "void/db";
 import { ALL_AGENTS_NAME, allAgentsId, TEAM_DESCRIPTION_MAX, TEAM_NAME_MAX, type TeamRole } from "@/lib/teams/rules";
@@ -144,13 +145,13 @@ export async function runBatch(statements: unknown[]): Promise<void> {
   await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
 }
 
-export type AgentLite = { id: string; slug: string; displayName: string; status: "active" | "suspended" | "deactivated" };
+export type AgentLite = { avatar: import("@/lib/agent/avatar").Avatar; id: string; slug: string; displayName: string; status: "active" | "suspended" | "deactivated" };
 
 /** Agents of the workspace by id (unknown ids are simply missing). */
 export async function agentsById(workspaceId: string, ids: string[]): Promise<Map<string, AgentLite>> {
   const wanted = [...new Set(ids.filter(Boolean))];
   if (!wanted.length) return new Map();
-  const rows = await db.select({ id: agents.id, slug: agents.slug, displayName: agents.displayName, status: agents.status }).from(agents).where(and(eq(agents.workspaceId, workspaceId), inArray(agents.id, wanted)));
+  const rows = await db.select({ id: agents.id, slug: agents.slug, displayName: agents.displayName, status: agents.status, avatar: avatarColumn }).from(agents).where(and(eq(agents.workspaceId, workspaceId), inArray(agents.id, wanted)));
   return new Map(rows.map((r) => [r.id, r]));
 }
 

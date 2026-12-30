@@ -66,7 +66,7 @@ export async function cli(who: { key: string }, ...argv: string[]): Promise<Outc
       const url = new URL(String(input));
       const headers = Object.fromEntries(Object.entries((init?.headers ?? {}) as Record<string, string>));
       const method = init?.method ?? "GET";
-      return request(url.pathname + url.search, { bearer: headers.authorization?.replace("Bearer ", ""), method: method === "GET" ? undefined : (method as "POST"), body: init?.body as string | undefined, headers: init?.body ? { "content-type": "application/json" } : undefined });
+      return request(url.pathname + url.search, { bearer: headers.authorization?.replace("Bearer ", ""), method: method === "GET" ? undefined : (method as "POST"), body: init?.body as string | undefined, headers: { ...headers, ...(init?.body ? { "content-type": "application/json" } : {}) } });
     }) as typeof fetch,
   };
   const exit = await run(argv, io);

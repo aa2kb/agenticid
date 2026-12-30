@@ -1,4 +1,5 @@
 import type { CloudContext } from "void";
+import { avatarColumn } from "@/server/workspace/sharing";
 import { agents, attachments, mailboxes, messages } from "@schema";
 import { and, asc, count, db, eq, sql, sum } from "void/db";
 import { z } from "zod";
@@ -25,7 +26,7 @@ function directory(id: string, offset: number, part: string, slug?: string) {
   const detail = part === "org" || part === "agent" || part === "reports";
   const manager = sql`select a.id from ${agents} a where a.workspace_id = ${id} and a.slug = ${slug ?? ""}`;
   return db.select({
-    slug: agents.slug, name: agents.displayName, address, status: agents.status,
+    avatar: avatarColumn, slug: agents.slug, name: agents.displayName, address, status: agents.status,
     ...(detail ? {
       title: agents.title, team: agents.team,
       manager: sql`(select json_object('slug', a.slug, 'name', a.display_name) from ${agents} a
@@ -70,7 +71,7 @@ export async function consolePart(c: CloudContext, name: string) {
     case "activity": return c.json(await listAudit(id, ACTIVITY_LIMIT));
     case "audit": return c.json(await listAudit(id, 25, offset));
     case "domain": return c.json({ name: workspace.mailDomain, addressPattern: `<agent>.${workspace.slug}@${workspace.mailDomain}` });
-    case "people": return c.json(await db.select({ id: agents.id, slug: agents.slug, name: agents.displayName, status: agents.status, role: agents.role })
+    case "people": return c.json(await db.select({ id: agents.id, slug: agents.slug, name: agents.displayName, status: agents.status, role: agents.role, avatar: avatarColumn })
       .from(agents).where(eq(agents.workspaceId, id)).orderBy(asc(agents.slug)).limit(25).offset(offset));
     case "keys": {
       if (!slug) return c.json(await inventory(id, undefined, offset));

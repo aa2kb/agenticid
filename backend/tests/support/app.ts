@@ -55,6 +55,7 @@ import * as me from "../../routes/api/me";
 import * as messageList from "../../routes/api/messages";
 import * as attachmentFile from "../../routes/api/messages/[id]/attachments/[attachmentId]";
 import * as rawFile from "../../routes/api/messages/[id]/raw";
+import * as settings from "../../routes/api/workspace/[...path]";
 import * as workspaces from "../../routes/api/workspaces";
 import * as pricing from "../../routes/pricing";
 import * as signOut from "../../routes/sign-out";
@@ -106,6 +107,8 @@ const app = new Hono()
   .on(["GET", "POST", "PUT"], "/api/agents/:slug/:kind{profile|activity|avatar}", route(consoleAgentProfile.GET as Handler) as never)
   .on(["GET", "POST", "DELETE"], "/mcp", route(mcp.POST as Handler) as never)
   .get("/api/me", route(me.GET as Handler) as never)
+  .get("/api/workspace/*", route(settings.GET as Handler) as never)
+  .patch("/api/workspace/*", route(settings.PATCH as Handler) as never)
   .get("/api/workspaces", route(workspaces.GET as Handler) as never)
   .post("/api/workspaces", route(workspaces.POST as Handler) as never)
   .post("/api/access-requests", route(accessRequests.POST as Handler) as never)

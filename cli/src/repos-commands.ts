@@ -115,6 +115,19 @@ export const reposCommands: Command[] = [
     },
   },
   {
+    path: ["repos", "download"],
+    summary: "Stream a repository file to disk, including files above the JSON preview limit",
+    example: "agenticid repos download rp_abc123 --path README.md --out README.md",
+    positionals: [REPO_ARG],
+    flags: [REF, { name: "path", type: "string", description: "File path" }, { name: "out", type: "string", description: "Destination file" }, { name: "range", type: "string", description: "Byte range, for example bytes=0-1023" }],
+    run: async (c) => {
+      const file = need(c, "out"), range = str(c, "range");
+      const data = await c.call("GET", repo(c) + "/content" + query({ path: need(c, "path"), ref: str(c, "ref") }), undefined, undefined, true, { headers: range ? { range } : {} });
+      await c.io.writeFile(file, data as Uint8Array);
+      c.io.out(JSON.stringify({ file }) + "\n");
+    },
+  },
+  {
     path: ["repos", "files", "get"],
     summary: "Print a file (Read)",
     example: "agenticid repos files get rp_abc123 README.md",

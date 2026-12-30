@@ -7,6 +7,7 @@ import { agents, calendarEvents, calendarGuests } from "@schema";
 import { and, db, eq } from "void/db";
 import { dayOf, DAY_MS, isoLocal } from "@/lib/planning/time";
 import { ApiProblem, notFound } from "../api/problem";
+import { publicBrand } from "../workspace/branding";
 import { RESPONSES } from "./calendar";
 import { whenText } from "./invitations";
 
@@ -27,7 +28,8 @@ async function find(token: string) {
 
 export type RsvpView = Awaited<ReturnType<typeof view>>;
 
-const view = (row: Awaited<ReturnType<typeof find>>) => ({
+const view = async (row: Awaited<ReturnType<typeof find>>) => ({
+  branding: await publicBrand(row.event.workspaceId),
   title: row.event.title,
   organizer: row.organizer,
   when: whenText(row.event),

@@ -4,7 +4,7 @@ import { db } from "void/db";
 import { newId } from "../ids";
 import type { Actor } from "../keys/actor";
 
-export type AuditTarget = "agent" | "api_key" | "drive" | "team" | "calendar_event" | "task_list" | "task" | "database" | "repo";
+export type AuditTarget = "workspace" | "agent" | "api_key" | "drive" | "team" | "calendar_event" | "task_list" | "task" | "database" | "repo";
 
 /** Who made the change, in which workspace. */
 export type Author = { workspaceId: string; actorType: "agent" | "member"; actorId: string };

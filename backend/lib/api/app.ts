@@ -14,6 +14,7 @@ import { dataPath } from "../keys/subject";
 import { itemRoutes } from "../items/routes";
 import { searchRoutes } from "../search/routes";
 import { planningRoutes } from "../planning/routes";
+import { workspaceRoutes, logoRoute } from "../workspace/routes";
 import { rsvpRoutes } from "../planning/rsvp-routes";
 import { keyTeamIdentity, teamRoutes } from "../teams/routes";
 import { agentRoutes } from "./agent-routes";
@@ -69,6 +70,8 @@ api.route("/", planningRoutes("/v1", keyTeamIdentity, true));
 api.route("/", itemRoutes("/v1", keyTeamIdentity, true));
 api.route("/", searchRoutes("/v1", keyTeamIdentity, true, "api"));
 api.route("/", rsvpRoutes());
+api.route("/", workspaceRoutes("/v1", keyTeamIdentity, true));
+api.route("/", logoRoute);
 
 /** The OpenAPI document, with the CLI equivalent of each operation as `x-codeSamples` (cli-samples.ts). */
 export const apiDocument = () => {

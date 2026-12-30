@@ -17,6 +17,13 @@ export type OperationKey = `${"GET" | "POST" | "PUT" | "PATCH" | "DELETE"} /${st
 
 /** One or more command lines that do what the operation does (several lines when a task takes more than one step). */
 export const CLI_SAMPLES: Record<OperationKey, string[]> = {
+  "GET /v1/workspace/address": ["agenticid workspace address"],
+  "GET /v1/workspace/availability": ["agenticid workspace check acme-labs"],
+  "PATCH /v1/workspace/address": ["agenticid workspace rename acme-labs --from acme-studio --yes"],
+  "GET /v1/workspace/branding": ["agenticid workspace branding"],
+  "PATCH /v1/workspace/branding": ['agenticid workspace brand --header on --accent "#2563eb" --background "#18181b" --text "#ffffff" --logo mark.svg', "agenticid workspace brand --reset-logo"],
+  "GET /v1/workspace/logo/{token}": ["agenticid workspace logo <token> --out logo.svg"],
+  "GET /v1/repos/{id}/content": ["agenticid repos download rp_abc123 --path README.md --ref main --out README.md"],
   "GET /v1/me": ["agenticid whoami"],
 
   "GET /v1/agents": ["agenticid agents list"],

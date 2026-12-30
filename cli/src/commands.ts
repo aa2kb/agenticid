@@ -6,6 +6,7 @@ import { CliError, EXIT, type Command, type Context, type Flag } from "./types";
 import { avatarFlags, avatarOptions, profileCommands, teamCommands, teamId } from "./teams-commands";
 import { agentId, bool, confirmed, enc, list, need, num, pos, query, show, str, YES, type Json } from "./helpers";
 import { databasesCommands } from "./databases-commands";
+import { workspaceCommands } from "./workspace-commands";
 import { reposCommands } from "./repos-commands";
 import { driveCommands } from "./drive-commands";
 import { planningCommands } from "./planning-commands";
@@ -468,7 +469,7 @@ const base: Command[] = [
 ];
 
 /** Every command, in help order: mail, agents, teams, drive, databases, repositories, then keys and mcp. */
-export const commands: Command[] = [...configCommands, ...base.filter((c) => c.path[0] !== "keys" && c.path[0] !== "mcp" && c.path[0] !== "commands" && c.path[0] !== "version"), ...profileCommands, ...teamCommands, ...planningCommands, ...itemCommands, ...searchCommands, ...driveCommands, ...databasesCommands, ...reposCommands, ...base.filter((c) => ["keys", "mcp", "commands", "version"].includes(c.path[0]!))];
+export const commands: Command[] = [...configCommands, ...workspaceCommands, ...base.filter((c) => c.path[0] !== "keys" && c.path[0] !== "mcp" && c.path[0] !== "commands" && c.path[0] !== "version"), ...profileCommands, ...teamCommands, ...planningCommands, ...itemCommands, ...searchCommands, ...driveCommands, ...databasesCommands, ...reposCommands, ...base.filter((c) => ["keys", "mcp", "commands", "version"].includes(c.path[0]!))];
 
 /** Limit the data-owner flag to reads. Grant commands already have a different --agent. */
 export function canTarget(path: string[]) {

@@ -12,7 +12,7 @@ export function voidStorageMock() {
       },
       async get(key: string) {
         const body = objects.get(key);
-        return body ? { arrayBuffer: async () => body.slice().buffer } : null;
+        return body ? { body: new Blob([body.slice()]).stream(), arrayBuffer: async () => body.slice().buffer } : null;
       },
       async delete(keys: string | string[]) {
         for (const key of [keys].flat()) objects.delete(key);

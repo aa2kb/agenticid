@@ -3,6 +3,7 @@
  * the console (Clerk session plus the agent the person is acting as). Both call the same services, so both enforce
  * the same permissions.
  */
+import { withSharing, sharingSchema } from "../workspace/sharing";
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
 import { ApiProblem } from "../api/problem";
@@ -45,9 +46,9 @@ export function driveRoutes(prefix: string, identify: MiddlewareHandler<ApiEnv>,
         tags: ["Drive"],
         summary: "Your drives: My Drive first, then the Shared Drives you own or were given",
         description: "My Drive is private to you. A Shared Drive has one owner; `role` is what you may do on each.",
-        responses: { 200: json(z.object({ drives: z.array(driveSchema) }), "Drives you can see") },
+        responses: { 200: json(z.object({ drives: z.array(driveSchema.extend({ sharing: sharingSchema })) }), "Drives you can see") },
       }),
-      async (c) => c.json({ drives: await listDrives(who(c)) }, 200),
+      async (c) => c.json({ drives: await withSharing("drive", who(c).workspaceId, await listDrives(who(c))) }, 200),
     )
     .openapi(
       route({
