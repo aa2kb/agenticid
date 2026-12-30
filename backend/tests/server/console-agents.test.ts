@@ -16,7 +16,7 @@ let n = 0;
 /** A person with a workspace of their own, and the session token for a role in it. */
 async function owner() {
   const who: TestUser = signIn(`owner${++n}@example.com`, "Ada", "Lovelace");
-  const slug = `team-${n}`;
+  const slug = `orchard-team-${n}`;
   const res = await request("/api/workspaces", { cookie: who.token, method: "POST", body: JSON.stringify({ name: `Team ${n}`, slug }), headers: JSON_HEADERS });
   const { workspace } = (await res.json()) as { workspace: { id: string; orgId: string } };
   const token = (rol?: string) =>

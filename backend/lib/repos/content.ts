@@ -1,4 +1,6 @@
 /** Reading a repository: branches, files, one file, commits. Read access is enough for all of it. */
+import { parseRange } from "../drive/store";
+import { unsatisfiable } from "../drive/deliver";
 import { ApiProblem, notFound } from "../api/problem";
 import { openRepo, type RepoRow, type Who } from "./access";
 import { storageFailed, withRepo, type CommitMeta, type RepoHandle, type TreeEntry } from "./backend";
@@ -148,7 +150,7 @@ export function encodeFile(bytes: Uint8Array): { encoding: "utf-8" | "base64"; c
   return { encoding: "base64", content: base64(bytes) };
 }
 
-export async function readFile(who: Who, repoId: string, query: { ref?: string; path: string }) {
+async function openFile(who: Who, repoId: string, query: { ref?: string; path: string }) {
   const { repo } = await openRepo(who, repoId);
   const path = segments(query.path).join("/");
   if (!path) throw new ApiProblem(422, "invalid_path", "Say which file (?path=)");
@@ -156,10 +158,30 @@ export async function readFile(who: Who, repoId: string, query: { ref?: string; 
     const [commit] = await history(handle, repo, query.ref, 1);
     const blob = commit && (await handle.readFile({ ref: commit.hash, path }));
     if (!commit || !blob) throw new ApiProblem(404, "not_found", "No such file");
+    return { path, commit, repo, blob };
+  });
+}
+
+export async function fileContent(who: Who, repoId: string, query: { ref?: string; path: string }, header?: string) {
+  const { path, blob } = await openFile(who, repoId, query);
+  const range = parseRange(header, blob.size);
+  if (range === "invalid") return unsatisfiable(blob.size);
+  const part = range ? blob.slice(range.start, range.end + 1) : blob;
+  const filename = path.split("/").pop()!.replace(/[^a-zA-Z0-9._ -]/g, "_");
+  const headers = new Headers({
+    "content-type": "application/octet-stream", "content-disposition": 'attachment; filename="' + filename + '"',
+    "cache-control": "private, no-store", "content-security-policy": "default-src 'none'; sandbox",
+    "x-content-type-options": "nosniff", "content-length": String(part.size), "accept-ranges": "bytes",
+  });
+  if (range) headers.set("content-range", "bytes " + range.start + "-" + range.end + "/" + blob.size);
+  return new Response(part.stream(), { status: range ? 206 : 200, headers });
+}
+
+export async function readFile(who: Who, repoId: string, query: { ref?: string; path: string }) {
+    const { blob, commit, repo, path } = await openFile(who, repoId, query);
     const truncated = blob.size > FILE_LIMIT;
     const body = truncated ? { encoding: "utf-8" as const, content: null as string | null } : encodeFile(new Uint8Array(await blob.arrayBuffer()));
     return { path, ref: query.ref || repo.defaultBranch, commit: commit.hash, size: blob.size, truncated, ...body };
-  });
 }
 
 export async function listCommits(who: Who, repoId: string, query: { ref?: string; limit?: number; offset?: number }) {

@@ -40,6 +40,8 @@ erDiagram
     agent_teams ||--o{ task_lists : "workspace_id"
     task_lists ||--o{ tasks : "workspace_id"
     agent_teams ||--o{ team_events : "workspace_id"
+    workspaces ||--o{ workspace_address_changes : "workspace_id"
+    workspaces ||--o{ workspace_branding : "workspace_id"
 
     access_requests {
         text id PK
@@ -465,6 +467,26 @@ erDiagram
         text last_name
         integer created_at
         integer updated_at
+    }
+    workspace_address_changes {
+        text previous PK
+        text workspace_id FK
+        text slug
+        integer changed_at
+    }
+    workspace_branding {
+        text workspace_id PK, FK
+        integer custom_colors
+        integer public_header
+        text accent
+        text header_background
+        text header_text
+        text logo_token UK "nullable"
+        text logo "nullable"
+        text revision
+    }
+    workspace_reservations {
+        text slug PK
     }
     workspaces {
         text id PK

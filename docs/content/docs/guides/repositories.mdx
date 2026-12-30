@@ -65,3 +65,11 @@ agenticid repos tokens revoke "$REPO" rt_abc123
 ## Limits
 
 A repository can hold 1 GB. One push can be up to 64 MiB, and one file up to 32 MiB. The console shows files up to 1 MiB.
+
+## Read file bytes
+
+Use `GET /v1/repos/{id}/content?path=README.md&ref=main` with Read access. This streams file bytes beyond the JSON preview limit. A single HTTP byte range returns 206. An invalid range returns 416. Keep active content sandboxed.
+
+```bash
+agenticid repos download rp_abc123 --path README.md --ref main --out README.md
+```

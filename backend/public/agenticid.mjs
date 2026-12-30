@@ -9,13 +9,15 @@ import { createInterface } from "node:readline";
 
 // cli/src/types.ts
 var CliError = class extends Error {
-  constructor(code, message, exit) {
+  constructor(code, message, exit, cooldown) {
     super(message);
     this.code = code;
     this.exit = exit;
+    this.cooldown = cooldown;
   }
   code;
   exit;
+  cooldown;
 };
 var EXIT = { ok: 0, usage: 1, signIn: 2, refused: 3, network: 4 };
 
@@ -4731,8 +4733,8 @@ visit2.SKIP = SKIP2;
 visit2.REMOVE = REMOVE2;
 visit2.itemAtPath = (cst, path) => {
   let item = cst;
-  for (const [field, index] of path) {
-    const tok = item?.[field];
+  for (const [field2, index] of path) {
+    const tok = item?.[field2];
     if (tok && "items" in tok) {
       item = tok.items[index];
     } else
@@ -4742,8 +4744,8 @@ visit2.itemAtPath = (cst, path) => {
 };
 visit2.parentCollection = (cst, path) => {
   const parent = visit2.itemAtPath(cst, path.slice(0, -1));
-  const field = path[path.length - 1][0];
-  const coll = parent?.[field];
+  const field2 = path[path.length - 1][0];
+  const coll = parent?.[field2];
   if (coll && "items" in coll)
     return coll;
   throw new Error("Parent collection not found");
@@ -4752,11 +4754,11 @@ function _visit(path, item, visitor) {
   let ctrl = visitor(item, path);
   if (typeof ctrl === "symbol")
     return ctrl;
-  for (const field of ["key", "value"]) {
-    const token = item[field];
+  for (const field2 of ["key", "value"]) {
+    const token = item[field2];
     if (token && "items" in token) {
       for (let i = 0; i < token.items.length; ++i) {
-        const ci = _visit(Object.freeze(path.concat([[field, i]])), token.items[i], visitor);
+        const ci = _visit(Object.freeze(path.concat([[field2, i]])), token.items[i], visitor);
         if (typeof ci === "number")
           i = ci - 1;
         else if (ci === BREAK2)
@@ -4766,7 +4768,7 @@ function _visit(path, item, visitor) {
           i -= 1;
         }
       }
-      if (typeof ctrl === "function" && field === "key")
+      if (typeof ctrl === "function" && field2 === "key")
         ctrl = ctrl(item, path);
     }
   }
@@ -7893,11 +7895,115 @@ ${m.body}
   }
 ];
 
+// cli/src/workspace-commands.ts
+var field = (name, description) => ({ name, description, type: "string" });
+var slugArg = { name: "slug", required: true, description: "Workspace part of the mail address" };
+var usage4 = (message) => new CliError("usage", message, EXIT.usage);
+function member(c) {
+  if (c.apiUrl !== "https://app.agenticid.cloud" && c.parsed.flags["api-url"] !== c.apiUrl) throw usage4("Specify a custom server explicitly with --api-url for a member session");
+  const token = c.io.env.AGENTICID_SESSION_TOKEN?.trim();
+  if (!token) throw new CliError("not_signed_in", "Set AGENTICID_SESSION_TOKEN to a short-lived member session", EXIT.signIn);
+  return token;
+}
+async function request(c, path, body) {
+  const session = !c.key && c.io.env.AGENTICID_SESSION_TOKEN ? member(c) : void 0;
+  const result = await c.call(body ? "PATCH" : "GET", (session ? "/api" : "/v1") + "/workspace/" + path, body, session, false, session ? { headers: { origin: new URL(c.apiUrl).origin } } : void 0);
+  c.io.out(pretty(result));
+}
+async function logoFile(c, file) {
+  const type = { png: "png", svg: "svg+xml", webp: "webp" }[file.split(".").pop().toLowerCase()];
+  if (!type) throw usage4("Choose an SVG, PNG or WebP");
+  const bytes2 = await c.io.readFile(file);
+  if (bytes2.length >= 512 * 1024) throw usage4("Choose a logo under 512 KiB");
+  return "data:image/" + type + ";base64," + Buffer.from(bytes2).toString("base64");
+}
+var workspaceCommands = [
+  {
+    path: ["workspace", "address"],
+    summary: "Show the workspace mail suffix and next allowed change",
+    example: "agenticid workspace address",
+    positionals: [],
+    flags: [],
+    run: (c) => request(c, "address")
+  },
+  {
+    path: ["workspace", "check"],
+    summary: "Check address availability and see the reason for a refusal",
+    example: "agenticid workspace check acme-labs",
+    positionals: [slugArg],
+    flags: [],
+    run: (c) => request(c, "availability" + query({ slug: pos(c, 0) }))
+  },
+  {
+    path: ["workspace", "create"],
+    summary: "Create a workspace as an eligible signed-in member using AGENTICID_SESSION_TOKEN",
+    example: 'agenticid workspace create acme-labs --name "Acme Labs"',
+    positionals: [slugArg],
+    flags: [field("name", "Workspace name")],
+    run: async (c) => {
+      const result = await c.call("POST", "/api/workspaces", { name: need(c, "name"), slug: pos(c, 0) }, member(c), false, { headers: { origin: new URL(c.apiUrl).origin } });
+      c.io.out(pretty(result));
+    }
+  },
+  {
+    path: ["workspace", "rename"],
+    summary: "Change all agent addresses once per 24 hours (Admin). The old addresses stop receiving mail.",
+    example: "agenticid workspace rename acme-labs --from acme-studio --yes",
+    positionals: [slugArg],
+    flags: [field("from", "Current workspace mail suffix"), YES],
+    run: async (c) => {
+      const currentSlug = need(c, "from"), slug = pos(c, 0);
+      if (!bool(c, "yes")) throw usage4(currentSlug + " \u2192 " + slug + ". All old agent addresses stop receiving mail. Confirm with --yes");
+      await request(c, "address", { currentSlug, slug, confirm: true });
+    }
+  },
+  {
+    path: ["workspace", "branding"],
+    summary: "Show the workspace header, colours and current logo URL",
+    example: "agenticid workspace branding",
+    positionals: [],
+    flags: [],
+    run: (c) => request(c, "branding")
+  },
+  {
+    path: ["workspace", "brand"],
+    summary: "Change workspace branding (Admin)",
+    example: 'agenticid workspace brand --header on --accent "#2563eb" --background "#18181b" --text "#ffffff" --logo mark.svg',
+    positionals: [],
+    flags: [field("header", "Public header on or off"), field("accent", "Accent #rrggbb"), field("background", "Header background #rrggbb"), field("text", "Header text #rrggbb"), field("logo", "SVG, PNG or WebP under 512 KiB"), { name: "reset-logo", type: "boolean", description: "Remove the custom logo" }],
+    run: async (c) => {
+      const header = str(c, "header"), file = str(c, "logo"), reset = bool(c, "reset-logo");
+      if (file && reset) throw usage4("Choose --logo or --reset-logo");
+      if (header !== void 0 && header !== "on" && header !== "off") throw usage4("--header must be on or off");
+      await request(c, "branding", {
+        publicHeader: header === void 0 ? void 0 : header === "on",
+        accent: str(c, "accent"),
+        headerBackground: str(c, "background"),
+        headerText: str(c, "text"),
+        logo: file ? await logoFile(c, file) : reset ? null : void 0
+      });
+    }
+  },
+  {
+    path: ["workspace", "logo"],
+    summary: "Save a published logo using the last segment of its URL",
+    example: "agenticid workspace logo <token> --out logo.svg",
+    positionals: [{ name: "token", description: "Current logo link token", required: true }],
+    flags: [field("out", "Destination file")],
+    run: async (c) => {
+      const file = need(c, "out");
+      const data = await c.call("GET", "/v1/workspace/logo/" + enc(c, 0), void 0, void 0, true, { anonymous: true });
+      await c.io.writeFile(file, data);
+      c.io.out(pretty({ file }));
+    }
+  }
+];
+
 // cli/src/repos-commands.ts
 var REPO_ARG = { name: "repository", description: "Repository id (rp_\u2026, see `repos list`)", required: true };
 var REF = { name: "ref", type: "string", description: "A branch, tag or commit id (default: the default branch)" };
 var LIMIT = { name: "limit", type: "number", description: "How many (at most 100)" };
-var usage4 = (message) => new CliError("usage", message, EXIT.usage);
+var usage5 = (message) => new CliError("usage", message, EXIT.usage);
 var repo = (c) => `/v1/repos/${enc(c, 0)}`;
 var lines3 = (rows, head, empty) => rows.length ? table(rows, head) : `${empty}
 `;
@@ -7915,12 +8021,12 @@ var grantLine = (g) => `${g.subject.name} (${g.subject.type}) has ${g.role}: ${g
 `;
 var role = (c) => {
   const value = need(c, "role");
-  if (value !== "read" && value !== "write") throw usage4("--role must be read or write");
+  if (value !== "read" && value !== "write") throw usage5("--role must be read or write");
   return value;
 };
 async function subject(c) {
   const [agent2, team2, user] = [str(c, "agent"), str(c, "team"), str(c, "user")];
-  if ([agent2, team2, user].filter((v) => v !== void 0).length !== 1) throw usage4("Name exactly one of --agent, --team or --user");
+  if ([agent2, team2, user].filter((v) => v !== void 0).length !== 1) throw usage5("Name exactly one of --agent, --team or --user");
   if (agent2 !== void 0) return { subjectType: "agent", subjectId: await agentId(c, agent2) };
   if (team2 !== void 0) return { subjectType: "team", subjectId: await teamId(c, team2) };
   if (/^us_/.test(user)) return { subjectType: "user", subjectId: user };
@@ -8010,6 +8116,19 @@ ${x.commands.cloneWithToken}
     run: async (c) => {
       const answer = await c.call("GET", `${repo(c)}/files${query({ ref: str(c, "ref"), path: str(c, "path") })}`);
       show(c, answer, () => lines3(answer.entries.map((e) => [e.type === "folder" ? `${e.name}/` : e.name, e.lastCommit ? firstLine(e.lastCommit.message) : ""]), ["NAME", "LAST COMMIT"], answer.commit ? "No files" : "This repository is empty"));
+    }
+  },
+  {
+    path: ["repos", "download"],
+    summary: "Stream a repository file to disk, including files above the JSON preview limit",
+    example: "agenticid repos download rp_abc123 --path README.md --out README.md",
+    positionals: [REPO_ARG],
+    flags: [REF, { name: "path", type: "string", description: "File path" }, { name: "out", type: "string", description: "Destination file" }, { name: "range", type: "string", description: "Byte range, for example bytes=0-1023" }],
+    run: async (c) => {
+      const file = need(c, "out"), range = str(c, "range");
+      const data = await c.call("GET", repo(c) + "/content" + query({ path: need(c, "path"), ref: str(c, "ref") }), void 0, void 0, true, { headers: range ? { range } : {} });
+      await c.io.writeFile(file, data);
+      c.io.out(JSON.stringify({ file }) + "\n");
     }
   },
   {
@@ -8153,7 +8272,7 @@ ${lines3(answer.access.map((g) => [g.id, g.subject.name, g.subject.type, g.role]
     auth: true,
     run: async (c) => {
       const scope = need(c, "scope");
-      if (scope !== "read" && scope !== "write") throw usage4("--scope must be read or write");
+      if (scope !== "read" && scope !== "write") throw usage5("--scope must be read or write");
       const expiresIn = num(c, "expires-in");
       const answer = await c.call("POST", `${repo(c)}/tokens`, { scope, ...expiresIn === void 0 ? {} : { expiresIn } });
       show(c, answer, () => `${answer.secret}
@@ -9465,7 +9584,7 @@ Manager  ${a.managerId ?? "none"}
 `)
   }
 ];
-var commands = [...configCommands, ...base.filter((c) => c.path[0] !== "keys" && c.path[0] !== "mcp" && c.path[0] !== "commands" && c.path[0] !== "version"), ...profileCommands, ...teamCommands, ...planningCommands, ...itemCommands, ...searchCommands, ...driveCommands, ...databasesCommands, ...reposCommands, ...base.filter((c) => ["keys", "mcp", "commands", "version"].includes(c.path[0]))];
+var commands = [...configCommands, ...workspaceCommands, ...base.filter((c) => c.path[0] !== "keys" && c.path[0] !== "mcp" && c.path[0] !== "commands" && c.path[0] !== "version"), ...profileCommands, ...teamCommands, ...planningCommands, ...itemCommands, ...searchCommands, ...driveCommands, ...databasesCommands, ...reposCommands, ...base.filter((c) => ["keys", "mcp", "commands", "version"].includes(c.path[0]))];
 function canTarget(path) {
   const group = path[0];
   const action = path.at(-1);
@@ -9677,13 +9796,17 @@ async function run(argv, io2) {
         throw new CliError("network", timeout ? `No answer from ${apiUrl} within 30 seconds` : `Cannot reach ${apiUrl}`, EXIT.network);
       }
       if (!response.ok) {
+        let cooldown;
         let error = { code: `http_${response.status}`, message: `The API answered ${response.status}` };
         try {
           const parsedBody = await response.json();
+          if (response.status === 429 && parsedBody.nextAllowedAt && parsedBody.serverTime) {
+            cooldown = { nextAllowedAt: parsedBody.nextAllowedAt, serverTime: parsedBody.serverTime, retryAfter: Number(response.headers.get("retry-after")) };
+          }
           if (parsedBody.error?.code && parsedBody.error.message) error = { code: parsedBody.error.code, message: parsedBody.error.message };
         } catch {
         }
-        throw new CliError(error.code, error.message, response.status === 401 ? EXIT.signIn : EXIT.refused);
+        throw new CliError(error.code, error.message, response.status === 401 ? EXIT.signIn : EXIT.refused, cooldown);
       }
       if (raw) return new Uint8Array(await response.arrayBuffer());
       return response.json();
@@ -9694,7 +9817,8 @@ async function run(argv, io2) {
     return EXIT.ok;
   } catch (e) {
     if (e instanceof CliError) {
-      emit({ code: e.code, message: e.message });
+      if (e.cooldown) io2.err(JSON.stringify({ error: { code: e.code, message: e.message }, ...e.cooldown }) + "\n");
+      else emit({ code: e.code, message: e.message });
       return e.exit;
     }
     emit({ code: "internal", message: e instanceof Error ? e.message : "Something went wrong" });

@@ -14,7 +14,7 @@ import { workspaceForOrg, type Workspace } from "./workspaces";
 
 export const mailDeliveryOn = () => env.MAIL_DELIVERY === "on";
 
-const refs = (agents: AgentRef[]): AgentRef[] => agents.map(({ slug, name, address }) => ({ slug, name, address }));
+const refs = (agents: AgentRef[]): AgentRef[] => agents.map(({ slug, name, address, avatar }) => ({ slug, name, address, avatar }));
 
 /** `known`: the workspace's agents, when the page has read them already. */
 export async function liveConsole(user: User, workspace: Workspace | null, known?: AgentRef[]): Promise<Console> {

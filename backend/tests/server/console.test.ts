@@ -69,6 +69,7 @@ describe("console pages", () => {
     expect(list).toEqual([
       {
         slug: "bot-alpha",
+        avatar: { shape: "cloud", eyes: "round", color: "blue" },
         name: "Bot alpha",
         title: "",
         team: "",

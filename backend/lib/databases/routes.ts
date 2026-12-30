@@ -3,6 +3,7 @@
  * console (Clerk session plus the agent the person is acting as). Both call the same services, so both enforce the
  * same permissions. Every operation has a command in the `agenticid` CLI .
  */
+import { withSharing, sharingSchema } from "../workspace/sharing";
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
 import { invalidRequest } from "../api/invalid";
@@ -41,8 +42,8 @@ export function databaseRoutes(prefix: string, identify: MiddlewareHandler<ApiEn
   return new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest })
     // --- Databases ---------------------------------------------------------------------------------------------------
     .openapi(
-      route({ method: "get", path: p(""), tags, summary: "The databases you can see", description: "Each database has its own D1 database. `role` is what you may do on it.", request: { query: databaseListQuery }, responses: { 200: json(z.object({ databases: z.array(databaseSchema) }), "Databases you can see") } }),
-      async (c) => c.json({ databases: await listDatabases(who(c), { archived: yes(c.req.valid("query").archived) }) }, 200),
+      route({ method: "get", path: p(""), tags, summary: "The databases you can see", description: "Each database has its own D1 database. `role` is what you may do on it.", request: { query: databaseListQuery }, responses: { 200: json(z.object({ databases: z.array(databaseSchema.extend({ sharing: sharingSchema })) }), "Databases you can see") } }),
+      async (c) => c.json({ databases: await withSharing("database", who(c).workspaceId, await listDatabases(who(c), { archived: yes(c.req.valid("query").archived) })) }, 200),
     )
     .openapi(
       route({

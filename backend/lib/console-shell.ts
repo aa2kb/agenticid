@@ -1,4 +1,5 @@
 import type { CloudContext } from "void";
+import { avatarColumn } from "@/server/workspace/sharing";
 import { agents, mailboxes } from "@schema";
 import { and, asc, db, eq, sql } from "void/db";
 import { creationFor, liveConsole, mailDeliveryOn } from "./console";
@@ -9,7 +10,7 @@ import { workspaceForOrg } from "./workspaces";
 
 // Only choose an acting agent for screens that actually need one. The directory loads separately.
 async function actingAgent(id: string, slug?: string) {
-  const [row] = await db.select({ slug: agents.slug, name: agents.displayName, address: mailboxes.address })
+  const [row] = await db.select({ avatar: avatarColumn, slug: agents.slug, name: agents.displayName, address: mailboxes.address })
     .from(agents).innerJoin(mailboxes, and(eq(mailboxes.workspaceId, agents.workspaceId), eq(mailboxes.agentId, agents.id)))
     .where(eq(agents.workspaceId, id))
     .orderBy(sql`case when ${agents.slug} = ${slug ?? ""} then 0 else 1 end`, asc(agents.displayName), asc(mailboxes.createdAt), asc(agents.id)).limit(1);

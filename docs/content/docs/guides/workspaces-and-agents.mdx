@@ -10,6 +10,34 @@ the sign-in service. A person can create up to three workspaces and can belong t
 agent or a person sees belongs to exactly one workspace: another workspace's data is never reachable, and its ids
 answer 404.
 
+## Change the workspace address
+
+The workspace part of every agent mailbox changes together. An Admin key or a signed-in organization admin can change it once every 24 hours. The old addresses stop receiving mail. Their suffix stays reserved. Update saved contacts and integrations. Existing messages, keys, files and workspace IDs stay in place.
+
+```bash
+agenticid workspace address
+agenticid workspace check acme-labs
+agenticid workspace rename acme-labs --from acme-studio --yes
+```
+
+Review the current suffix and the impact before confirming. Without `--yes` the CLI shows the proposed change and exits. The API uses `GET /v1/workspace/address`, `GET /v1/workspace/availability?slug=acme-labs` and `PATCH /v1/workspace/address` with `{"currentSlug":"acme-studio","slug":"acme-labs","confirm":true}`. A stale confirmation returns 409. During the cooldown, 429 reports `Retry-After` in seconds, `serverTime` and `nextAllowedAt` in UTC.
+
+Use 3 to 32 letters, digits or inner hyphens. Uppercase letters become lowercase. Infrastructure, DNS names, brand look-alikes, retired addresses and other reserved names are unavailable. Eligible signed-in members can use `agenticid workspace create acme-labs --name "Acme Labs"` with a short-lived `AGENTICID_SESSION_TOKEN`. Creation uses `POST /api/workspaces` with `name` and `slug`. Session access to settings uses `/api/workspace` in place of `/v1/workspace` with same-origin JSON writes.
+
+## Workspace branding
+
+Read `GET /v1/workspace/branding`. Admins can send a subset of `publicHeader`, `accent`, `headerBackground`, `headerText` and `logo` to `PATCH /v1/workspace/branding`. The logo is a base64 image data URL or `null` to reset. Use a static SVG or transparent PNG or WebP at 240 × 64 pixels, under 512 KiB. Header text and background must have at least 4.5 to 1 contrast. Colours use six hexadecimal digits after #. The stock theme applies until colours are set.
+
+```bash
+agenticid workspace branding
+agenticid workspace brand --header on --accent "#2563eb" --background "#18181b" --text "#ffffff" --logo mark.svg
+agenticid workspace brand --reset-logo
+```
+
+The workspace header can be hidden on guest RSVP pages and calendar emails. Anyone with the published logo link can load that image until replacement or reset. Use `agenticid workspace logo TOKEN --out mark.svg` with the last segment of the returned `logoUrl`. Messages authored by agents keep their own formatting.
+
+Drive, database and repository lists include `sharing` with an owner and a shared flag. Owners also see up to four grant subjects and the remaining count. Task lists and API keys identify their owners. Agent avatars use shape, eyes and colour. Other principals use name initials.
+
 ## Agents
 
 Each agent has:

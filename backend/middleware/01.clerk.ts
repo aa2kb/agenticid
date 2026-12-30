@@ -30,6 +30,8 @@ export default defineMiddleware(async (c, next) => {
   const request = c.req.method !== "GET" || url.href === c.req.url ? c.req.raw : new Request(url, { headers: c.req.raw.headers });
   const result = await authenticate(request, clerkKeys());
   if (result.kind === "handshake") return new Response(null, { status: 307, headers: result.headers });
+  const expected = c.req.header("x-console-org");
+  if (expected && result.kind === "signed-in" && expected !== result.claims.orgId) return c.json({ error: { code: "forbidden", message: "Workspace changed" } }, 403);
   const user = result.kind === "signed-in" ? await userForSession(result.claims) : null;
   c.set("currentUser", user);
   c.set("orgId", result.kind === "signed-in" ? result.claims.orgId : null);

@@ -841,3 +841,29 @@ export const repoEvents = sqliteTable(
   },
   (t) => [index("repo_events_repo").on(t.workspaceId, t.repoId, t.createdAt), index("repo_events_actor").on(t.workspaceId, t.actorId, t.createdAt)],
 );
+
+/** Never recycle a former mail suffix. The change trigger serializes renames with address creation. */
+export const workspaceAddressChanges = sqliteTable("workspace_address_changes", {
+  previous: text("previous").primaryKey(),
+  workspaceId: text("workspace_id").notNull().references(() => workspaces.id),
+  slug: text("slug").notNull(),
+  changedAt: integer("changed_at", { mode: "timestamp_ms" }).notNull(),
+}, (t) => [index("workspace_changes_by_time").on(t.workspaceId, t.changedAt)]);
+
+/** Append-only deployment reservations, including names already in DNS. */
+export const workspaceReservations = sqliteTable("workspace_reservations", {
+  slug: text("slug").primaryKey(),
+});
+
+/** The logo payload stays out of settings reads. Its random URL changes on replacement. */
+export const workspaceBranding = sqliteTable("workspace_branding", {
+  workspaceId: text("workspace_id").primaryKey().references(() => workspaces.id),
+  customColors: integer("custom_colors", { mode: "boolean" }).notNull().default(false),
+  publicHeader: integer("public_header", { mode: "boolean" }).notNull().default(true),
+  accent: text("accent").notNull().default("#2563eb"),
+  headerBackground: text("header_background").notNull().default("#18181b"),
+  headerText: text("header_text").notNull().default("#ffffff"),
+  logoToken: text("logo_token").unique(),
+  logo: text("logo"),
+  revision: text("revision").notNull(),
+});

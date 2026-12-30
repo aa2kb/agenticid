@@ -36,6 +36,7 @@ type Surface = {
   connect: (who: Actor, id: string) => Promise<Outcome>;
   branches: (who: Actor, id: string) => Promise<Outcome>;
   files: (who: Actor, id: string, ref?: string) => Promise<Outcome>;
+  content: (who: Actor, id: string, file: string) => Promise<Outcome>;
   file: (who: Actor, id: string, file: string) => Promise<Outcome>;
   commits: (who: Actor, id: string) => Promise<Outcome>;
   commit: (who: Actor, id: string, sha: string) => Promise<Outcome>;
@@ -65,6 +66,14 @@ function http(base: "/v1" | "/api", send: (who: Actor, method: string, url: stri
     connect: (who, id) => send(who, "GET", `${repo(id)}/connection`),
     branches: (who, id) => send(who, "GET", `${repo(id)}/branches`),
     files: (who, id, ref) => send(who, "GET", `${repo(id)}/files${q({ ref })}`),
+    content: async (who, id, file) => {
+      const response = await request(repo(id) + "/content" + q({ path: file }), { cookie: who.cookie, bearer: who.key, headers: { range: "bytes=0-2" } });
+      if (!response.ok) return { ok: false, code: (await response.json() as { error: { code: string } }).error.code, data: null };
+      expect(response.status).toBe(206);
+      expect(await response.text()).toBe("# W");
+      expect(response.headers.get("content-security-policy")).toContain("sandbox");
+      return { ok: true, code: null, data: { file } };
+    },
     file: (who, id, file) => send(who, "GET", `${repo(id)}/file${q({ path: file })}`),
     commits: (who, id) => send(who, "GET", `${repo(id)}/commits`),
     commit: (who, id, sha) => send(who, "GET", `${repo(id)}/commits/${sha}`),
@@ -93,6 +102,7 @@ const viaCli: Surface = {
   connect: (who, id) => cli(who, "repos", "connect", id),
   branches: (who, id) => cli(who, "repos", "branches", "list", id),
   files: (who, id, ref) => cli(who, "repos", "files", "list", id, ...(ref ? ["--ref", ref] : [])),
+  content: (who, id, file) => cli(who, "repos", "download", id, "--path", file, "--range", "bytes=0-2", "--out", file),
   file: (who, id, file) => cli(who, "repos", "files", "get", id, file),
   commits: (who, id) => cli(who, "repos", "commits", "list", id),
   commit: (who, id, sha) => cli(who, "repos", "commits", "get", id, sha),
@@ -161,6 +171,11 @@ async function scenario(s: Surface, { world, owner, member, stranger }: Cast) {
       .join("W")
       .replace(/\b(?:rp|rg|rt|rv|ag|us|tm)_[A-Za-z0-9_-]{8,}\b|\b[0-9a-f]{40}\b|ia_git_[A-Za-z0-9_-]+|…[A-Za-z0-9_-]{4}\b/g, (id) => (seen.has(id) ? seen.get(id)! : (seen.set(id, `<${seen.size + 1}>`), seen.get(id)!)));
   const walk = (value: unknown, key = ""): unknown => {
+    if (key === "avatar") {
+      if (owner.type === "agent") expect(value).toMatchObject({ shape: "cloud", eyes: "round", color: "blue" });
+      else expect(value).toBeNull();
+      return "<avatar>";
+    }
     if (Array.isArray(value)) {
       // Events of the same millisecond have no fixed order.
       const items = value.map((v) => walk(v, key));
@@ -207,6 +222,8 @@ async function scenario(s: Surface, { world, owner, member, stranger }: Cast) {
   const files = await step("files", s.files(owner, id));
   await step("files: unknown ref", s.files(owner, id, "nope"));
   await step("file", s.file(owner, id, "README.md"));
+  await step("download", s.content(owner, id, "README.md"));
+  await step("download denied", s.content(stranger, id, "README.md"));
   await step("file: missing", s.file(owner, id, "nope.txt"));
   await step("commits", s.commits(owner, id));
   await step("commit", s.commit(owner, id, files.commit.sha));

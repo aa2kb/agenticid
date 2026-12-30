@@ -2,8 +2,8 @@
  * A new agent with its mail address: agent, mailbox and audit entry together, or nothing. The console and /v1 both
  * write through here, so the agent limit holds for both.
  */
-import { agents, agentTeamMembers, agentTeams, mailboxes } from "@schema";
-import { and, count, db, eq, inArray } from "void/db";
+import { agents, agentTeamMembers, agentTeams, mailboxes, workspaces } from "@schema";
+import { and, count, db, eq, inArray, sql } from "void/db";
 import { randomAvatar } from "@/lib/agent/avatar";
 import { AGENT_LIMIT } from "@/lib/agent/rules";
 import { ApiProblem } from "../api/problem";
@@ -55,7 +55,8 @@ export async function writeAgent(creator: Creator, { slug, displayName, title, t
   await ensureAllAgents(workspaceId);
   const picked = { ...randomAvatar(Math.random), ...Object.fromEntries(Object.entries(avatar ?? {}).filter(([, v]) => v)) };
   const id = newId("ag");
-  const address = `${slug}.${creator.workspaceSlug}@${creator.mailDomain}`;
+  // Resolve the current suffix inside the insert, serialized with any concurrent rename.
+  const address = sql`(SELECT ${slug} || '.' || slug || '@' || mail_domain FROM ${workspaces} WHERE id = ${workspaceId})`;
   const createdAt = new Date();
   try {
     await runBatch([
@@ -72,7 +73,8 @@ export async function writeAgent(creator: Creator, { slug, displayName, title, t
     if (await slugTaken(workspaceId, slug)) throw taken();
     throw error;
   }
-  return { id, address };
+  const [mailbox] = await db.select({ address: mailboxes.address }).from(mailboxes).where(and(eq(mailboxes.workspaceId, workspaceId), eq(mailboxes.agentId, id))).limit(1);
+  return { id, address: mailbox!.address };
 }
 
 export async function createAgent(actor: Actor, input: AgentInput): Promise<ApiAgent> {

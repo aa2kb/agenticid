@@ -2,6 +2,7 @@
  * Reads for the console. Every query takes the workspace id and filters on it, and joins stay inside the
  * workspace, so an id from another workspace finds nothing.
  */
+import { avatarColumn } from "@/server/workspace/sharing";
 import { agents, attachments, mailboxes, messages } from "@schema";
 import { and, asc, count, db, desc, eq, lt, or, sql } from "void/db";
 import type { AgentEntry, InboxMessage, MessagePage } from "@/lib/console/types";
@@ -14,7 +15,7 @@ export async function listAgents(workspaceId: string): Promise<AgentEntry[]> {
     .select({
       id: agents.id,
       slug: agents.slug,
-      name: agents.displayName,
+      avatar: avatarColumn, name: agents.displayName,
       title: agents.title,
       team: agents.team,
       managerId: agents.managerId,

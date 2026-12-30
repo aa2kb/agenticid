@@ -9,7 +9,7 @@ export async function downloadResponse(key: string, filename: string, contentTyp
   const object = await storage.get(key);
   if (!object) return null;
   const ascii = filename.replace(/[^A-Za-z0-9._ -]/g, "_") || "download";
-  return new Response(await object.arrayBuffer(), {
+  return new Response(object.body, {
     headers: {
       "content-type": contentType,
       "content-disposition": `attachment; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(filename || ascii)}`,

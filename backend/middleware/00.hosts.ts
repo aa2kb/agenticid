@@ -1,4 +1,5 @@
 /** Sends each production host to what it serves, before Clerk looks at the request (backend/lib/shared/hosts.ts). */
+import { CONTENT_ORIGIN, contentResponse } from "@/server/workspace/content";
 import { defineMiddleware } from "void";
 import { developerSite, hostRedirect, isAppHost, isRetiredAppPath, SITES_PREFIX, siteAssetPath, siteBasePath, type DeveloperSite } from "@/lib/hosts";
 
@@ -68,6 +69,16 @@ function retiredNotFound(method: string) {
 
 export default defineMiddleware(async (c, next) => {
   const url = new URL(c.req.url);
+  const start = performance.now();
+  if (url.origin === CONTENT_ORIGIN) {
+    const reply = await contentResponse(c.req.raw, async () => {
+      await next();
+      return c.res;
+    });
+    c.res = undefined as unknown as Response;
+    c.res = reply;
+    return c.res;
+  }
   const redirect = hostRedirect(url);
   if (redirect) return Response.redirect(redirect.location, redirect.status);
   const site = developerSite(url);
@@ -79,6 +90,7 @@ export default defineMiddleware(async (c, next) => {
   // The built files are reachable only through /docs, never by their internal path.
   if (url.pathname.startsWith(`${SITES_PREFIX}/`)) return new Response("Not found", { status: 404 });
   await next();
+  if (/^\/(api|v1)\//.test(url.pathname)) c.header("Server-Timing", "app;dur=" + (performance.now() - start).toFixed(1));
   // /app and everything below it is retired: a real 404, never a redirect. The page router answers "/app/" with a 301 to
   // "/app" (its trailing-slash rule), so answer that one here instead (docs/domains.md).
   // Clear c.res first: Hono's setter copies the old response's headers onto the new one, which would keep the redirect's Location.

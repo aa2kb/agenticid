@@ -1,4 +1,6 @@
 /** The shapes of the Calendar and Tasks API, declared once: validation and the OpenAPI description come from these. */
+import { principal } from "../workspace/sharing";
+import { displaySchema } from "../workspace/routes";
 import { z } from "@hono/zod-openapi";
 import { LOCATION_MAX, NOTES_MAX, TITLE_MAX, GUESTS_MAX } from "./calendar";
 import { LIST_NAME_MAX, TASK_NOTES_MAX, TASK_TITLE_MAX } from "./tasks";
@@ -24,6 +26,7 @@ export const rsvpParam = z.object({ token: z.string().openapi({ param: { name: "
 export const rsvpSchema = z
   .object({
     title: z.string(),
+    branding: displaySchema,
     organizer: z.string().openapi({ description: "The organizer's name" }),
     when: z.string().openapi({ description: "The time in words, in Dubai time" }),
     allDay: z.boolean(),
@@ -97,6 +100,7 @@ export const listSchema = z
   .object({
     id: z.string(),
     name: z.string(),
+    owner: principal,
     access: z.enum(["personal", "shared"]),
     team: z.object({ id: z.string(), name: z.string(), default: z.boolean() }).nullable(),
     openCount: z.number(),

@@ -18,7 +18,7 @@ export type TeamInfo = {
   automatic: boolean;
   status: "active" | "archived";
   memberCount: number;
-  owner: { id: string; slug: string; name: string } | null;
+  owner: { avatar: import("@/lib/agent/avatar").Avatar; id: string; slug: string; name: string } | null;
   /** The caller's role in this team; null for an admin or reader who is not a member. */
   role: TeamRole | null;
   can: Abilities;
@@ -60,7 +60,7 @@ export async function describeTeams(caller: Caller, rows: TeamRow[]): Promise<Te
       automatic: team.kind === "all_agents",
       status: team.status,
       memberCount: team.kind === "all_agents" ? (activeCount?.n ?? 0) : members.filter((m) => m.teamId === team.id && m.status === "active").length,
-      owner: owner ? { id: owner.id, slug: owner.slug, name: owner.displayName } : null,
+      owner: owner ? { avatar: owner.avatar, id: owner.id, slug: owner.slug, name: owner.displayName } : null,
       role,
       can: abilities(team, { role, admin: caller.admin, readAll: caller.readAll }),
       createdAt: team.createdAt.toISOString(),

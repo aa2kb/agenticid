@@ -15,6 +15,8 @@ import { addDays, DAY_MS, dayOf, OFFSET_LABEL, TIME_ZONE } from "@/lib/planning/
 import { agentsById } from "../teams/model";
 import type { Actor } from "../keys/actor";
 import { senderOf } from "../mail/own";
+import { publicBrand } from "../workspace/branding";
+import { invitationHtml } from "../workspace/invitation";
 import { sendMail } from "../mail/send";
 import { MAIL_SELF } from "../keys/scopes";
 import type { Caller } from "../teams/caller";
@@ -130,6 +132,7 @@ export async function mailGuests(caller: Caller, event: EventRow, guests: GuestR
   const outside = guests.filter((g) => !g.agentId);
   if (!outside.length) return result;
   const [workspace] = await db.select({ slug: workspaces.slug, mailDomain: workspaces.mailDomain }).from(workspaces).where(eq(workspaces.id, caller.workspaceId)).limit(1);
+  const brand = await publicBrand(caller.workspaceId);
   const organizer = (await agentsById(caller.workspaceId, [event.ownerAgentId])).get(event.ownerAgentId);
   const actor: Actor = { workspaceId: caller.workspaceId, workspaceSlug: workspace?.slug ?? caller.workspaceSlug, mailDomain: workspace?.mailDomain ?? caller.mailDomain, agentId: event.ownerAgentId, keyId: "", scopes: [MAIL_SELF] };
   for (const guest of outside) {
@@ -145,6 +148,7 @@ export async function mailGuests(caller: Caller, event: EventRow, guests: GuestR
         bcc: [],
         subject,
         text,
+        html: invitationHtml(brand, text, link),
         attachments: [{ filename: "invite.ics", contentType: `text/calendar; charset=utf-8; method=${kind === "cancel" ? "CANCEL" : "PUBLISH"}`, content: base64(ics) }],
       });
       result.set(guest.id, sent.rejected.length ? "failed" : "emailed");

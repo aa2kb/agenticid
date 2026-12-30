@@ -13,7 +13,7 @@ let n = 0;
 
 async function workspace(role: "admin" | "basic_member" = "admin") {
   const who = signIn(`teams-owner${++n}@example.com`, "Ada", "Lovelace");
-  const res = await request("/api/workspaces", { cookie: who.token, method: "POST", body: JSON.stringify({ name: `Teams ${n}`, slug: `teams-${n}` }), headers: JSON_HEADERS });
+  const res = await request("/api/workspaces", { cookie: who.token, method: "POST", body: JSON.stringify({ name: `Teams ${n}`, slug: `orchard-teams-${n}` }), headers: JSON_HEADERS });
   const { workspace } = (await res.json()) as { workspace: { id: string; orgId: string } };
   const session = (rol: string) => sessionToken({ sub: who.clerkUserId, email: who.email, first_name: "Ada", last_name: "Lovelace", o: { id: workspace.orgId, rol } });
   const admin = session("admin");

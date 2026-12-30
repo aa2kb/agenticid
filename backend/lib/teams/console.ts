@@ -9,6 +9,7 @@ import { apiNotFound, onApiError } from "../api/app";
 import { ApiProblem } from "../api/problem";
 import type { ApiEnv } from "../api/route";
 import type { Caller } from "./caller";
+import { workspaceRoutes } from "../workspace/routes";
 import { teamRoutes } from "./routes";
 
 const identify: MiddlewareHandler<ApiEnv> = async (c, next) => {
@@ -20,6 +21,7 @@ const identify: MiddlewareHandler<ApiEnv> = async (c, next) => {
 
 const app = new OpenAPIHono<ApiEnv>();
 app.route("/", teamRoutes("/api", identify, false));
+app.route("/", workspaceRoutes("/api", identify, false));
 app.notFound(apiNotFound);
 app.onError(onApiError);
 

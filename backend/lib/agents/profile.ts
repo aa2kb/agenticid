@@ -129,6 +129,7 @@ const TEAM_TITLES: Record<string, string> = {
 };
 
 const PROFILE_TITLES: Record<string, string> = {
+  "workspace.address_changed": "Changed workspace address", "workspace.branding_changed": "Updated workspace branding",
   "agent.created": "Agent created",
   "agent.updated": "Profile changed",
   "agent.deactivated": "Agent deactivated",
@@ -231,7 +232,8 @@ async function profileEvents(caller: Caller, agent: ApiAgent): Promise<ActivityE
   const rows = await db
     .select()
     .from(auditLog)
-    .where(and(eq(auditLog.workspaceId, caller.workspaceId), eq(auditLog.targetType, "agent"), eq(auditLog.targetId, agent.id)))
+    .where(and(eq(auditLog.workspaceId, caller.workspaceId), or(and(eq(auditLog.targetType, "agent"), eq(auditLog.targetId, agent.id)),
+      canViewEmail(caller, agent) ? and(eq(auditLog.targetType, "workspace"), eq(auditLog.actorType, "agent"), eq(auditLog.actorId, agent.id)) : undefined)))
     .orderBy(desc(auditLog.createdAt), desc(auditLog.id))
     .limit(SCAN_CAP);
   const people = await names(caller.workspaceId, rows.map((r) => r.actorId));

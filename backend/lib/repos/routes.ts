@@ -3,6 +3,7 @@
  * signed-in person, acting as themself). Both call the same services, so both enforce the same permissions. Every
  * operation has a command in the `agenticid` CLI .
  */
+import { withSharing, sharingSchema } from "../workspace/sharing";
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
 import { invalidRequest } from "../api/invalid";
@@ -10,7 +11,7 @@ import { body, json, keyIdentity, routeWith, type ApiEnv } from "../api/route";
 import { errorBody } from "../api/schemas";
 import type { Who } from "./access";
 import { repoActivity } from "./activity";
-import { branches, files, getCommit, listCommits, readFile } from "./content";
+import { branches, fileContent, files, getCommit, listCommits, readFile } from "./content";
 import { candidates, listAccess, removeAccess, share, updateAccess } from "./grants";
 import { connection, createRepo, getRepo, listRepos } from "./repos";
 import {
@@ -36,12 +37,13 @@ export function repoRoutes(prefix: string, identify: MiddlewareHandler<ApiEnv>, 
   const route = <const R extends Parameters<typeof routeWith>[2]>(r: R) => routeWith(identify, documented, r);
   const p = (path: string) => `${prefix}/repos${path}`;
   const tags = ["Repositories"];
+  const bytes = { description: "Opaque file bytes", content: { "application/octet-stream": { schema: z.string().openapi({ format: "binary" }) } } };
   const one = <S extends z.ZodType>(name: string, schema: S, description: string) => json(z.object({ [name]: schema }) as z.ZodObject<Record<string, S>>, description);
 
   return new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest })
     .openapi(
-      route({ method: "get", path: p(""), tags, summary: "The repositories you own or that are shared with you", request: { query: listQuery }, responses: { 200: json(z.object({ repositories: z.array(repoSchema) }), "Repositories") } }),
-      async (c) => c.json({ repositories: await listRepos(who(c), origin(c), c.req.valid("query").scope) }, 200),
+      route({ method: "get", path: p(""), tags, summary: "The repositories you own or that are shared with you", request: { query: listQuery }, responses: { 200: json(z.object({ repositories: z.array(repoSchema.extend({ sharing: sharingSchema })) }), "Repositories") } }),
+      async (c) => c.json({ repositories: await withSharing("repo", who(c).workspaceId, await listRepos(who(c), origin(c), c.req.valid("query").scope)) }, 200),
     )
     .openapi(
       route({ method: "post", path: p(""), tags, summary: "Create a repository", description: "The repository is empty, private to you, and you are its owner. There is no limit on how many you create.", request: { body: body(repoInput) }, responses: { 201: one("repository", repoSchema, "The new repository"), ...INVALID, ...STORAGE } }),
@@ -62,6 +64,11 @@ export function repoRoutes(prefix: string, identify: MiddlewareHandler<ApiEnv>, 
     .openapi(
       route({ method: "get", path: p("/{id}/files"), tags, summary: "The files of a folder, at a branch or commit (Read)", request: { params: repoParam, query: filesQuery }, responses: { 200: json(filesSchema, "Folders first"), ...INVALID, ...STORAGE } }),
       async (c) => c.json(await files(who(c), c.req.valid("param").id, c.req.valid("query")), 200),
+    )
+    .openapi(
+      route({ method: "get", path: p("/{id}/content"), tags, summary: "Stream a repository file, optionally with a byte Range (Read)",
+        request: { params: repoParam, query: fileQuery }, responses: { 200: bytes, 206: bytes, 416: { description: "Unsatisfiable byte range" }, ...INVALID, ...STORAGE } }),
+      async (c) => (await fileContent(who(c), c.req.valid("param").id, c.req.valid("query"), c.req.header("range"))) as never,
     )
     .openapi(
       route({ method: "get", path: p("/{id}/file"), tags, summary: "Read a file (Read)", request: { params: repoParam, query: fileQuery }, responses: { 200: one("file", fileSchema, "The file"), ...INVALID, ...STORAGE } }),

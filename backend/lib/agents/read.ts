@@ -1,7 +1,7 @@
 /** Agents of the caller's workspace, as the API returns them. Every query is scoped by that workspace. */
 import { agents, mailboxes } from "@schema";
 import { and, asc, db, eq, or } from "void/db";
-import type { Avatar } from "@/lib/agent/avatar";
+import { isColor, type Avatar } from "@/lib/agent/avatar";
 import { notFound } from "../api/problem";
 import type { Actor } from "../keys/actor";
 
@@ -38,7 +38,7 @@ export type ApiAgent = Omit<Row, "permissions" | "createdAt" | "address" | "avat
 const toApi = ({ permissions, createdAt, avatarShape, avatarEyes, avatarColor, ...row }: Row): ApiAgent => ({
   ...row,
   manager: permissions === "agents:write",
-  avatar: { shape: avatarShape as Avatar["shape"], eyes: avatarEyes as Avatar["eyes"], color: avatarColor as Avatar["color"] },
+  avatar: { shape: avatarShape as Avatar["shape"], eyes: avatarEyes as Avatar["eyes"], color: isColor(avatarColor) ? avatarColor : "blue" },
   createdAt: createdAt.toISOString(),
 });
 

@@ -1,6 +1,7 @@
 /** /v1/agents/{id}/keys and /v1/keys/{id}: thin handlers over backend/lib/keys/. */
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 
+import { principal } from "../workspace/sharing";
 import { requireAdmin } from "../keys/access";
 import { issueKey } from "../keys/issue";
 import { listKeys } from "../keys/read";
@@ -17,7 +18,7 @@ export const keyRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest }
       path: "/v1/keys",
       summary: "Own key metadata, or workspace keys for Admin",
       request: { query: z.object({ agent: z.string().min(1).optional() }) },
-      responses: { 200: json(z.object({ apiKeys: z.array(apiKey) }), "Safe metadata only") },
+      responses: { 200: json(z.object({ apiKeys: z.array(apiKey.extend({ owner: principal })) }), "Safe metadata only") },
     }),
     async (c) => c.json({ apiKeys: await listKeys(c.var.actor, c.req.valid("query").agent) }, 200),
   )
@@ -27,7 +28,7 @@ export const keyRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest }
       path: "/v1/agents/{id}/keys",
       summary: "Key metadata of your own agent, or of any agent as Admin",
       request: { params: idParam },
-      responses: { 200: json(z.object({ apiKeys: z.array(apiKey) }), "Newest first; keys themselves are never returned") },
+      responses: { 200: json(z.object({ apiKeys: z.array(apiKey.extend({ owner: principal })) }), "Newest first; keys themselves are never returned") },
     }),
     async (c) => {
       const { id } = c.req.valid("param");

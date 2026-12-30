@@ -65,6 +65,7 @@ export class CliError extends Error {
     readonly code: string,
     message: string,
     readonly exit: number,
+    readonly cooldown?: { nextAllowedAt: string; serverTime: string; retryAfter: number },
   ) {
     super(message);
   }

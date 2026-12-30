@@ -12,7 +12,8 @@ import { newId } from "./ids";
 import { allAgentsInsert } from "./teams/model";
 import { mayCreateWorkspace } from "./workspace-creators";
 import { workspaceInput, type WorkspaceInput } from "./workspace-input";
-import { reachedWorkspaceLimit, workspaceForOrg, workspaceWithSlug } from "./workspaces";
+import { availability } from "./workspace/address";
+import { reachedWorkspaceLimit, workspaceForOrg } from "./workspaces";
 
 export type CreatedWorkspace = { workspace: { id: string; slug: string; name: string; orgId: string } };
 
@@ -27,7 +28,8 @@ const fail = (status: 400 | 403 | 409 | 502, code: string, message: string): Res
  */
 async function conflict(userId: string, slug: string): Promise<Result | null> {
   if (await reachedWorkspaceLimit(userId)) return fail(409, "workspace_limit", WORKSPACE_LIMIT_MESSAGE);
-  if (await workspaceWithSlug(slug)) return fail(409, "slug_taken", "That address is taken");
+  const { reason } = await availability(slug);
+  if (reason) return fail(409, "slug_taken", reason);
   return null;
 }
 
