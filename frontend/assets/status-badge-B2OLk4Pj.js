@@ -1,1 +1,0 @@
-import{on as e}from"./console-shell-BAqPlaFA.js";import{S as t,t as n}from"./index-Bp1oEB3T.js";var r=t(n(),1),i={active:{label:`Active`,variant:`success-light`},suspended:{label:`Suspended`,variant:`warning-light`},deactivated:{label:`Deactivated`,variant:`destructive-light`}};function a({status:t}){return(0,r.jsx)(e,{variant:i[t].variant,children:i[t].label})}export{a as t};
