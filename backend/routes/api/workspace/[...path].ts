@@ -8,7 +8,6 @@ import { mayCreateWorkspace } from "@/server/workspace-creators";
 import { availability } from "@/server/workspace/address";
 
 async function handle(c: CloudContext) {
-  c.header("cache-control", "private, no-store");
   const orgId = c.get("orgId");
   const expected = c.req.header("x-console-org");
   if (expected && expected !== orgId) return c.json(apiError("forbidden", "Workspace changed"), 403);
