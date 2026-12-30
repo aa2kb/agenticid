@@ -77,6 +77,14 @@ describe("Workspace controls", () => {
     const orgId = "org_" + w.suffix;
     await db.update(workspaces).set({ clerkOrgId: orgId }).where(eq(workspaces.id, w.workspaceId));
     const session = (rol: string) => sessionToken({ sub: "user_controls", email: "owner@example.com", o: { id: orgId, rol } });
+    for (const path of ["address", "branding", "availability?slug=cedar"]) {
+      const anonymous = await request("/api/workspace/" + path);
+      expect(anonymous.status).toBe(401);
+      expect(anonymous.headers.get("cache-control")).toBe("private, no-store");
+      const response = await request("/api/workspace/" + path, { bearer: session("member") });
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+    }
     for (const path of [address, branding]) {
       expect((await request(path)).status).toBe(401);
       expect((await api(w.ann, "GET", path)).data.canEdit).toBe(false);

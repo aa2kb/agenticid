@@ -90,6 +90,8 @@ export default defineMiddleware(async (c, next) => {
   // The built files are reachable only through /docs, never by their internal path.
   if (url.pathname.startsWith(`${SITES_PREFIX}/`)) return new Response("Not found", { status: 404 });
   await next();
+  // Apply to the final response, including nested routers and signed-out or stale sessions.
+  if (url.pathname.startsWith("/api/workspace/")) c.header("cache-control", "private, no-store");
   if (/^\/(api|v1)\//.test(url.pathname)) c.header("Server-Timing", "app;dur=" + (performance.now() - start).toFixed(1));
   // /app and everything below it is retired: a real 404, never a redirect. The page router answers "/app/" with a 301 to
   // "/app" (its trailing-slash rule), so answer that one here instead (docs/domains.md).
