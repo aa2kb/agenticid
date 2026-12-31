@@ -1,11 +1,10 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { ClerkAPIResponseError } from "@clerk/backend/errors";
-import { clerkDirectory, clerkOrganizations, clerkMemberships, users, workspaces, repos, repoTokens } from "@schema";
+import { clerkOrganizations, clerkMemberships, users, workspaces, repos, repoTokens } from "@schema";
 import { db, eq } from "void/db";
 import { vi, it, expect, afterEach } from "vitest";
 import { clerkEvent } from "@/server/clerk-events";
-import { directoryReady, membership, findUser } from "@/server/directory";
-import { dailyDirectory, reconcile } from "@/server/clerk-reconcile";
+import { membership, findUser } from "@/server/directory";
 import { createToken } from "@/server/repos/tokens";
 import { userForSession } from "@/server/users";
 import { apiDocument } from "@/server/api/app";
