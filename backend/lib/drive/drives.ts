@@ -1,3 +1,4 @@
+import { readOnly } from "@/server/cutover";
 /**
  * Drives: who may see what (roles), My Drive and Shared Drives, and their R2 buckets (provisioning).
  * Every function takes `Who` (the workspace and agent making the call) and refuses with 404 what that agent cannot see.
@@ -148,14 +149,16 @@ async function describe(who: Who, rows: DriveRow[]): Promise<DriveInfo[]> {
 
 /** My Drive first, then every Shared Drive the agent owns or was given access to. */
 export async function listDrives(who: Who): Promise<DriveInfo[]> {
-  const mine = await privateDrive(who);
+  const mine = readOnly()
+    ? (await db.select().from(drives).where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.ownerAgentId, who.agentId), eq(drives.kind, "private"))).limit(1))[0]
+    : await privateDrive(who);
   const granted = db.select({ id: driveGrants.driveId }).from(driveGrants).where(and(eq(driveGrants.workspaceId, who.workspaceId), grantApplies(who)));
   const shared = await db
     .select()
     .from(drives)
     .where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.kind, "shared"), or(eq(drives.ownerAgentId, who.agentId), inArray(drives.id, granted))))
     .orderBy(asc(drives.name), asc(drives.id));
-  return describe(who, [mine, ...shared]);
+  return describe(who, mine ? [mine, ...shared] : shared);
 }
 
 /** One drive this agent may see, with its role and bucket; 404 otherwise. */

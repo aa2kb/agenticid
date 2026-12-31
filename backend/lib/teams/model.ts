@@ -1,3 +1,4 @@
+import { readOnly } from "@/server/cutover";
 /**
  * What a team is, who may see and do what, and how every change is recorded. All team services build on this.
  * Rules : All Agents is automatic and untouchable; a custom team has stored members with one
@@ -34,7 +35,7 @@ export const allAgentsInsert = (workspaceId: string, at = new Date()) =>
 
 /** Makes sure the workspace has its All Agents team (older and new workspaces alike). Safe to repeat and to run at once. */
 export async function ensureAllAgents(workspaceId: string): Promise<void> {
-  await allAgentsInsert(workspaceId);
+  if (!readOnly()) await allAgentsInsert(workspaceId);
 }
 
 export const teamError = {

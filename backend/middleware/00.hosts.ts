@@ -1,3 +1,4 @@
+import { blocksWrite, readOnly, retryWrite } from "@/server/cutover";
 /** Sends each production host to what it serves, before Clerk looks at the request (backend/lib/shared/hosts.ts). */
 import { CONTENT_ORIGIN, contentResponse } from "@/server/workspace/content";
 import { defineMiddleware } from "void";
@@ -69,6 +70,7 @@ function retiredNotFound(method: string) {
 
 export default defineMiddleware(async (c, next) => {
   const url = new URL(c.req.url);
+  if (readOnly() && blocksWrite(c.req.raw.method, url.pathname)) return retryWrite();
   const start = performance.now();
   if (url.origin === CONTENT_ORIGIN) {
     const reply = await contentResponse(c.req.raw, async () => {

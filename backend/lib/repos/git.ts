@@ -1,3 +1,4 @@
+import { readOnly } from "@/server/cutover";
 /**
  * Git over HTTPS (smart HTTP) at /git/<repo id>/<name>.git. Every request is checked against the token and against what
  * its owner may do at this moment, then streamed to Artifacts with a 60 second token minted here: the caller never sees
@@ -88,7 +89,7 @@ async function authorize(secret: string, repoId: string, service: Service): Prom
     return role ? unauthorized() : notFound();
   }
   if (service === "git-receive-pack" && token.scope !== "write") return refuse(403, "AgenticID: this token is read only. Pushing needs a write token and Write access");
-  if (!token.lastUsedAt || Date.now() - token.lastUsedAt.getTime() > USE_RESOLUTION_MS) await db.update(repoTokens).set({ lastUsedAt: new Date() }).where(eq(repoTokens.id, token.id));
+  if (!readOnly() && (!token.lastUsedAt || Date.now() - token.lastUsedAt.getTime() > USE_RESOLUTION_MS)) await db.update(repoTokens).set({ lastUsedAt: new Date() }).where(eq(repoTokens.id, token.id));
   return null;
 }
 

@@ -1,3 +1,4 @@
+import { readOnly } from "@/server/cutover";
 /**
  * The registry of search indexes (`search_indexes`) and how they come to exist. An index is created
  *  - for a drive, when its first file is stored (an agent's private drive and a shared drive alike) and then reused,
@@ -57,6 +58,14 @@ export async function digest(text: string): Promise<string> {
 /** The registry row for a source (created on first use) with its instance brought in line with `spec`. Safe to repeat and to race. */
 async function provision(workspaceId: string, kind: IndexRow["kind"], sourceId: string, signature: string, build: (instance: string) => IndexSpec): Promise<IndexRow> {
   let row = await find(workspaceId, kind, sourceId);
+  if (readOnly()) {
+    // Rebuild an in-memory reader if the process restarted. Do not mutate the registry.
+    const now = new Date();
+    const held = row ?? { id: newId("si"), workspaceId, kind, sourceId, instance: instanceId(), signature: "", spec: "",
+      status: "pending" as const, lastError: "", createdAt: now, updatedAt: now, syncedAt: null, sweptAt: null };
+    await fallback(build(held.instance));
+    return held;
+  }
   const backend = await searchBackend(workspaceId);
   if (backend.connected) return provisionConnected(workspaceId, kind, sourceId, signature, build, row);
   // A workspace that left connected search keeps its mark until the job has stopped the instance's sync (sync.ts); meanwhile the built-in matcher answers.
