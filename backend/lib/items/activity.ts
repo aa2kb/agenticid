@@ -4,7 +4,8 @@
  * and gaining access shows it. Comments in a database row's own timeline show under Database activity, as before.
  */
 import { itemComments } from "@schema";
-import { and, db, desc, eq, isNull } from "void/db";
+import { db } from "@/server/database";
+import { and, desc, eq, isNull } from "void/db";
 import type { ActivityEvent } from "../agents/profile";
 import { agentsById } from "../teams/model";
 import type { Caller } from "../teams/caller";

@@ -1,5 +1,6 @@
 /** One immutable envelope per accepted delivery. The original RFC 822 bytes follow the JSON line. */
-import { db, eq } from "void/db";
+import { db } from "@/server/database";
+import { eq } from "void/db";
 import { messages } from "@schema";
 import { storage } from "void/storage";
 import { readOnly } from "../cutover";

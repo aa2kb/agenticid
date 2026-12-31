@@ -1,6 +1,7 @@
 /** Team rosters and membership changes: roles, removal and leaving. Joining happens by invitation (invitations.ts) or when an admin creates the agent. */
 import { agents, agentTeamMembers } from "@schema";
-import { and, asc, db, eq, ne } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, ne } from "void/db";
 import type { Avatar } from "@/lib/agent/avatar";
 import { ASSIGNABLE_ROLES, TEAM_ROLES, type TeamRole } from "@/lib/teams/rules";
 import { ApiProblem } from "../api/problem";

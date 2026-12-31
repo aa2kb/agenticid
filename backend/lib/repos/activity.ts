@@ -4,7 +4,8 @@
  * token's holder. Token values are never part of an event.
  */
 import { agentTeamMembers, repoEvents, repos } from "@schema";
-import { and, db, desc, eq, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, desc, eq, inArray } from "void/db";
 import { allAgentsId } from "@/lib/teams/rules";
 import type { ActivityEvent } from "../agents/profile";
 import type { Caller } from "../teams/caller";

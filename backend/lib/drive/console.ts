@@ -5,7 +5,8 @@
 import { agents } from "@schema";
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
-import { and, db, eq } from "void/db";
+import { db } from "@/server/database";
+import { and, eq } from "void/db";
 import { apiNotFound, onApiError } from "../api/app";
 import { ApiProblem } from "../api/problem";
 import type { ApiEnv } from "../api/route";

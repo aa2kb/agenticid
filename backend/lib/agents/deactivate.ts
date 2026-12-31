@@ -4,7 +4,8 @@ import { atomic } from "@/server/transaction";
  * address is refused (backend/lib/mail/recipients.ts). Repeating it changes nothing.
  */
 import { agents, agentTeamMembers, agentTeams, apiKeys } from "@schema";
-import { and, db, eq, isNull } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, isNull } from "void/db";
 import { ApiProblem } from "../api/problem";
 import type { Actor } from "../keys/actor";
 import { auditByAgent } from "./audit-entry";

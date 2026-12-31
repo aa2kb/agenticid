@@ -1,6 +1,7 @@
 import { agents } from "@schema";
 import { defineHandler, type InferProps } from "void";
-import { asc, db, eq } from "void/db";
+import { db } from "@/server/database";
+import { asc, eq } from "void/db";
 import { liveConsole } from "@/server/console";
 import { requirePageUser, signedInUser } from "@/server/guards";
 import { inventory } from "@/server/keys/read";

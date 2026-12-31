@@ -4,7 +4,8 @@
  * guest; it ends when the event is deleted or the guest is removed from it.
  */
 import { agents, calendarEvents, calendarGuests } from "@schema";
-import { and, db, eq } from "void/db";
+import { db } from "@/server/database";
+import { and, eq } from "void/db";
 import { dayOf, DAY_MS, isoLocal } from "@/lib/planning/time";
 import { ApiProblem, notFound } from "../api/problem";
 import { publicBrand } from "../workspace/branding";

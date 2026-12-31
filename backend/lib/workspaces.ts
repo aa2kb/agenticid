@@ -1,6 +1,7 @@
 /** Which workspace a session sees: the active one linked to its Clerk Organization. */
 import { workspaces } from "@schema";
-import { and, count, db, eq, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, count, eq, inArray } from "void/db";
 import { WORKSPACE_LIMIT } from "@/lib/workspace/rules";
 
 export type Workspace = typeof workspaces.$inferSelect;

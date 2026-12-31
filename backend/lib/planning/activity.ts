@@ -7,7 +7,8 @@
  * A deleted event, task or list drops out of the activity, so nothing remains that points at removed data.
  */
 import { planningEvents } from "@schema";
-import { and, db, desc, eq, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, desc, eq, inArray } from "void/db";
 import type { ActivityEvent } from "../agents/profile";
 import { agentsById } from "../teams/model";
 import type { Caller } from "../teams/caller";

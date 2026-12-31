@@ -5,7 +5,8 @@ import { atomic } from "@/server/transaction";
  * Every function takes `Who` (the workspace and agent making the call) and refuses with 404 what that agent cannot see.
  */
 import { agents, agentTeamMembers, agentTeams, driveBuckets, driveGrants, drives, workspaces } from "@schema";
-import { and, asc, db, eq, inArray, ne, or, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, inArray, ne, or, sql } from "void/db";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";
 import { allAgentsId } from "@/lib/teams/rules";

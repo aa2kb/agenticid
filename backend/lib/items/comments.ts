@@ -4,7 +4,8 @@
  * at once. Row comments that already live in a database's own storage are read in the same list .
  */
 import { itemComments, users } from "@schema";
-import { and, asc, db, eq, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, inArray } from "void/db";
 import { COMMENT_MAX, parseRef, refString, type ItemRef } from "@/lib/items/refs";
 import { ApiProblem, notFound } from "../api/problem";
 import { editComment as editRowComment, removeComment as removeRowComment, timeline } from "../databases/timeline";

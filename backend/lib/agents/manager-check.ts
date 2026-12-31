@@ -1,6 +1,7 @@
 /** Whether an agent may report to `managerId`: same workspace, not deactivated, no loop. */
 import { agents } from "@schema";
-import { db, eq } from "void/db";
+import { db } from "@/server/database";
+import { eq } from "void/db";
 import { ApiProblem } from "../api/problem";
 
 export async function assertManager(workspaceId: string, managerId: string, agentId?: string): Promise<void> {

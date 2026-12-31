@@ -1,6 +1,7 @@
 import { excerpt } from "./text";
 import { driveNodes, searchPdfs } from "@schema";
-import { and, db, eq, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, inArray } from "void/db";
 import { sectionKey, type PdfRange } from "./pdf-sections";
 import type { RawHit } from "./types";
 

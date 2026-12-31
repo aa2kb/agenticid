@@ -6,7 +6,8 @@
  * Every function refuses with the safe 404 what the caller cannot see.
  */
 import { agentTeamMembers, agentTeams, databaseGrants, databaseInstances, databases, workspaces } from "@schema";
-import { and, db, eq, inArray, or, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, inArray, or, sql } from "void/db";
 import { allAgentsId } from "@/lib/teams/rules";
 import { ApiProblem, notFound } from "../api/problem";
 

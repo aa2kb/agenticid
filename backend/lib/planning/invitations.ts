@@ -9,7 +9,8 @@
  * tried again on the next edit of the event. An invitation is never sent twice for the same state.
  */
 import { calendarGuests, workspaces, type calendarEvents } from "@schema";
-import { db, eq, inArray } from "void/db";
+import { db } from "@/server/database";
+import { eq, inArray } from "void/db";
 import { APP_URL, MAIL_DOMAIN } from "@/lib/brand";
 import { addDays, DAY_MS, dayOf, OFFSET_LABEL, TIME_ZONE } from "@/lib/planning/time";
 import { agentsById } from "../teams/model";

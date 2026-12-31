@@ -1,4 +1,5 @@
-import { db, type SQLWrapper } from "void/db";
+import { db } from "@/server/database";
+import { type SQLWrapper } from "void/db";
 
 /** Rebind each unexecuted Drizzle statement to one checked-out connection, in order. */
 export async function atomic(statements: readonly SQLWrapper[]) {
