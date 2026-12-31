@@ -3,7 +3,8 @@
  * its own sync jobs. These tests use a stand-in for that (backend/tests/support/connected-backend.ts) with the real database, search engine
  * and job, so permission checks, the lag between a change and a sync, and the three interfaces are exercised as in production.
  */
-import { searchIndexes } from "@schema";
+import { searchEvents, searchIndexes } from "@schema";
+import { testEnv } from "../support/clerk";
 import { db } from "void/db";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useStore as useDatabases } from "@/server/databases/store";
@@ -56,6 +57,29 @@ const firstSync = async () => {
   await backend.finish();
   await run();
 };
+
+it("serves the ready records index during maintenance without writing usage or changing the registry", async () => {
+  const w = await seedWorld();
+  const title = "Quarterly invoice review";
+  await api(w.ann, "POST", "/v1/tasks", { list: await list(w.ann), title });
+  await find(w.ann, "invoice");
+  await firstSync();
+  const registry = await indexes();
+  const events = () => db.select().from(searchEvents);
+  const original = await events();
+  const state = testEnv as typeof testEnv & { CUTOVER_READ_ONLY?: string };
+  state.CUTOVER_READ_ONLY = "on";
+  try {
+    expect(titles(await find(w.ann, "invoice"))).toEqual([title]);
+    expect(backend.searched.length).toBeGreaterThan(0);
+    expect(await indexes()).toEqual(registry);
+    expect(await events()).toEqual(original);
+  } finally {
+    delete state.CUTOVER_READ_ONLY;
+  }
+  await find(w.ann, "invoice");
+  expect(await events()).toHaveLength(original.length + 1);
+});
 
 describe("a new source", () => {
   it("is created and synced by the job, never by a request, and the built-in matcher answers until the first sync completed", async () => {

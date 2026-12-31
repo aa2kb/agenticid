@@ -1,4 +1,5 @@
-import { searchIndexes, searchOutbox, tasks } from "@schema";
+import { searchEvents, searchIndexes, searchOutbox, tasks } from "@schema";
+import { testEnv } from "../support/clerk";
 import { db, eq } from "void/db";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useBackend } from "@/server/search/backend";
@@ -119,4 +120,21 @@ it("never sends a migrated workspace to its old connected instance", async () =>
   expect(next!.status).toBe("building");
   expect(JSON.parse(next!.spec).previous).toBe("ix-old");
   expect(stores.has("ix-old")).toBe(false);
+});
+
+it("keeps a verified semantic replacement serving while writes and sync are paused", async () => {
+  const {lookup} = await seed();
+  await run();
+  complete();
+  expect((await run()).ready).toBe(1);
+  const before = await db.select().from(searchEvents);
+  const state = testEnv as typeof testEnv & { CUTOVER_READ_ONLY?: string };
+  state.CUTOVER_READ_ONLY = "on";
+  try {
+    expect(await lookup()).toEqual(["Apple tree pruning"]);
+    expect(await db.select().from(searchEvents)).toEqual(before);
+    expect(await db.select().from(searchOutbox)).toEqual([]);
+  } finally {
+    delete state.CUTOVER_READ_ONLY;
+  }
 });
