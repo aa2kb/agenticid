@@ -1,3 +1,4 @@
+import { readOnly } from "@/server/cutover";
 /**
  * Who is calling the API: the agent behind `Authorization: Bearer ia_…`. A revoked key, an agent that is not
  * active and a suspended workspace all count as no key.
@@ -36,7 +37,7 @@ export async function actorForKey(authorization: string | undefined): Promise<Ac
     .limit(1);
   if (!row) return null;
   const { key } = row;
-  if (!key.lastUsedAt || Date.now() - key.lastUsedAt.getTime() > USE_RESOLUTION_MS) {
+  if (!readOnly() && (!key.lastUsedAt || Date.now() - key.lastUsedAt.getTime() > USE_RESOLUTION_MS)) {
     await db.update(apiKeys).set({ lastUsedAt: new Date() }).where(eq(apiKeys.id, key.id));
   }
   // A permission taken from the agent stops working at once, whatever the key was issued with.

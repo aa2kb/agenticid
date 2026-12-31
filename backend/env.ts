@@ -5,6 +5,7 @@
 import { defineEnv, string } from "void/env";
 
 export default defineEnv({
+  CUTOVER_READ_ONLY: string().optional(),
   /**
    * Clerk secret key: verifies sessions (JWKS) and runs Clerk's handshake for page requests.
    * Optional only because Void 1.13.1 stops the dev server ("Worker var … conflicts with a Cloudflare binding")

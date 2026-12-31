@@ -1,3 +1,4 @@
+import { readOnly } from "@/server/cutover";
 /**
  * Keeps the users row in step with the Clerk session. Rows are linked by clerk_user_id; on the first
  * sign-in an existing row with the same (Clerk-verified) email is linked instead of creating a new one.
@@ -48,6 +49,13 @@ async function createUser(claims: SessionClaims): Promise<User> {
 /** The users row of a verified Clerk session: found by Clerk id, else linked by email, else created. */
 export async function userForSession(claims: SessionClaims): Promise<User> {
   const existing = (await findUserByClerkId(claims.clerkUserId)) ?? (await findUserByEmail(claims.email));
+  if (readOnly()) {
+    // Validate sign-in as usual. Wait for writes to reopen before linking or provisioning an identity.
+    if (existing?.clerkUserId === claims.clerkUserId) return existing;
+    const at = new Date();
+    return { id: "pending_" + claims.clerkUserId, clerkUserId: claims.clerkUserId, email: claims.email,
+      firstName: claims.firstName, lastName: claims.lastName, createdAt: at, updatedAt: at };
+  }
   return existing ? applyClaims(existing, claims) : createUser(claims);
 }
 

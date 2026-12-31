@@ -1,6 +1,7 @@
 /** The developer docs (apex /docs and /docs/api-reference) are served from static assets by middleware/00.hosts.ts. */
 import { Hono } from "hono";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("void/env", () => ({ env: {} }));
 import hosts from "../middleware/00.hosts";
 
 const files: Record<string, { body: string; type: string }> = {

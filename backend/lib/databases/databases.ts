@@ -1,3 +1,4 @@
+import { readOnly } from "@/server/cutover";
 /**
  * Databases: creating one (its D1 database, its owners), listing what the agent may see, renaming, archiving, and
  * the storage it uses. The D1 database of each one is provisioned retry-safely: its name derives from two immutable ids
@@ -295,7 +296,7 @@ export async function refreshUsage(instance: InstanceRow, force = false): Promis
   try {
     const bytes = await store.size(instance.d1Uuid);
     const now = new Date();
-    await db.update(databaseInstances).set({ sizeBytes: bytes, sizeMeasuredAt: now }).where(eq(databaseInstances.id, instance.id));
+    if (!readOnly()) await db.update(databaseInstances).set({ sizeBytes: bytes, sizeMeasuredAt: now }).where(eq(databaseInstances.id, instance.id));
     return usageOf({ sizeBytes: bytes, sizeMeasuredAt: now });
   } catch (error) {
     console.error(`Could not measure database ${instance.databaseId}`, error);

@@ -1,3 +1,4 @@
+import { readOnly } from "@/server/cutover";
 /**
  * Workspace search , the one function every interface calls.
  *
@@ -180,7 +181,7 @@ async function openableDatabases(ctx: ItemContext, only?: string) {
 
 async function eligible(ctx: ItemContext, scope: Scope): Promise<Eligible[]> {
   const opened = scope.tables ? await openableDatabases(ctx, scope.databaseId) : new Map();
-  if (scope.records) await ensureRecordsIndex(ctx.workspaceId);
+  const temporary = scope.records ? await ensureRecordsIndex(ctx.workspaceId) : undefined;
   for (const o of opened.values()) await ensureTableIndexes(o).catch((error) => console.error("Search could not prepare a database's indexes", error));
   const backend = await searchBackend(ctx.workspaceId);
   let registry = await registryFor(ctx.workspaceId);
@@ -197,6 +198,7 @@ async function eligible(ctx: ItemContext, scope: Scope): Promise<Eligible[]> {
     registry = await registryFor(ctx.workspaceId);
   }
   const out: Eligible[] = [];
+  if (readOnly() && temporary && !registry.some(r => r.kind === "records")) out.push({ row: temporary });
   for (const row of registry) {
     if (backend.connected && !row.signature.startsWith(CONNECTED)) continue;
     if (row.kind === "records" && scope.records) out.push({ row });

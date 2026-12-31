@@ -3,7 +3,7 @@
  * If anything fails, the objects written so far are removed and the error is rethrown, so the sender retries.
  */
 import { attachments, auditLog, messages } from "@schema";
-import { db } from "void/db";
+import { db, eq } from "void/db";
 import { storage } from "void/storage";
 import { newId } from "../ids";
 import type { ParsedMail } from "./parse";
@@ -23,10 +23,11 @@ export function mailPrefix(r: Recipient, receivedAt: Date) {
   return `ws/${r.workspaceId}/mail/${r.agentId}/${receivedAt.getUTCFullYear()}/${month}`;
 }
 
-export async function storeMail(r: Recipient, envelope: Envelope, raw: ArrayBuffer, mail: ParsedMail, receivedAt = new Date()): Promise<string> {
-  const id = newId("msg");
+export async function storeMail(r: Recipient, envelope: Envelope, raw: ArrayBuffer, mail: ParsedMail, receivedAt = new Date(), replayId?: string): Promise<string> {
+  const id = replayId ?? newId("msg");
   const prefix = mailPrefix(r, receivedAt);
-  const rawKey = `${prefix}/${id}.eml`;
+  // Concurrent replays must never clean up an object referenced by the winning transaction.
+  const rawKey = `${prefix}/${replayId ? newId("delivery") : id}.eml`;
   const files = mail.attachments.slice(0, MAX_EXTRACTED_ATTACHMENTS).map((a) => {
     const attachmentId = newId("att");
     return { ...a, id: attachmentId, key: `${prefix}/att/${id}/${attachmentId}` };
@@ -66,6 +67,11 @@ export async function storeMail(r: Recipient, envelope: Envelope, raw: ArrayBuff
       db.insert(auditLog).values({ id: newId("au"), workspaceId: r.workspaceId, actorType: "system", action: "message.received", targetType: "message", targetId: id, createdAt: receivedAt }),
     ]);
   } catch (error) {
+    if (replayId) {
+      // An interrupted commit may have succeeded. Leave the objects alone if verification fails.
+      const [saved] = await db.select({ key: messages.rawKey }).from(messages).where(eq(messages.id, id)).limit(1);
+      if (saved?.key === rawKey) return id;
+    }
     if (written.length) await storage.delete(written);
     throw error;
   }
