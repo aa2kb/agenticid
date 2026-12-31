@@ -17,6 +17,12 @@ export async function deleteOrganization(orgId: string): Promise<void> {
   await client().organizations.deleteOrganization(orgId);
 }
 
+/** Membership alone can outlive an account ban. Read the exact identity, never an email lookup. */
+export async function accountEnabled(clerkUserId: string): Promise<boolean> {
+  const user = await client().users.getUser(clerkUserId);
+  return user.id === clerkUserId && user.banned === false;
+}
+
 /** The organizations the user belongs to. */
 export async function organizationIdsOf(clerkUserId: string): Promise<string[]> {
   const memberships = await client().users.getOrganizationMembershipList({ userId: clerkUserId, limit: 100 });

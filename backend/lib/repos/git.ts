@@ -8,7 +8,8 @@ import { readOnly } from "@/server/cutover";
 import { agents, repoTokens, repos, users, workspaces } from "@schema";
 import { and, db, eq, isNull } from "void/db";
 import { ApiProblem } from "../api/problem";
-import { organizationIdsOf } from "../clerk-orgs";
+import { isClerkAPIResponseError } from "@clerk/backend/errors";
+import { accountEnabled, organizationIdsOf } from "../clerk-orgs";
 import { hashKey } from "../keys/secret";
 import { atLeast, rolesFor, type Who } from "./access";
 import { withRepo } from "./backend";
@@ -44,31 +45,54 @@ export function tokenFrom(authorization: string | null): string | null {
 type TokenRow = typeof repoTokens.$inferSelect;
 
 /** Turns off a token that no longer matches its owner's access (the triggers do this for changes made in the database). */
-async function disable(who: Who, token: TokenRow) {
+async function disable(who: Who, token: TokenRow, account = false) {
+  if (readOnly()) return;
+  const subject = account && who.type === "user"
+    ? and(eq(repoTokens.ownerType, "user"), eq(repoTokens.ownerId, who.id))
+    : eq(repoTokens.id, token.id);
   const now = new Date();
   await db.batch([
-    db.update(repoTokens).set({ revokedAt: now }).where(and(eq(repoTokens.id, token.id), isNull(repoTokens.revokedAt))),
+    db.update(repoTokens).set({ revokedAt: now }).where(and(subject, isNull(repoTokens.revokedAt))),
     eventInsert(who, { repoId: token.repoId, action: "repo.token_disabled", subjectType: who.type, subjectId: who.id, detail: token.scope }, now),
   ]);
 }
 
-/** Whether the token's owner is still an active identity of the workspace. */
-async function ownerActive(who: Who): Promise<boolean> {
+function unavailable(error: unknown) {
+  if (isClerkAPIResponseError(error)) {
+    // An SDK transport failure can carry an unexpected_error with no HTTP response.
+    return [0, 408, 429].includes(error.status) || error.status >= 500
+      || (error.status == null && error.errors.some(e => e.code === "unexpected_error"));
+  }
+  return error instanceof Error && (["AbortError", "TimeoutError"].includes(error.name)
+    || /fetch failed|network error|connection (?:failed|reset)|ECONNRESET|ETIMEDOUT/i.test(error.message));
+}
+
+/** A confirmed account rejection applies to every personal token, across repositories. */
+async function ownerStatus(who: Who): Promise<"active" | "inactive" | "account"> {
   const [workspace] = await db.select({ status: workspaces.status, orgId: workspaces.clerkOrgId }).from(workspaces).where(eq(workspaces.id, who.workspaceId)).limit(1);
-  if (!workspace || workspace.status !== "active") return false;
+  if (!workspace || workspace.status !== "active") return "inactive";
   if (who.type === "agent") {
     const [agent] = await db.select({ status: agents.status }).from(agents).where(and(eq(agents.workspaceId, who.workspaceId), eq(agents.id, who.id))).limit(1);
-    return agent?.status === "active";
+    return agent?.status === "active" ? "active" : "inactive";
   }
   const [user] = await db.select({ clerkUserId: users.clerkUserId }).from(users).where(eq(users.id, who.id)).limit(1);
-  if (!user?.clerkUserId || !workspace.orgId) return false;
-  let organizations: string[];
-  try {
-    organizations = await organizationIdsOf(user.clerkUserId);
-  } catch {
-    throw new ApiProblem(503, "members_unavailable", "Membership cannot be checked right now. Try again in a moment");
+  if (!user?.clerkUserId || !workspace.orgId) return "inactive";
+  const [account, membership] = await Promise.allSettled([
+    accountEnabled(user.clerkUserId), organizationIdsOf(user.clerkUserId),
+  ]);
+  if (account.status === "fulfilled" ? !account.value
+    : isClerkAPIResponseError(account.reason) && account.reason.status === 404) return "account";
+  if (membership.status === "fulfilled" ? !membership.value.includes(workspace.orgId)
+    : isClerkAPIResponseError(membership.reason) && membership.reason.status === 404) return "inactive";
+  for (const result of [account, membership]) {
+    if (result.status === "rejected" && !unavailable(result.reason)) {
+      throw new ApiProblem(503, "members_unavailable", "Membership cannot be checked right now. Try again in a moment");
+    }
   }
-  return organizations.includes(workspace.orgId);
+  // Only an existing token issued in a verified organization session can get here. On a transient outage,
+  // retain that decision, still enforcing revocation, expiry, workspace and current repository grants.
+  // Retry both checks on the very next Git request. Never store a positive result from an outage.
+  return "active";
 }
 
 /** The live check of one Git request: a response to refuse with, or null to let it through. */
@@ -78,8 +102,9 @@ async function authorize(secret: string, repoId: string, service: Service): Prom
   if (!token || token.revokedAt || token.expiresAt.getTime() <= Date.now()) return unauthorized();
   if (token.repoId !== repoId) return notFound();
   const who: Who = { workspaceId: token.workspaceId, type: token.ownerType, id: token.ownerId };
-  if (!(await ownerActive(who))) {
-    await disable(who, token);
+  const status = await ownerStatus(who);
+  if (status !== "active") {
+    await disable(who, token, status === "account");
     return unauthorized();
   }
   const [repo] = await db.select().from(repos).where(and(eq(repos.workspaceId, who.workspaceId), eq(repos.id, repoId))).limit(1);
@@ -88,6 +113,9 @@ async function authorize(secret: string, repoId: string, service: Service): Prom
     await disable(who, token);
     return role ? unauthorized() : notFound();
   }
+  // A concurrent ban or identity relink can revoke the token while the remote checks are in flight.
+  if (who.type === "user" && !(await db.select({ id: repoTokens.id }).from(repoTokens)
+    .where(and(eq(repoTokens.id, token.id), isNull(repoTokens.revokedAt))).limit(1)).length) return unauthorized();
   if (service === "git-receive-pack" && token.scope !== "write") return refuse(403, "AgenticID: this token is read only. Pushing needs a write token and Write access");
   if (!readOnly() && (!token.lastUsedAt || Date.now() - token.lastUsedAt.getTime() > USE_RESOLUTION_MS)) await db.update(repoTokens).set({ lastUsedAt: new Date() }).where(eq(repoTokens.id, token.id));
   return null;

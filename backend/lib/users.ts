@@ -3,8 +3,8 @@ import { readOnly } from "@/server/cutover";
  * Keeps the users row in step with the Clerk session. Rows are linked by clerk_user_id; on the first
  * sign-in an existing row with the same (Clerk-verified) email is linked instead of creating a new one.
  */
-import { users, type User } from "@schema";
-import { db, eq } from "void/db";
+import { repoTokens, users, type User } from "@schema";
+import { and, db, eq, isNull } from "void/db";
 import type { SessionClaims } from "./session-claims";
 
 async function first(rows: Promise<User[]>): Promise<User | undefined> {
@@ -29,7 +29,15 @@ async function applyClaims(user: User, claims: SessionClaims): Promise<User> {
   const changes = changesFromClaims(user, claims, Boolean(holder && holder.id !== user.id));
   if (!Object.keys(changes).length) return user;
   const updated = { ...changes, updatedAt: new Date() };
-  await db.update(users).set(updated).where(eq(users.id, user.id));
+  const link = db.update(users).set(updated).where(eq(users.id, user.id));
+  if (changes.clerkUserId && user.clerkUserId) {
+    // A re-registration can keep the person's rows, but must never inherit their old Git credentials.
+    await db.batch([
+      db.update(repoTokens).set({ revokedAt: updated.updatedAt }).where(and(
+        eq(repoTokens.ownerType, "user"), eq(repoTokens.ownerId, user.id), isNull(repoTokens.revokedAt))),
+      link,
+    ]);
+  } else await link;
   return { ...user, ...updated };
 }
 
