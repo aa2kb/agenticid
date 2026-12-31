@@ -12,17 +12,17 @@ import { readOnly } from "@/server/cutover";
  *    field access). A match that does not open is dropped silently, so a revocation or a deletion works on the next query even
  *    while an index is still catching up. Titles, snippets, parents and links come only from that fresh read.
  */
-import { agents, databases, driveNodes, drives, searchEvents } from "@schema";
+import { agents, databaseInstances, databases, driveNodes, drives, searchEvents } from "@schema";
 import { db } from "@/server/database";
 import { and, desc, eq, inArray, ilike } from "void/db";
 import { itemRef, parseRef, refString, type ItemKind, type ItemRef } from "@/lib/items/refs";
 import { ApiProblem } from "../api/problem";
 import { newId } from "../ids";
-import { openDatabase, rolesFor as databaseRoles } from "../databases/access";
+import { rolesFor as databaseRoles, type Opened } from "../databases/access";
 import { rolesFor as driveRoles } from "../drive/drives";
 import type { ItemContext } from "../items/context";
 import { isMissing } from "../items/context";
-import { resolveWithText } from "../items/resolve";
+import { resolveGroup, resolveWithText } from "../items/resolve";
 import { localInstance, searchBackend } from "./backend";
 import { currentText, type LiveText } from "./current";
 import { CONNECTED, RECORDS, recordRevision, ensureDriveIndex, ensureRecordsIndex, ensureTableIndexes, registryFor, unindexedDrives, type IndexRow } from "./indexes";
@@ -163,36 +163,52 @@ async function openableDrives(ctx: ItemContext, ids: string[]): Promise<Set<stri
 
 /** The databases the asker may open now (with their opened form, for the table indexes). */
 async function openableDatabases(ctx: ItemContext, only?: string) {
-  const rows = await db.select({ id: databases.id }).from(databases).where(and(eq(databases.workspaceId, ctx.workspaceId), eq(databases.status, "active"), ...(only ? [eq(databases.id, only)] : [])));
-  const candidates = await whos(ctx);
-  const out = new Map<string, Awaited<ReturnType<typeof openDatabase>>>();
-  for (const { id } of rows) {
-    for (const who of candidates) {
-      try {
-        out.set(id, await openDatabase(who, id));
-        break;
-      } catch (error) {
-        if (!isMissing(error)) throw error;
-      }
+  const rows = await db.select({ database: databases, instance: databaseInstances }).from(databases)
+    .innerJoin(databaseInstances, and(eq(databaseInstances.workspaceId, databases.workspaceId), eq(databaseInstances.databaseId, databases.id)))
+    .where(and(eq(databases.workspaceId, ctx.workspaceId), eq(databases.status, "active"), only ? eq(databases.id, only) : undefined));
+  const out = new Map<string, Opened>();
+  if (!rows.length) return out;
+  // Evaluate each agent against all remaining databases in one query, in the same order as viaAgents.
+  let pending = rows;
+  for (const who of await whos(ctx)) {
+    const roles = await databaseRoles(who, pending.map(row => row.database));
+    for (const row of pending) {
+      const role = roles.get(row.database.id);
+      if (role) out.set(row.database.id, { ...row, role });
     }
+    pending = pending.filter(row => !out.has(row.database.id));
+    if (!pending.length) break;
   }
-  void databaseRoles;
   return out;
 }
 
+async function prepareTables(ctx: ItemContext, only?: string) {
+  const opened = await openableDatabases(ctx, only);
+  // Customer catalogs are independent network reads. Leave capacity for the other sources.
+  const values = [...opened.values()];
+  for (let i = 0; i < values.length; i += 4) {
+    await Promise.all(values.slice(i, i + 4).map(o => ensureTableIndexes(o).catch(error => console.error("Search could not prepare a database's indexes", error))));
+  }
+  return opened;
+}
+
 async function eligible(ctx: ItemContext, scope: Scope): Promise<Eligible[]> {
-  const opened = scope.tables ? await openableDatabases(ctx, scope.databaseId) : new Map();
-  const temporary = scope.records ? await ensureRecordsIndex(ctx.workspaceId) : undefined;
-  for (const o of opened.values()) await ensureTableIndexes(o).catch((error) => console.error("Search could not prepare a database's indexes", error));
-  const backend = await searchBackend(ctx.workspaceId);
+  let candidates: Promise<string[]> | undefined;
+  const before = { ...ctx, candidates: () => (candidates ??= ctx.candidates()) };
+  const [opened, temporary, backend, missing] = await Promise.all([
+    scope.tables ? prepareTables(before, scope.databaseId) : new Map<string, Opened>(),
+    scope.records ? ensureRecordsIndex(ctx.workspaceId) : undefined,
+    searchBackend(ctx.workspaceId),
+    scope.drive ? unindexedDrives(ctx.workspaceId) : [],
+  ]);
   let registry = await registryFor(ctx.workspaceId);
   // A local backend forgets its instances on a restart, and an index made for the other matcher (a workspace that joined or left
   // connected search) is made again: bring the drive indexes back before they are read.
   const stale = (row: (typeof registry)[number]) => (backend.has && !backend.has(row.instance)) || (row.status !== "ready" && !localInstance().has!(row.instance)) || (backend.connected !== undefined && !row.signature.startsWith(CONNECTED));
   const driveRows = registry.filter((r) => r.kind === "drive" && (!scope.driveId || r.sourceId === scope.driveId));
   // A drive can hold files and have no index: they were stored before search existed, or preparing the index failed at upload.
-  const unindexed = scope.drive ? (await unindexedDrives(ctx.workspaceId)).filter((id) => !scope.driveId || id === scope.driveId) : [];
-  const drivesOk = scope.drive ? await openableDrives(ctx, [...driveRows.map((r) => r.sourceId), ...unindexed]) : new Set<string>();
+  const unindexed = missing.filter((id) => !scope.driveId || id === scope.driveId);
+  const drivesOk = scope.drive ? await openableDrives(before, [...driveRows.map((r) => r.sourceId), ...unindexed]) : new Set<string>();
   const remade = [...driveRows.filter(stale).map((r) => r.sourceId), ...unindexed].filter((id) => drivesOk.has(id));
   if (remade.length) {
     for (const driveId of remade) await ensureDriveIndex(ctx.workspaceId, driveId).catch((error) => console.error("Search index for a drive was not prepared", error));
@@ -260,7 +276,7 @@ function literalLookup(query: string): string | null {
   return /\p{N}/u.test(query) && /^[\p{L}\p{M}\p{N}._-]+$/u.test(query) ? query.toLowerCase() : null;
 }
 
-async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: Eligible[]): Promise<Candidate[]> {
+async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: Eligible[], timing: { aiMs: number }): Promise<Candidate[]> {
   const backend = await searchBackend(ctx.workspaceId);
   const byInstance = new Map(found.map((e) => [e.row.instance, e.row]));
   // A native record-kind filter only fits an instance that holds records, so those go in batches of their own.
@@ -276,7 +292,16 @@ async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: El
     chunk(group.filter((e) => e.row.kind !== "records").map((e) => e.row.instance), on);
   }
   const limit = Math.min(MAX_WINDOW, MAX_RESULTS_PER_REQUEST);
-  const lists = await Promise.all(batches.map((b) => b.on.search({ instances: b.instances, query, limit, ...(b.kind ? { kind: b.kind } : {}) })));
+  const [lists, names] = await Promise.all([
+    Promise.all(batches.map(async b => {
+      const start = Date.now();
+      const hits = await b.on.search({ instances: b.instances, query, limit, ...(b.kind ? { kind: b.kind } : {}) });
+      // These calls overlap. Record the critical path, never the sum or any search content.
+      if (b.on.mode === "cloudflare") timing.aiMs = Math.max(timing.aiMs, Date.now() - start);
+      return hits;
+    })),
+    backend.connected ? nameMatches(ctx, filled.filter(e => e.row.kind === "drive").map(e => e.row), query) : [],
+  ]);
   const best = new Map<string, Candidate>();
   const literal = literalLookup(query);
   const hits = lists.flat();
@@ -300,15 +325,13 @@ async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: El
     const have = best.get(key);
     if (!have || hit.score > have.score || (section && !have.pages && hit.score === have.score)) best.set(key, { ref, pages: section?.range, text: hit.text, score: hit.score, at, index, revision: hit.metadata.revision, key: hit.key.replace(/\.md$/, "") });
   }
-  if (backend.connected) {
-    for (const file of await nameMatches(ctx, filled.filter((e) => e.row.kind === "drive").map((e) => e.row), query)) {
-      if (literal && !file.name.toLowerCase().includes(literal)) continue;
-      const ref = itemRef("file", file.id);
-      const key = refString(ref);
-      const have = best.get(key);
-      // A name that holds every word ranks first; a chunk of the file's content, when there is one, stays the excerpt.
-      best.set(key, have ? { ...have, score: 1 } : { ref, text: file.name, score: 1, at: file.at, index: file.index, key: file.id });
-    }
+  for (const file of names) {
+    if (literal && !file.name.toLowerCase().includes(literal)) continue;
+    const ref = itemRef("file", file.id);
+    const key = refString(ref);
+    const have = best.get(key);
+    // A name that holds every word ranks first; a chunk of the file's content, when there is one, stays the excerpt.
+    best.set(key, have ? { ...have, score: 1 } : { ref, text: file.name, score: 1, at: file.at, index: file.index, key: file.id });
   }
   return [...best.entries()].sort((a, b) => b[1].score - a[1].score || a[0].localeCompare(b[0])).slice(0, MAX_WINDOW).map(([, c]) => c);
 }
@@ -339,19 +362,15 @@ async function offsetOf(cursor: string | undefined, expected: string): Promise<n
 
 const GROUP = 8;
 
-/**
- * A connected index trails its source by up to one sync. The text a record or row is shown from is therefore read again from the
- * source for every such match in the group (one query per index): a match whose item is gone, or whose current text no longer has
- * the words that matched, is dropped, and a snippet never shows text that has since been removed. A match absent from the map
- * was not read again (a drive file, or an index the built-in matcher answers).
- */
+/** Read connected records again. Table hits get their current text and timestamp together
+ * from the authorized row resolver, so no customer store is queried on the strength of a hit. */
 async function currentTexts(group: Candidate[], backend: SearchBackend): Promise<Map<Candidate, LiveText | undefined>> {
   const out = new Map<Candidate, LiveText | undefined>();
   const byIndex = new Map<string, Candidate[]>();
-  for (const c of group) if (backend.connected && c.index.kind !== "drive" && served(c.index, backend)) byIndex.set(c.index.id, [...(byIndex.get(c.index.id) ?? []), c]);
+  for (const c of group) if (backend.connected && c.index.kind === "records" && served(c.index, backend)) byIndex.set(c.index.id, [...(byIndex.get(c.index.id) ?? []), c]);
   await Promise.all(
     [...byIndex.values()].map(async (list) => {
-      const spec = JSON.parse(list[0]!.index.spec) as Exclude<IndexSpec, { kind: "drive" }>;
+      const spec = JSON.parse(list[0]!.index.spec) as Extract<IndexSpec, { kind: "records" }>;
       const texts = await currentText(spec, list.map((c) => c.key));
       for (const c of list) out.set(c, texts.get(c.key));
     }),
@@ -359,10 +378,10 @@ async function currentTexts(group: Candidate[], backend: SearchBackend): Promise
   return out;
 }
 
-async function open(ctx: ItemContext, scope: Scope, query: string, c: Candidate, now: Map<Candidate, LiveText | undefined>): Promise<SearchResult | null> {
+async function open(resolve: ReturnType<typeof resolveGroup>, scope: Scope, query: string, c: Candidate, now: Map<Candidate, LiveText | undefined>): Promise<SearchResult | null> {
   let found;
   try {
-    found = await resolveWithText(ctx, c.ref);
+    found = await resolve(c.ref);
   } catch (error) {
     if (isMissing(error)) return null; // revoked, deleted or never allowed: dropped without a trace
     throw error;
@@ -371,7 +390,7 @@ async function open(ctx: ItemContext, scope: Scope, query: string, c: Candidate,
   if (scope.kinds && !scope.kinds.has(item.kind)) return null;
   if (scope.inside && item.ref !== scope.inside && !item.breadcrumbs.some((b) => b.ref === scope.inside)) return null;
   if (item.kind === "row") {
-    if (!text?.trim()) return null; // archived or no searchable fields
+    if (!text?.trim() || (c.at !== null && c.at !== found.rowUpdatedAt)) return null; // archived, changed or no searchable fields
     // The index may still hold a field that no longer counts (archived, or not a text field): a match that rests only on words
     // of the old index text and not on the row's current text fields is not a match.
     if (overlaps(query, plain(c.text)) && !overlaps(query, text)) return null;
@@ -413,6 +432,7 @@ async function open(ctx: ItemContext, scope: Scope, query: string, c: Candidate,
 }
 
 export async function runSearch(ctx: ItemContext, request: SearchRequest): Promise<SearchPage> {
+  const started = Date.now();
   const split = splitQuery(request.query);
   const query = split.query.slice(0, QUERY_MAX);
   if (!query) throw new ApiProblem(400, "invalid_request", "Type something to search for");
@@ -424,7 +444,10 @@ export async function runSearch(ctx: ItemContext, request: SearchRequest): Promi
   const offset = await offsetOf(request.cursor, print);
 
   const found = await eligible(ctx, scope);
-  const candidates = found.length ? await retrieve(ctx, scope, query, found) : [];
+  const prepared = Date.now();
+  const timing = { aiMs: 0 };
+  const candidates = found.length ? await retrieve(ctx, scope, query, found, timing) : [];
+  const retrieved = Date.now();
 
   const backend = await searchBackend(ctx.workspaceId);
   const valid: { at: number; result: SearchResult }[] = [];
@@ -432,7 +455,8 @@ export async function runSearch(ctx: ItemContext, request: SearchRequest): Promi
   while (position < candidates.length && valid.length <= limit) {
     const group = candidates.slice(position, position + GROUP);
     const now = await currentTexts(group, backend);
-    const opened = await Promise.all(group.map((c) => open(ctx, scope, query, c, now)));
+    const resolve = resolveGroup(ctx, group.map(c => c.ref));
+    const opened = await Promise.all(group.map((c) => open(resolve, scope, query, c, now)));
     opened.forEach((result, i) => {
       if (result) valid.push({ at: position + i, result });
     });
@@ -441,7 +465,18 @@ export async function runSearch(ctx: ItemContext, request: SearchRequest): Promi
   const results = valid.slice(0, limit).map((v) => v.result);
   const next = valid.length > limit ? b64(JSON.stringify({ o: valid[limit]!.at, f: print })) : null;
 
+  const verified = Date.now();
   if (!readOnly() && !request.cursor) await record(ctx, scope, request.via).catch((error) => console.error("Search activity was not recorded", error));
+  if (request.via === "console") {
+    console.info({
+      event: "search_timing",
+      prepareMs: prepared - started,
+      retrieveMs: retrieved - prepared,
+      aiMs: timing.aiMs,
+      verifyMs: verified - retrieved,
+      auditMs: Date.now() - verified,
+    });
+  }
   return { query, scope: { value: scope.value, label: scope.label }, results, next };
 }
 

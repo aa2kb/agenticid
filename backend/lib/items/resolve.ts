@@ -14,10 +14,10 @@ import { getAgentByRef } from "../agents/read";
 import { can as dbCan } from "../databases/access";
 import { getTable } from "../databases/catalog";
 import { databaseInfo } from "../databases/databases";
-import { getRow } from "../databases/rows";
+import { rowsForItems } from "../databases/rows";
 import { can as driveCan } from "../drive/drives";
 import { driveInfo } from "../drive/drives";
-import { fileInfo } from "../drive/nodes";
+import { nodeWithDrive } from "../drive/nodes";
 import { listVisibleTo } from "../planning/tasks";
 import { agentsById } from "../teams/model";
 import { getTeam } from "../teams/teams";
@@ -55,6 +55,7 @@ type Resolved = Omit<ResolvedItem, "ref" | "kind" | "id" | "url" | "path" | "typ
   comment: boolean;
   /** The text a search may show for this item right now, built from the fields that are allowed to be matched (rows only). */
   text?: string;
+  rowUpdatedAt?: number;
 };
 
 const AREAS: Record<Area, Crumb> = {
@@ -168,16 +169,24 @@ async function tableItem(ctx: ItemContext, databaseId: string, key: string): Pro
   };
 }
 
-async function rowItem(ctx: ItemContext, databaseId: string, key: string, rowId: string): Promise<Resolved> {
-  const { value, agentId } = await viaAgents(ctx, async (who) => ({ d: await databaseInfo(who, databaseId), t: await getTable(who, databaseId, key), r: await getRow(who, databaseId, key, rowId) }));
-  const { d, t, r } = value;
-  const slug = await slugOf(ctx.workspaceId, agentId);
+async function openRows(ctx: ItemContext, databaseId: string, key: string, ids: string[]) {
+  const { value, agentId } = await viaAgents(ctx, who => rowsForItems(who, databaseId, key, ids));
+  return { ...value, slug: await slugOf(ctx.workspaceId, agentId) };
+}
+
+type ReadRows = (databaseId: string, key: string, rowId: string) => ReturnType<typeof openRows>;
+
+async function rowItem(read: ReadRows, databaseId: string, key: string, rowId: string): Promise<Resolved> {
+  const { d, t, rows, slug } = await read(databaseId, key, rowId);
+  const r = rows.get(rowId);
+  if (!r) throw notFound();
   const fields = t.fields.filter((f) => !f.archived);
   const shown = (f: (typeof fields)[number]) => displayValue({ type: f.type, settings: f.settings as never }, r.data[f.key] ?? null);
   const primary = fields.map(shown).find((v) => v.trim()) ?? r.id;
   return {
     title: primary,
     subtitle: `Row in ${t.label}`,
+    rowUpdatedAt: r.updatedAt,
     area: "databases",
     nativePath: `/databases${query({ agent: slug, database: d.id, table: t.key, row: r.id })}`,
     parent: crumb(t.label, itemRef("table", d.id, t.key)),
@@ -218,7 +227,7 @@ async function nodeItem(ctx: ItemContext, kind: "folder" | "file", id: string): 
   const node = await nodeOf(ctx.workspaceId, id);
   if (node.kind !== kind) throw notFound();
   // The asker must open the drive and the node first; only then are the folders above named.
-  const { value: info, agentId } = await viaAgents(ctx, async (who) => ({ n: await fileInfo(who, node.driveId, id), d: await driveInfo(who, node.driveId) }));
+  const { value: info, agentId } = await viaAgents(ctx, (who) => nodeWithDrive(who, node.driveId, id));
   const slug = await slugOf(ctx.workspaceId, agentId);
   const above: NodeLite[] = [];
   for (let at = node.parentId, guard = 0; at && guard < 40; guard++) {
@@ -446,7 +455,30 @@ export async function resolveItem(ctx: ItemContext, input: ItemRef): Promise<Res
 }
 
 /** The same, plus the text a search may show for a row (built from its currently searchable fields only). */
-export async function resolveWithText(ctx: ItemContext, input: ItemRef): Promise<{ item: ResolvedItem; text: string | null }> {
+export function resolveWithText(ctx: ItemContext, input: ItemRef) {
+  return resolve(ctx, input, (databaseId, key, id) => openRows(ctx, databaseId, key, [id]));
+}
+
+/** Created after retrieval and discarded after this group. Never reuse pre-search access decisions. */
+export function resolveGroup(ctx: ItemContext, refs: ItemRef[]) {
+  const tables = new Map<string, ReturnType<typeof openRows>>();
+  let candidates: Promise<string[]> | undefined;
+  const fresh = { ...ctx, candidates: () => (candidates ??= ctx.candidates()) };
+  const read: ReadRows = (databaseId, key, id) => {
+    const name = JSON.stringify([databaseId, key]);
+    let pending = tables.get(name);
+    if (!pending) {
+      const ids = refs.flatMap(ref => ref.kind === "row" && ref.ids[0] === databaseId && ref.ids[1] === key ? [ref.ids[2]!] : []);
+      if (!ids.includes(id)) throw notFound();
+      pending = openRows(fresh, databaseId, key, ids);
+      tables.set(name, pending);
+    }
+    return pending;
+  };
+  return (input: ItemRef) => resolve(fresh, input, read);
+}
+
+async function resolve(ctx: ItemContext, input: ItemRef, read: ReadRows) {
   try {
     const ref = await canonicalRef(ctx, input);
     const [a, b, c] = ref.ids as [string, string, string];
@@ -455,7 +487,7 @@ export async function resolveWithText(ctx: ItemContext, input: ItemRef): Promise
       : ref.kind === "team" ? await teamItem(ctx, a)
       : ref.kind === "database" ? await databaseItem(ctx, a)
       : ref.kind === "table" ? await tableItem(ctx, a, b)
-      : ref.kind === "row" ? await rowItem(ctx, a, b, c)
+      : ref.kind === "row" ? await rowItem(read, a, b, c)
       : ref.kind === "drive" ? await driveItem(ctx, a)
       : ref.kind === "folder" || ref.kind === "file" ? await nodeItem(ctx, ref.kind, a)
       : ref.kind === "list" ? await listItem(ctx, a)
@@ -465,7 +497,7 @@ export async function resolveWithText(ctx: ItemContext, input: ItemRef): Promise
       : ref.kind === "inbox" ? (await inboxItem(ctx, a)).resolved
       : ref.kind === "thread" ? await threadItem(ctx, a)
       : await messageItem(ctx, a);
-    const { comment, text: shown, ...rest } = inner;
+    const { comment, text: shown, rowUpdatedAt, ...rest } = inner;
     const text = refString(ref);
     const item: ResolvedItem = {
       ...rest,
@@ -478,7 +510,7 @@ export async function resolveWithText(ctx: ItemContext, input: ItemRef): Promise
       breadcrumbs: [...rest.breadcrumbs, { label: rest.title, path: itemPath(ref), ref: text }],
       access: { read: true, comment: comment && (ctx.console || ctx.agentId === ctx.me.id) },
     };
-    return { item, text: shown ?? null };
+    return { item, text: shown ?? null, rowUpdatedAt };
   } catch (error) {
     if (isMissing(error)) throw notFound();
     throw error;

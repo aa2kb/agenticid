@@ -12,7 +12,6 @@ import { ApiProblem } from "../api/problem";
 import type { ApiEnv } from "../api/route";
 import type { Actor } from "../keys/actor";
 import { callerForSession, type Caller } from "../teams/caller";
-import { workspaceForOrg } from "../workspaces";
 import { itemRoutes } from "./routes";
 
 const identify: MiddlewareHandler<ApiEnv> = async (c, next) => {
@@ -30,15 +29,16 @@ app.onError(onApiError);
 
 /** The person as an asker: their workspace, role and (optionally) the agent the page already acts as. */
 export async function consoleAsker(session: { userId: string; orgId: string | null; orgRole: string | null }, agentSlug: string | undefined): Promise<{ actor: Actor; caller: Caller }> {
-  const workspace = await workspaceForOrg(session.orgId);
-  if (!workspace) throw new ApiProblem(403, "forbidden", "This workspace is not available");
-  const caller = await callerForSession(session);
+  const caller = await callerForSession(session).catch(error => {
+    if (error instanceof ApiProblem && error.status === 403) throw new ApiProblem(403, "forbidden", "This workspace is not available");
+    throw error;
+  });
   let agentId = "";
   if (agentSlug) {
-    const [a] = await db.select({ id: agents.id, status: agents.status }).from(agents).where(and(eq(agents.workspaceId, workspace.id), eq(agents.slug, agentSlug))).limit(1);
+    const [a] = await db.select({ id: agents.id, status: agents.status }).from(agents).where(and(eq(agents.workspaceId, caller.workspaceId), eq(agents.slug, agentSlug))).limit(1);
     if (a?.status === "active") agentId = a.id;
   }
-  return { actor: { workspaceId: workspace.id, workspaceSlug: workspace.slug, mailDomain: workspace.mailDomain, agentId, keyId: "", scopes: [], userId: session.userId }, caller };
+  return { actor: { workspaceId: caller.workspaceId, workspaceSlug: caller.workspaceSlug, mailDomain: caller.mailDomain, agentId, keyId: "", scopes: [], userId: session.userId }, caller };
 }
 
 export const consoleItems = (request: Request, asker: { actor: Actor; caller: Caller }) => app.fetch(request, asker);

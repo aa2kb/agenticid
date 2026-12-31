@@ -176,11 +176,16 @@ export async function uploadFile(who: Who, driveId: string, input: { parentId?: 
 }
 
 export async function fileInfo(who: Who, driveId: string, nodeId: string): Promise<NodeInfo> {
-  const { role } = await openDrive(who, driveId);
+  return (await nodeWithDrive(who, driveId, nodeId)).n;
+}
+
+/** Use the drive that authorized the node for its breadcrumb and comment permission. */
+export async function nodeWithDrive(who: Who, driveId: string, nodeId: string) {
+  const { role, drive } = await openDrive(who, driveId);
   if (!can.read(role)) throw notFound();
   const [row] = await db.select().from(driveNodes).where(and(eq(driveNodes.workspaceId, who.workspaceId), eq(driveNodes.driveId, driveId), eq(driveNodes.id, nodeId))).limit(1);
   if (!row) throw notFound();
-  return (await withCreators(who.workspaceId, [row]))[0]!;
+  return { n: (await withCreators(who.workspaceId, [row]))[0]!, d: { id: drive.id, name: drive.name, role } };
 }
 
 export type Delivery = { node: NodeRow; object: StoredObject; contentType: string; inline: boolean };

@@ -392,3 +392,77 @@ it("requires literal evidence for standalone numbers and codes across search cli
   expect((await find(w.ann, "48153")).data.results).toMatchObject([{ ref: "file/" + file }]);
   expect((await find(w.ann, "Test River Wren")).data.results).toContainEqual(expect.objectContaining({ ref: rowRef }));
 });
+
+it("reads a table once per hit group and renews the catalog interval after an unchanged check", async () => {
+  const store = memoryD1();
+  const queries = vi.spyOn(store, "batch");
+  useDatabases(store);
+  const w = await seedWorld();
+  const id = await database(w.ann, "Shipping");
+  const expected = ["Freight east", "Freight north", "Freight west"];
+  for (const title of expected) await addRow(w.ann, id, { title__text: title });
+  const search = () => find(w.ann, "freight", "&scope=databases");
+  await search();
+  await firstSync();
+  queries.mockClear();
+  expect(titles(await search())).toEqual(expected);
+  expect(queries.mock.calls.map(([, sql]) => sql.length)).toEqual([3, 1]);
+
+  await db.update(searchIndexes).set({ updatedAt: new Date(0) });
+  queries.mockClear();
+  await find(w.ann, "nomatches", "&scope=databases");
+  await find(w.ann, "nomatches", "&scope=databases");
+  expect(queries).toHaveBeenCalledTimes(1);
+  await api(w.ann, "POST", `/v1/databases/${id}/tables/requests/fields`, { name: "note", type: "long_text" });
+  queries.mockClear();
+  await find(w.ann, "nomatches", "&scope=databases");
+  expect(queries.mock.calls.some(([, statements]) => statements.length === 3)).toBe(true);
+});
+
+it("rechecks the grant after retrieval before reading a group of customer rows", async () => {
+  const store = memoryD1();
+  const queries = vi.spyOn(store, "batch");
+  useDatabases(store);
+  const w = await seedWorld();
+  const id = await database(w.ann, "Shipping");
+  for (const title of ["Freight east", "Freight west"]) await addRow(w.ann, id, { title__text: title });
+  const grant = await api(w.ann, "POST", `/v1/databases/${id}/grants`, { subjectType: "agent", subjectId: w.bob.id, role: "viewer" });
+  const search = () => find(w.bob, "freight", "&scope=databases");
+  await search();
+  await firstSync();
+  expect(titles(await search())).toEqual(["Freight east", "Freight west"]);
+  const original = backend.search.bind(backend);
+  backend.search = async (input) => {
+    const hits = await original(input);
+    if (input.instances.some(instance => backend.specs.get(instance)?.kind === "table")) {
+      const revoke = await api(w.ann, "DELETE", `/v1/databases/${id}/grants/${grant.data.grant.id}`);
+      expect(revoke.status).toBeLessThan(300);
+      queries.mockClear();
+    }
+    return hits;
+  };
+  expect(titles(await search())).toEqual([]);
+  expect(queries).not.toHaveBeenCalled();
+});
+
+it("keeps only phase durations in the console search log and keeps stale semantic rows out", async () => {
+  const w = await seedWorld();
+  const id = await database(w.ann, "Shipping");
+  const row = await addRow(w.ann, id, { title__text: "Freight east" });
+  await find(w.ann, "freight");
+  await firstSync();
+  const instance = (await indexes()).find(i => i.kind === "table")!.instance;
+  const original = backend.search.bind(backend);
+  const hits = await original({ instances: [instance], query: "freight", limit: 10 });
+  expect(hits).toHaveLength(1);
+  backend.search = async input => input.instances.includes(instance) ? hits : [];
+  const actor = (await actorForKey("Bearer " + w.ann.key))!;
+  const caller = { ...callerForActor(actor), actorType: "member" as const, actorId: "test-user", agentId: null, admin: true, readAll: true };
+  const search = () => consoleSearch(new Request("https://app.test/api/search?query=cargo"), { actor: { ...actor, userId: caller.actorId }, caller });
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
+  expect(await (await search()).json()).toMatchObject({ results: [{ title: "Freight east" }] });
+  const duration = expect.any(Number);
+  expect(log.mock.calls).toEqual([[{ event: "search_timing", prepareMs: duration, retrieveMs: duration, aiMs: duration, verifyMs: duration, auditMs: duration }]]);
+  await api(w.ann, "PATCH", `/v1/databases/${id}/tables/requests/rows/${row.id}`, { data: { title__text: "Replacement" }, version: row.version });
+  expect(await (await search()).json()).toMatchObject({ results: [] });
+});

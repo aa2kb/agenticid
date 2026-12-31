@@ -9,7 +9,7 @@ import { LIMITS, parseFullName, parseValue, showValue, type FieldDef, type Shown
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
 import { need, openDatabase, rolesFor, type Who } from "./access";
-import { activeTable, invalid, loadCatalog, run, type Catalog, type TableDef } from "./catalog";
+import { activeTable, invalid, loadCatalog, presentTable, run, type Catalog, type TableDef } from "./catalog";
 import { checkCapacity, ready, recordEvent, type Ready } from "./databases";
 import { ident, likePattern } from "./sqlgen";
 import type { Row, Statement } from "./store";
@@ -133,6 +133,22 @@ async function loadRow(r: Ready, table: TableDef, rowId: string): Promise<Row> {
   const [row] = (await run(r, [{ sql: `SELECT * FROM ${ident(table.key)} WHERE "id" = ?`, params: [rowId] }]))[0]!;
   if (!row) throw notFound();
   return row;
+}
+
+/** A small group from one table. Check current grants and live fields before reading any row. */
+export async function rowsForItems(who: Who, databaseId: string, tableKey: string, ids: string[]) {
+  const opened = await openDatabase(who, databaseId);
+  const r = await ready(opened);
+  const table = activeTable(await loadCatalog(r), tableKey);
+  const [rows] = await run(r, [{
+    sql: `SELECT * FROM ${ident(table.key)} WHERE "id" IN (${ids.map(() => "?").join(", ")})`,
+    params: ids,
+  }]);
+  return {
+    d: { id: databaseId, name: opened.database.name, role: opened.role },
+    t: presentTable(table),
+    rows: new Map(rows!.map(row => [String(row.id), toApiRow(table, row)])),
+  };
 }
 
 export async function getRow(who: Who, databaseId: string, tableKey: string, rowId: string): Promise<ApiRow> {

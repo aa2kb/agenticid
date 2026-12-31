@@ -8,7 +8,7 @@ import { readOnly } from "@/server/cutover";
  */
 import { driveBuckets, driveNodes, searchIndexes } from "@schema";
 import { db } from "@/server/database";
-import { and, eq, inArray, isNull } from "void/db";
+import { and, eq, inArray, isNull, or } from "void/db";
 import { SEARCHABLE_FIELD_TYPES, type IndexSpec } from "./types";
 import { newId } from "../ids";
 import { loadCatalog, type TableDef } from "../databases/catalog";
@@ -182,12 +182,24 @@ export async function ensureTableIndexes(opened: Opened, force = false): Promise
   const backend = await searchBackend(database.workspaceId);
   const forgotten = (Boolean(backend.has) && have.some((r) => !backend.has!(r.instance))) || have.some((r) => (r.status === "building" || r.status === "pending") && !localInstance().has!(r.instance)) || (backend.connected !== undefined && have.some((r) => !r.signature.startsWith(CONNECTED)));
   if (!force && !forgotten && have.length && Date.now() - newest < RECONCILE_MS) return;
+  const checked = new Date();
   const r = await ready(opened);
   const catalog = await loadCatalog(r);
+  const unchanged = [];
   for (const table of catalog.tables.filter((t) => !t.archived)) {
     const built = tableQuery(table);
     if (!built) continue;
-    await provision(database.workspaceId, "table", `${database.id}/${table.key}`, await digest(built.query), (instance) => ({ kind: "table", instance, workspaceId: database.workspaceId, d1: r.uuid, query: built.query, table: table.key, columns: built.columns }));
+    const source = `${database.id}/${table.key}`;
+    const row = await provision(database.workspaceId, "table", source, await digest(built.query), (instance) => ({ kind: "table", instance, workspaceId: database.workspaceId, d1: r.uuid, query: built.query, table: table.key, columns: built.columns }));
+    const before = have.find(index => index.id === row.id);
+    if (before && row.status === "ready" && before.signature === row.signature) {
+      unchanged.push(and(eq(searchIndexes.id, row.id), eq(searchIndexes.signature, before.signature), eq(searchIndexes.updatedAt, before.updatedAt)));
+    }
+  }
+  // Renew the interval even if the definition stayed identical. A concurrent layout change
+  // invalidates updatedAt and must win over a check that started before it.
+  if (!readOnly() && unchanged.length) {
+    await db.update(searchIndexes).set({ updatedAt: checked }).where(and(eq(searchIndexes.workspaceId, database.workspaceId), or(...unchanged)));
   }
 }
 
