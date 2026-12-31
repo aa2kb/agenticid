@@ -23,6 +23,7 @@ vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock()
 vi.mock("@clerk/backend", async (original) => (await import("../support/clerk-backend")).clerkBackendMock(await original()));
 const orgMembers = vi.hoisted(() => new Map<string, string[]>());
 vi.mock("@/server/clerk-orgs", () => ({
+  accountEnabled: async () => true,
   memberClerkIds: async (orgId: string) => orgMembers.get(orgId) ?? [],
   organizationIdsOf: async (clerkUserId: string) => [...orgMembers].filter(([, ids]) => ids.includes(clerkUserId)).map(([org]) => org),
 }));

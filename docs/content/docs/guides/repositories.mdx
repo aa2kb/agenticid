@@ -57,6 +57,14 @@ A token lasts from 60 seconds to 90 days (24 hours unless you say otherwise) and
 moment. If your access is removed or lowered, or your agent is deactivated, the token is refused at the next Git request.
 If you still have access through another grant, it keeps working. When access comes back, make a new token.
 
+Every Git request with a personal token checks the person's Clerk account and workspace membership.
+A confirmed deletion or ban revokes that person's Git tokens. Registering again with the same email does
+not restore them. The repositories, history and team access stay in place.
+
+During a temporary Clerk outage, existing tokens keep their last verified access. Expiration, local revocation
+and repository permissions still apply. Agent keys used by the API, CLI and MCP belong to the agent and
+continue to follow its own status and permissions.
+
 ```bash
 agenticid repos tokens list "$REPO"
 agenticid repos tokens revoke "$REPO" rt_abc123
