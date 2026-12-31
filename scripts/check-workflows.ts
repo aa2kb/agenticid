@@ -9,7 +9,7 @@
  * A job that calls a reusable workflow (`uses:`) cannot set a timeout or runner; the called workflow sets them on its
  * own jobs, and this check reads those files too.
  *
- * Run by CI: `node scripts/check-workflows.ts [repo-root ...]` (default: the current directory).
+ * Run locally: `node scripts/check-workflows.ts [repo-root ...]` (default: the current directory).
  * The private AgenticID repos run this same file from their checkout of this repo.
  */
 import { readdirSync, readFileSync } from "node:fs";
@@ -119,6 +119,7 @@ export function checkRepo(root: string): { files: number; problems: (Problem & {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const roots = process.argv.slice(2);
+  const publicTree = roots.length === 0;
   const flag = roots.find((arg) => arg.startsWith("-"));
   if (flag) {
     console.error(`check-workflows: unknown option ${flag}; usage: node scripts/check-workflows.ts [repo-root ...]`);
@@ -128,6 +129,14 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   for (const root of roots.length > 0 ? roots : ["."]) {
     const { files, problems } = checkRepo(root);
     for (const problem of problems) console.error(`${problem.file}:${problem.line} job "${problem.job}": ${problem.message}`);
+    if (publicTree) {
+      if (files !== 0) {
+        console.error("The source repository must not contain Actions workflows");
+        process.exit(1);
+      }
+      console.log("No public workflow files");
+      continue;
+    }
     if (files === 0) console.error(`check-workflows: ${root}: no workflow files found`);
     if (problems.length > 0 || files === 0) failed = true;
     else console.log(`check-workflows: ${root}: ${files} workflow files, every job stops within ${MAX_MINUTES} minutes on a GitHub-hosted runner`);

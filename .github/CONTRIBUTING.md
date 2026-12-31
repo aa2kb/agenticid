@@ -68,21 +68,13 @@ Open [127.0.0.1:4180/demo](http://127.0.0.1:4180/demo). Look for **Sample team**
 | [`cli/`](../cli/) | The `agenticid` command-line tool, a pnpm package with its own tests. Build it with `pnpm run build:cli` and commit both the generated file and its checksum with command changes |
 | [`docs/`](../docs/) | The docs site: the guides and the CLI reference (Fumadocs), with the [builder of the API reference](../scripts/docs/) |
 | [`scripts/`](../scripts/) | Repo-wide tools: the release and paid-UI checks, the root check and the git hooks |
-| [`.github/`](../.github/) | Workflows, issue forms, README assets and these community files |
+| [`.github/`](../.github/) | Issue forms, README assets and these community files |
 
 Leave the local page shells that `enable-console.mjs` generates untracked. The repo root holds only the files listed in [`scripts/check-root.ts`](../scripts/check-root.ts).
 
 ## Project checks
 
-From a clean checkout, run the same checks as [CI](https://github.com/aa2kb/agenticid/actions/workflows/ci.yml). GitHub also runs the [security checks](https://github.com/aa2kb/agenticid/actions/workflows/security.yml). The example build uses a reserved domain and needs no live credentials.
-
-```sh
-pnpm install --frozen-lockfile
-pnpm run typecheck
-pnpm run lint
-pnpm test
-pnpm run build:example
-```
+From a clean checkout, run `scripts/check.sh` locally. This runs the inventory checks, a frozen install, type checks, lint, tests, the example build and production dependency audits. The example build uses a reserved domain and needs no live credentials.
 
 Keep premium source, credentials and customer data out of contributions. The `check:ui` script (`pnpm run check:ui`) rejects licensed third-party UI source.
 

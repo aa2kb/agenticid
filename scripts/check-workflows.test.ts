@@ -80,8 +80,8 @@ test("every job runs on a GitHub-hosted runner; Sengi, self-hosted and other lab
   }
 });
 
-test("this repository's workflows all set a timeout", () => {
+test("the public tree has no workflows", () => {
   const { files, problems } = checkRepo(new URL("..", import.meta.url).pathname);
-  assert.ok(files > 0);
+  assert.equal(files, 0);
   assert.deepEqual(problems, []);
 });
