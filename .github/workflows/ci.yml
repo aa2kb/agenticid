@@ -28,7 +28,7 @@ jobs:
   verify:
     services:
       postgres:
-        image: postgres:17
+        image: postgres:18
         env:
           POSTGRES_USER: integration
           POSTGRES_DB: tests
