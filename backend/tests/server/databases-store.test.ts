@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { D1Error, D1_NAME_PREFIX, MAIN_D1_UUID, restStore } from "../../lib/databases/customer-d1";
+import { D1Error, D1_NAME_PREFIX, isCustomerInstance, physicalD1Name, restStore } from "../../lib/databases/customer-d1";
 
 const OURS = "0b5f5e0e-1d5e-4a7e-9d0a-2f6a9d7d6f11";
 const OTHER = "9c1f6d7e-3a4b-4c8d-8e9f-0a1b2c3d4e5f";
@@ -28,13 +28,23 @@ describe("the D1 REST client guards", () => {
     expect(calls).toHaveLength(2);
   });
 
-  it("hard-refuses the main AgenticID database, even if it were mapped", async () => {
+  it("requires the provisioned name for the same instance", () => {
+    const mapping = { instanceUuid: OURS, physicalName: physicalD1Name(OURS) };
+    expect(isCustomerInstance(mapping)).toBe(true);
+    expect(isCustomerInstance({ ...mapping, physicalName: physicalD1Name(OTHER) })).toBe(false);
+    expect(isCustomerInstance({ ...mapping, physicalName: "unrelated" })).toBe(false);
+    expect(isCustomerInstance({ ...mapping, instanceUuid: "" })).toBe(false);
+  });
+
+  it("refuses malformed IDs before consulting the mapping or sending a request", async () => {
     vi.stubGlobal("fetch", vi.fn());
-    const store = restStore("acct", "tok", async () => true);
-    for (const uuid of [MAIN_D1_UUID, MAIN_D1_UUID.toUpperCase()]) {
+    const owns = vi.fn(async () => true);
+    const store = restStore("acct", "tok", owns);
+    for (const uuid of ["", "invalid", OURS + "/query", "../" + OTHER]) {
       await expect(store.batch(uuid, [{ sql: "select 1" }])).rejects.toBeInstanceOf(D1Error);
       await expect(store.size(uuid)).rejects.toBeInstanceOf(D1Error);
     }
+    expect(owns).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
   });
 
@@ -45,15 +55,26 @@ describe("the D1 REST client guards", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("binds only PostgreSQL and keeps the old D1 ID out of customer requests", () => {
+  it("binds only PostgreSQL for application storage", () => {
     const config = readFileSync(new URL("../../void.config.ts", import.meta.url), "utf8");
     expect(config).toContain('database: "pg"');
     expect(config).not.toContain("d1_databases");
-    expect(config).not.toContain(MAIN_D1_UUID);
   });
 
-  it("creates only databases with the fixed name prefix", async () => {
+  it("reuses the exact provisioned name on retry without creating another database", async () => {
+    const name = physicalD1Name(OURS);
+    const send = vi.fn(async () => Response.json({ success: true, result: [{ uuid: OTHER, name: name + "x" }, { uuid: OURS, name }] }));
+    vi.stubGlobal("fetch", send);
+    const store = restStore("acct", "tok", async () => false);
+    await expect(store.create(name)).resolves.toEqual({ uuid: OURS, existed: true });
+    expect(send).toHaveBeenCalledOnce();
+    await expect(store.size(OURS)).rejects.toBeInstanceOf(D1Error);
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("creates only databases with the fixed name prefix and a valid suffix", async () => {
     const { store, calls } = setup();
+    await expect(store.create(D1_NAME_PREFIX + "invalid")).rejects.toThrow(new RegExp(D1_NAME_PREFIX));
     await expect(store.create("somebody-elses-db")).rejects.toThrow(new RegExp(D1_NAME_PREFIX));
     expect(calls).toHaveLength(0);
   });

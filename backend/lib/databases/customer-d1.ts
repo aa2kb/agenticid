@@ -1,3 +1,4 @@
+import { base32, uuidBytes } from "../drive/names";
 import { readOnly, refuseWrite, requireSelect } from "../cutover";
 /** Customer SQL is sent only to an owned D1 database. No application driver is imported here. */
 export type Statement = { sql: string; params?: (string | number | null)[] };
@@ -24,18 +25,20 @@ export class D1Error extends Error {
 
 type Envelope<T> = { success: boolean; errors?: { code: number; message: string }[]; result: T };
 
-/** Reserved former application D1, kept outside the customer path. The runtime token can reach it; this client never does. */
-export const MAIN_D1_UUID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
-/** Every D1 database this feature creates starts with this, so they can be told apart (and audited) in the account. */
 export const D1_NAME_PREFIX = "agenticid-db-";
+const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 
-/**
- * `owns` answers whether a D1 UUID is one of ours: it is in database_instances. The REST client refuses every other
- * UUID, and the main database always, so a bug upstream cannot make it touch a database that is not a customer's.
- */
+export const physicalD1Name = (instanceUuid: string) => D1_NAME_PREFIX + base32(uuidBytes(instanceUuid));
+
+/** Only accept a mapping consistent with the immutable instance id used at provisioning. */
+export function isCustomerInstance(row: { instanceUuid: string; physicalName: string }): boolean {
+  return UUID.test(row.instanceUuid) && row.physicalName === physicalD1Name(row.instanceUuid);
+}
+
+/** The caller supplies the authorized database_instances mappings for this operation. */
 export function restStore(account: string, token: string, owns: (uuid: string) => Promise<boolean>, deadline?: AbortSignal): DatabaseStore {
   const guard = async (uuid: string) => {
-    if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(uuid) || uuid.toLowerCase() === MAIN_D1_UUID || !(await owns(uuid))) throw new D1Error("Refused: that D1 database is not a database created by this feature", "platform");
+    if (!UUID.test(uuid) || !(await owns(uuid))) throw new D1Error("Refused: that D1 database is not a database created by this feature", "platform");
   };
   const base = `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database`;
   const call = async <T>(path: string, init: RequestInit = {}): Promise<{ status: number; body: Envelope<T> | null }> => {
@@ -50,7 +53,7 @@ export function restStore(account: string, token: string, owns: (uuid: string) =
   };
   return protectStore({
     async create(name) {
-      if (!name.startsWith(D1_NAME_PREFIX)) throw new D1Error(`Refused: database names start with ${D1_NAME_PREFIX}`, "platform");
+      if (!name.startsWith(D1_NAME_PREFIX) || !/^[a-z2-7]{26}$/.test(name.slice(D1_NAME_PREFIX.length))) throw new D1Error(`Refused: database names start with ${D1_NAME_PREFIX}`, "platform");
       const existing = await find(name);
       if (existing) return { uuid: existing.uuid, existed: true };
       const made = await call<{ uuid: string }>("", { method: "POST", body: JSON.stringify({ name }) });

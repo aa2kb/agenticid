@@ -12,20 +12,18 @@ import { LIMITS } from "@/lib/databases/fields";
 import { allAgentsId } from "@/lib/teams/rules";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";
-import { base32, cleanName, uuidBytes } from "../drive/names";
+import { cleanName } from "../drive/names";
 import { newId } from "../ids";
 import { ensureAllAgents } from "../teams/model";
 import { can, ensureTeamUuid, grantApplies, openDatabase, rolesFor, type DatabaseRow, type InstanceRow, type Opened, type Role, type Who } from "./access";
 import { eventInsert, recordEvent } from "./events";
 import { INSTALL } from "./install";
-import { D1_NAME_PREFIX, databaseStore, type DatabaseStore } from "./store";
+import { databaseStore, isCustomerInstance, physicalD1Name, type DatabaseStore } from "./store";
 
 export const DATABASE_NAME_MAX = 80;
 export const MAX_DATABASES_PER_AGENT = 50;
 
-/** The D1 database name: both immutable ids as 26 Base32 characters (58 characters; D1 allows letters, digits, - and _). */
-/** `agenticid-db-<instance>`: the fixed prefix makes the databases easy to audit in the account; the team is in the mapping. */
-export const physicalD1Name = (instanceUuid: string) => `${D1_NAME_PREFIX}${base32(uuidBytes(instanceUuid)).toLowerCase()}`;
+export { physicalD1Name } from "./store";
 
 export type Usage = {
   /** Bytes the database file takes, as last measured; null when it has never been measured. */
@@ -81,6 +79,7 @@ const message = (error: unknown) => (error instanceof Error ? error.message : "U
  * are all `IF NOT EXISTS`. A database is ready only after both steps.
  */
 export async function provision(instance: InstanceRow): Promise<InstanceRow> {
+  if (!isCustomerInstance(instance)) throw new ApiProblem(503, "database_not_ready", "The database mapping is invalid");
   if (instance.status === "ready" && instance.d1Uuid) return instance;
   const store = storeOrThrow();
   await db.update(databaseInstances).set({ attempts: sql`${databaseInstances.attempts} + 1`, updatedAt: new Date() }).where(and(eq(databaseInstances.id, instance.id), ne(databaseInstances.status, "ready")));

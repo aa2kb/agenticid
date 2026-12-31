@@ -14,7 +14,7 @@ import { db } from "@/server/database";
 import { and, asc, eq, gt, inArray } from "void/db";
 import { env } from "void/env";
 
-import { type DatabaseStore, protectStore, restStore } from "./customer-d1";
+import { type DatabaseStore, isCustomerInstance, protectStore, restStore } from "./customer-d1";
 export * from "./customer-d1";
 
 let override: DatabaseStore | null = null;
@@ -24,11 +24,13 @@ export const useStore = (store: DatabaseStore | null) => {
   override = store && protectStore(store);
 };
 
+const identity = { instanceUuid: databaseInstances.instanceUuid, physicalName: databaseInstances.physicalName };
+
 export function databaseStore(): DatabaseStore | null {
   if (override) return override;
   if (env.D1_ACCOUNT_ID && env.D1_API_TOKEN) return restStore(env.D1_ACCOUNT_ID, env.D1_API_TOKEN, async (uuid) => {
-    const [row] = await db.select({ id: databaseInstances.id }).from(databaseInstances).where(eq(databaseInstances.d1Uuid, uuid)).limit(1);
-    return Boolean(row);
+    const [row] = await db.select(identity).from(databaseInstances).where(eq(databaseInstances.d1Uuid, uuid)).limit(1);
+    return !!row && isCustomerInstance(row);
   });
   return null;
 }
@@ -37,7 +39,7 @@ export function databaseStore(): DatabaseStore | null {
 export async function navigationPage(who: Who, options: { databaseId?: string; cursor?: string; limit?: number }) {
   const limit = options.limit ?? 25;
   const granted = db.select({ id: databaseGrants.databaseId }).from(databaseGrants).where(and(eq(databaseGrants.workspaceId, who.workspaceId), grantApplies(who)));
-  const rows = await db.select({ id: databases.id, status: databaseInstances.status, uuid: databaseInstances.d1Uuid })
+  const rows = await db.select({ ...identity, id: databases.id, status: databaseInstances.status, uuid: databaseInstances.d1Uuid })
     .from(databases)
     .innerJoin(databaseInstances, and(eq(databaseInstances.workspaceId, databases.workspaceId), eq(databaseInstances.databaseId, databases.id)))
     .where(and(eq(databases.workspaceId, who.workspaceId), eq(databases.status, "active"), inArray(databases.id, granted),
@@ -46,7 +48,7 @@ export async function navigationPage(who: Who, options: { databaseId?: string; c
     .orderBy(asc(databases.id)).limit(limit + 1);
   if (options.databaseId && !rows.length) throw notFound();
   const page = rows.slice(0, limit);
-  const allowed = new Set(page.flatMap((r) => r.status === "ready" && r.uuid ? [r.uuid] : []));
+  const allowed = new Set(page.flatMap((r) => r.status === "ready" && r.uuid && isCustomerInstance(r) ? [r.uuid] : []));
   // Each catalog lives in its own D1. Bound the whole page so one slow store cannot hold the others indefinitely.
   const store = override ?? (env.D1_ACCOUNT_ID && env.D1_API_TOKEN && allowed.size
     ? restStore(env.D1_ACCOUNT_ID, env.D1_API_TOKEN, async (uuid) => allowed.has(uuid), AbortSignal.timeout(3000))
