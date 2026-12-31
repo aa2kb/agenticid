@@ -438,7 +438,7 @@ export async function runSearch(ctx: ItemContext, request: SearchRequest): Promi
   const results = valid.slice(0, limit).map((v) => v.result);
   const next = valid.length > limit ? b64(JSON.stringify({ o: valid[limit]!.at, f: print })) : null;
 
-  if (!request.cursor) await record(ctx, scope, request.via).catch((error) => console.error("Search activity was not recorded", error));
+  if (!readOnly() && !request.cursor) await record(ctx, scope, request.via).catch((error) => console.error("Search activity was not recorded", error));
   return { query, scope: { value: scope.value, label: scope.label }, results, next };
 }
 
