@@ -6,7 +6,8 @@ import { readOnly } from "@/server/cutover";
  * pushing without Write is 403.
  */
 import { agents, repoTokens, repos, users, workspaces } from "@schema";
-import { and, db, eq, isNull } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, isNull } from "void/db";
 import { ApiProblem } from "../api/problem";
 import { isClerkAPIResponseError } from "@clerk/backend/errors";
 import { accountEnabled, organizationIdsOf } from "../clerk-orgs";

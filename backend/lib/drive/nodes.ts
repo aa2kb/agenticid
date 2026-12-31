@@ -1,7 +1,8 @@
 /** Folders and files of a drive: listing, search, folders, upload and download. Names live in D1, bytes in the drive's bucket. */
 import { ensureDriveIndex } from "../search/indexes";
 import { agents, driveNodes } from "@schema";
-import { and, asc, db, eq, inArray, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, inArray, sql } from "void/db";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";

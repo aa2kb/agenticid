@@ -1,6 +1,6 @@
 /** The activity row and audit row of one Calendar or Tasks change; add both to the batch of the change. */
 import { planningEvents } from "@schema";
-import { db } from "void/db";
+import { db } from "@/server/database";
 import { auditEntry, type AuditTarget } from "../agents/audit-entry";
 import { newId } from "../ids";
 import type { Caller } from "../teams/caller";

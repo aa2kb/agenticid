@@ -12,7 +12,8 @@
  * - Profile changes: anyone in the workspace who can see the agent.
  */
 import { apiKeys, agents, agentTeamMembers, agentTeams, auditLog, searchEvents, driveNodes, drives, messages, teamEvents } from "@schema";
-import { and, db, desc, eq, inArray, or } from "void/db";
+import { db } from "@/server/database";
+import { and, desc, eq, inArray, or } from "void/db";
 import { AVATAR_COLORS, AVATAR_EYES, AVATAR_SHAPES, randomAvatar, type Avatar } from "@/lib/agent/avatar";
 import { allAgentsId } from "@/lib/teams/rules";
 import { ApiProblem, notFound } from "../api/problem";

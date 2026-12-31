@@ -7,7 +7,8 @@ import { readOnly } from "@/server/cutover";
  * Provisioning never decides access: a search reads only the indexes the asker's current access reaches (engine.ts).
  */
 import { driveBuckets, driveNodes, searchIndexes } from "@schema";
-import { and, db, eq, inArray, isNull } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, inArray, isNull } from "void/db";
 import { SEARCHABLE_FIELD_TYPES, type IndexSpec } from "./types";
 import { newId } from "../ids";
 import { loadCatalog, type TableDef } from "../databases/catalog";

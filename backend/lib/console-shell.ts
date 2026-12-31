@@ -1,7 +1,8 @@
 import type { CloudContext } from "void";
 import { avatarColumn } from "@/server/workspace/sharing";
 import { agents, mailboxes } from "@schema";
-import { and, asc, db, eq, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, sql } from "void/db";
 import { creationFor, liveConsole, mailDeliveryOn } from "./console";
 import { NO_STATS } from "./home";
 import { searchText } from "./inbox/queries";

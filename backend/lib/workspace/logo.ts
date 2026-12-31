@@ -1,5 +1,6 @@
 import { workspaceBranding as brands } from "@schema";
-import { db, eq } from "void/db";
+import { db } from "@/server/database";
+import { eq } from "void/db";
 import { ApiProblem, notFound } from "../api/problem";
 
 const invalid = () => new ApiProblem(400, "invalid_logo", "Use a static SVG, PNG or WebP image under 512 KiB");

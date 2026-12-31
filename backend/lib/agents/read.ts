@@ -1,6 +1,7 @@
 /** Agents of the caller's workspace, as the API returns them. Every query is scoped by that workspace. */
 import { agents, mailboxes } from "@schema";
-import { and, asc, db, eq, or } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, or } from "void/db";
 import { isColor, type Avatar } from "@/lib/agent/avatar";
 import { notFound } from "../api/problem";
 import type { Actor } from "../keys/actor";

@@ -6,7 +6,8 @@
  * Changing when an event happens (start, end, all-day, repeat) asks every guest to answer again.
  */
 import { agents, calendarEvents, calendarGuests, mailboxes } from "@schema";
-import { and, asc, db, eq, gt, inArray, lt, ne, or } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, gt, inArray, lt, ne, or } from "void/db";
 import { addDays, dayOf, dayStart, DAY_MS, isDay, isoLocal, parseInstant, parseRangeEdge } from "@/lib/planning/time";
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";

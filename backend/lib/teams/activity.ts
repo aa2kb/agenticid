@@ -1,6 +1,7 @@
 /** A team's activity: who did what and when (creation, settings, invitations, members, roles, transfer, archive, restore). */
 import { teamEvents } from "@schema";
-import { and, db, desc, eq, gte, lt } from "void/db";
+import { db } from "@/server/database";
+import { and, desc, eq, gte, lt } from "void/db";
 import { ApiProblem } from "../api/problem";
 import { agentsById, forbid, openTeam } from "./model";
 import type { Caller } from "./caller";

@@ -4,7 +4,8 @@
  * leaves nothing behind. A sent message is stored like a received one, with direction `out`.
  */
 import { attachments, auditLog, messages } from "@schema";
-import { and, count, db, eq, gte } from "void/db";
+import { db } from "@/server/database";
+import { and, count, eq, gte } from "void/db";
 import { sendEmail, type SendEmailError } from "void/email";
 import { storage } from "void/storage";
 import type { ReplyInput, SendInput } from "../api/mail-schemas";

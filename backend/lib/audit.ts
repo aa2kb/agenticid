@@ -1,6 +1,7 @@
 /** The audit log of one workspace, newest first. Ids are shown as names (agents, people, teams, subjects). */
 import { agents, apiKeys, auditLog, messages, users, workspaces } from "@schema";
-import { and, db, desc, eq, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, desc, eq, inArray } from "void/db";
 import type { AuditEntry } from "@/lib/console/types";
 
 export const AUDIT_PAGE_SIZE = 50;

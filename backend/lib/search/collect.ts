@@ -1,6 +1,7 @@
 /** What the local backend indexes: the same sources a Cloudflare instance reads, read straight from the app's own stores. */
 import { driveBuckets, driveNodes } from "@schema";
-import { and, asc, db, desc, eq, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, desc, eq, sql } from "void/db";
 import { bucketStore } from "../drive/store";
 import { databaseStore } from "../databases/store";
 import type { LocalDoc } from "./local";

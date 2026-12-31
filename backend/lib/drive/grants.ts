@@ -3,7 +3,8 @@
  * Only the owner manages grants and transfers. A drive always has exactly one owner, and the owner is never a grant.
  */
 import { agents, agentTeamMembers, agentTeams, driveGrants, drives } from "@schema";
-import { and, asc, db, eq, inArray, ne } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, inArray, ne } from "void/db";
 import { ALL_AGENTS_NAME, allAgentsId } from "@/lib/teams/rules";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem } from "../api/problem";

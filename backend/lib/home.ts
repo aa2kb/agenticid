@@ -1,6 +1,7 @@
 /** Home's numbers: counts of one workspace's own rows (mail received and sent), by UTC day. */
 import { agents, attachments, messages } from "@schema";
-import { and, asc, count, db, desc, eq, gte, sql, sum } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, count, desc, eq, gte, sql, sum } from "void/db";
 import { BUSIEST_LIMIT, CHART_DAYS, DAY_MS, dailySeries, dayOf } from "@/lib/console/stats";
 import type { HomeStats } from "@/lib/console/types";
 import { listAudit } from "./audit";

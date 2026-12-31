@@ -4,7 +4,8 @@
  * here: a connected source is read by Cloudflare's own sync jobs.
  */
 import { searchIndexes } from "@schema";
-import { and, db, eq, like } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, like } from "void/db";
 import { searchBackend } from "./backend";
 
 const LAYOUT_ACTIONS = /^(field|table)\./;

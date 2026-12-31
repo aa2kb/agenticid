@@ -3,7 +3,8 @@
  * write through here, so the agent limit holds for both.
  */
 import { agents, agentTeamMembers, agentTeams, mailboxes, workspaces } from "@schema";
-import { and, count, db, eq, inArray, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, count, eq, inArray, sql } from "void/db";
 import { randomAvatar } from "@/lib/agent/avatar";
 import { AGENT_LIMIT } from "@/lib/agent/rules";
 import { ApiProblem } from "../api/problem";

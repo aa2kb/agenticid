@@ -3,7 +3,8 @@
  * that changes the row, keeps its place in `record_refs` and appends its entry to `record_timeline`.
  */
 import { agents } from "@schema";
-import { and, db, eq, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, inArray } from "void/db";
 import { LIMITS, parseFullName, parseValue, showValue, type FieldDef, type Shown } from "@/lib/databases/fields";
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";

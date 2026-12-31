@@ -4,7 +4,8 @@
  * only their own.
  */
 import { repoTokens } from "@schema";
-import { and, db, desc, eq, isNull } from "void/db";
+import { db } from "@/server/database";
+import { and, desc, eq, isNull } from "void/db";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";

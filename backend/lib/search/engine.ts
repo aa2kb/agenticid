@@ -13,7 +13,8 @@ import { readOnly } from "@/server/cutover";
  *    while an index is still catching up. Titles, snippets, parents and links come only from that fresh read.
  */
 import { agents, databases, driveNodes, drives, searchEvents } from "@schema";
-import { and, db, desc, eq, inArray, like } from "void/db";
+import { db } from "@/server/database";
+import { and, desc, eq, inArray, like } from "void/db";
 import { itemRef, parseRef, refString, type ItemKind, type ItemRef } from "@/lib/items/refs";
 import { ApiProblem } from "../api/problem";
 import { newId } from "../ids";

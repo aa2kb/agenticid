@@ -1,5 +1,6 @@
 import { workspaceBranding as brands } from "@schema";
-import { db, eq, sql } from "void/db";
+import { db } from "@/server/database";
+import { eq, sql } from "void/db";
 import { APP_URL } from "@/lib/brand";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, forbidden } from "../api/problem";

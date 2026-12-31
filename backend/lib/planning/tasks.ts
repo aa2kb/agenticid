@@ -6,7 +6,8 @@
  */
 import { owners } from "../workspace/sharing";
 import { agents, agentTeamMembers, agentTeams, taskLists, tasks } from "@schema";
-import { and, asc, db, eq, inArray, isNull, or } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, inArray, isNull, or } from "void/db";
 import { isDay } from "@/lib/planning/time";
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
