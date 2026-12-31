@@ -11,6 +11,8 @@ export default defineEnv({
    * Optional only because Void 1.13.1 stops the dev server ("Worker var … conflicts with a Cloudflare binding")
    * when a required server key also has a shell value. clerkKeys() still refuses to run without it.
    */
+  CLERK_INSTANCE_ID: string().optional(),
+  CLERK_WEBHOOK_SIGNING_SECRET: string().optional(),
   CLERK_SECRET_KEY: string().optional(),
   /** Optional PEM public key of the Clerk instance: verifies sessions without fetching the JWKS. */
   CLERK_JWT_KEY: string().optional(),

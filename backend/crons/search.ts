@@ -1,3 +1,4 @@
+import { dailyDirectory } from "@/server/clerk-reconcile";
 import { readOnly } from "@/server/cutover";
 /**
  * Connected search sources : every minute, create the search instances that
@@ -15,6 +16,7 @@ export default defineScheduled(async () => {
   if (readOnly()) return;
   const [report] = await Promise.all([
     runSearchSync(),
+    dailyDirectory().catch(() => console.warn("Clerk reconciliation incomplete, retrying")),
     drainDeferredMail().catch(() => console.warn("Deferred mail will retry next minute")),
     reconcileMail().catch(() => console.warn("Mail route check unavailable, retrying next minute")),
   ]);

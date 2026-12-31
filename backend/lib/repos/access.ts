@@ -6,7 +6,7 @@
  */
 import { agents, agentTeamMembers, agentTeams, repoGrants, repos, users } from "@schema";
 import { db } from "@/server/database";
-import { and, eq, inArray, or } from "void/db";
+import { and, isNull, eq, inArray, or } from "void/db";
 import { allAgentsId } from "@/lib/teams/rules";
 import { ApiProblem, notFound } from "../api/problem";
 
@@ -80,7 +80,7 @@ export async function namesOf(workspaceId: string, refs: Subject[]): Promise<Map
   const [agentIds, userIds, teamIds] = [ids("agent"), ids("user"), ids("team")];
   const [agentRows, userRows, teamRows] = await Promise.all([
     agentIds.length ? db.select({ id: agents.id, name: agents.displayName }).from(agents).where(and(eq(agents.workspaceId, workspaceId), inArray(agents.id, agentIds))) : [],
-    userIds.length ? db.select({ id: users.id, email: users.email, first: users.firstName, last: users.lastName }).from(users).where(inArray(users.id, userIds)) : [],
+    userIds.length ? db.select({ id: users.id, email: users.email, first: users.firstName, last: users.lastName }).from(users).where(and(isNull(users.deletedAt), inArray(users.id, userIds))) : [],
     teamIds.length ? db.select({ id: agentTeams.id, name: agentTeams.name }).from(agentTeams).where(and(eq(agentTeams.workspaceId, workspaceId), inArray(agentTeams.id, teamIds))) : [],
   ]);
   return new Map([

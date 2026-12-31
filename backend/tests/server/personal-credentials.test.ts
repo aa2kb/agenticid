@@ -40,7 +40,7 @@ async function person() {
   const clerkUserId = "user_" + id;
   const email = id + "@example.test";
   const claims = { email, orgId, clerkUserId, firstName: "", lastName: "", orgRole: "org:member" };
-  const user = await userForSession(claims);
+  const user = (await userForSession(claims))!;
   await db.update(workspaces).set({ clerkOrgId: orgId }).where(eq(workspaces.id, world.workspaceId));
   const now = new Date();
   await db.insert(repos).values({ id, name: "demo", nameKey: "demo", workspaceId: world.workspaceId,
@@ -102,9 +102,8 @@ describe("personal credentials", () => {
 
   it("does not transfer tokens to a new Clerk identity with the same verified email", async () => {
     const {read, claims} = await person();
-    await userForSession({...claims, clerkUserId:"user_new"});
-    identity.account.mockResolvedValue({id:"user_new",banned:false});
-    expect(await read()).toBe(401);
+    expect(await userForSession({...claims, clerkUserId:"user_new"})).toBeNull();
+    expect(await read()).toBe(200);
   });
 
   it("uses agent keys only for the API, CLI and MCP, including the main key", async () => {

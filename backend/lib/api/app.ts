@@ -81,6 +81,13 @@ export const apiDocument = () => {
       (item.get.parameters ??= []).push({ in: "query", name: "agent", schema: { type: "string" }, description: "Read data for this agent id or slug. Another agent requires Admin in the same workspace." });
     }
   }
+  Object.assign(doc.paths!, { "/api/webhooks/clerk": { post: {
+    operationId: "receiveClerkEvent", summary: "Receive a signed Clerk directory event", security: [], "x-cli": false,
+    description: "Clerk only. The server verifies the raw body, timestamp, signature and configured instance before synchronizing people, organizations and memberships. No CLI action.",
+    parameters: ["svix-id", "svix-timestamp", "svix-signature"].map(name => ({ in: "header", required: true, name, schema: { type: "string" } })),
+    requestBody: { required: true, content: { "application/json": { schema: { type: "object" } } } },
+    responses: { 200: { description: "Applied or already current" }, 400: { description: "Invalid delivery" }, 503: { description: "Retry delivery" } },
+  } } });
   return withCliSamples(doc);
 };
 export const apiLlmsText = () => llmsText(apiDocument());

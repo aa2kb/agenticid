@@ -125,8 +125,10 @@ describe("POST /api/workspaces", () => {
 
   it("deletes the new organization when the rows cannot be written", async () => {
     const before = { orgs: orgs.size, rows: (await rows()).length };
+    const signed = person();
+    expect((await request("/api/me", {cookie: signed.token})).status).toBe(200);
     const batch = vi.spyOn(db, "transaction").mockRejectedValueOnce(new Error("Database is down"));
-    const res = await create(person(), { name: "Broken", slug: "broken-co" });
+    const res = await create(signed, { name: "Broken", slug: "broken-co" });
     batch.mockRestore();
     expect(res.status).toBe(500);
     expect(clerkApi.deleteOrganization).toHaveBeenCalledTimes(1);
@@ -134,12 +136,14 @@ describe("POST /api/workspaces", () => {
   });
 
   it("keeps the organization when the rows were written but the answer was lost", async () => {
+    const signed = person();
+    expect((await request("/api/me", {cookie: signed.token})).status).toBe(200);
     const write = db.transaction.bind(db);
     const batch = vi.spyOn(db, "transaction").mockImplementationOnce(async (queries) => {
       await write(queries);
       throw new Error("connection lost");
     });
-    const res = await create(person(), { name: "Lost Answer", slug: "lost-answer" });
+    const res = await create(signed, { name: "Lost Answer", slug: "lost-answer" });
     batch.mockRestore();
     expect(res.status).toBe(201);
     expect(clerkApi.deleteOrganization).not.toHaveBeenCalled();

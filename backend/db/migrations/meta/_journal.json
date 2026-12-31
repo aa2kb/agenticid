@@ -8,6 +8,13 @@
       "when": 1798721357284,
       "tag": "20261231124647_application",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798759023610,
+      "tag": "20261231231703_clerk_directory",
+      "breakpoints": true
     }
   ]
 }

@@ -7,8 +7,8 @@ import { reachedWorkspaceLimit, workspacesForOrgs } from "./workspaces";
 
 export async function workspaceSetup(user: User): Promise<WorkspaceSetup> {
   const orgIds = user.clerkUserId
-    ? await organizationIdsOf(user.clerkUserId).catch((error) => {
-        console.error("Clerk could not list the organizations", error);
+    ? await organizationIdsOf(user.clerkUserId).catch(() => {
+        console.error("Could not list organizations");
         return null;
       })
     : [];

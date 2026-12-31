@@ -18,7 +18,7 @@ export type ClerkKeys = {
 };
 
 export type ClerkResult =
-  | { kind: "signed-in"; claims: SessionClaims }
+  | { kind: "signed-in"; claims: SessionClaims; issued: number }
   | { kind: "signed-out" }
   /** Page request whose session must be refreshed first: return this redirect as is. */
   | { kind: "handshake"; headers: Headers };
@@ -30,8 +30,9 @@ export async function authenticate(request: Request, keys: ClerkKeys): Promise<C
     const state = await clerk.authenticateRequest(request, { authorizedParties: keys.authorizedParties, acceptsToken: "session_token" });
     if (state.status === "handshake") return { kind: "handshake", headers: state.headers };
     if (!state.isAuthenticated) return { kind: "signed-out" };
-    const claims = toSessionClaims(state.toAuth().sessionClaims);
-    return claims ? { kind: "signed-in", claims } : { kind: "signed-out" };
+    const payload = state.toAuth().sessionClaims;
+    const claims = toSessionClaims(payload);
+    return claims ? { kind: "signed-in", claims, issued: Number(payload.iat) * 1000 } : { kind: "signed-out" };
   } catch {
     return { kind: "signed-out" };
   }

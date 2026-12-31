@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { agents, agentTeams, databaseGrants, driveGrants, repoGrants, users } from "@schema";
 import { db } from "@/server/database";
-import { and, asc, eq, inArray, sql } from "void/db";
+import { and, isNull, asc, eq, inArray, sql } from "void/db";
 import { isColor, isEyes, isShape, type Avatar } from "@/lib/agent/avatar";
 import { avatarSchema } from "../api/schemas";
 
@@ -47,8 +47,12 @@ export async function withSharing<T extends Row>(kind: Kind, workspaceId: string
   const subjects = await db.select({ parent, type: grants.subjectType, id: grants.subjectId, role: grants.role })
     .from(grants).where(and(eq(grants.workspaceId, workspaceId), inArray(parent, idsOf(visible))))
     .orderBy(asc(grants.createdAt), asc(grants.id));
+  const humanIds = subjects.filter(s => s.type === "user").map(s => s.id);
+  const hidden = new Set(humanIds.length ? (await db.select({id: users.id}).from(users)
+    .where(and(sql`${users.deletedAt} is not null`, inArray(users.id, idsOf(humanIds))))).map(row => row.id) : []);
   const groups = new Map<string, typeof subjects>();
   for (const item of subjects) {
+    if (item.type === "user" && hidden.has(item.id) && item.role !== "owner") continue;
     const group = groups.get(item.parent) ?? [];
     group.push(item);
     groups.set(item.parent, group);
@@ -66,7 +70,7 @@ export async function withSharing<T extends Row>(kind: Kind, workspaceId: string
     owners(workspaceId, ids("agent")),
     ids("team").length ? db.select({ id: agentTeams.id, name: agentTeams.name }).from(agentTeams).where(and(eq(agentTeams.workspaceId, workspaceId), inArray(agentTeams.id, idsOf(ids("team"))))) : [],
     // Only IDs from the granted subjects and authorized repository owners, never a global user directory.
-    ids("user").length ? db.select({ id: users.id, name: sql<string>`trim(${users.firstName} || ' ' || ${users.lastName})` }).from(users).where(inArray(users.id, idsOf(ids("user")))) : [],
+    ids("user").length ? db.select({ id: users.id, name: sql<string>`trim(${users.firstName} || ' ' || ${users.lastName})` }).from(users).where(and(isNull(users.deletedAt), inArray(users.id, idsOf(ids("user"))))) : [],
   ]);
   for (const t of teams) people.set(t.id, { type: "team", ...t, avatar: null });
   for (const u of humans) people.set(u.id, { type: "user", ...u, name: u.name || "Member", avatar: null });

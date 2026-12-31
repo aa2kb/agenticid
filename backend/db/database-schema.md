@@ -158,6 +158,25 @@ erDiagram
         bigint invited_at
         bigint responded_at "nullable"
     }
+    clerk_directory {
+        text instance_id PK
+        bigint received_at "nullable"
+        bigint reconciled_at "nullable"
+    }
+    clerk_memberships {
+        text id PK
+        text org_id
+        text clerk_user_id
+        text role
+        bigint clerk_updated_at
+        bigint deleted_at "nullable"
+    }
+    clerk_organizations {
+        text id PK
+        text name
+        bigint clerk_updated_at
+        bigint deleted_at "nullable"
+    }
     database_events {
         text id PK
         text workspace_id
@@ -463,6 +482,11 @@ erDiagram
         text id PK
         text clerk_user_id UK "nullable"
         text email UK
+        boolean banned
+        boolean locked
+        bigint clerk_updated_at "nullable"
+        bigint deleted_at "nullable"
+        bigint invalid_before "nullable"
         text first_name
         text last_name
         bigint created_at

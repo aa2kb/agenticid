@@ -35,13 +35,13 @@ async function snapshot() {
     const rows = await db.select().from(table as never);
     result.set(getTableName(table), rows.map(row => JSON.stringify(row)).sort());
   }
-  expect(result.size).toBe(39);
+  expect(result.size).toBe(42);
   return result;
 }
 
 // Mount every GET export, including handlers omitted from the ordinary test harness.
 const modules = import.meta.glob<{ GET?: (c: never) => unknown }>("../../routes/**/*.ts", { eager: true });
-it("freezes all 39 tables across every GET, read-only MCP tool and a real git fetch", async () => {
+it("freezes all 42 tables across every GET, read-only MCP tool and a real git fetch", async () => {
   const artifacts = await artifactsSimulator();
   const http = await gitHttpServer();
   const dir = await mkdtemp(join(tmpdir(), "paused-fetch-"));
@@ -157,7 +157,7 @@ it("freezes all 39 tables across every GET, read-only MCP tool and a real git fe
     expect(await snapshot()).toEqual(before);
     expect(customerData()).toEqual(previous);
     expect(errors).not.toHaveBeenCalled();
-    console.log("unchanged: 39 tables,", files.length, "GET exports,", paths.length, "OpenAPI reads,", readers.length, "MCP reads and Git fetch");
+    console.log("unchanged: 42 tables,", files.length, "GET exports,", paths.length, "OpenAPI reads,", readers.length, "MCP reads and Git fetch");
   } finally {
     delete state.CUTOVER_READ_ONLY;
     vi.restoreAllMocks();

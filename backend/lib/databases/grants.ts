@@ -7,7 +7,7 @@ import { atomic } from "@/server/transaction";
  */
 import { agents, agentTeamMembers, agentTeams, databaseGrants, users, workspaces } from "@schema";
 import { db } from "@/server/database";
-import { and, asc, eq, inArray, sql } from "void/db";
+import { and, isNull, asc, eq, inArray, sql } from "void/db";
 import { ALL_AGENTS_NAME, allAgentsId } from "@/lib/teams/rules";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem } from "../api/problem";
@@ -42,13 +42,13 @@ async function present(who: Who, rows: (typeof databaseGrants.$inferSelect)[]): 
   const [people, teams, humans, [workspace]] = await Promise.all([
     db.select({ id: agents.id, name: agents.displayName }).from(agents).where(eq(agents.workspaceId, who.workspaceId)),
     db.select({ id: agentTeams.id, name: agentTeams.name, kind: agentTeams.kind, status: agentTeams.status }).from(agentTeams).where(eq(agentTeams.workspaceId, who.workspaceId)),
-    userIds.length ? db.select({ id: users.id, email: users.email, first: users.firstName, last: users.lastName }).from(users).where(inArray(users.id, userIds)) : Promise.resolve([]),
+    userIds.length ? db.select({ id: users.id, email: users.email, first: users.firstName, last: users.lastName }).from(users).where(and(isNull(users.deletedAt), inArray(users.id, userIds))) : Promise.resolve([]),
     db.select({ id: workspaces.id, name: workspaces.name }).from(workspaces).where(eq(workspaces.id, who.workspaceId)).limit(1),
   ]);
   const names = new Map([...people, ...teams].map((s) => [s.id, s.name]));
   const teamById = new Map(teams.map((t) => [t.id, t]));
   const humanById = new Map(humans.map((u) => [u.id, u]));
-  return rows.map((g) => ({
+  return rows.filter(g => g.subjectType !== "user" || humanById.has(g.subjectId)).map((g) => ({
     id: g.id,
     subject:
       g.subjectType === "user"
@@ -100,7 +100,7 @@ async function memberPeople(who: Who) {
     throw new ApiProblem(503, "members_unavailable", "The workspace members cannot be read right now. Try again in a moment");
   }
   if (!clerkIds.length) return [];
-  const rows = await db.select({ id: users.id, email: users.email, first: users.firstName, last: users.lastName }).from(users).where(inArray(users.clerkUserId, clerkIds));
+  const rows = await db.select({ id: users.id, email: users.email, first: users.firstName, last: users.lastName }).from(users).where(and(isNull(users.deletedAt), inArray(users.clerkUserId, clerkIds)));
   return rows.map((u) => ({ id: u.id, name: personName(u), email: u.email })).sort((a, b) => a.name.localeCompare(b.name));
 }
 

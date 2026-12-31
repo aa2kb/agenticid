@@ -6,7 +6,7 @@ import { atomic } from "@/server/transaction";
  */
 import { agents, agentTeamMembers, agentTeams, repoGrants, users, workspaces } from "@schema";
 import { db } from "@/server/database";
-import { and, asc, eq, inArray } from "void/db";
+import { and, isNull, asc, eq, inArray } from "void/db";
 import { ALL_AGENTS_NAME, allAgentsId } from "@/lib/teams/rules";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";
@@ -20,7 +20,7 @@ export type Access = { id: string; subject: Subject & { name: string }; role: Gr
 
 async function present(who: Who, rows: GrantRow[]): Promise<Access[]> {
   const names = await namesOf(who.workspaceId, rows.map((g) => ({ type: g.subjectType, id: g.subjectId })));
-  return rows.map((g) => ({ id: g.id, subject: { type: g.subjectType, id: g.subjectId, name: names.get(refKey({ type: g.subjectType, id: g.subjectId })) ?? "" }, role: g.role, createdAt: g.createdAt.getTime(), updatedAt: g.updatedAt.getTime() }));
+  return rows.filter(g => g.subjectType !== "user" || names.has(refKey({type:"user",id:g.subjectId}))).map((g) => ({ id: g.id, subject: { type: g.subjectType, id: g.subjectId, name: names.get(refKey({ type: g.subjectType, id: g.subjectId })) ?? "" }, role: g.role, createdAt: g.createdAt.getTime(), updatedAt: g.updatedAt.getTime() }));
 }
 
 const grantRows = (repo: RepoRow) => db.select().from(repoGrants).where(and(eq(repoGrants.workspaceId, repo.workspaceId), eq(repoGrants.repoId, repo.id))).orderBy(asc(repoGrants.createdAt), asc(repoGrants.id));
@@ -53,7 +53,7 @@ async function memberPeople(workspaceId: string) {
     throw new ApiProblem(503, "members_unavailable", "The workspace members cannot be read right now. Try again in a moment");
   }
   if (!clerkIds.length) return [];
-  const rows = await db.select({ id: users.id, email: users.email, first: users.firstName, last: users.lastName }).from(users).where(inArray(users.clerkUserId, clerkIds));
+  const rows = await db.select({ id: users.id, email: users.email, first: users.firstName, last: users.lastName }).from(users).where(and(isNull(users.deletedAt), inArray(users.clerkUserId, clerkIds)));
   return rows.map((u) => ({ id: u.id, name: personName(u), email: u.email })).sort((a, b) => a.name.localeCompare(b.name));
 }
 

@@ -1,4 +1,8 @@
 /** The Clerk Organization calls. A workspace's members are the members of its organization. */
+import { clerkMemberships as members, clerkOrganizations as orgs } from "@schema";
+import { and, eq } from "void/db";
+import { db } from "./database";
+import { directoryReady, liveMember } from "./directory";
 import { createClerkClient } from "@clerk/backend";
 import { clerkKeys } from "./auth-config";
 
@@ -25,12 +29,22 @@ export async function accountEnabled(clerkUserId: string): Promise<boolean> {
 
 /** The organizations the user belongs to. */
 export async function organizationIdsOf(clerkUserId: string): Promise<string[]> {
+  if (await directoryReady()) {
+    const rows = await db.select({ id: members.orgId }).from(members).innerJoin(orgs, eq(orgs.id, members.orgId))
+      .where(and(liveMember, eq(members.clerkUserId, clerkUserId)));
+    return rows.map(r => r.id);
+  }
   const memberships = await client().users.getOrganizationMembershipList({ userId: clerkUserId, limit: 100 });
   return memberships.data.map((membership) => membership.organization.id);
 }
 
 /** Clerk user ids of everyone in the organization (the people of a workspace). */
 export async function memberClerkIds(orgId: string): Promise<string[]> {
+  if (await directoryReady()) {
+    const rows = await db.select({ id: members.clerkUserId }).from(members).innerJoin(orgs, eq(orgs.id, members.orgId))
+      .where(and(liveMember, eq(members.orgId, orgId)));
+    return rows.map(r => r.id);
+  }
   const ids: string[] = [];
   for (let offset = 0; offset < 2000; offset += 100) {
     const page = await client().organizations.getOrganizationMembershipList({ organizationId: orgId, limit: 100, offset });

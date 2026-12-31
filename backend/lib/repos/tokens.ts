@@ -1,10 +1,11 @@
+import { directoryWrite } from "@/server/directory";
 import { atomic } from "@/server/transaction";
 /**
  * Git tokens: repository scoped, read or write, expiring. The secret is returned once by create and only its SHA-256 is
  * stored. A token never does more than its owner may do at the moment it is used (git.ts), and everyone sees and revokes
  * only their own.
  */
-import { repoTokens } from "@schema";
+import { repoTokens, users } from "@schema";
 import { db } from "@/server/database";
 import { and, desc, eq, isNull } from "void/db";
 import { auditEntry } from "../agents/audit-entry";
@@ -53,11 +54,17 @@ export async function createToken(who: Who, repoId: string, input: { scope: "rea
   const now = new Date();
   const id = newId("rt");
   const row = { id, workspaceId: who.workspaceId, repoId: repo.id, ownerType: who.type, ownerId: who.id, scope: input.scope, hash: await hashKey(secret), prefix: secret.slice(0, GIT_TOKEN_PREFIX.length + 6), expiresAt: new Date(now.getTime() + ttl * 1000), createdAt: now, lastUsedAt: null, revokedAt: null };
-  await atomic([
-    db.insert(repoTokens).values(row),
-    eventInsert(who, { repoId: repo.id, action: "repo.token_created", subjectType: who.type, subjectId: who.id, detail: input.scope }, now),
-    auditEntry(auditActor(who), "repo.token_created", "repo", repo.id, now),
-  ]);
+  const record = eventInsert(who, { repoId: repo.id, action: "repo.token_created", subjectType: who.type, subjectId: who.id, detail: input.scope }, now);
+  const audit = auditEntry(auditActor(who), "repo.token_created", "repo", repo.id, now);
+  if (who.type === "user") {
+    await directoryWrite(async tx => {
+      const [owner] = await tx.select().from(users).where(eq(users.id, who.id));
+      if (!owner || owner.deletedAt || owner.banned) throw forbidden("Account unavailable");
+      await tx.insert(repoTokens).values(row);
+      await tx.execute(record.getSQL());
+      await tx.execute(audit.getSQL());
+    });
+  } else await atomic([db.insert(repoTokens).values(row), record, audit]);
   return { token: present(row), secret };
 }
 

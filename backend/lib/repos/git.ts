@@ -11,6 +11,7 @@ import { db } from "@/server/database";
 import { and, eq, isNull } from "void/db";
 import { ApiProblem } from "../api/problem";
 import { isClerkAPIResponseError } from "@clerk/backend/errors";
+import { directoryReady, membership } from "../directory";
 import { accountEnabled, organizationIdsOf } from "../clerk-orgs";
 import { hashKey } from "../keys/secret";
 import { atLeast, rolesFor, type Who } from "./access";
@@ -77,16 +78,18 @@ async function ownerStatus(who: Who): Promise<"active" | "inactive" | "account">
     const [agent] = await db.select({ status: agents.status }).from(agents).where(and(eq(agents.workspaceId, who.workspaceId), eq(agents.id, who.id))).limit(1);
     return agent?.status === "active" ? "active" : "inactive";
   }
-  const [user] = await db.select({ clerkUserId: users.clerkUserId }).from(users).where(eq(users.id, who.id)).limit(1);
+  const [user] = await db.select({ clerkUserId: users.clerkUserId, banned: users.banned, deleted: users.deletedAt }).from(users).where(eq(users.id, who.id)).limit(1);
   if (!user?.clerkUserId || !workspace.orgId) return "inactive";
-  const [account, membership] = await Promise.allSettled([
+  if (user.banned || user.deleted) return "account";
+  if (await directoryReady()) return await membership(user.clerkUserId, workspace.orgId) ? "active" : "inactive";
+  const [account, roster] = await Promise.allSettled([
     accountEnabled(user.clerkUserId), organizationIdsOf(user.clerkUserId),
   ]);
   if (account.status === "fulfilled" ? !account.value
     : isClerkAPIResponseError(account.reason) && account.reason.status === 404) return "account";
-  if (membership.status === "fulfilled" ? !membership.value.includes(workspace.orgId)
-    : isClerkAPIResponseError(membership.reason) && membership.reason.status === 404) return "inactive";
-  for (const result of [account, membership]) {
+  if (roster.status === "fulfilled" ? !roster.value.includes(workspace.orgId)
+    : isClerkAPIResponseError(roster.reason) && roster.reason.status === 404) return "inactive";
+  for (const result of [account, roster]) {
     if (result.status === "rejected" && !unavailable(result.reason)) {
       throw new ApiProblem(503, "members_unavailable", "Membership cannot be checked right now. Try again in a moment");
     }
