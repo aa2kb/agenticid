@@ -52,7 +52,7 @@ export function harness(opts: { env?: Record<string, string>; tty?: boolean; fil
 }
 
 export const person = (address: string, name = "") => ({ address, name });
-export const agent = { id: "ag_1", slug: "ada", displayName: "Ada", title: "Accountant", team: "Finance", managerId: null, status: "active", address: "ada.acme@agenticid.cloud", createdAt: "2026-12-09T10:00:00.000Z", manager: false };
+export const agent = { id: "ag_1", slug: "ada", displayName: "Ada", title: "Accountant", team: "Finance", managerId: null, status: "active", address: "ada.acme@mail.agenticid.cloud", createdAt: "2026-12-09T10:00:00.000Z", manager: false };
 export const me = { agent, scopes: ["mail:self"] };
 export const summary = { id: "msg_1", threadId: "th_1", direction: "in", subject: "Invoice 1042", from: person("bob@example.com", "Bob"), to: [person(agent.address)], cc: [], snippet: "Hi", at: "2026-12-09T10:30:15.000Z", read: false, attachmentCount: 1 };
 export const detail = { ...summary, body: "Please pay.", messageId: "<a@x>", inReplyTo: "", references: "", files: [{ id: "att_1", filename: "invoice.pdf", contentType: "application/pdf", sizeBytes: 5 }] };

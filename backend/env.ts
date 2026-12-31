@@ -23,6 +23,9 @@ export default defineEnv({
    * delivery is not switched on yet.
    */
   MAIL_DELIVERY: string().optional(),
+  /** Only the routing rules of this zone. Never use a deployment credential. */
+  MAIL_ROUTING_ZONE_ID: string().optional(),
+  MAIL_ROUTING_TOKEN: string().optional(),
   /**
    * Drive storage (docs/decisions/drive-storage-and-access.md). One private R2 bucket per drive cannot be reached through
    * bindings, so the Worker uses R2's S3 API with a dedicated R2-only token (never the deploy token). All three are

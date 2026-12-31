@@ -106,6 +106,7 @@ const first = (value: string) => value.trim().slice(0, SNIPPET);
 
 export async function sendMail(actor: Actor, requested: Outgoing) {
   const sender = await senderOf(actor);
+  if (sender.status === "pending") throw new ApiProblem(503, "mail_routing_unavailable", "Mailbox routing is being restored. Retry shortly.");
   if (sender.status !== "active") throw new ApiProblem(409, "mailbox_disabled", "This mailbox is disabled");
   await requireRoom(actor);
   const { out, missing } = await withoutMissingMailboxes(requested);

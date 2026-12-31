@@ -40,7 +40,7 @@ describe("POST /api/agents", () => {
     const team = await owner();
     const res = await add(team.admin, bot);
     expect(res.status).toBe(201);
-    const address = `billing-bot.${team.slug}@agenticid.cloud`;
+    const address = `billing-bot.${team.slug}@mail.agenticid.cloud`;
     expect(await res.json()).toEqual({ agent: { slug: "billing-bot", name: "Billing Bot", address } });
 
     const [agent] = await agentsOf(team.id);
@@ -51,7 +51,7 @@ describe("POST /api/agents", () => {
     expect(log.filter((e) => e.action === "agent.created")).toMatchObject([{ actorType: "member", actorId: me?.id, targetId: agent?.id }]);
 
     const page = await agentsPage(team.admin);
-    expect(page.creation).toEqual({ allowed: true, suffix: `.${team.slug}@agenticid.cloud` });
+    expect(page.creation).toEqual({ allowed: true, suffix: `.${team.slug}@mail.agenticid.cloud` });
     expect(page.agents).toMatchObject([{ name: "Billing Bot", address }]);
   });
 

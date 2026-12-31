@@ -78,7 +78,7 @@ export const mailboxes = sqliteTable(
     workspaceId: text("workspace_id").notNull(),
     agentId: text("agent_id").notNull(),
     address: text("address").notNull().unique(), // lower-case
-    status: text("status", { enum: ["active", "disabled"] }).notNull().default("active"),
+    status: text("status", { enum: ["active", "disabled", "pending"] }).notNull().default("active"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (t) => [

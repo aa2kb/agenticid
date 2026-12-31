@@ -302,7 +302,7 @@ describe("agents and keys", () => {
       files,
       answers: {
         "GET /v1/me": { body: me },
-        "GET /v1/agents?q=bob&limit=200": { body: { agents: [{ id: "ag_2", slug: "bob", address: "bob.acme@agenticid.cloud" }] } },
+        "GET /v1/agents?q=bob&limit=200": { body: { agents: [{ id: "ag_2", slug: "bob", address: "bob.acme@mail.agenticid.cloud" }] } },
         "POST /v1/agents/ag_2/keys": { status: 201, body: { key: "ia_live_forbob", apiKey: { id: "key_2", prefix: "ia_live_forb", scopes: ["mail:self"], createdAt: "2026-12-09T10:00:00.000Z" } } },
       },
     });
@@ -348,7 +348,7 @@ describe("drive", () => {
     "DELETE /v1/drives/drv_1/grants/gr_1": { body: { removed: true } },
     "GET /v1/drives/drv_1/candidates": { body: { agents: [{ id: "ag_2", name: "Bob", slug: "bob" }], teams: [{ id: "tm_1", name: "Finance", kind: "custom", label: "Finance" }] } },
     "POST /v1/drives/drv_1/transfer": { body: { drive: { ...drv, role: "editor" } } },
-    "GET /v1/agents?q=bob&limit=200": { body: { agents: [{ id: "ag_2", slug: "bob", address: "bob.acme@agenticid.cloud" }] } },
+    "GET /v1/agents?q=bob&limit=200": { body: { agents: [{ id: "ag_2", slug: "bob", address: "bob.acme@mail.agenticid.cloud" }] } },
     "GET /v1/teams?q=Finance&status=all&limit=100": { body: { teams: [{ id: "tm_1", name: "Finance" }] } },
     "GET /v1/teams?q=All+Agents&status=all&limit=100": { body: { teams: [{ id: "tm_all_1", name: "All Agents", kind: "all_agents" }] } },
   };

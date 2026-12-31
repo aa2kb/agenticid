@@ -314,7 +314,7 @@ const base: Command[] = [
     example: 'agenticid agents create --slug billing-bot --name "Billing Bot" --teams Finance,Research',
     positionals: [],
     flags: [
-      { name: "slug", type: "string", description: "The address part: <slug>.<workspace>@agenticid.cloud" },
+      { name: "slug", type: "string", description: "The address part: <slug>.<workspace>@mail.agenticid.cloud" },
       { name: "teams", type: "list", description: "Teams to join at creation (ids or names, repeat or separate with commas); every agent is in All Agents anyway. --team is the free-text label" },
       ...agentFlags,
     ],

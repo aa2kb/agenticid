@@ -15,13 +15,13 @@ const createdAt = new Date();
 
 async function seed(slug: string, mailbox = "test") {
   const workspaceId = `ws_${slug}`;
-  await db.insert(workspaces).values({ id: workspaceId, slug, name: slug, mailDomain: "agenticid.cloud", createdAt });
+  await db.insert(workspaces).values({ id: workspaceId, slug, name: slug, mailDomain: "mail.agenticid.cloud", createdAt });
   await db.insert(agents).values({ id: `ag_${slug}`, workspaceId, slug: mailbox, displayName: mailbox, createdAt });
-  await db.insert(mailboxes).values({ id: `mb_${slug}`, workspaceId, agentId: `ag_${slug}`, address: `${mailbox}.${slug}@agenticid.cloud`, createdAt });
+  await db.insert(mailboxes).values({ id: `mb_${slug}`, workspaceId, agentId: `ag_${slug}`, address: `${mailbox}.${slug}@mail.agenticid.cloud`, createdAt });
 }
 
 const eml = (extra: string[] = []) =>
-  ["From: Ada <Ada@example.com>", "To: test.sampletenant@agenticid.cloud", "Subject: Hello", "Message-ID: <m1@example.com>", ...extra, "", "First line.", ""].join("\r\n");
+  ["From: Ada <Ada@example.com>", "To: test.sampletenant@mail.agenticid.cloud", "Subject: Hello", "Message-ID: <m1@example.com>", ...extra, "", "First line.", ""].join("\r\n");
 
 const withAttachment = [
   "From: ada@example.com",
@@ -58,7 +58,7 @@ async function fill(total: number, receivedAt = new Date(), agentId = "ag_sample
       agentId,
       mailboxId,
       envelopeFrom: "flood@example.com",
-      envelopeTo: "test.sampletenant@agenticid.cloud",
+      envelopeTo: "test.sampletenant@mail.agenticid.cloud",
       fromAddress: "flood@example.com",
       sizeBytes: 1,
       rawKey: `filler/${id}`,
@@ -81,7 +81,7 @@ beforeEach(async () => {
 
 describe("inbound mail", () => {
   it("stores one row and one raw object for a known recipient", async () => {
-    const reject = await deliver("Test.SAMPLETENANT@AgenticID.cloud");
+    const reject = await deliver("Test.SAMPLETENANT@Mail.AgenticID.cloud");
     expect(reject).not.toHaveBeenCalled();
     const [row, ...rest] = await db.select().from(messages);
     expect(rest).toEqual([]);
@@ -90,7 +90,7 @@ describe("inbound mail", () => {
       agentId: "ag_sampletenant",
       mailboxId: "mb_sampletenant",
       envelopeFrom: "bounce@example.com",
-      envelopeTo: "test.sampletenant@agenticid.cloud",
+      envelopeTo: "test.sampletenant@mail.agenticid.cloud",
       fromAddress: "ada@example.com",
       fromName: "Ada",
       subject: "Hello",
@@ -107,13 +107,13 @@ describe("inbound mail", () => {
 
   it("works through the email handler entry point", async () => {
     const harness = createInboundTestHarness({ slug: null, routes: { _default: handler } });
-    await harness.deliver({ from: "ada@example.com", to: "test.sampletenant@agenticid.cloud", subject: "Hi", text: "Hello" });
+    await harness.deliver({ from: "ada@example.com", to: "test.sampletenant@mail.agenticid.cloud", subject: "Hi", text: "Hello" });
     expect(harness.rejects).toEqual([]);
     expect(await db.select().from(messages)).toHaveLength(1);
   });
 
   it("stores attachments under server-chosen keys", async () => {
-    await deliver("test.sampletenant@agenticid.cloud", withAttachment);
+    await deliver("test.sampletenant@mail.agenticid.cloud", withAttachment);
     const [row] = await db.select().from(messages);
     const [file] = await db.select().from(attachments);
     expect(row).toMatchObject({ attachmentCount: 1, snippet: "See file" });
@@ -125,7 +125,7 @@ describe("inbound mail", () => {
 
   it("indexes and shows the words of an HTML-only mail, never its markup", async () => {
     const html = '<script>alert(1)</script><p>Your code is <b>1234</b>.</p><img src="https://t.example/p.png" onerror="x()"><a href="javascript:y()">Open</a>';
-    await deliver("test.sampletenant@agenticid.cloud", ["From: ada@example.com", "Subject: Code", "Content-Type: text/html", "", html, ""].join("\r\n"));
+    await deliver("test.sampletenant@mail.agenticid.cloud", ["From: ada@example.com", "Subject: Code", "Content-Type: text/html", "", html, ""].join("\r\n"));
     const [row] = await db.select().from(messages);
     expect(row?.snippet).toBe("Your code is 1234. Open");
     expect(await bodyText(row!.rawKey)).toBe("Your code is 1234.\nOpen");
@@ -133,26 +133,26 @@ describe("inbound mail", () => {
 
   it("prefers the sender's own text part to the HTML one", async () => {
     const both = ["From: ada@example.com", 'Content-Type: multipart/alternative; boundary="b"', "", "--b", "Content-Type: text/plain", "", "Plain words.", "--b", "Content-Type: text/html", "", "<p>Rich words.</p>", "--b--", ""].join("\r\n");
-    await deliver("test.sampletenant@agenticid.cloud", both);
+    await deliver("test.sampletenant@mail.agenticid.cloud", both);
     const [row] = await db.select().from(messages);
     expect(row?.snippet).toBe("Plain words.");
     expect(await bodyText(row!.rawKey)).toBe("Plain words.");
   });
 
   it("keeps each workspace's mail in that workspace", async () => {
-    await deliver("test.other@agenticid.cloud");
+    await deliver("test.other@mail.agenticid.cloud");
     expect(await db.select().from(messages).where(eq(messages.workspaceId, "ws_sampletenant"))).toEqual([]);
     expect(await db.select().from(messages).where(eq(messages.workspaceId, "ws_other"))).toHaveLength(1);
     expect([...objects.keys()].every((k) => k.startsWith("ws/ws_other/"))).toBe(true);
   });
 
   it("refuses rows that point into another workspace", async () => {
-    const row = { id: "mb_x", workspaceId: "ws_other", agentId: "ag_sampletenant", address: "x.other@agenticid.cloud", createdAt };
+    const row = { id: "mb_x", workspaceId: "ws_other", agentId: "ag_sampletenant", address: "x.other@mail.agenticid.cloud", createdAt };
     const error = await db.insert(mailboxes).values(row).then(() => undefined, (e: Error) => e);
     expect(String(error?.cause)).toContain("FOREIGN KEY");
   });
 
-  it.each(["nobody.sampletenant@agenticid.cloud", "test.unknown@agenticid.cloud"])("rejects unknown recipient %s", async (to) => {
+  it.each(["nobody.sampletenant@mail.agenticid.cloud", "test.unknown@mail.agenticid.cloud"])("rejects unknown recipient %s", async (to) => {
     const select = vi.spyOn(db, "select");
     expect(await deliver(to)).toHaveBeenCalledWith(REJECT_REASON);
     expect(select).toHaveBeenCalledTimes(1); // the recipient lookup only: nothing is counted
@@ -168,7 +168,7 @@ describe("inbound mail", () => {
   ])("rejects when the %s is not active", async (_name, off, on) => {
     await off();
     const select = vi.spyOn(db, "select");
-    expect(await deliver("test.sampletenant@agenticid.cloud")).toHaveBeenCalledWith(REJECT_REASON);
+    expect(await deliver("test.sampletenant@mail.agenticid.cloud")).toHaveBeenCalledWith(REJECT_REASON);
     expect(select).toHaveBeenCalledTimes(1);
     select.mockRestore();
     expect(objects.size).toBe(0);
@@ -177,24 +177,24 @@ describe("inbound mail", () => {
 
   it("removes the stored objects when the database write fails", async () => {
     const batch = vi.spyOn(db, "batch").mockRejectedValueOnce(new Error("D1 down"));
-    await expect(deliver("test.sampletenant@agenticid.cloud", withAttachment)).rejects.toThrow("D1 down");
+    await expect(deliver("test.sampletenant@mail.agenticid.cloud", withAttachment)).rejects.toThrow("D1 down");
     expect(objects.size).toBe(0);
     batch.mockRestore();
   });
 
   it("accepts the last message of the daily limit", async () => {
     await fill(LIMIT - 1);
-    expect(await deliver("test.sampletenant@agenticid.cloud")).not.toHaveBeenCalled();
+    expect(await deliver("test.sampletenant@mail.agenticid.cloud")).not.toHaveBeenCalled();
     expect(await db.select().from(messages)).toHaveLength(LIMIT);
   });
 
   it.each([LIMIT, 250])("refuses mail to a mailbox with %i messages today, reading and writing nothing", async (total) => {
     await fill(total);
     const raw = vi.fn();
-    const result = await ingestRawMessage({ from: "ada@example.com", to: "test.sampletenant@agenticid.cloud" }, raw);
+    const result = await ingestRawMessage({ from: "ada@example.com", to: "test.sampletenant@mail.agenticid.cloud" }, raw);
     expect(result).toEqual({ accepted: false, reason: "mailbox_full" });
     expect(raw).not.toHaveBeenCalled();
-    expect(await deliver("test.sampletenant@agenticid.cloud", withAttachment)).toHaveBeenCalledWith(MAILBOX_FULL_REASON);
+    expect(await deliver("test.sampletenant@mail.agenticid.cloud", withAttachment)).toHaveBeenCalledWith(MAILBOX_FULL_REASON);
     expect(objects.size).toBe(0);
     expect(await db.select().from(messages)).toHaveLength(total);
     expect(await db.select().from(attachments)).toEqual([]);
@@ -203,14 +203,14 @@ describe("inbound mail", () => {
 
   it("does not count mail older than 24 hours", async () => {
     await fill(LIMIT, new Date(Date.now() - 25 * 60 * 60 * 1000));
-    expect(await deliver("test.sampletenant@agenticid.cloud")).not.toHaveBeenCalled();
+    expect(await deliver("test.sampletenant@mail.agenticid.cloud")).not.toHaveBeenCalled();
   });
 
   it("does not count another agent's mail", async () => {
     await db.insert(agents).values({ id: "ag_busy", workspaceId: "ws_sampletenant", slug: "busy", displayName: "busy", createdAt });
-    await db.insert(mailboxes).values({ id: "mb_busy", workspaceId: "ws_sampletenant", agentId: "ag_busy", address: "busy.sampletenant@agenticid.cloud", createdAt });
+    await db.insert(mailboxes).values({ id: "mb_busy", workspaceId: "ws_sampletenant", agentId: "ag_busy", address: "busy.sampletenant@mail.agenticid.cloud", createdAt });
     await fill(LIMIT, new Date(), "ag_busy", "mb_busy");
-    expect(await deliver("test.sampletenant@agenticid.cloud")).not.toHaveBeenCalled();
-    expect(await deliver("busy.sampletenant@agenticid.cloud")).toHaveBeenCalledWith(MAILBOX_FULL_REASON);
+    expect(await deliver("test.sampletenant@mail.agenticid.cloud")).not.toHaveBeenCalled();
+    expect(await deliver("busy.sampletenant@mail.agenticid.cloud")).toHaveBeenCalledWith(MAILBOX_FULL_REASON);
   });
 });

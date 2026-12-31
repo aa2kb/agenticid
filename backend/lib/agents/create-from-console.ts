@@ -16,9 +16,9 @@ export type CreatedAgent = { agent: AgentRef };
 /** Who is asking, from the verified session. */
 export type MemberSession = { userId: string; orgId: string | null; orgRole: string | null };
 
-type Result = { status: 201; body: CreatedAgent } | { status: 400 | 403 | 409 | 422; body: ApiError };
+type Result = { status: 201; body: CreatedAgent } | { status: 400 | 403 | 409 | 422 | 503; body: ApiError };
 
-const fail = (status: 400 | 403 | 409 | 422, code: string, message: string): Result => ({ status, body: apiError(code, message) });
+const fail = (status: 400 | 403 | 409 | 422 | 503, code: string, message: string): Result => ({ status, body: apiError(code, message) });
 
 export async function createConsoleAgent({ userId, orgId, orgRole }: MemberSession, body: unknown): Promise<Result> {
   // No workspace and a suspended one look the same from here.
@@ -38,6 +38,9 @@ export async function createConsoleAgent({ userId, orgId, orgRole }: MemberSessi
     if (error instanceof ApiProblem && error.code === "slug_taken") return fail(409, "slug_taken", "That address is taken");
     if (error instanceof ApiProblem && (error.code === "invalid_team" || error.code === "team_archived")) return fail(422, error.code, error.message);
     if (error instanceof ApiProblem && error.code === "agent_limit") return fail(409, error.code, `A team can have at most ${AGENT_LIMIT} agents`);
+    if (error instanceof ApiProblem && (error.status === 503 || error.code === "mail_routing_limit")) {
+      return fail(error.status === 503 ? 503 : 409, error.code, error.message);
+    }
     throw error;
   }
 }

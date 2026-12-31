@@ -17,16 +17,16 @@ const createdAt = new Date("2026-12-08T10:00:00Z");
 
 async function seed(slug: string) {
   const workspaceId = `ws_${slug}`;
-  await db.insert(workspaces).values({ id: workspaceId, slug, name: `Name ${slug}`, clerkOrgId: `org_${slug}`, mailDomain: "agenticid.cloud", createdAt });
+  await db.insert(workspaces).values({ id: workspaceId, slug, name: `Name ${slug}`, clerkOrgId: `org_${slug}`, mailDomain: "mail.agenticid.cloud", createdAt });
   await db.insert(agents).values({ id: `ag_${slug}`, workspaceId, slug: `bot-${slug}`, displayName: `Bot ${slug}`, createdAt });
-  await db.insert(mailboxes).values({ id: `mb_${slug}`, workspaceId, agentId: `ag_${slug}`, address: `bot-${slug}.${slug}@agenticid.cloud`, createdAt });
+  await db.insert(mailboxes).values({ id: `mb_${slug}`, workspaceId, agentId: `ag_${slug}`, address: `bot-${slug}.${slug}@mail.agenticid.cloud`, createdAt });
   await db.insert(messages).values({
     id: `msg_${slug}`,
     workspaceId,
     agentId: `ag_${slug}`,
     mailboxId: `mb_${slug}`,
     envelopeFrom: "sender@example.com",
-    envelopeTo: `bot-${slug}.${slug}@agenticid.cloud`,
+    envelopeTo: `bot-${slug}.${slug}@mail.agenticid.cloud`,
     fromAddress: "sender@example.com",
     subject: `Secret ${slug}`,
     sizeBytes: 10,
@@ -75,7 +75,7 @@ describe("console pages", () => {
         team: "",
         manager: null,
         status: "active",
-        address: "bot-alpha.alpha@agenticid.cloud",
+        address: "bot-alpha.alpha@mail.agenticid.cloud",
         messageCount: 1,
       },
     ]);
@@ -115,7 +115,7 @@ describe("home, org chart, profile and settings", () => {
     expect(JSON.stringify(home)).not.toContain("beta");
     expect((await page("/org-chart", "alpha")).agents.map((a: { slug: string }) => a.slug)).toEqual(["bot-alpha"]);
     const { settings } = await page("/settings", "alpha");
-    expect(settings.domain).toEqual({ name: "agenticid.cloud", addressPattern: "<agent>.alpha@agenticid.cloud" });
+    expect(settings.domain).toEqual({ name: "mail.agenticid.cloud", addressPattern: "<agent>.alpha@mail.agenticid.cloud" });
     expect(settings.audit).toMatchObject([{ id: "au_alpha", actor: "system", target: "message “Secret alpha”" }]);
     expect(settings).toMatchObject({ members: null, apiKeys: null });
     expect(JSON.stringify(settings)).not.toContain("beta");
@@ -130,7 +130,7 @@ describe("home, org chart, profile and settings", () => {
 
   it("links a manager and its reports, and refuses a manager from another workspace", async () => {
     await db.insert(agents).values({ id: "ag_report", workspaceId: "ws_alpha", slug: "report", displayName: "Report", managerId: "ag_alpha", createdAt });
-    await db.insert(mailboxes).values({ id: "mb_report", workspaceId: "ws_alpha", agentId: "ag_report", address: "report.alpha@agenticid.cloud", createdAt });
+    await db.insert(mailboxes).values({ id: "mb_report", workspaceId: "ws_alpha", agentId: "ag_report", address: "report.alpha@mail.agenticid.cloud", createdAt });
     const profile = await page("/agents/bot-alpha", "alpha");
     expect(profile.reports).toMatchObject([{ slug: "report", manager: { slug: "bot-alpha", name: "Bot alpha" } }]);
     for (const managerId of ["ag_beta", "ag_report", "ag_missing"]) {
@@ -214,7 +214,7 @@ describe("inbox search, filter and older pages", () => {
   beforeAll(async () => {
     await seed("gamma");
     await db.insert(agents).values({ id: "ag_second", workspaceId: "ws_gamma", slug: "second", displayName: "Second", createdAt });
-    await db.insert(mailboxes).values({ id: "mb_second", workspaceId: "ws_gamma", agentId: "ag_second", address: "second.gamma@agenticid.cloud", createdAt });
+    await db.insert(mailboxes).values({ id: "mb_second", workspaceId: "ws_gamma", agentId: "ag_second", address: "second.gamma@mail.agenticid.cloud", createdAt });
     // Real message ids, and pairs that share a time, so a page can end between two of them.
     for (let i = 0; i < total - 1; i++) {
       await db.insert(messages).values({
@@ -223,7 +223,7 @@ describe("inbox search, filter and older pages", () => {
         agentId: "ag_second",
         mailboxId: "mb_second",
         envelopeFrom: "news@example.com",
-        envelopeTo: "second.gamma@agenticid.cloud",
+        envelopeTo: "second.gamma@mail.agenticid.cloud",
         fromAddress: "news@example.com",
         fromName: "Weekly News",
         subject: `Report ${i} 100% done`,
@@ -318,7 +318,7 @@ describe("one person, two workspaces", () => {
       headers: { origin: TEST_ORIGIN, "content-type": "application/json" },
       body: JSON.stringify({ firstName: "Second", lastName: "Home", slug: "second-home" }),
     });
-    expect(await res.json()).toMatchObject({ agent: { address: "second-home.beta@agenticid.cloud" } });
+    expect(await res.json()).toMatchObject({ agent: { address: "second-home.beta@mail.agenticid.cloud" } });
     const [added] = await db.select().from(agents).where(eq(agents.slug, "second-home"));
     expect(added?.workspaceId).toBe("ws_beta");
     await db.delete(mailboxes).where(eq(mailboxes.agentId, added!.id));
@@ -339,9 +339,9 @@ describe("sent mail in the console inbox (issue #32)", () => {
       workspaceId: "ws_sigma",
       agentId: "ag_sigma",
       mailboxId: "mb_sigma",
-      envelopeFrom: "bot-sigma.sigma@agenticid.cloud",
+      envelopeFrom: "bot-sigma.sigma@mail.agenticid.cloud",
       envelopeTo: "sender@example.com",
-      fromAddress: "bot-sigma.sigma@agenticid.cloud",
+      fromAddress: "bot-sigma.sigma@mail.agenticid.cloud",
       fromName: "Bot sigma",
       subject: "Re: Secret sigma",
       sizeBytes: 10,

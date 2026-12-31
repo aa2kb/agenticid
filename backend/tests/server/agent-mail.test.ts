@@ -19,12 +19,12 @@ const now = new Date();
 
 async function team(name: string, slugs: string[]) {
   const workspaceId = `ws_${name}`;
-  await db.insert(workspaces).values({ id: workspaceId, slug: name, name, mailDomain: "agenticid.cloud", createdAt: now });
+  await db.insert(workspaces).values({ id: workspaceId, slug: name, name, mailDomain: "mail.agenticid.cloud", createdAt: now });
   const out: Record<string, { id: string; key: string; address: string }> = {};
   for (const slug of slugs) {
     const id = `ag_${name}_${slug}`;
     const key = newKeySecret();
-    const address = `${slug}.${name}@agenticid.cloud`;
+    const address = `${slug}.${name}@mail.agenticid.cloud`;
     await db.insert(agents).values({ id, workspaceId, slug, displayName: `Agent ${slug}`, createdAt: now });
     await db.insert(mailboxes).values({ id: `mb_${id}`, workspaceId, agentId: id, address, createdAt: now });
     await db.insert(apiKeys).values({ id: `key_${id}`, workspaceId, agentId: id, hash: await hashKey(key), prefix: shownPrefix(key), scopes: "mail:self", createdAt: now });
@@ -78,25 +78,25 @@ describe("sending", () => {
     expect(audit).toMatchObject([{ action: "message.sent", actorType: "agent", actorId: alpha.ada!.id }]);
   });
 
-  it("names an @agenticid.cloud address nobody owns instead of sending to it", async () => {
-    const partial = await call("POST", "/v1/me/messages", { key: alpha.ada!.key, body: { to: [alpha.bob!.address, "Nobody.alpha@AgenticID.cloud"], cc: ["ghost.beta@agenticid.cloud"], subject: "Hi", text: "x" } });
+  it("names an @mail.agenticid.cloud address nobody owns instead of sending to it", async () => {
+    const partial = await call("POST", "/v1/me/messages", { key: alpha.ada!.key, body: { to: [alpha.bob!.address, "Nobody.alpha@Mail.AgenticID.cloud"], cc: ["ghost.beta@mail.agenticid.cloud"], subject: "Hi", text: "x" } });
     expect(partial.status).toBe(201);
     expect(partial.data.rejected).toEqual([
-      { address: "nobody.alpha@agenticid.cloud", code: "recipient_not_available" },
-      { address: "ghost.beta@agenticid.cloud", code: "recipient_not_available" },
+      { address: "nobody.alpha@mail.agenticid.cloud", code: "recipient_not_available" },
+      { address: "ghost.beta@mail.agenticid.cloud", code: "recipient_not_available" },
     ]);
     expect(outbox.messages).toHaveLength(1);
     expect(partial.data.message.to.map((p: { address: string }) => p.address)).toEqual([alpha.bob!.address]);
 
     const before = outbox.messages.length;
-    const none = await call("POST", "/v1/me/messages", { key: alpha.ada!.key, body: { to: ["nobody.alpha@agenticid.cloud"], subject: "Hi", text: "x" } });
+    const none = await call("POST", "/v1/me/messages", { key: alpha.ada!.key, body: { to: ["nobody.alpha@mail.agenticid.cloud"], subject: "Hi", text: "x" } });
     expect(none.status).toBe(422);
-    expect(none.data.error).toMatchObject({ code: "recipient_rejected", message: "No mailbox answers to nobody.alpha@agenticid.cloud. Check the address" });
+    expect(none.data.error).toMatchObject({ code: "recipient_rejected", message: "No mailbox answers to nobody.alpha@mail.agenticid.cloud. Check the address" });
     expect(outbox.messages).toHaveLength(before);
   });
 
   it("never lets the caller choose the From", async () => {
-    const refused = await call("POST", "/v1/me/messages", { key: alpha.ada!.key, body: { to: ["x@example.com"], subject: "s", text: "t", from: "boss@agenticid.cloud" } });
+    const refused = await call("POST", "/v1/me/messages", { key: alpha.ada!.key, body: { to: ["x@example.com"], subject: "s", text: "t", from: "boss@mail.agenticid.cloud" } });
     expect(refused.status).toBe(400);
     expect(outbox.messages).toHaveLength(0);
   });

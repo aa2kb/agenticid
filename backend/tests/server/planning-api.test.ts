@@ -62,7 +62,7 @@ describe("calendar events", () => {
 
   it("invites agents of the workspace; guests answer but cannot edit, and the calendar stays private", async () => {
     const w = await seedWorld();
-    const bobAddress = `bob.${w.suffix}-co@agenticid.cloud`;
+    const bobAddress = `bob.${w.suffix}-co@mail.agenticid.cloud`;
     const made = await api(w.ann, "POST", "/v1/calendar/events", event({ guests: [bobAddress.toUpperCase(), "outside@example.com", bobAddress] }));
     const id = made.data.event.id as string;
     expect(made.data.event.guests).toMatchObject([
@@ -88,7 +88,7 @@ describe("calendar events", () => {
     await api(w.ann, "PATCH", `/v1/calendar/events/${id}`, { start: "2026-12-15T09:00:00+04:00" });
     expect((await api(w.bob, "GET", "/v1/calendar/invitations?response=needs_response&from=2026-12-14&to=2026-12-20")).data.events).toHaveLength(1);
     // The organizer cannot invite itself.
-    expect((await api(w.ann, "POST", "/v1/calendar/events", event({ guests: [`ann.${w.suffix}-co@agenticid.cloud`] }))).status).toBe(400);
+    expect((await api(w.ann, "POST", "/v1/calendar/events", event({ guests: [`ann.${w.suffix}-co@mail.agenticid.cloud`] }))).status).toBe(400);
     // Deleting removes the invitation.
     await api(w.ann, "DELETE", `/v1/calendar/events/${id}`);
     expect((await api(w.bob, "GET", `/v1/calendar/events/${id}`)).status).toBe(404);

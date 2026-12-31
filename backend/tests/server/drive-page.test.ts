@@ -14,10 +14,10 @@ const createdAt = new Date("2026-12-08T10:00:00Z");
 
 async function seed(slug: string, bots: string[]) {
   const workspaceId = `ws_${slug}`;
-  await db.insert(workspaces).values({ id: workspaceId, slug, name: `Name ${slug}`, clerkOrgId: `org_${slug}`, mailDomain: "agenticid.cloud", createdAt });
+  await db.insert(workspaces).values({ id: workspaceId, slug, name: `Name ${slug}`, clerkOrgId: `org_${slug}`, mailDomain: "mail.agenticid.cloud", createdAt });
   for (const bot of bots) {
     await db.insert(agents).values({ id: `ag_${slug}_${bot}`, workspaceId, slug: bot, displayName: bot, createdAt });
-    await db.insert(mailboxes).values({ id: `mb_${slug}_${bot}`, workspaceId, agentId: `ag_${slug}_${bot}`, address: `${bot}.${slug}@agenticid.cloud`, createdAt });
+    await db.insert(mailboxes).values({ id: `mb_${slug}_${bot}`, workspaceId, agentId: `ag_${slug}_${bot}`, address: `${bot}.${slug}@mail.agenticid.cloud`, createdAt });
   }
 }
 

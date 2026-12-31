@@ -20,7 +20,7 @@ export async function listAgents(workspaceId: string): Promise<AgentEntry[]> {
       team: agents.team,
       managerId: agents.managerId,
       status: agents.status,
-      address: mailboxes.address,
+      address: sql<string>`case when ${mailboxes.status} = 'active' then ${mailboxes.address} else '' end`,
     })
     .from(agents)
     .innerJoin(mailboxes, and(eq(mailboxes.workspaceId, agents.workspaceId), eq(mailboxes.agentId, agents.id)))

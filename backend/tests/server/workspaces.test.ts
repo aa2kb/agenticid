@@ -45,7 +45,7 @@ describe("POST /api/workspaces", () => {
     const home = await page("/settings", inOrg(ada, workspace.orgId));
     expect(home.console.workspaceName).toBe("Acme Labs");
     expect(home.console.setup).toBeUndefined();
-    expect(home.settings.domain.addressPattern).toBe("<agent>.acme-labs@agenticid.cloud");
+    expect(home.settings.domain.addressPattern).toBe("<agent>.acme-labs@mail.agenticid.cloud");
   });
 
   it.each([

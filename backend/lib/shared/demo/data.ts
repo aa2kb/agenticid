@@ -1,3 +1,4 @@
+import { MAIL_DOMAIN } from "@/lib/brand";
 /**
  * Sample data for the public /demo pages and the landing page. Invented, and labelled "Sample data" wherever it
  * shows; senders use the reserved example domains. Nothing here reads or writes a database.
@@ -14,7 +15,7 @@ import type {
 } from "@/lib/console/types";
 import { BUSIEST_LIMIT, dailySeries, dayOf } from "@/lib/console/stats";
 
-const agent = (slug: string, name: string): AgentRef => ({ slug, name, address: `${slug}.sample@agenticid.cloud` });
+const agent = (slug: string, name: string): AgentRef => ({ slug, name, address: `${slug}.sample@${MAIL_DOMAIN}` });
 const billing = agent("billing", "Billing agent");
 const support = agent("support", "Support agent");
 const research = agent("research", "Research agent");
@@ -124,7 +125,7 @@ export function sampleInbox(agentSlug: string | undefined, messageId: string | u
 export const SAMPLE_SETTINGS: SettingsData = {
   members: null,
   apiKeys: null,
-  domain: { name: "agenticid.cloud", addressPattern: "<agent>.sample@agenticid.cloud" },
+  domain: { name: MAIL_DOMAIN, addressPattern: `<agent>.sample@${MAIL_DOMAIN}` },
   audit: SAMPLE_MESSAGES.map((m) => ({ id: `au_${m.id}`, at: m.receivedAt, action: "message.received", actor: "system", target: `message ${m.id}` })),
 };
 

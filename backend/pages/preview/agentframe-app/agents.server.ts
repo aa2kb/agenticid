@@ -9,7 +9,7 @@ export const loader = defineHandler((c) => {
   return {
     console: PREVIEW_CONSOLE,
     agents: SAMPLE_AGENTS,
-    creation: { allowed: true, suffix: ".sample@agenticid.cloud" },
+    creation: { allowed: true, suffix: ".sample@mail.agenticid.cloud" },
     initial: { team: team || null, view: view === "list" ? ("list" as const) : ("cards" as const), q: q ?? "" },
   };
 });

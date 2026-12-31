@@ -11,8 +11,8 @@ export const API_REFERENCE_URL = `${SITE_URL}/docs/api-reference`;
 /** The two hosts the docs used to have; they now redirect (301) to DOCS_URL and API_REFERENCE_URL. */
 export const LEGACY_DOCS_URL = "https://docs.agenticid.cloud";
 export const LEGACY_API_REFERENCE_URL = "https://api-reference.agenticid.cloud";
-/** Shared mail domain: `<agent>.<workspace>@agenticid.cloud`. */
-export const MAIL_DOMAIN = "agenticid.cloud";
+/** Shared mail domain: `<agent>.<workspace>@mail.agenticid.cloud`. */
+export const MAIL_DOMAIN = "mail.agenticid.cloud";
 
 /** Where signed-in users land: the console home, the root of the app host. There is no `/app` path (docs/domains.md). */
 export const APP_PATH = "/";

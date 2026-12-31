@@ -32,13 +32,13 @@ const rsvp = (token: string, response?: unknown) =>
 describe("inviting a guest outside the workspace", () => {
   it("emails one invitation from the organizer's own address, with the event and the guest's answer link", async () => {
     const w = await seedWorld();
-    const bobAddress = `bob.${w.suffix}-co@agenticid.cloud`;
+    const bobAddress = `bob.${w.suffix}-co@mail.agenticid.cloud`;
     const made = await api(w.ann, "POST", "/v1/calendar/events", event({ location: "https://meet.example/x", notes: "Bring the plan", guests: [bobAddress, "Guest@Example.com", "second@example.com"] }));
     expect(made.status).toBe(201);
     // Workspace agents are not mailed; each outside address gets its own message, so nobody sees another guest's address.
     expect(outbox.messages).toHaveLength(2);
     const [first] = outbox.messages;
-    expect(first!.from.email).toBe(`ann.${w.suffix}-co@agenticid.cloud`);
+    expect(first!.from.email).toBe(`ann.${w.suffix}-co@mail.agenticid.cloud`);
     expect(first!.to).toEqual([{ email: "guest@example.com" }]);
     expect(first!.subject).toBe("Invitation: Standup");
     expect(first!.text).toContain('Ann invited you to "Standup"');
@@ -189,14 +189,14 @@ describe("the .ics file and the words", () => {
     ({ id: "ce_1", workspaceId: "w", ownerAgentId: "a", title: "Offsite, day; one", notes: "Line 1\nLine 2", location: "Room 4", allDay: false, startsAt: new Date("2026-12-14T05:00:00Z"), endsAt: new Date("2026-12-14T05:30:00Z"), repeat: "none", createdAt: new Date("2026-12-01T00:00:00Z"), updatedAt: new Date("2026-12-02T00:00:00Z"), ...extra }) as never;
 
   it("writes a timed, a repeating and an all-day event, and a cancellation", () => {
-    const timed = icsFor(row(), { name: "Ann", address: "ann@agenticid.cloud" }, "invite", "g@example.com", "https://app.agenticid.cloud/rsvp/t");
+    const timed = icsFor(row(), { name: "Ann", address: "ann@mail.agenticid.cloud" }, "invite", "g@example.com", "https://app.agenticid.cloud/rsvp/t");
     expect(timed).toContain("METHOD:PUBLISH\r\n");
-    expect(timed).toContain("UID:ce_1@agenticid.cloud\r\n");
+    expect(timed).toContain("UID:ce_1@mail.agenticid.cloud\r\n");
     expect(timed).toContain("DTSTART:20261214T050000Z\r\n");
     expect(timed).toContain("DTEND:20261214T053000Z\r\n");
     expect(timed).toContain("SUMMARY:Offsite\\, day\; one\r\n");
     expect(timed).toContain("DESCRIPTION:Line 1\\nLine 2\\n\\nAnswer: https://app.agenticid.cloud/rsvp/t\r\n");
-    expect(timed).toContain("ORGANIZER;CN=Ann:mailto:ann@agenticid.cloud\r\n");
+    expect(timed).toContain("ORGANIZER;CN=Ann:mailto:ann@mail.agenticid.cloud\r\n");
     expect(timed).not.toContain("RRULE");
     expect(icsFor(row({ repeat: "weekly" }), { name: "Ann", address: "a@x.io" }, "update", "g@example.com", "l")).toContain("RRULE:FREQ=WEEKLY\r\n");
     const allDay = icsFor(row({ allDay: true, startsAt: new Date("2026-12-19T20:00:00Z"), endsAt: new Date("2026-12-21T20:00:00Z") }), { name: "Ann", address: "a@x.io" }, "invite", "g@example.com", "l");

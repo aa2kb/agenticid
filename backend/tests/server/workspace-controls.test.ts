@@ -49,7 +49,7 @@ describe("Workspace controls", () => {
     expect(renamed.data).toMatchObject({ slug: "orchard-labs", canEdit: true });
     const mail = await db.select().from(mailboxes).where(eq(mailboxes.workspaceId, w.workspaceId));
     expect(mail).toHaveLength(5);
-    expect(mail.every((m) => m.address.endsWith(".orchard-labs@agenticid.cloud"))).toBe(true);
+    expect(mail.every((m) => m.address.endsWith(".orchard-labs@mail.agenticid.cloud"))).toBe(true);
     expect((await cli(other.boss, "workspace", "check", old)).data.available).toBe(false);
     expect((await cli(other.boss, "workspace", "address")).data.slug).toBe(other.suffix + "-co");
     const retry = await request(address, { method: "PATCH", bearer: w.boss.key, headers, body: JSON.stringify({ slug: "another-suffix", currentSlug: "orchard-labs", confirm: true }) });

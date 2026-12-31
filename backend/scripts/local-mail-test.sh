@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 PORT="${PORT:-8797}"
 STATE="$(mktemp -d)"
 CONFIG=dist/ssr/wrangler.json
-TO=test.sampletenant@agenticid.cloud
+TO=test.sampletenant@mail.agenticid.cloud
 SERVER=""
 trap '[[ -n "$SERVER" ]] && kill "$SERVER" 2>/dev/null; rm -rf "$STATE"' EXIT
 
@@ -26,7 +26,7 @@ printf 'From: Sample <sample@example.com>\r\nTo: %s\r\nMessage-ID: <local-%s@exa
 deliver() { curl -s -X POST "http://127.0.0.1:$PORT/cdn-cgi/handler/email?from=sample@example.com&to=$1" --data-binary "@$STATE/sample.eml"; }
 
 echo "deliver $TO: $(deliver "$TO")"
-echo "deliver nobody.sampletenant@: $(deliver nobody.sampletenant@agenticid.cloud)"
+echo "deliver nobody.sampletenant@: $(deliver nobody.sampletenant@mail.agenticid.cloud)"
 
 local_d1 --json --command "SELECT id, workspace_id, raw_key, size_bytes FROM messages" >"$STATE/rows.json"
 read -r ROWS ID KEY < <(node -e 'const r=JSON.parse(require("fs").readFileSync(process.argv[1]))[0].results; console.log(r.length, r[0]?.id ?? "-", r[0]?.raw_key ?? "-")' "$STATE/rows.json")

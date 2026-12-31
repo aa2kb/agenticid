@@ -39,7 +39,7 @@ describe("the shipped CLI file", () => {
           res.statusCode = 401;
           return void res.end(JSON.stringify({ error: { code: "invalid_key", message: "That key is not valid" } }));
         }
-        res.end(JSON.stringify({ agent: { id: "ag_1", displayName: "Ada", address: "ada@agenticid.cloud", status: "active" }, scopes: ["mail:self"] }));
+        res.end(JSON.stringify({ agent: { id: "ag_1", displayName: "Ada", address: "ada@mail.agenticid.cloud", status: "active" }, scopes: ["mail:self"] }));
       });
       await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
       url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
