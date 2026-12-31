@@ -5,7 +5,7 @@ import { slugFromName } from "@/lib/workspace/rules";
 export const NAME_PART_MAX = 40;
 export const DISPLAY_NAME_MAX = 80;
 
-/** The `<agent>` part of `<agent>.<workspace>@agenticid.cloud`: up to 31 of a-z, 0-9 and inner hyphens. */
+/** The `<agent>` part of `<agent>.<workspace>@mail.agenticid.cloud`: up to 31 of a-z, 0-9 and inner hyphens. */
 export const AGENT_SLUG = /^[a-z0-9]([a-z0-9-]{0,29}[a-z0-9])?$/;
 export const AGENT_SLUG_MAX = 31;
 

@@ -24,7 +24,7 @@ const columns = {
 };
 
 const select = () =>
-  db.select(columns).from(agents).leftJoin(mailboxes, and(eq(mailboxes.workspaceId, agents.workspaceId), eq(mailboxes.agentId, agents.id)));
+  db.select(columns).from(agents).leftJoin(mailboxes, and(eq(mailboxes.workspaceId, agents.workspaceId), eq(mailboxes.agentId, agents.id), eq(mailboxes.status, "active")));
 
 type Row = Awaited<ReturnType<typeof select>>[number];
 

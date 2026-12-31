@@ -21,13 +21,13 @@ let counter = 0;
 export async function seedWorld(): Promise<World> {
   const name = `w${++counter}${Math.random().toString(36).slice(2, 6)}`;
   const workspaceId = `ws_${name}`;
-  await db.insert(workspaces).values({ id: workspaceId, slug: `${name}-co`, name, mailDomain: "agenticid.cloud", teamUuid: crypto.randomUUID(), createdAt: now });
+  await db.insert(workspaces).values({ id: workspaceId, slug: `${name}-co`, name, mailDomain: "mail.agenticid.cloud", teamUuid: crypto.randomUUID(), createdAt: now });
   await ensureAllAgents(workspaceId);
   const person = async (slug: string, manager = false): Promise<Person> => {
     const id = `ag_${name}_${slug}`;
     const key = newKeySecret();
     await db.insert(agents).values({ id, workspaceId, slug, displayName: slug[0]!.toUpperCase() + slug.slice(1), role: manager ? "admin" : "agent", permissions: manager ? "agents:write" : "", createdAt: now });
-    await db.insert(mailboxes).values({ id: `mb_${id}`, workspaceId, agentId: id, address: `${slug}.${name}-co@agenticid.cloud`, createdAt: now });
+    await db.insert(mailboxes).values({ id: `mb_${id}`, workspaceId, agentId: id, address: `${slug}.${name}-co@mail.agenticid.cloud`, createdAt: now });
     await db.insert(apiKeys).values({ id: `key_${id}`, workspaceId, agentId: id, hash: await hashKey(key), prefix: shownPrefix(key), scopes: manager ? "mail:self drive:self agents:write" : "mail:self drive:self", createdAt: now });
     return { id, slug, key };
   };

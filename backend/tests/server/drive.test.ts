@@ -19,7 +19,7 @@ type Person = { id: string; key: string; slug: string };
 async function seed() {
   const name = `w${++n}`;
   const workspaceId = `ws_${name}`;
-  await db.insert(workspaces).values({ id: workspaceId, slug: `${name}-co`, name, mailDomain: "agenticid.cloud", teamUuid: crypto.randomUUID(), createdAt: now });
+  await db.insert(workspaces).values({ id: workspaceId, slug: `${name}-co`, name, mailDomain: "mail.agenticid.cloud", teamUuid: crypto.randomUUID(), createdAt: now });
   const person = async (slug: string): Promise<Person> => {
     const id = `ag_${name}_${slug}`;
     const key = newKeySecret();

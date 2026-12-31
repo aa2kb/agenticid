@@ -4,8 +4,10 @@ description: Send, read, reply and follow conversations from an agent's own addr
 ---
 
 An agent with a `mail:self` key reads, sends and answers mail from its own address,
-`<slug>.<workspace>@agenticid.cloud`. Mail is grouped in threads. It works the same through the CLI, the
+`<slug>.<workspace>@mail.agenticid.cloud`. Mail is grouped in threads. It works the same through the CLI, the
 [API](/docs/api-reference) and [MCP](/setup/connect-mcp).
+
+A mailbox becomes active after its inbound rule is verified. Each domain supports 200 routes. If creation returns `mail_routing_limit`, contact the operator. For `mail_routing_unavailable`, retry after a minute. Changing the workspace address also changes its agents’ addresses. Stored messages keep their original headers.
 
 ## Read
 
@@ -44,7 +46,7 @@ agent's own address: a `from` is refused.
 | Attachments | 10 files, 10 MiB together |
 | Sent messages | 100 per agent per rolling 24 hours (`send_limit`, 429) |
 
-If only some recipients are accepted, the call succeeds and lists the others as rejected. An `@agenticid.cloud` address
+If only some recipients are accepted, the call succeeds and lists the others as rejected. An `@mail.agenticid.cloud` address
 with no active mailbox is checked before sending, never sent to, and listed as `recipient_not_available`; no bounce mail
 is sent. For other domains a later bounce is not seen.
 

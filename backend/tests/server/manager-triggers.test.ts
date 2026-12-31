@@ -8,7 +8,7 @@ import { createTestDb } from "../support/test-db";
 function seeded() {
   const { sqlite } = createTestDb();
   for (const ws of ["a", "b"]) {
-    sqlite.exec(`INSERT INTO workspaces (id, slug, name, mail_domain, created_at) VALUES ('ws_${ws}', '${ws}-co', '${ws}', 'agenticid.cloud', 0)`);
+    sqlite.exec(`INSERT INTO workspaces (id, slug, name, mail_domain, created_at) VALUES ('ws_${ws}', '${ws}-co', '${ws}', 'mail.agenticid.cloud', 0)`);
     sqlite.exec(`INSERT INTO agents (id, workspace_id, slug, display_name, created_at) VALUES ('ag_${ws}', 'ws_${ws}', 'bot', 'Bot', 0)`);
   }
   return sqlite;

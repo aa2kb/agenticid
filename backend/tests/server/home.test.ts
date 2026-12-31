@@ -14,10 +14,10 @@ const createdAt = daysAgo(60);
 
 async function team(slug: string, names: string[]) {
   const workspaceId = `ws_${slug}`;
-  await db.insert(workspaces).values({ id: workspaceId, slug, name: slug, clerkOrgId: `org_${slug}`, mailDomain: "agenticid.cloud", createdAt });
+  await db.insert(workspaces).values({ id: workspaceId, slug, name: slug, clerkOrgId: `org_${slug}`, mailDomain: "mail.agenticid.cloud", createdAt });
   for (const name of names) {
     await db.insert(agents).values({ id: `ag_${slug}_${name}`, workspaceId, slug: name, displayName: name.toUpperCase(), createdAt });
-    await db.insert(mailboxes).values({ id: `mb_${slug}_${name}`, workspaceId, agentId: `ag_${slug}_${name}`, address: `${name}.${slug}@agenticid.cloud`, createdAt });
+    await db.insert(mailboxes).values({ id: `mb_${slug}_${name}`, workspaceId, agentId: `ag_${slug}_${name}`, address: `${name}.${slug}@mail.agenticid.cloud`, createdAt });
   }
   return workspaceId;
 }
@@ -31,7 +31,7 @@ async function mail(slug: string, name: string, receivedAt: Date, sizeBytes = 10
     agentId: `ag_${slug}_${name}`,
     mailboxId: `mb_${slug}_${name}`,
     envelopeFrom: "a@example.com",
-    envelopeTo: `${name}.${slug}@agenticid.cloud`,
+    envelopeTo: `${name}.${slug}@mail.agenticid.cloud`,
     fromAddress: "a@example.com",
     subject: "x",
     sizeBytes,

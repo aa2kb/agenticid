@@ -16,11 +16,11 @@ type Who = { id: string; key: string; address: string };
 const who: Record<string, Who> = {};
 
 beforeAll(async () => {
-  await db.insert(workspaces).values({ id: "ws_mcp", slug: "mcp", name: "mcp", mailDomain: "agenticid.cloud", createdAt: now });
+  await db.insert(workspaces).values({ id: "ws_mcp", slug: "mcp", name: "mcp", mailDomain: "mail.agenticid.cloud", createdAt: now });
   for (const slug of ["ann", "ben"]) {
     const id = `ag_mcp_${slug}`;
     const key = newKeySecret();
-    const address = `${slug}.mcp@agenticid.cloud`;
+    const address = `${slug}.mcp@mail.agenticid.cloud`;
     await db.insert(agents).values({ id, workspaceId: "ws_mcp", slug, displayName: `Agent ${slug}`, createdAt: now });
     await db.insert(mailboxes).values({ id: `mb_${id}`, workspaceId: "ws_mcp", agentId: id, address, createdAt: now });
     await db.insert(apiKeys).values({ id: `key_${id}`, workspaceId: "ws_mcp", agentId: id, hash: await hashKey(key), prefix: shownPrefix(key), scopes: "mail:self", createdAt: now });
@@ -149,7 +149,7 @@ describe("tools", () => {
     const invalid = await call(who.ann!.key, "send_email", { to: ["not-an-address"], subject: "s", text: "t" });
     expect(invalid.body.result.isError).toBe(true);
     expect(JSON.parse(invalid.body.result.content[0].text).error.code).toBe("invalid_request");
-    const from = await call(who.ann!.key, "send_email", { to: ["a@example.com"], subject: "s", text: "t", from: "boss@agenticid.cloud" });
+    const from = await call(who.ann!.key, "send_email", { to: ["a@example.com"], subject: "s", text: "t", from: "boss@mail.agenticid.cloud" });
     expect(from.body.result.isError).toBe(true);
     expect(outbox.messages).toHaveLength(0);
     expect((await rpc(who.ann!.key, { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "delete_everything" } })).body.error.code).toBe(-32602);

@@ -17,13 +17,13 @@ const now = new Date();
 /** A workspace with one manager agent and one worker agent, each holding a test key. */
 async function seed(name: string) {
   const workspaceId = `ws_${name}`;
-  await db.insert(workspaces).values({ id: workspaceId, slug: `${name}-co`, name, mailDomain: "agenticid.cloud", createdAt: now });
+  await db.insert(workspaces).values({ id: workspaceId, slug: `${name}-co`, name, mailDomain: "mail.agenticid.cloud", createdAt: now });
   const person = async (role: "boss" | "worker") => {
     const id = `ag_${name}_${role}`;
     const key = newKeySecret();
     const permissions = role === "boss" ? ("agents:write" as const) : ("" as const);
     await db.insert(agents).values({ id, workspaceId, slug: role, displayName: role, role: role === "boss" ? "admin" : "agent", permissions, createdAt: now });
-    await db.insert(mailboxes).values({ id: `mb_${id}`, workspaceId, agentId: id, address: `${role}.${name}-co@agenticid.cloud`, createdAt: now });
+    await db.insert(mailboxes).values({ id: `mb_${id}`, workspaceId, agentId: id, address: `${role}.${name}-co@mail.agenticid.cloud`, createdAt: now });
     const scopes = role === "boss" ? "mail:self drive:self agents:write" : "mail:self drive:self";
     await db.insert(apiKeys).values({ id: `key_${id}`, workspaceId, agentId: id, hash: await hashKey(key), prefix: shownPrefix(key), scopes, createdAt: now });
     return { id, key, keyId: `key_${id}` };
@@ -67,8 +67,8 @@ describe("creating an agent", () => {
     const made = await create(a.boss.key, "billing-bot", { title: "Billing", team: "Finance", managerId: a.boss.id });
     expect(made.status).toBe(201);
     expect(made.cache).toBe("no-store");
-    expect(made.data.agent).toMatchObject({ slug: "billing-bot", address: "billing-bot.alpha-co@agenticid.cloud", managerId: a.boss.id, status: "active", manager: false });
-    await expect(findRecipient("billing-bot.alpha-co@agenticid.cloud")).resolves.toMatchObject({ workspaceId: a.workspaceId });
+    expect(made.data.agent).toMatchObject({ slug: "billing-bot", address: "billing-bot.alpha-co@mail.agenticid.cloud", managerId: a.boss.id, status: "active", manager: false });
+    await expect(findRecipient("billing-bot.alpha-co@mail.agenticid.cloud")).resolves.toMatchObject({ workspaceId: a.workspaceId });
 
     const own = await call("GET", "/v1/agents", { key: a.boss.key });
     expect(own.data.agents.map((x: { slug: string }) => x.slug)).toEqual(["billing-bot", "boss", "worker"]);
@@ -137,7 +137,7 @@ describe("creating an agent", () => {
 
   it("allows the same slug in another workspace", async () => {
     const made = await create(b.boss.key, "billing-bot");
-    expect(made.data.agent.address).toBe("billing-bot.beta-co@agenticid.cloud");
+    expect(made.data.agent.address).toBe("billing-bot.beta-co@mail.agenticid.cloud");
   });
 });
 
@@ -147,7 +147,7 @@ describe("who may read what", () => {
     const listed = await call("GET", "/v1/agents", { key: a.worker.key });
     expect(listed.status).toBe(200);
     expect(listed.data.agents.map((x: { slug: string }) => x.slug)).toContain("boss");
-    expect(listed.data.agents.every((x: { address: string }) => x.address.endsWith(".alpha-co@agenticid.cloud"))).toBe(true);
+    expect(listed.data.agents.every((x: { address: string }) => x.address.endsWith(".alpha-co@mail.agenticid.cloud"))).toBe(true);
     const colleague = await call("GET", `/v1/agents/${a.boss.id}`, { key: a.worker.key });
     expect(Object.keys(colleague.data.agent).sort()).toEqual(["address", "avatar", "createdAt", "displayName", "id", "managerId", "parent", "role", "slug", "status", "team", "teams", "title", "url"]);
     for (const agent of listed.data.agents) expect(Object.keys(agent).sort()).toEqual(Object.keys(colleague.data.agent).sort());
@@ -192,7 +192,7 @@ describe("changing an agent", () => {
     const { data } = await create(a.boss.key, "editor");
     const path = `/v1/agents/${data.agent.id}`;
     const changed = await call("PATCH", path, { key: a.boss.key, body: { displayName: "Editor in chief", team: "Press", managerId: a.worker.id } });
-    expect(changed.data.agent).toMatchObject({ displayName: "Editor in chief", team: "Press", managerId: a.worker.id, address: "editor.alpha-co@agenticid.cloud" });
+    expect(changed.data.agent).toMatchObject({ displayName: "Editor in chief", team: "Press", managerId: a.worker.id, address: "editor.alpha-co@mail.agenticid.cloud" });
     await expect(call("PATCH", path, { key: a.boss.key, body: { managerId: null } })).resolves.toMatchObject({ data: { agent: { managerId: null, team: "Press" } } });
     for (const body of [{}, { slug: "renamed" }, { status: "suspended" }]) {
       await expect(call("PATCH", path, { key: a.boss.key, body })).resolves.toMatchObject({ status: 400 });
@@ -291,13 +291,13 @@ describe("deactivating an agent", () => {
     await expect(call("DELETE", path, { key: a.worker.key })).resolves.toMatchObject({ status: 403 });
 
     const gone = await call("DELETE", path, { key: a.boss.key });
-    expect(gone).toMatchObject({ status: 200, data: { agent: { status: "deactivated", address: "leaver.alpha-co@agenticid.cloud" } } });
+    expect(gone).toMatchObject({ status: 200, data: { agent: { status: "deactivated", address: "leaver.alpha-co@mail.agenticid.cloud" } } });
     const after = await state();
     await expect(call("DELETE", path, { key: a.boss.key })).resolves.toMatchObject({ status: 200 });
     expect(await state()).toEqual(after);
 
     await expect(call("GET", "/v1/me", { key })).resolves.toMatchObject({ status: 401 });
-    await expect(findRecipient("leaver.alpha-co@agenticid.cloud")).resolves.toBeUndefined();
+    await expect(findRecipient("leaver.alpha-co@mail.agenticid.cloud")).resolves.toBeUndefined();
     await expect(call("POST", `${path}/keys`, { key: a.boss.key })).resolves.toMatchObject({ status: 409 });
     await expect(call("PATCH", path, { key: a.boss.key, body: { title: "x" } })).resolves.toMatchObject({ status: 409 });
     await expect(create(a.boss.key, "leaver")).resolves.toMatchObject({ status: 409 });

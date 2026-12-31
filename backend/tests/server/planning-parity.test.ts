@@ -64,7 +64,7 @@ async function calendarScenario(s: PlanningSurface): Promise<Step[]> {
     trace.push({ step, ...norm(out) });
     return out;
   };
-  const bobAddress = `bob.${w.suffix}-co@agenticid.cloud`;
+  const bobAddress = `bob.${w.suffix}-co@mail.agenticid.cloud`;
 
   const made = await run("create event with guests", s.createEvent(w.ann, { title: "Standup", start: at(14, 9), end: at(14, 9, 30), location: "https://meet.example/x", notes: "Weekly", guests: [bobAddress, "outside@example.com"] }));
   const id = made.data.event.id as string;
@@ -98,7 +98,7 @@ async function calendarScenario(s: PlanningSurface): Promise<Step[]> {
   await run("invalid: impossible date", s.createEvent(w.ann, { title: "Bad", start: "2026-02-31T09:00:00+04:00", end: "2026-02-31T10:00:00+04:00" }));
   await run("invalid: blank title", s.createEvent(w.ann, { title: "  ", start: at(14, 9), end: at(14, 10) }));
   await run("invalid: guest is not an email", s.createEvent(w.ann, { title: "Bad", start: at(14, 9), end: at(14, 10), guests: ["nope"] }));
-  await run("invalid: organizer invites itself", s.createEvent(w.ann, { title: "Bad", start: at(14, 9), end: at(14, 10), guests: [`ann.${w.suffix}-co@agenticid.cloud`] }));
+  await run("invalid: organizer invites itself", s.createEvent(w.ann, { title: "Bad", start: at(14, 9), end: at(14, 10), guests: [`ann.${w.suffix}-co@mail.agenticid.cloud`] }));
   await run("invalid: all-day end before start", s.createEvent(w.ann, { title: "Bad", allDay: true, start: "2026-12-20", end: "2026-12-19" }));
   await run("invalid: bad answer", s.respond(w.bob, id, "maybe"));
   await run("missing event", s.event(w.ann, "ev_missing"));

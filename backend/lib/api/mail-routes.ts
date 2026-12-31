@@ -10,7 +10,7 @@ import { errorBody, idParam } from "./schemas";
 
 const sent = z.object({
   message: mailDetail,
-  rejected: z.array(z.object({ address: z.string(), code: z.string() })).openapi({ description: "Recipients that did not get the mail while the others did: refused by Email Service, or an @agenticid.cloud address no mailbox answers to (`recipient_not_available`)" }),
+  rejected: z.array(z.object({ address: z.string(), code: z.string() })).openapi({ description: "Recipients that did not get the mail while the others did: refused by Email Service, or an @mail.agenticid.cloud address no mailbox answers to (`recipient_not_available`)" }),
 });
 const SEND_ERRORS = {
   422: json(errorBody, "Every `to` address was refused or has no mailbox (`recipient_rejected`)"),

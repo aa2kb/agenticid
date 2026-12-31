@@ -1,3 +1,4 @@
+import { MAIL_DOMAIN } from "@/lib/brand";
 /** The public API's shapes, declared once: validation and the OpenAPI description come from these. */
 import { z } from "@hono/zod-openapi";
 import { AVATAR_COLORS, AVATAR_EYES, AVATAR_SHAPES } from "@/lib/agent/avatar";
@@ -64,7 +65,7 @@ export const agentEntry = z
     team: z.string(),
     managerId: z.string().nullable(),
     status: z.enum(["active", "suspended", "deactivated"]),
-    address: z.string().nullable(),
+    address: z.string().nullable().openapi({ example: `billing-bot.sample@${MAIL_DOMAIN}`, description: "The active mailbox address, or null while routing is unavailable." }),
     avatar: avatarSchema,
     createdAt: z.string(),
     ...linkFields,

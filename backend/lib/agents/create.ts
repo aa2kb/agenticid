@@ -8,6 +8,7 @@ import { randomAvatar } from "@/lib/agent/avatar";
 import { AGENT_LIMIT } from "@/lib/agent/rules";
 import { ApiProblem } from "../api/problem";
 import type { AgentInput } from "../api/schemas";
+import { routing } from "../mail/routing";
 import { newId } from "../ids";
 import type { Actor } from "../keys/actor";
 import { auditEntry, type Author } from "./audit-entry";
@@ -55,13 +56,19 @@ export async function writeAgent(creator: Creator, { slug, displayName, title, t
   await ensureAllAgents(workspaceId);
   const picked = { ...randomAvatar(Math.random), ...Object.fromEntries(Object.entries(avatar ?? {}).filter(([, v]) => v)) };
   const id = newId("ag");
+  const mailboxId = newId("mb");
+  const routes = routing();
+  if (routes) {
+    const box = { id: mailboxId, address: slug + "." + creator.workspaceSlug + "@" + creator.mailDomain };
+    await routes.ensure(box, await routes.list());
+  }
   // Resolve the current suffix inside the insert, serialized with any concurrent rename.
-  const address = sql`(SELECT ${slug} || '.' || slug || '@' || mail_domain FROM ${workspaces} WHERE id = ${workspaceId})`;
+  const address = sql`(SELECT ${slug} || '.' || slug || '@' || mail_domain FROM ${workspaces} WHERE id = ${workspaceId} ${routes ? sql`AND slug = ${creator.workspaceSlug} AND mail_domain = ${creator.mailDomain}` : sql``})`;
   const createdAt = new Date();
   try {
     await runBatch([
       db.insert(agents).values({ id, workspaceId, slug, displayName, title, team, managerId, canCreateTeams, avatarShape: picked.shape, avatarEyes: picked.eyes, avatarColor: picked.color, createdAt }),
-      db.insert(mailboxes).values({ id: newId("mb"), workspaceId, agentId: id, address, createdAt }),
+      db.insert(mailboxes).values({ id: mailboxId, workspaceId, agentId: id, address, createdAt }),
       auditEntry(creator, "agent.created", "agent", id, createdAt),
       ...joining.flatMap((teamId) => [
         db.insert(agentTeamMembers).values({ workspaceId, teamId, agentId: id, role: "member", createdAt }),

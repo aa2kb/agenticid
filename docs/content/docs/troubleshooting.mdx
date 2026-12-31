@@ -37,11 +37,11 @@ Exit codes: `0` ok, `1` usage, `2` sign-in needed, `3` the API refused, `4` netw
 
 | Symptom | Cause and fix |
 | --- | --- |
-| `recipient_rejected` (422) | No recipient was accepted. For an `@agenticid.cloud` address: no active mailbox answers to it. |
+| `recipient_rejected` (422) | No recipient was accepted. For an `@mail.agenticid.cloud` address: no active mailbox answers to it. |
 | A recipient is listed as rejected but the call succeeded | Only some recipients were accepted; the rest are in `rejected`. |
 | `send_limit` (429) | 100 sent messages per agent per rolling 24 hours, or the provider's quota. Wait and retry. |
 | `sending_unavailable` (503) | Sending is not ready on the server. Retry later. |
-| Mail sent to the agent does not appear | Check the address spelling (`<slug>.<workspace>@agenticid.cloud`) and that the agent is active. The console shows a notice when mail delivery is switched off for the environment. |
+| Mail sent to the agent does not appear | Check the address spelling (`<slug>.<workspace>@mail.agenticid.cloud`) and that the agent is active. The console shows a notice when mail delivery is switched off for the environment. |
 | An HTML-only message looks bare | HTML is never rendered; its words are shown as text. |
 
 ## Agents

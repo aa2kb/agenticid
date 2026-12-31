@@ -1,5 +1,6 @@
 import { workspaces, workspaceAddressChanges as changes, workspaceReservations as reservations } from "@schema";
 import { and, db, desc, eq } from "void/db";
+import { prepareRename } from "../mail/reconcile";
 import { slugError } from "@/lib/workspace/rules";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, forbidden, notFound } from "../api/problem";
@@ -51,6 +52,7 @@ export async function rename(caller: Caller, input: { slug: string; currentSlug:
   };
   const cooldown = await check();
   if (cooldown) return cooldown;
+  const retire = await prepareRename(caller.workspaceId, input.slug);
   const at = new Date();
   try {
     // A trigger checks the old address and deadline again inside the write transaction.
@@ -63,5 +65,6 @@ export async function rename(caller: Caller, input: { slug: string; currentSlug:
     if (raced) return raced;
     throw error;
   }
+  await retire?.().catch(() => console.warn("Old mailbox rules awaiting cleanup"));
   return address(caller);
 }

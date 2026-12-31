@@ -4,7 +4,7 @@ import names from "./blocklist.json";
 export const NAME_MIN = 2;
 export const NAME_MAX = 60;
 
-/** The `<workspace>` part of `<agent>.<workspace>@agenticid.cloud`: 3-32 of a-z, 0-9 and inner hyphens. */
+/** The `<workspace>` part of `<agent>.<workspace>@mail.agenticid.cloud`: 3-32 of a-z, 0-9 and inner hyphens. */
 export const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{1,30}[a-z0-9]$/;
 
 /** Never given out by self-service: system mailboxes, product names, and our own `aa2kb` (seeded separately). */

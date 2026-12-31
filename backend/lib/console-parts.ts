@@ -22,7 +22,7 @@ const input = z.object({
 // Page by agent, not mailbox. Manager names and counts are only needed in the reporting views.
 function directory(id: string, offset: number, part: string, slug?: string) {
   const address = sql<string>`(select m.address from ${mailboxes} m where m.workspace_id = "agents"."workspace_id"
-    and m.agent_id = "agents"."id" order by m.created_at, m.id limit 1)`;
+    and m.agent_id = "agents"."id" and m.status = 'active' order by m.created_at, m.id limit 1)`;
   const detail = part === "org" || part === "agent" || part === "reports";
   const manager = sql`select a.id from ${agents} a where a.workspace_id = ${id} and a.slug = ${slug ?? ""}`;
   return db.select({

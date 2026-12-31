@@ -30,7 +30,7 @@ async function seed() {
   const name = `p${++n}`;
   const workspaceId = `ws_${name}`;
   const orgId = `org_${name}`;
-  await db.insert(workspaces).values({ id: workspaceId, slug: `${name}-co`, name: `${name} Co`, clerkOrgId: orgId, mailDomain: "agenticid.cloud", teamUuid: crypto.randomUUID(), createdAt: now });
+  await db.insert(workspaces).values({ id: workspaceId, slug: `${name}-co`, name: `${name} Co`, clerkOrgId: orgId, mailDomain: "mail.agenticid.cloud", teamUuid: crypto.randomUUID(), createdAt: now });
   const agent = async (slug: string) => {
     const id = `ag_${name}_${slug}`;
     await db.insert(agents).values({ id, workspaceId, slug, displayName: slug.toUpperCase(), createdAt: now });
