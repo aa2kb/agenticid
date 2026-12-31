@@ -38,8 +38,10 @@ export function client(zone: string, token: string, send: typeof fetch = fetch) 
     try {
       const response = await send(endpoint + path, {
         method, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-        redirect: "error", signal: AbortSignal.timeout(6000), body: body ? JSON.stringify(body) : undefined,
+        // Never follow a redirect with the zone credential. Workers support manual mode on all compatibility dates.
+        redirect: "manual", signal: AbortSignal.timeout(6000), body: body ? JSON.stringify(body) : undefined,
       });
+      if (response.status >= 300 && response.status < 400) throw unavailable();
       const reply = await response.json() as Reply<T>;
       if (response.ok && reply.success) return reply;
       if (reply.errors?.some((x) => /(?:maximum|limit|too many).*(?:rule|200)|rule.*(?:limit|maximum)/i.test(x.message ?? ""))) throw capacity();
