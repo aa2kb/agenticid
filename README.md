@@ -126,6 +126,6 @@ Bug reports, ideas and fixes are welcome. Read [CONTRIBUTING.md](.github/CONTRIB
 
 ### Application database
 
-Use PostgreSQL 17. Set `DATABASE_URL` in a private `backend/.env` file for local migrations, and `TEST_POSTGRES_URL` to a separate, disposable local Postgres database with permission to create schemas for the server tests. Run `pnpm exec void db migrate` in `backend/` with a direct database connection before starting the app. The Postgres history creates a fresh schema. Existing SQLite installations need a separate data copy and verification before switching. Do not apply these migrations to customer databases.
+Use PostgreSQL 18. Set `DATABASE_URL` in a private `backend/.env` file for local migrations, and `TEST_POSTGRES_URL` to a separate, disposable local Postgres database with permission to create schemas for the server tests. Run `pnpm exec void db migrate` in `backend/` with a direct database connection before starting the app. The Postgres history creates a fresh schema. Existing SQLite installations need a separate data copy and verification before switching. Do not apply these migrations to customer databases.
 
 For Workers, set `HYPERDRIVE_ID` at build time. Use a direct TLS connection with `sslmode=verify-full` only in the migration job. Do not set a direct database URL on the Worker. Cloudflare AI Search continues to read connected storage and customer D1 tables. The built-in search reader uses Postgres for application records.
