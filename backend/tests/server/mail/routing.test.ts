@@ -26,6 +26,7 @@ beforeEach(async () => {
   await db.insert(workspaces).values({ id: creator.workspaceId, slug: "checks", name: "Test", mailDomain: MAIL_DOMAIN, createdAt }).onConflictDoNothing();
   writes = 0; failed = 0; rules = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
+    expect(init.redirect).toBe("manual");
     const u = new URL(url);
     expect(u.origin).toBe("https://api.cloudflare.com");
     expect(u.pathname).toMatch(new RegExp("^/client/v4/zones/" + zone + "/email/routing/rules"));
@@ -99,4 +100,14 @@ it("reserves one literal route, repairs drift, moves the rule and removes only i
   for (const rule of rules) rule.name = rule.name.replace(/ [0-9]{13}$/, " 1000000000000");
   await reconcileMail(client(zone,"fixture"));
   expect(rules).toEqual([mockRule(99)]);
+});
+
+it("keeps the routing credential on its configured origin across redirects", async () => {
+  const redirect = vi.fn(async () => Response.redirect("https://example.invalid/", 307));
+  await expect(client(zone, "fixture", redirect).list()).rejects.toMatchObject({ status: 503 });
+  expect(redirect).toHaveBeenCalledTimes(2);
+  for (const args of redirect.mock.calls as unknown as [string,RequestInit][]) {
+    expect(new URL(args[0]).origin).toBe("https://api.cloudflare.com");
+    expect(args[1].redirect).toBe("manual");
+  }
 });
