@@ -24,7 +24,7 @@ import { isMissing } from "../items/context";
 import { resolveWithText } from "../items/resolve";
 import { localInstance, searchBackend } from "./backend";
 import { currentText, type LiveText } from "./current";
-import { CONNECTED, ensureDriveIndex, ensureRecordsIndex, ensureTableIndexes, registryFor, unindexedDrives, type IndexRow } from "./indexes";
+import { CONNECTED, RECORDS, recordRevision, ensureDriveIndex, ensureRecordsIndex, ensureTableIndexes, registryFor, unindexedDrives, type IndexRow } from "./indexes";
 import { pagePassage, sectionNode, verifiedSections } from "./pdf-hits";
 import type { PdfRange } from "./pdf-sections";
 import { excerpt, overlaps, plain } from "./text";
@@ -200,7 +200,7 @@ async function eligible(ctx: ItemContext, scope: Scope): Promise<Eligible[]> {
   const out: Eligible[] = [];
   if (readOnly() && temporary && !registry.some(r => r.kind === "records")) out.push({ row: temporary });
   for (const row of registry) {
-    if (backend.connected && !(row.kind === "records" && backend.postgresRecords) && !row.signature.startsWith(CONNECTED)) continue;
+    if (backend.connected && !(row.kind === "records" && backend.records) && !row.signature.startsWith(CONNECTED)) continue;
     if (row.kind === "records" && scope.records) out.push({ row });
     else if (row.kind === "drive" && scope.drive && drivesOk.has(row.sourceId) && (!scope.driveId || row.sourceId === scope.driveId)) out.push({ row });
     else if (row.kind === "table" && scope.tables) {
@@ -230,10 +230,11 @@ function refOf(index: IndexRow, hit: RawHit): ItemRef | null {
   return /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(id) ? itemRef("row", databaseId, tableKey, id) : null;
 }
 
-type Candidate = { ref: ItemRef; text: string; score: number; at: number | null; index: IndexRow; key: string; pages?: PdfRange };
+type Candidate = { revision?: string; ref: ItemRef; text: string; score: number; at: number | null; index: IndexRow; key: string; pages?: PdfRange };
 
 /** Whether an index's matches come from the configured backend. Until Cloudflare's first sync of it has completed they come from the built-in matcher. */
-const served = (row: IndexRow, backend: SearchBackend) => !(row.kind === "records" && backend.postgresRecords) && row.status === "ready" && (!backend.connected || row.signature.startsWith(CONNECTED));
+const served = (row: IndexRow, backend: SearchBackend) => row.status === "ready" && (row.kind === "records" && backend.records
+  ? row.signature === RECORDS : !backend.connected || row.signature.startsWith(CONNECTED));
 
 /**
  * A bucket source indexes what is IN a file, not the name it has in the drive. So for the drive indexes Cloudflare answers, the
@@ -296,7 +297,7 @@ async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: El
     const key = refString(ref);
     const at = Number(hit.metadata.updated) || hit.at;
     const have = best.get(key);
-    if (!have || hit.score > have.score || (section && !have.pages && hit.score === have.score)) best.set(key, { ref, pages: section?.range, text: hit.text, score: hit.score, at, index, key: hit.key.replace(/\.md$/, "") });
+    if (!have || hit.score > have.score || (section && !have.pages && hit.score === have.score)) best.set(key, { ref, pages: section?.range, text: hit.text, score: hit.score, at, index, revision: hit.metadata.revision, key: hit.key.replace(/\.md$/, "") });
   }
   if (backend.connected) {
     for (const file of await nameMatches(ctx, filled.filter((e) => e.row.kind === "drive").map((e) => e.row), query)) {
@@ -384,6 +385,7 @@ async function open(ctx: ItemContext, scope: Scope, query: string, c: Candidate,
     const live = now.get(c);
     // A semantic match may share no words with the question. Reject an old version even then.
     if (!live || (c.at !== null && c.at !== live.updated)) return null;
+    if (c.index.signature === RECORDS && c.revision !== await recordRevision(c.index.instance, c.key, live)) return null;
     const current = live.text;
     if (item.kind !== "row" && overlaps(query, chunk) && !overlaps(query, plain(current))) return null;
     chunk = plain(current.includes("\n") ? current.slice(current.indexOf("\n") + 1) : "");

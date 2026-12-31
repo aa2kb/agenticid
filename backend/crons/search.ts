@@ -1,7 +1,7 @@
 import { readOnly } from "@/server/cutover";
 /**
  * Connected search sources : every minute, create the search instances that
- * are waiting and follow Cloudflare's sync jobs. It sends no documents, and it does nothing unless search runs with Cloudflare,
+ * are waiting and follow Cloudflare's sync jobs. It also delivers committed record changes when the binding supports item storage,
  * so the built-in matcher is never affected.
  */
 import { defineScheduled } from "void";

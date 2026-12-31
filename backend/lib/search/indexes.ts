@@ -49,11 +49,16 @@ const find = async (workspaceId: string, kind: IndexRow["kind"], sourceId: strin
 
 /** The mark of an index that Cloudflare fills from its connected source: `src-<what it reads>`. */
 export const CONNECTED = "src-";
+export const RECORDS = "push-records-v2";
 
 export async function digest(text: string): Promise<string> {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
   return [...bytes.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
+
+/** Some kinds lack a modification timestamp. Validate the actual text even for semantic matches. */
+export const recordRevision = (instance: string, key: string, doc: { updated: number; text: string }) =>
+  digest(JSON.stringify([instance, key, doc.updated, doc.text]));
 
 /** The registry row for a source (created on first use) with its instance brought in line with `spec`. Safe to repeat and to race. */
 async function provision(workspaceId: string, kind: IndexRow["kind"], sourceId: string, signature: string, build: (instance: string) => IndexSpec): Promise<IndexRow> {
@@ -66,11 +71,28 @@ async function provision(workspaceId: string, kind: IndexRow["kind"], sourceId: 
     await fallback(build(held.instance));
     return held;
   }
-  const configured = await searchBackend(workspaceId);
-  const backend = kind === "records" && configured.postgresRecords ? localInstance() : configured;
+  const backend = await searchBackend(workspaceId);
+  if (kind === "records" && backend.records) {
+    if (row?.signature !== RECORDS) {
+      const now = new Date();
+      const instance = instanceId();
+      const spec = JSON.stringify({ ...build(instance), ...(row?.signature.startsWith(CONNECTED) ? { previous: row.instance } : {}) });
+      const next = { signature: RECORDS, status: "pending" as const, instance, spec, updatedAt: now, sweptAt: null,
+        syncedAt: null, lastError: "", filledAt: null, fillAfter: "", verifyPage: 0, sweepAfter: "" };
+      if (row) {
+        await db.update(searchIndexes).set(next).where(and(eq(searchIndexes.id, row.id), eq(searchIndexes.instance, row.instance)));
+      } else {
+        await db.insert(searchIndexes).values({ id: newId("si"), workspaceId, kind, sourceId, createdAt: now, ...next }).onConflictDoNothing();
+      }
+      row = await find(workspaceId, kind, sourceId);
+      if (row?.signature !== RECORDS) throw Error("Records registry changed");
+    }
+    if (row.status !== "ready") await fallback(build(row.instance));
+    return row;
+  }
   if (backend.connected) return provisionConnected(workspaceId, kind, sourceId, signature, build, row);
   // A workspace that left connected search keeps its mark until the job has stopped the instance's sync (sync.ts); meanwhile the built-in matcher answers.
-  if (row?.signature.startsWith(CONNECTED)) {
+  if (row?.signature.startsWith(CONNECTED) || row?.signature === RECORDS) {
     await fallback(build(row.instance));
     return row;
   }

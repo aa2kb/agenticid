@@ -1,6 +1,6 @@
 /**
  * Workspace search: the pieces every part shares . An INDEX is one Cloudflare AI
- * Search instance that reads one connected source (an R2 bucket or a D1 query); the app never uploads documents to it. The registry (`search_indexes`) maps a source to its instance. A BACKEND runs the
+ * Search instance backed by a connected drive or table, or by the committed records of one workspace. The registry (`search_indexes`) maps a source to its instance. A BACKEND runs the
  * instances: Cloudflare's in production, an in-process matcher for local development and tests.
  */
 
@@ -52,10 +52,18 @@ export interface ConnectedSources {
   pause(instance: string): Promise<void>;
 }
 
+export type RecordItem = { id: string; key: string; status: string };
+export type RecordItems = {
+  upload(name: string, text: string, options: { metadata: Record<string, string> }): Promise<{ id: string; key: string }>;
+  delete(id: string): Promise<unknown>;
+  get(id: string): { info(): Promise<RecordItem> };
+  list(options: { page: number; per_page: number; source: string }): Promise<{ result: RecordItem[] }>;
+};
+
 export interface SearchBackend {
   readonly mode: "cloudflare" | "local";
-  /** An external index can read drives and customer D1, but cannot query the application Postgres connection. */
-  readonly postgresRecords?: true;
+  /** Built-in item storage is only for the application records of that workspace. */
+  records?(instance: string): RecordItems;
   readonly connected?: ConnectedSources;
   /** Creates the instance, or updates it when its source query changed. Safe to repeat. */
   ensure(spec: IndexSpec): Promise<void>;

@@ -1,11 +1,11 @@
 /**
- * Cloudflare AI Search through the Worker's namespace binding (`AI_SEARCH`, one namespace per environment). Every instance reads a
+ * Cloudflare AI Search through the Worker's namespace binding (`AI_SEARCH`, one namespace per environment). Drive and table instances read a
  * connected source itself (a drive's R2 bucket, or a query on D1) with a service token registered in AI Search, and keeps itself
- * current with its own sync jobs; the app never uploads documents to it. Instances are created and updated at run time; the instance ids are generated here and never come from a caller. A native search request
+ * current with its own sync jobs. Records use the Items API after commit. Instances are created and updated at run time; the instance ids are generated here and never come from a caller. A native search request
  * names at most 10 instances (types.ts); the engine batches.
  */
 import { ApiProblem } from "../api/problem";
-import { MAX_INSTANCES_PER_REQUEST, MAX_RESULTS_PER_REQUEST, type IndexSpec, type RawHit, type SearchBackend, type SearchInput, type SyncJob } from "./types";
+import { MAX_INSTANCES_PER_REQUEST, MAX_RESULTS_PER_REQUEST, type IndexSpec, type RecordItems, type RawHit, type SearchBackend, type SearchInput, type SyncJob } from "./types";
 
 type Chunk = { instance_id?: string; score?: number; text?: string; item?: { key?: string; timestamp?: number; metadata?: Record<string, unknown> } };
 type SearchResponse = { chunks?: Chunk[]; errors?: unknown[] };
@@ -16,6 +16,7 @@ type Job = { started_at?: string; ended_at?: string; end_reason?: string | null 
 export type AiSearchBinding = {
   create(options: Record<string, unknown>): Promise<unknown>;
   get(id: string): {
+    items?: RecordItems;
     update?(options: Record<string, unknown>): Promise<unknown>;
     jobs?: { create(options?: Record<string, unknown>): Promise<unknown>; list?(options?: { page?: number; per_page?: number }): Promise<{ result?: Job[] }> };
     stats?(): Promise<{ error?: number }>;
@@ -34,7 +35,7 @@ const DRIVE_INDEXING = { use_ocr: true };
 function definition(spec: IndexSpec, options: { tokenId: string }): Record<string, unknown> {
   const base = { sync_interval: SYNC_INTERVAL_SECONDS, token_id: options.tokenId };
   if (spec.kind === "drive") return { ...base, type: "r2", source: spec.bucket, source_params: { exclude_items: ["**/.keep"] }, indexing_options: DRIVE_INDEXING };
-  if (spec.kind === "records") throw new Error("Application records use the Postgres reader");
+  if (spec.kind === "records") return { custom_metadata: ["kind", "updated", "revision"].map((field_name) => ({ field_name, data_type: "text" })) };
   const source = spec.d1;
   return { ...base, type: "d1", source, source_params: { d1: { query: spec.query, template: "labelled" } } };
 }
@@ -85,13 +86,18 @@ const gone = (error: unknown) => /not.?found|7002|404/i.test(error instanceof Er
 export function cloudflareBackend(binding: AiSearchBinding, options: { tokenId: string }): SearchBackend {
   return {
     mode: "cloudflare",
-    postgresRecords: true,
+    records(instance) {
+      const items = binding.get(instance).items;
+      if (!items) throw Error("Search item storage unavailable");
+      return items;
+    },
     async ensure(spec) {
       const body = definition(spec, options);
       try {
         await binding.create({ id: spec.instance, ...body });
       } catch (error) {
         if (!exists(error)) throw error;
+        if (spec.kind === "records") return; // Retry after a successful creation with a lost acknowledgement.
         const instance = binding.get(spec.instance);
         if (!instance.update) throw error;
         // An instance keeps its source; only how it reads it can change.

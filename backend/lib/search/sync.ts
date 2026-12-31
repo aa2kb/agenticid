@@ -1,12 +1,13 @@
 /**
  * The job for connected sources , run every minute by crons/search.ts. It sends
- * no documents: Cloudflare reads each source with its own sync jobs. This job only
+ * application records through the outbox and leaves connected sources on their sync jobs. It
  *   - creates (or updates) the instance of a new index, so no request waits for that,
  *   - follows its sync jobs, marking the index `ready` once a first job completed and recording failures on the registry row,
  *   - stops the scheduled sync of a workspace that left the configured scope.
  *   - prepares page ranges for the drive source, off the upload path.
  * It does nothing unless search runs with Cloudflare.
  */
+import { sendRecords } from "./records";
 import { preparePdfs } from "./pdf-job";
 import { searchIndexes } from "@schema";
 import { and, asc, db, eq, like } from "void/db";
@@ -67,11 +68,12 @@ export async function runSearchSync(options: { now?: number } = {}): Promise<Syn
   if (!configured.connected) return report;
   const backend = configured as Connected;
   report.enabled = true;
+  if (backend.records) await sendRecords(backend, now, report).catch(() => console.warn("Record search will retry"));
   const rows = await db.select().from(searchIndexes).where(like(searchIndexes.signature, `${CONNECTED}%`)).orderBy(asc(searchIndexes.sweptAt), asc(searchIndexes.id));
   let looked = 0;
   for (const row of rows) {
     if (looked >= RUN_BATCH) break;
-    if (row.kind === "records" && backend.postgresRecords) continue;
+    if (row.kind === "records" && backend.records) continue;
     // A catalog edit while a job is running must win over the old job's result.
     const unchanged = and(eq(searchIndexes.id, row.id), eq(searchIndexes.instance, row.instance), eq(searchIndexes.signature, row.signature), eq(searchIndexes.updatedAt, row.updatedAt));
     try {

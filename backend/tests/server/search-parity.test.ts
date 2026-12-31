@@ -145,10 +145,11 @@ describe("the Cloudflare backend", () => {
     const f = fake();
     const backend = cloudflareBackend(f.binding, { tokenId: "tok" });
     await backend.ensure({ kind: "drive", instance: "ix-aaa", workspaceId: "ws", bucket: "bucket-1" });
-    await expect(backend.ensure({ kind: "records", instance: "ix-app", workspaceId: "ws", query: "SELECT 1" })).rejects.toThrow("Postgres reader");
+    await backend.ensure({ kind: "records", instance: "ix-app", workspaceId: "ws", query: "SELECT 1" });
+    expect(f.created[1]).toEqual({ id: "ix-app", custom_metadata: ["kind", "updated", "revision"].map((field_name) => ({ field_name, data_type: "text" })) });
     await backend.ensure({ kind: "table", instance: "ix-bbb", workspaceId: "ws", d1: "customer-uuid", table: "orders", columns: ["id"], query: "SELECT 1" });
     expect(f.created[0]).toMatchObject({ id: "ix-aaa", type: "r2", source: "bucket-1", token_id: "tok", sync_interval: SYNC_INTERVAL_SECONDS, indexing_options: { use_ocr: true } });
-    expect(f.created[1]).toMatchObject({ id: "ix-bbb", type: "d1", source: "customer-uuid", token_id: "tok", source_params: { d1: { query: "SELECT 1", template: "labelled" } } });
+    expect(f.created[2]).toMatchObject({ id: "ix-bbb", type: "d1", source: "customer-uuid", token_id: "tok", source_params: { d1: { query: "SELECT 1", template: "labelled" } } });
     expect(SYNC_INTERVAL_SECONDS).toBeGreaterThanOrEqual(900);
     const hits = await backend.search({ instances: ["ix-bbb"], query: "report", limit: 5, kind: "task" });
     expect(f.searches[0]).toEqual({ instance_ids: ["ix-bbb"], kind: "task" });
@@ -190,12 +191,12 @@ describe("the Cloudflare backend", () => {
     expect(updates).toEqual([{ paused: true }]);
   });
 
-  it("serves permitted workspace records from Postgres without sending them to the external index", async () => {
+  it("serves permitted records from Postgres while the item service is unavailable", async () => {
     const { w } = await seeded();
     const taskRefs = ((await api(w.ann, "GET", "/v1/tasks")).data.tasks as { id: string }[]).map(t => "task/" + t.id).sort();
     await api(w.bob, "POST", "/v1/tasks", { title: "Secret budget" });
     const f = fake();
-    useBackend(cloudflareBackend(f.binding, { tokenId: "tok" }));
+    useBackend(cloudflareBackend(f.binding, { tokenId: "tok" }), new Set([w.workspaceId]));
     // Postgres workspace records never pass through the connected D1 or R2 service.
     await api(w.ann, "GET", "/v1/search?query=budget&scope=tasks");
     await runSearchSync();
@@ -204,7 +205,9 @@ describe("the Cloudflare backend", () => {
     expect(out.status).toBe(200);
     expect(out.data.results.map((r: { ref: string }) => r.ref).sort()).toEqual(taskRefs);
     expect(JSON.stringify(out.data)).not.toMatch(/Secret|notmine/);
-    expect(f.created).toHaveLength(0);
+    expect(f.created).toHaveLength(1);
+    expect(f.created[0]).not.toHaveProperty("source");
+    expect(f.created[0]).not.toHaveProperty("token_id");
     expect(f.searches).toHaveLength(0);
   });
 });
