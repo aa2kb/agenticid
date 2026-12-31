@@ -72,7 +72,9 @@ it("uses live details for an unknown id, handles repeats and never applies a sta
 });
 it("ignores only confirmed missing people and retries database and network failures",async()=>{
   remote.getUser.mockRejectedValueOnce(missing()).mockRejectedValueOnce(new Error("offline"));
-  await send("user.created",data("user_absent"));
+  const receipt = await clerkEvent(signed("user.created",{id:"user_absent"}));
+  expect(receipt.status).toBe(200);
+  expect(receipt.headers.get("X-Directory-Result")).toBe("absent");
   expect(await findUser("user_absent")).toBeUndefined();
   expect((await clerkEvent(signed("user.created",data("user_absent")))).status).toBe(503);
   remote.getUser.mockResolvedValueOnce(person("user_unavailable"));

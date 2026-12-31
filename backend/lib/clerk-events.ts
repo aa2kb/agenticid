@@ -93,8 +93,14 @@ export async function clerkEvent(request: Request) {
   const type = /^[a-zA-Z]+\.(created|updated|deleted)$/.test(event.type) ? event.type : "other";
   try {
     const result = await apply(event);
+    const response = respond(200);
+    if (result === "absent") {
+      // Confirm the postcondition after commit. Only a verified sender can receive this receipt.
+      if (!event.data.id || await findUser(event.data.id)) throw Error("Retry concurrent identity change");
+      response.headers.set("X-Directory-Result", "absent");
+    }
     console.info("Clerk event", type, id, result);
-    return respond(200);
+    return response;
   } catch {
     console.warn("Clerk event", type, id, "retry");
     return respond(503);
