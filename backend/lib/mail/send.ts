@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 /**
  * Sending mail as an agent. The From is always the agent's own address and name; the caller never picks it.
  * A message is stored (R2 record, D1 rows, audit entry) only after Email Service has accepted it, so a failed send
@@ -161,7 +162,7 @@ export async function sendMail(actor: Actor, requested: Outgoing) {
       await storage.put(f.key, f.content, { httpMetadata: { contentType: f.contentType } });
       written.push(f.key);
     }
-    await db.batch([
+    await atomic([
       db.insert(messages).values({
         id,
         ...workspace,

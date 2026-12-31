@@ -6,8 +6,12 @@ import handler, { REJECT_REASON } from "../../../email/_default";
 import { ingestRawMessage } from "../../../lib/mail/ingest";
 import { MAILBOX_FULL_REASON, MAX_MESSAGES_PER_MAILBOX_PER_DAY as LIMIT } from "../../../lib/mail/limits";
 import { bodyText } from "../../../lib/inbox/read";
+import { storage } from "void/storage";
+import { drainDeferredMail } from "../../../lib/mail/deferred";
 import { objects } from "../../support/storage";
 
+const switchState = vi.hoisted(() => ({ on: false }));
+vi.mock("../../../lib/cutover", () => ({readOnly: () => switchState.on}));
 vi.mock("void/db", async () => (await import("../../support/test-db")).voidDbMock());
 vi.mock("void/storage", async () => (await import("../../support/storage")).voidStorageMock());
 
@@ -80,6 +84,31 @@ beforeEach(async () => {
 });
 
 describe("inbound mail", () => {
+  it("saves a paused delivery, retries cleanup after a commit and never duplicates mail", async () => {
+    switchState.on = true;
+    try {
+      expect(await deliver("test.sampletenant@mail.agenticid.cloud", withAttachment)).not.toHaveBeenCalled();
+      await drainDeferredMail();
+      expect(await db.select().from(messages)).toHaveLength(0);
+      expect([...objects.keys()]).toEqual([expect.stringMatching(/^deferred-mail/)]);
+      vi.spyOn(storage, "put").mockRejectedValueOnce(Error("storage unavailable"));
+      await expect(deliver("test.sampletenant@mail.agenticid.cloud")).rejects.toThrow("storage unavailable");
+      expect(await deliver("unknown@example.com")).toHaveBeenCalledWith(REJECT_REASON);
+    } finally {
+      switchState.on = false;
+      vi.restoreAllMocks();
+    }
+    vi.spyOn(storage, "delete").mockRejectedValueOnce(Error("retry"));
+    await drainDeferredMail();
+    vi.restoreAllMocks();
+    await drainDeferredMail();
+    const rows = await db.select().from(messages);
+    expect(rows).toHaveLength(1);
+    expect(new TextDecoder().decode(objects.get(rows[0]!.rawKey))).toBe(withAttachment);
+    expect(await db.select().from(attachments)).toHaveLength(1);
+    expect([...objects.keys()].some(k => k.startsWith("deferred-mail/"))).toBe(false);
+  });
+
   it("stores one row and one raw object for a known recipient", async () => {
     const reject = await deliver("Test.SAMPLETENANT@Mail.AgenticID.cloud");
     expect(reject).not.toHaveBeenCalled();
@@ -149,7 +178,7 @@ describe("inbound mail", () => {
   it("refuses rows that point into another workspace", async () => {
     const row = { id: "mb_x", workspaceId: "ws_other", agentId: "ag_sampletenant", address: "x.other@mail.agenticid.cloud", createdAt };
     const error = await db.insert(mailboxes).values(row).then(() => undefined, (e: Error) => e);
-    expect(String(error?.cause)).toContain("FOREIGN KEY");
+    expect(error?.cause).toMatchObject({ code: "23503" });
   });
 
   it.each(["nobody.sampletenant@mail.agenticid.cloud", "test.unknown@mail.agenticid.cloud"])("rejects unknown recipient %s", async (to) => {
@@ -176,8 +205,8 @@ describe("inbound mail", () => {
   });
 
   it("removes the stored objects when the database write fails", async () => {
-    const batch = vi.spyOn(db, "batch").mockRejectedValueOnce(new Error("D1 down"));
-    await expect(deliver("test.sampletenant@mail.agenticid.cloud", withAttachment)).rejects.toThrow("D1 down");
+    const batch = vi.spyOn(db, "transaction").mockRejectedValueOnce(new Error("Database down"));
+    await expect(deliver("test.sampletenant@mail.agenticid.cloud", withAttachment)).rejects.toThrow("Database down");
     expect(objects.size).toBe(0);
     batch.mockRestore();
   });

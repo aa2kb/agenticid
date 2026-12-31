@@ -10,7 +10,7 @@ export function toHealthResponse(database: boolean): HealthResponse {
 /** True when the database answers a trivial query. */
 export async function pingDb(): Promise<boolean> {
   try {
-    await db.run(sql`select 1`);
+    await db.execute(sql`select 1`);
     return true;
   } catch {
     return false;

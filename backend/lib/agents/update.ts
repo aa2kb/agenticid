@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 /** Changes profile fields. The slug, and so the mail address, never changes. */
 import { requireAdmin, requireManager } from "../keys/access";
 import { agents } from "@schema";
@@ -19,7 +20,7 @@ export async function updateAgent(actor: Actor, agentId: string, patch: AgentPat
   if (patch.role && !roleChanged && Object.keys(patch).length === 1) return current;
   if (patch.managerId) await assertManager(actor.workspaceId, patch.managerId, agentId);
   try {
-    await db.batch([
+    await atomic([
       db.update(agents).set(patch).where(and(eq(agents.workspaceId, actor.workspaceId), eq(agents.id, agentId))),
       ...(roleChanged ? [auditByAgent(actor, "agent.role_" + patch.role, "agent", agentId)] : []),
       ...(!patch.role || Object.keys(patch).length > 1 ? [auditByAgent(actor, "agent.updated", "agent", agentId)] : []),

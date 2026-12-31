@@ -26,6 +26,20 @@ jobs:
       - run: node --test scripts/check-workflows.test.ts
       - run: node scripts/check-workflows.ts # every job stops within 5 minutes on a GitHub-hosted runner
   verify:
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: integration
+          POSTGRES_DB: tests
+          POSTGRES_PASSWORD: test-only-local
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U integration -d tests"
+          --health-interval 2s --health-timeout 3s --health-retries 12
+    env:
+      TEST_POSTGRES_URL: postgresql://integration:test-only-local@127.0.0.1:5432/tests
     needs: paid-ui
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -43,6 +57,14 @@ jobs:
             cli/pnpm-lock.yaml
             docs/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile # one lockfile per package; postinstall runs `void prepare` (generated types in backend/.void/)
+      - name: Apply PostgreSQL migrations twice
+        working-directory: backend
+        run: |
+          test ! -f .env
+          trap 'unlink .env' EXIT
+          printf 'DATABASE_URL=%s\n' "$TEST_POSTGRES_URL" > .env
+          pnpm exec void db migrate
+          pnpm exec void db migrate
       - run: pnpm run typecheck
       - run: pnpm run lint
       - run: pnpm test

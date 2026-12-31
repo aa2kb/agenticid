@@ -1,3 +1,5 @@
+import { readOnly } from "@/server/cutover";
+import { atomic } from "@/server/transaction";
 /**
  * Databases: creating one (its D1 database, its owners), listing what the agent may see, renaming, archiving, and
  * the storage it uses. The D1 database of each one is provisioned retry-safely: its name derives from two immutable ids
@@ -137,7 +139,7 @@ async function createBatch(who: Who, name: string, description: string, team: { 
   };
   const instance = { id: newId("di"), workspaceId: who.workspaceId, databaseId, teamUuid, instanceUuid, logicalKey: `${teamUuid}_${instanceUuid}`, physicalName: physicalD1Name(instanceUuid), d1Uuid: null, status: "provisioning" as const, attempts: 0, lastError: "", sizeBytes: null, sizeMeasuredAt: null, createdAt: now, updatedAt: now, readyAt: null };
   const grant = (subjectType: "agent" | "team", subjectId: string, role: Role) => ({ id: newId("dg"), workspaceId: who.workspaceId, databaseId, subjectType, subjectId, role, grantedByAgentId: who.agentId, createdAt: now, updatedAt: now });
-  await db.batch([
+  await atomic([
     db.insert(databases).values(row),
     db.insert(databaseInstances).values(instance),
     db.insert(databaseGrants).values(grant("agent", who.agentId, "owner")),
@@ -251,7 +253,7 @@ export async function updateDatabase(who: Who, databaseId: string, input: { name
   if (input.description !== undefined) set.description = input.description.trim().slice(0, 500);
   const at = set.updatedAt as Date;
   // Only display metadata changes: the D1 database, its id and its data stay as they are.
-  await db.batch([
+  await atomic([
     db.update(databases).set(set).where(and(eq(databases.workspaceId, who.workspaceId), eq(databases.id, database.id))),
     auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "database.updated", "database", database.id, at),
     eventInsert(who, { databaseId: database.id, action: "database.updated", detail: set.name ?? database.name }, at),
@@ -264,7 +266,7 @@ export async function archiveDatabase(who: Who, databaseId: string): Promise<Dat
   const { database, role } = await openDatabase(who, databaseId);
   if (!can.manage(role)) throw new ApiProblem(403, "forbidden", "Only an owner can archive the database");
   const now = new Date();
-  await db.batch([
+  await atomic([
     db.update(databases).set({ status: "archived", archivedAt: now, updatedAt: now }).where(and(eq(databases.workspaceId, who.workspaceId), eq(databases.id, database.id))),
     auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "database.archived", "database", database.id, now),
     eventInsert(who, { databaseId: database.id, action: "database.archived", detail: database.name }, now),
@@ -295,7 +297,7 @@ export async function refreshUsage(instance: InstanceRow, force = false): Promis
   try {
     const bytes = await store.size(instance.d1Uuid);
     const now = new Date();
-    await db.update(databaseInstances).set({ sizeBytes: bytes, sizeMeasuredAt: now }).where(eq(databaseInstances.id, instance.id));
+    if (!readOnly()) await db.update(databaseInstances).set({ sizeBytes: bytes, sizeMeasuredAt: now }).where(eq(databaseInstances.id, instance.id));
     return usageOf({ sizeBytes: bytes, sizeMeasuredAt: now });
   } catch (error) {
     console.error(`Could not measure database ${instance.databaseId}`, error);

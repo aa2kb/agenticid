@@ -1,6 +1,7 @@
 import { defineConfig } from "void/config";
 
 export default defineConfig({
+  database: "pg",
   routing: { typedRoutes: true },
   head: {
     title: "AgenticID",
@@ -26,7 +27,7 @@ export default defineConfig({
     name: "agenticid-local",
     workers_dev: false,
     preview_urls: false,
-    d1_databases: [{binding: "DB", database_name: "local", database_id: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"}],
+    ...(process.env.HYPERDRIVE_ID ? { hyperdrive: [{ binding: "HYPERDRIVE", id: process.env.HYPERDRIVE_ID }] } : {}),
     r2_buckets: [{binding:"STORAGE", bucket_name:"local-mail"}],
     send_email: [{name:"SEND_EMAIL"}],
     ...(process.env.AI_SEARCH_NAMESPACE ? {ai_search_namespaces:[{binding:"AI_SEARCH",namespace:process.env.AI_SEARCH_NAMESPACE}]} : {}),

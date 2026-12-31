@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 /** Folders and files of a drive: listing, search, folders, upload and download. Names live in D1, bytes in the drive's bucket. */
 import { ensureDriveIndex } from "../search/indexes";
 import { agents, driveNodes } from "@schema";
@@ -132,7 +133,7 @@ export async function createFolder(who: Who, driveId: string, input: { parentId?
   const now = new Date();
   const row = { id: newId("nd"), workspaceId: who.workspaceId, driveId, parentId, kind: "folder" as const, name: name.name, nameKey: name.key, contentType: "", sizeBytes: 0, objectKey: "", createdByAgentId: who.agentId, createdAt: now, updatedAt: now };
   try {
-    await db.batch([db.insert(driveNodes).values(row), auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "drive.folder_created", "drive", drive.id, now)]);
+    await atomic([db.insert(driveNodes).values(row), auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "drive.folder_created", "drive", drive.id, now)]);
   } catch (error) {
     if (isNameConflict(error)) throw new ApiProblem(409, "name_taken", "Something in this folder already has that name");
     throw error;
@@ -162,7 +163,7 @@ export async function uploadFile(who: Who, driveId: string, input: { parentId?: 
   const now = new Date();
   const row = { id, workspaceId: who.workspaceId, driveId, parentId, kind: "file" as const, name: name.name, nameKey: name.key, contentType, sizeBytes: input.bytes.byteLength, objectKey, createdByAgentId: who.agentId, createdAt: now, updatedAt: now };
   try {
-    await db.batch([db.insert(driveNodes).values(row), auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "drive.file_uploaded", "drive", drive.id, now)]);
+    await atomic([db.insert(driveNodes).values(row), auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "drive.file_uploaded", "drive", drive.id, now)]);
   } catch (error) {
     await store.remove(bucket.physicalName, objectKey).catch((e) => console.error("Could not remove an unreferenced drive object", e));
     if (isNameConflict(error)) throw new ApiProblem(409, "name_taken", "Something in this folder already has that name");

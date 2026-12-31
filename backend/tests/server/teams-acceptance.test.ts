@@ -305,7 +305,7 @@ describe("repeated and concurrent team changes", () => {
     const owner = (await owners(team))[0]!.agentId === w.dee.id ? w.dee : w.ann;
     const [archived, late] = await Promise.all([s.archive(owner, team), s.invite(owner, team, w.cy.slug)]);
     expect(archived.ok).toBe(true);
-    expect(late.ok || late.code === "team_archived").toBe(true);
+    expect(late.ok || late.code === "team_archived", String(late.code)).toBe(true);
     const restores = await Promise.all([s.restore(owner, team), s.restore(owner, team)]);
     expect(restores.some((r) => r.ok)).toBe(true);
     expect((await db.select().from(agentTeams).where(eq(agentTeams.id, team)))[0]!.status).toBe("active");

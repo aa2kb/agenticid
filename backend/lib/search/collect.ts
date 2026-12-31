@@ -70,7 +70,7 @@ async function driveDocs(spec: Extract<IndexSpec, { kind: "drive" }>): Promise<L
 
 async function recordDocs(spec: Extract<IndexSpec, { kind: "records" }>): Promise<LocalDoc[]> {
   // The driver answers rows as objects (D1) or as value lists in column order (the test database): read both.
-  const raw = (await db.all(sql`SELECT id, kind, title, content, updated_at FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY kind ORDER BY updated_at DESC, id) AS n FROM (SELECT * FROM search_records UNION ALL SELECT * FROM search_database_records) WHERE workspace_id = ${spec.workspaceId}) WHERE n <= ${maxDocs}`)) as unknown[];
+  const raw = (await db.execute(sql`SELECT id, kind, title, content, updated_at FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY kind ORDER BY updated_at DESC, id) AS n FROM (SELECT * FROM search_records UNION ALL SELECT * FROM search_database_records) AS records WHERE workspace_id = ${spec.workspaceId}) AS ranked WHERE n <= ${maxDocs}`)).rows;
   capped("workspace records", Math.max(0, ...Object.values(raw.reduce<Record<string, number>>((n, r) => {
     const kind = String(Array.isArray(r) ? r[1] : (r as Record<string, unknown>).kind);
     n[kind] = (n[kind] ?? 0) + 1;

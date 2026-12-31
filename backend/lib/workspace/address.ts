@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 import { workspaces, workspaceAddressChanges as changes, workspaceReservations as reservations } from "@schema";
 import { and, db, desc, eq } from "void/db";
 import { prepareRename } from "../mail/reconcile";
@@ -56,7 +57,7 @@ export async function rename(caller: Caller, input: { slug: string; currentSlug:
   const at = new Date();
   try {
     // A trigger checks the old address and deadline again inside the write transaction.
-    await db.batch([
+    await atomic([
       db.insert(changes).values({ previous: input.currentSlug, workspaceId: caller.workspaceId, slug: input.slug, changedAt: at }),
       auditEntry(caller, "workspace.address_changed", "workspace", caller.workspaceId, at),
     ]);

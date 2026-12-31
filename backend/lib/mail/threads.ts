@@ -21,7 +21,7 @@ const candidatesOf = (inReplyTo: string, references: string) =>
 export async function findThreadId(workspaceId: string, agentId: string, inReplyTo: string, references: string): Promise<string | null> {
   const candidates = candidatesOf(inReplyTo, references);
   if (!candidates.length) return null;
-  const sent = (id: string) => sql`instr(' ' || ${messages.providerMessageId} || ' ', ${` ${plain(id)} `}) > 0`;
+  const sent = (id: string) => sql`strpos(' ' || ${messages.providerMessageId} || ' ', ${` ${plain(id)} `}) > 0`;
   const rows = await db
     .select({ threadId: messages.threadId, header: messages.messageIdHeader, provider: messages.providerMessageId })
     .from(messages)

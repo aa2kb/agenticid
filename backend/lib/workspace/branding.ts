@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 import { workspaceBranding as brands } from "@schema";
 import { db, eq, sql } from "void/db";
 import { APP_URL } from "@/lib/brand";
@@ -55,7 +56,7 @@ export async function updateBrand(caller: Caller, input: Patch) {
     const save = before ? db.update(brands).set({ ...fields,
       revision: sql`CASE WHEN ${brands.revision} = ${before.revision} THEN ${revision} END`,
     }).where(eq(brands.workspaceId, workspaceId)) : db.insert(brands).values({ workspaceId, ...fields });
-    await db.batch([save, auditEntry(caller, "workspace.branding_changed", "workspace", workspaceId)]);
+    await atomic([save, auditEntry(caller, "workspace.branding_changed", "workspace", workspaceId)]);
   } catch (error) {
     if ((await read(workspaceId))?.revision !== before?.revision) throw new ApiProblem(409, "branding_changed", "Reload the current branding and try again");
     throw error;

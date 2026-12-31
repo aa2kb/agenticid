@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 /**
  * Git tokens: repository scoped, read or write, expiring. The secret is returned once by create and only its SHA-256 is
  * stored. A token never does more than its owner may do at the moment it is used (git.ts), and everyone sees and revokes
@@ -51,7 +52,7 @@ export async function createToken(who: Who, repoId: string, input: { scope: "rea
   const now = new Date();
   const id = newId("rt");
   const row = { id, workspaceId: who.workspaceId, repoId: repo.id, ownerType: who.type, ownerId: who.id, scope: input.scope, hash: await hashKey(secret), prefix: secret.slice(0, GIT_TOKEN_PREFIX.length + 6), expiresAt: new Date(now.getTime() + ttl * 1000), createdAt: now, lastUsedAt: null, revokedAt: null };
-  await db.batch([
+  await atomic([
     db.insert(repoTokens).values(row),
     eventInsert(who, { repoId: repo.id, action: "repo.token_created", subjectType: who.type, subjectId: who.id, detail: input.scope }, now),
     auditEntry(auditActor(who), "repo.token_created", "repo", repo.id, now),
@@ -65,7 +66,7 @@ export async function revokeToken(who: Who, repoId: string, tokenId: string): Pr
   if (!token) throw notFound();
   if (!token.revokedAt) {
     const now = new Date();
-    await db.batch([
+    await atomic([
       db.update(repoTokens).set({ revokedAt: now }).where(and(eq(repoTokens.id, token.id), isNull(repoTokens.revokedAt))),
       eventInsert(who, { repoId: repo.id, action: "repo.token_revoked", subjectType: who.type, subjectId: who.id, detail: token.scope }, now),
       auditEntry(auditActor(who), "repo.token_revoked", "repo", repo.id, now),

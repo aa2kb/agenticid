@@ -13,14 +13,14 @@ export const sharingSchema = z.object({
 export type Principal = z.infer<typeof principal>;
 type Identity = Pick<Principal, "id" | "type"> & { name?: string };
 
-export const avatarColumn = sql<string>`json_object('shape', ${agents.avatarShape}, 'eyes', ${agents.avatarEyes}, 'color', ${agents.avatarColor})`
+export const avatarColumn = sql<string>`json_build_object('shape', ${agents.avatarShape}, 'eyes', ${agents.avatarEyes}, 'color', ${agents.avatarColor})::text`
   .mapWith((value: string): Avatar => {
     const { shape, eyes, color } = JSON.parse(value);
     return { shape: isShape(shape) ? shape : "cloud", eyes: isEyes(eyes) ? eyes : "round", color: isColor(color) ? color : "blue" };
   });
 
 // Use one JSON parameter for each set so long inventories stay within the D1 binding limit.
-const idsOf = (ids: string[]) => sql`(select value from json_each(${JSON.stringify([...new Set(ids)])}))`;
+const idsOf = (ids: string[]) => sql`(select value from jsonb_array_elements_text(${JSON.stringify([...new Set(ids)])}::jsonb))`;
 
 export async function owners(workspaceId: string, ids: string[]) {
   if (!ids.length) return new Map<string, Principal>();

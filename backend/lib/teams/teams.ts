@@ -190,6 +190,7 @@ export async function transferTeam(caller: Caller, teamId: string, newOwnerId: s
   changeable(team);
   const next = await activeAgent(caller.workspaceId, newOwnerId);
   const current = await ownerOf(caller.workspaceId, teamId);
+  if (!standing.admin && current !== caller.agentId) throw new ApiProblem(409, "ownership_changed", "The team owner changed. Reload and try again");
   if (current === next.id) throw new ApiProblem(409, "already_owner", "That agent already owns this team");
   const existing = await memberRow(caller.workspaceId, teamId, next.id);
   const at = new Date();

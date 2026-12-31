@@ -64,7 +64,7 @@ export async function listOwn(actor: Actor, { direction, thread, unread, q, limi
         direction ? eq(messages.direction, direction) : undefined,
         thread ? eq(messages.threadId, thread) : undefined,
         unread ? and(eq(messages.direction, "in"), isNull(messages.readAt)) : undefined,
-        text ? or(...[messages.subject, messages.fromName, messages.fromAddress].map((c) => sql`instr(lower(${c}), lower(${text})) > 0`)) : undefined,
+        text ? or(...[messages.subject, messages.fromName, messages.fromAddress].map((c) => sql`strpos(lower(${c}), lower(${text})) > 0`)) : undefined,
         cursor ? olderThan(cursor) : undefined,
       ),
     )
@@ -122,12 +122,12 @@ const THREAD_MAX_MESSAGES = 100;
 
 export async function listThreads(actor: Actor, { limit, cursor }: { limit: number; cursor?: string }) {
   const [, at, id] = /^(\d{1,15})\.(\w{1,64})$/.exec(cursor ?? "") ?? [];
-  const last = sql<number>`max(${messages.receivedAt})`;
+  const last = sql<number>`max(${messages.receivedAt})`.mapWith(Number);
   const groups = await db
     .select({
       threadId: messages.threadId,
-      total: sql<number>`count(*)`,
-      unread: sql<number>`sum(case when ${messages.direction} = 'in' and ${messages.readAt} is null then 1 else 0 end)`,
+      total: sql<number>`count(*)::integer`,
+      unread: sql<number>`sum(case when ${messages.direction} = 'in' and ${messages.readAt} is null then 1 else 0 end)::integer`,
       last,
     })
     .from(messages)

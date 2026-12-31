@@ -49,8 +49,8 @@ erDiagram
         text name
         text company
         text note
-        integer created_at
-        integer updated_at
+        bigint created_at
+        bigint updated_at
     }
     agent_team_invitations {
         text id PK
@@ -61,16 +61,16 @@ erDiagram
         text invited_by_id
         text message
         text status
-        integer created_at
-        integer expires_at
-        integer responded_at "nullable"
+        bigint created_at
+        bigint expires_at
+        bigint responded_at "nullable"
     }
     agent_team_members {
         text workspace_id FK
         text team_id PK, FK, UK
         text agent_id PK, FK
         text role
-        integer created_at
+        bigint created_at
     }
     agent_teams {
         text id PK
@@ -80,9 +80,9 @@ erDiagram
         text description
         text kind
         text status
-        integer created_at
-        integer updated_at
-        integer archived_at "nullable"
+        bigint created_at
+        bigint updated_at
+        bigint archived_at "nullable"
     }
     agents {
         text id PK
@@ -95,11 +95,11 @@ erDiagram
         text status
         text role
         text permissions
-        integer can_create_teams
+        boolean can_create_teams
         text avatar_shape
         text avatar_eyes
         text avatar_color
-        integer created_at
+        bigint created_at
     }
     api_keys {
         text id PK
@@ -109,9 +109,9 @@ erDiagram
         text name
         text prefix
         text scopes
-        integer created_at
-        integer last_used_at "nullable"
-        integer revoked_at "nullable"
+        bigint created_at
+        bigint last_used_at "nullable"
+        bigint revoked_at "nullable"
     }
     attachments {
         text id PK
@@ -119,7 +119,7 @@ erDiagram
         text message_id FK
         text filename
         text content_type
-        integer size_bytes
+        bigint size_bytes
         text r2_key UK
     }
     audit_log {
@@ -130,7 +130,7 @@ erDiagram
         text action
         text target_type
         text target_id
-        integer created_at
+        bigint created_at
     }
     calendar_events {
         text id PK
@@ -139,12 +139,12 @@ erDiagram
         text title
         text notes
         text location
-        integer all_day
-        integer starts_at
-        integer ends_at
+        boolean all_day
+        bigint starts_at
+        bigint ends_at
         text repeat
-        integer created_at
-        integer updated_at
+        bigint created_at
+        bigint updated_at
     }
     calendar_guests {
         text id PK
@@ -155,8 +155,8 @@ erDiagram
         text response
         text delivery
         text rsvp_token UK "nullable"
-        integer invited_at
-        integer responded_at "nullable"
+        bigint invited_at
+        bigint responded_at "nullable"
     }
     database_events {
         text id PK
@@ -168,7 +168,7 @@ erDiagram
         text table_key
         text record_id
         text detail
-        integer created_at
+        bigint created_at
     }
     database_grants {
         text id PK
@@ -178,8 +178,8 @@ erDiagram
         text subject_id
         text role
         text granted_by_agent_id
-        integer created_at
-        integer updated_at
+        bigint created_at
+        bigint updated_at
     }
     database_instances {
         text id PK
@@ -193,11 +193,11 @@ erDiagram
         text status
         integer attempts
         text last_error
-        integer size_bytes "nullable"
-        integer size_measured_at "nullable"
-        integer created_at
-        integer updated_at
-        integer ready_at "nullable"
+        bigint size_bytes "nullable"
+        bigint size_measured_at "nullable"
+        bigint created_at
+        bigint updated_at
+        bigint ready_at "nullable"
     }
     databases {
         text id PK
@@ -209,9 +209,9 @@ erDiagram
         text description
         text creator_agent_id FK
         text status
-        integer created_at
-        integer updated_at
-        integer archived_at "nullable"
+        bigint created_at
+        bigint updated_at
+        bigint archived_at "nullable"
     }
     drive_buckets {
         text id PK
@@ -224,9 +224,9 @@ erDiagram
         text status
         integer attempts
         text last_error
-        integer created_at
-        integer updated_at
-        integer ready_at "nullable"
+        bigint created_at
+        bigint updated_at
+        bigint ready_at "nullable"
     }
     drive_grants {
         text id PK
@@ -236,7 +236,7 @@ erDiagram
         text subject_id
         text role
         text granted_by_agent_id
-        integer created_at
+        bigint created_at
     }
     drive_nodes {
         text id PK
@@ -247,11 +247,11 @@ erDiagram
         text name
         text name_key
         text content_type
-        integer size_bytes
+        bigint size_bytes
         text object_key
         text created_by_agent_id
-        integer created_at
-        integer updated_at
+        bigint created_at
+        bigint updated_at
     }
     drives {
         text id PK
@@ -259,8 +259,8 @@ erDiagram
         text kind
         text name
         text owner_agent_id FK
-        integer created_at
-        integer updated_at
+        bigint created_at
+        bigint updated_at
     }
     item_comments {
         text id PK
@@ -271,9 +271,9 @@ erDiagram
         text author_type
         text author_id
         text body
-        integer created_at
-        integer edited_at "nullable"
-        integer removed_at "nullable"
+        bigint created_at
+        bigint edited_at "nullable"
+        bigint removed_at "nullable"
     }
     mailboxes {
         text id PK
@@ -281,7 +281,7 @@ erDiagram
         text agent_id FK
         text address UK
         text status
-        integer created_at
+        bigint created_at
     }
     messages {
         text id PK
@@ -294,7 +294,7 @@ erDiagram
         text from_name
         text subject
         text snippet
-        integer size_bytes
+        bigint size_bytes
         text raw_key UK
         text message_id_header
         text in_reply_to
@@ -306,8 +306,8 @@ erDiagram
         text cc_json
         text references_header
         text provider_message_id
-        integer received_at
-        integer read_at "nullable"
+        bigint received_at
+        bigint read_at "nullable"
     }
     planning_events {
         text id PK
@@ -318,7 +318,7 @@ erDiagram
         text actor_id
         text subject_agent_id
         text record_id
-        integer created_at
+        bigint created_at
     }
     repo_events {
         text id PK
@@ -330,7 +330,7 @@ erDiagram
         text subject_type
         text subject_id
         text detail
-        integer created_at
+        bigint created_at
     }
     repo_grants {
         text id PK
@@ -339,8 +339,8 @@ erDiagram
         text subject_type
         text subject_id
         text role
-        integer created_at
-        integer updated_at
+        bigint created_at
+        bigint updated_at
     }
     repo_tokens {
         text id PK
@@ -351,10 +351,10 @@ erDiagram
         text scope
         text hash UK
         text prefix
-        integer expires_at
-        integer created_at
-        integer last_used_at "nullable"
-        integer revoked_at "nullable"
+        bigint expires_at
+        bigint created_at
+        bigint last_used_at "nullable"
+        bigint revoked_at "nullable"
     }
     repos {
         text id PK
@@ -365,8 +365,8 @@ erDiagram
         text name_key
         text description
         text default_branch
-        integer created_at
-        integer updated_at
+        bigint created_at
+        bigint updated_at
     }
     search_events {
         text id PK
@@ -376,7 +376,7 @@ erDiagram
         text agent_id
         text scope
         text via
-        integer created_at
+        bigint created_at
     }
     search_indexes {
         text id PK
@@ -387,14 +387,14 @@ erDiagram
         text signature
         text status
         text last_error
-        integer created_at
-        integer updated_at
-        integer synced_at "nullable"
+        bigint created_at
+        bigint updated_at
+        bigint synced_at "nullable"
         text spec
         text fill_after
-        integer filled_at "nullable"
+        bigint filled_at "nullable"
         text sweep_after
-        integer swept_at "nullable"
+        bigint swept_at "nullable"
         integer verify_page
     }
     search_items {
@@ -402,7 +402,7 @@ erDiagram
         text item_key PK
         text item_id
         text hash
-        integer sent_at
+        bigint sent_at
     }
     search_outbox {
         text workspace_id PK
@@ -410,18 +410,18 @@ erDiagram
         text item_key PK
         integer seq
         integer attempts
-        integer next_attempt_at
+        bigint next_attempt_at
         text last_error
-        integer created_at
+        bigint created_at
     }
     search_pdfs {
         text node_id PK
         text workspace_id FK
         text drive_id FK
         text status
-        text ranges
+        jsonb ranges
         integer attempts
-        integer updated_at
+        bigint updated_at
     }
     task_lists {
         text id PK
@@ -430,8 +430,8 @@ erDiagram
         text name_key
         text owner_agent_id FK
         text team_id FK "nullable"
-        integer created_at
-        integer updated_at
+        bigint created_at
+        bigint updated_at
     }
     tasks {
         text id PK
@@ -444,9 +444,9 @@ erDiagram
         text status
         text priority
         text created_by_agent_id
-        integer created_at
-        integer updated_at
-        integer completed_at "nullable"
+        bigint created_at
+        bigint updated_at
+        bigint completed_at "nullable"
     }
     team_events {
         text id PK
@@ -457,7 +457,7 @@ erDiagram
         text action
         text subject_agent_id
         text detail
-        integer created_at
+        bigint created_at
     }
     users {
         text id PK
@@ -465,19 +465,19 @@ erDiagram
         text email UK
         text first_name
         text last_name
-        integer created_at
-        integer updated_at
+        bigint created_at
+        bigint updated_at
     }
     workspace_address_changes {
         text previous PK
         text workspace_id FK
         text slug
-        integer changed_at
+        bigint changed_at
     }
     workspace_branding {
         text workspace_id PK, FK
-        integer custom_colors
-        integer public_header
+        boolean custom_colors
+        boolean public_header
         text accent
         text header_background
         text header_text
@@ -496,7 +496,7 @@ erDiagram
         text mail_domain
         text status
         text team_uuid UK "nullable"
-        integer created_at
+        bigint created_at
         text created_by_user_id "nullable"
     }
 ```

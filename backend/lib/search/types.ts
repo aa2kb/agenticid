@@ -54,6 +54,8 @@ export interface ConnectedSources {
 
 export interface SearchBackend {
   readonly mode: "cloudflare" | "local";
+  /** An external index can read drives and customer D1, but cannot query the application Postgres connection. */
+  readonly postgresRecords?: true;
   readonly connected?: ConnectedSources;
   /** Creates the instance, or updates it when its source query changed. Safe to repeat. */
   ensure(spec: IndexSpec): Promise<void>;

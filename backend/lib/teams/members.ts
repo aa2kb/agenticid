@@ -1,6 +1,6 @@
 /** Team rosters and membership changes: roles, removal and leaving. Joining happens by invitation (invitations.ts) or when an admin creates the agent. */
 import { agents, agentTeamMembers } from "@schema";
-import { and, asc, db, eq } from "void/db";
+import { and, asc, db, eq, ne } from "void/db";
 import type { Avatar } from "@/lib/agent/avatar";
 import { ASSIGNABLE_ROLES, TEAM_ROLES, type TeamRole } from "@/lib/teams/rules";
 import { ApiProblem } from "../api/problem";
@@ -89,7 +89,8 @@ export async function removeMember(caller: Caller, teamId: string, agentId: stri
   if (standing.role === "manager" && !standing.admin) forbid(target.role === "member" && agentId !== caller.agentId, "A manager can remove members, not managers");
   const at = new Date();
   await runBatch([
-    db.delete(agentTeamMembers).where(and(eq(agentTeamMembers.teamId, teamId), eq(agentTeamMembers.agentId, agentId), eq(agentTeamMembers.role, target.role))),
+    db.delete(agentTeamMembers).where(and(eq(agentTeamMembers.teamId, teamId), eq(agentTeamMembers.agentId, agentId),
+      standing.admin || standing.role === "owner" ? ne(agentTeamMembers.role, "owner") : eq(agentTeamMembers.role, "member"))),
     ...recordTeam(caller, teamId, "member_removed", { subjectAgentId: agentId, detail: { role: target.role }, at }),
   ]);
 }

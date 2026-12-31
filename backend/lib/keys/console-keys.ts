@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 import { mint, roleChange, type Options } from "./issue";
 import { agents, apiKeys } from "@schema";
 import { and, db, eq, isNull } from "void/db";
@@ -31,7 +32,7 @@ export async function setConsoleRole(session: MemberSession, slug: string, role:
   const { workspace, agent } = await adminAgent(session, slug);
   if (agent.role !== role) {
     const [change, audit] = roleChange({ workspaceId: workspace.id, actorType: "member", actorId: session.userId }, agent, role);
-    await db.batch([change, audit]);
+    await atomic([change, audit]);
   }
   return { role };
 }
@@ -42,7 +43,7 @@ export async function revokeConsoleKey(session: MemberSession, slug: string, key
   if (!row) throw new ApiProblem(404, "not_found", "Not found");
   if (row.revokedAt) return toKeyInfo(row);
   const revokedAt = new Date();
-  await db.batch([
+  await atomic([
     db.update(apiKeys).set({ revokedAt }).where(and(eq(apiKeys.workspaceId, workspace.id), eq(apiKeys.id, keyId), isNull(apiKeys.revokedAt))),
     auditEntry({ workspaceId: workspace.id, actorType: "member", actorId: session.userId }, "api_key.revoked", "api_key", keyId, revokedAt),
   ]);

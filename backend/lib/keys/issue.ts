@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 /** Console and public API use the same transaction. Only explicit role edits affect existing keys. */
 import { agents, apiKeys } from "@schema";
 import { and, db, eq } from "void/db";
@@ -33,7 +34,7 @@ export async function mint(author: Author, target: Target, options: Options, rot
     scopes: (rotation?.scopes ?? scopesFor("")).join(" "),
     createdAt: at, lastUsedAt: null, revokedAt: null,
   };
-  await db.batch([
+  await atomic([
     db.insert(apiKeys).values(row),
     auditEntry(author, rotation ? "api_key.rotated" : "api_key.issued", "api_key", row.id, at),
     ...(options.role && options.role !== target.role ? roleChange(author, target, options.role, at) : []),

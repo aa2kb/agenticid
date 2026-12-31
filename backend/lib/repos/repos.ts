@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 /** Creating, listing and opening repositories. A new repository is private to the identity that created it. */
 import { repoGrants, repos } from "@schema";
 import { and, asc, db, eq, inArray } from "void/db";
@@ -102,7 +103,7 @@ export async function createRepo(who: Who, origin: string, input: { name: string
     await db.delete(repos).where(and(eq(repos.workspaceId, who.workspaceId), eq(repos.id, id)));
     throw storageFailed(error);
   }
-  await db.batch([eventInsert(who, { repoId: id, action: "repo.created" }, now), auditEntry(auditActor(who), "repo.created", "repo", id, now)]);
+  await atomic([eventInsert(who, { repoId: id, action: "repo.created" }, now), auditEntry(auditActor(who), "repo.created", "repo", id, now)]);
   return getRepo(who, origin, id);
 }
 

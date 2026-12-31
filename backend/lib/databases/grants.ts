@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 /**
  * Sharing a database: grants of a role (Viewer, Commenter, Editor, Owner) to one agent, one agent team, All Agents
  * (every active agent), one person of the workspace (a member of its organization who has signed in), or the whole
@@ -135,7 +136,7 @@ export async function putGrant(who: Who, databaseId: string, input: GrantInput):
   const now = new Date();
   const [existing] = await db.select().from(databaseGrants).where(and(eq(databaseGrants.databaseId, database.id), eq(databaseGrants.subjectType, input.subjectType), eq(databaseGrants.subjectId, input.subjectId))).limit(1);
   try {
-    await db.batch([
+    await atomic([
       db
         .insert(databaseGrants)
         .values({ id: newId("dg"), workspaceId: who.workspaceId, databaseId: database.id, subjectType: input.subjectType, subjectId: input.subjectId, role: input.role, grantedByAgentId: who.agentId, createdAt: now, updatedAt: now })
@@ -153,7 +154,7 @@ export async function putGrant(who: Who, databaseId: string, input: GrantInput):
 }
 
 async function ownerCountWithout(who: Who, databaseId: string, grantId: string) {
-  const [row] = await db.select({ n: sql<number>`count(*)` }).from(databaseGrants).where(and(eq(databaseGrants.workspaceId, who.workspaceId), eq(databaseGrants.databaseId, databaseId), eq(databaseGrants.role, "owner"), sql`${databaseGrants.id} <> ${grantId}`));
+  const [row] = await db.select({ n: sql<number>`count(*)::integer` }).from(databaseGrants).where(and(eq(databaseGrants.workspaceId, who.workspaceId), eq(databaseGrants.databaseId, databaseId), eq(databaseGrants.role, "owner"), sql`${databaseGrants.id} <> ${grantId}`));
   return Number(row?.n ?? 0);
 }
 
@@ -170,7 +171,7 @@ export async function updateGrant(who: Who, databaseId: string, grantId: string,
   if (grant.role === "owner" && input.role !== "owner" && (await ownerCountWithout(who, database.id, grantId)) === 0) throw lastOwner();
   const now = new Date();
   try {
-    await db.batch([
+    await atomic([
       db.update(databaseGrants).set({ role: input.role, grantedByAgentId: who.agentId, updatedAt: now }).where(and(eq(databaseGrants.workspaceId, who.workspaceId), eq(databaseGrants.id, grantId))),
       auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "database.access_changed", "database", database.id, now),
       eventInsert(who, { databaseId: database.id, action: "database.access_changed", detail: `${grant.subjectType}:${grant.subjectId}:${input.role}` }, now),
@@ -189,7 +190,7 @@ export async function revokeGrant(who: Who, databaseId: string, grantId: string)
   if (grant.role === "owner" && (await ownerCountWithout(who, database.id, grantId)) === 0) throw lastOwner();
   const now = new Date();
   try {
-    await db.batch([
+    await atomic([
       db.delete(databaseGrants).where(and(eq(databaseGrants.workspaceId, who.workspaceId), eq(databaseGrants.id, grantId))),
       auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "database.access_removed", "database", database.id, now),
       eventInsert(who, { databaseId: database.id, action: "database.access_removed", detail: `${grant.subjectType}:${grant.subjectId}` }, now),

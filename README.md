@@ -99,7 +99,8 @@ AgenticID runs on Cloudflare. A deployment needs:
 | Piece | Used for |
 | --- | --- |
 | Workers | The API, the server and scheduled jobs |
-| D1 | The server database, plus a D1 database for each database you create |
+| PostgreSQL | Application data. Bind Hyperdrive as `HYPERDRIVE` on the backend only, with query caching off. |
+| D1 | One D1 database for each customer database you create |
 | R2 | Mail attachments and Drive files |
 | Email | Sending mail, and receiving it once routed to the Worker |
 | AI Search | Workspace search (optional: without it, search uses a built-in keyword matcher) |
@@ -122,3 +123,9 @@ Bug reports, ideas and fixes are welcome. Read [CONTRIBUTING.md](.github/CONTRIB
 ## License
 
 [Apache 2.0](LICENSE). Third-party notices: [NOTICE](NOTICE) and the [compiled console notices](frontend/licenses.txt).
+
+### Application database
+
+Use PostgreSQL 17. Set `DATABASE_URL` in a private `backend/.env` file for local migrations, and `TEST_POSTGRES_URL` to a separate, disposable local Postgres database with permission to create schemas for the server tests. Run `pnpm exec void db migrate` in `backend/` with a direct database connection before starting the app. The Postgres history creates a fresh schema. Existing SQLite installations need a separate data copy and verification before switching. Do not apply these migrations to customer databases.
+
+For Workers, set `HYPERDRIVE_ID` at build time. Use a direct TLS connection with `sslmode=verify-full` only in the migration job. Do not set a direct database URL on the Worker. Cloudflare AI Search continues to read connected storage and customer D1 tables. The built-in search reader uses Postgres for application records.

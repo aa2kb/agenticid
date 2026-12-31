@@ -8,7 +8,7 @@ import { INVITATION_DAYS } from "@/lib/teams/rules";
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
 import type { Caller } from "./caller";
-import { activeAgent, agentsById, changeable, forbid, memberRow, openTeam, page, recordTeam, standingIn, teamError, type TeamRow, runBatch } from "./model";
+import { activeAgent, agentsById, changeable, forbid, memberRow, openTeam, page, recordTeam, standingIn, teamError, type TeamRow } from "./model";
 
 
 type Row = typeof agentTeamInvitations.$inferSelect;
@@ -146,11 +146,15 @@ export async function inviteAgent(caller: Caller, teamId: string, input: { agent
 
   const id = newId("inv");
   try {
-    await runBatch([
+    await db.transaction(async (tx) => {
+      const [locked] = await tx.select().from(agentTeams).where(eq(agentTeams.id, teamId)).for("update");
+      if (!locked || locked.status !== "active") throw teamError.archived();
+      for (const statement of [
       ...(pending ? [db.update(agentTeamInvitations).set({ status: "invalidated", respondedAt: at }).where(eq(agentTeamInvitations.id, pending.id))] : []),
       db.insert(agentTeamInvitations).values({ id, workspaceId: caller.workspaceId, teamId, agentId: invitee.id, invitedByType: caller.actorType, invitedById: caller.actorId, message: input.message.trim(), createdAt: at, expiresAt: new Date(at.getTime() + INVITATION_DAYS * 86_400_000) }),
       ...recordTeam(caller, teamId, "member_invited", { subjectAgentId: invitee.id, detail: { invitationId: id }, at }),
-    ]);
+      ]) await tx.execute(statement.getSQL());
+    });
   } catch (error) {
     // The same invitation sent twice at the same moment: the unique pending index kept one.
     const raced = await findPending();
@@ -169,11 +173,18 @@ export async function acceptInvitation(caller: Caller, id: string): Promise<Invi
   const [team] = await db.select().from(agentTeams).where(eq(agentTeams.id, row.teamId)).limit(1);
   if (!team || team.status !== "active") throw closed("invalidated");
   const at = new Date();
-  await runBatch([
-    db.update(agentTeamInvitations).set({ status: "accepted", respondedAt: at }).where(and(eq(agentTeamInvitations.id, id), eq(agentTeamInvitations.status, "pending"))),
-    db.insert(agentTeamMembers).values({ workspaceId: caller.workspaceId, teamId: row.teamId, agentId: row.agentId, role: "member", createdAt: at }).onConflictDoNothing(),
-    ...recordTeam(caller, row.teamId, "invitation_accepted", { subjectAgentId: row.agentId, detail: { invitationId: id }, at }),
-  ]);
+  await db.transaction(async (tx) => {
+    const [changed] = await tx.update(agentTeamInvitations).set({ status: "accepted", respondedAt: at }).where(and(eq(agentTeamInvitations.id, id), eq(agentTeamInvitations.status, "pending"))).returning({ id: agentTeamInvitations.id });
+    if (!changed) {
+      const [winner] = await tx.select({ status: agentTeamInvitations.status }).from(agentTeamInvitations).where(eq(agentTeamInvitations.id, id));
+      if (winner?.status === "accepted") return;
+      throw closed("invalidated");
+    }
+    for (const statement of [
+      db.insert(agentTeamMembers).values({ workspaceId: caller.workspaceId, teamId: row.teamId, agentId: row.agentId, role: "member", createdAt: at }).onConflictDoNothing(),
+      ...recordTeam(caller, row.teamId, "invitation_accepted", { subjectAgentId: row.agentId, detail: { invitationId: id }, at }),
+    ]) await tx.execute(statement.getSQL());
+  });
   return getInvitation(caller, id);
 }
 
@@ -183,10 +194,17 @@ export async function declineInvitation(caller: Caller, id: string): Promise<Inv
   if (info.status === "declined") return info;
   if (info.status !== "pending") throw closed(info.status);
   const at = new Date();
-  await runBatch([
-    db.update(agentTeamInvitations).set({ status: "declined", respondedAt: at }).where(and(eq(agentTeamInvitations.id, id), eq(agentTeamInvitations.status, "pending"))),
-    ...recordTeam(caller, row.teamId, "invitation_declined", { subjectAgentId: row.agentId, detail: { invitationId: id }, at }),
-  ]);
+  await db.transaction(async (tx) => {
+    const [changed] = await tx.update(agentTeamInvitations).set({ status: "declined", respondedAt: at }).where(and(eq(agentTeamInvitations.id, id), eq(agentTeamInvitations.status, "pending"))).returning({ id: agentTeamInvitations.id });
+    if (!changed) {
+      const [winner] = await tx.select({ status: agentTeamInvitations.status }).from(agentTeamInvitations).where(eq(agentTeamInvitations.id, id));
+      if (winner?.status === "declined") return;
+      throw closed("invalidated");
+    }
+    for (const statement of [
+      ...recordTeam(caller, row.teamId, "invitation_declined", { subjectAgentId: row.agentId, detail: { invitationId: id }, at }),
+    ]) await tx.execute(statement.getSQL());
+  });
   return getInvitation(caller, id);
 }
 
@@ -199,9 +217,16 @@ export async function revokeInvitation(caller: Caller, id: string): Promise<Invi
   if (info.status === "revoked") return info;
   if (info.status !== "pending") throw closed(info.status);
   const at = new Date();
-  await runBatch([
-    db.update(agentTeamInvitations).set({ status: "revoked", respondedAt: at }).where(and(eq(agentTeamInvitations.id, id), eq(agentTeamInvitations.status, "pending"))),
-    ...recordTeam(caller, row.teamId, "invitation_revoked", { subjectAgentId: row.agentId, detail: { invitationId: id }, at }),
-  ]);
+  await db.transaction(async (tx) => {
+    const [changed] = await tx.update(agentTeamInvitations).set({ status: "revoked", respondedAt: at }).where(and(eq(agentTeamInvitations.id, id), eq(agentTeamInvitations.status, "pending"))).returning({ id: agentTeamInvitations.id });
+    if (!changed) {
+      const [winner] = await tx.select({ status: agentTeamInvitations.status }).from(agentTeamInvitations).where(eq(agentTeamInvitations.id, id));
+      if (winner?.status === "revoked") return;
+      throw closed("invalidated");
+    }
+    for (const statement of [
+      ...recordTeam(caller, row.teamId, "invitation_revoked", { subjectAgentId: row.agentId, detail: { invitationId: id }, at }),
+    ]) await tx.execute(statement.getSQL());
+  });
   return getInvitation(caller, id);
 }

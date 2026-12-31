@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { D1Error, D1_NAME_PREFIX, MAIN_D1_UUID, restStore } from "../../lib/databases/store";
+import { D1Error, D1_NAME_PREFIX, MAIN_D1_UUID, restStore } from "../../lib/databases/customer-d1";
 
 const OURS = "0b5f5e0e-1d5e-4a7e-9d0a-2f6a9d7d6f11";
 const OTHER = "9c1f6d7e-3a4b-4c8d-8e9f-0a1b2c3d4e5f";
@@ -45,8 +45,11 @@ describe("the D1 REST client guards", () => {
     expect(calls).toHaveLength(0);
   });
 
-  it("knows the real UUID of the main database (it is the one in void.config.ts)", () => {
-    expect(readFileSync(new URL("../../void.config.ts", import.meta.url), "utf8")).toContain(`database_id: "${MAIN_D1_UUID}"`);
+  it("binds only PostgreSQL and keeps the old D1 ID out of customer requests", () => {
+    const config = readFileSync(new URL("../../void.config.ts", import.meta.url), "utf8");
+    expect(config).toContain('database: "pg"');
+    expect(config).not.toContain("d1_databases");
+    expect(config).not.toContain(MAIN_D1_UUID);
   });
 
   it("creates only databases with the fixed name prefix", async () => {

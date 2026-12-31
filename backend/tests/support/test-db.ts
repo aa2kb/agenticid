@@ -1,54 +1,30 @@
-/**
- * In-memory SQLite standing in for D1 in tests: db/migrations applied, wrapped in Drizzle like `db` from "void/db".
- * Use it with: vi.mock("void/db", async () => (await import("./test-db")).voidDbMock());
- */
 import { readdirSync, readFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
 import path from "node:path";
-import { DatabaseSync } from "node:sqlite";
-import { drizzle } from "drizzle-orm/sqlite-proxy";
+import { Pool } from "pg";
+import { afterAll } from "vitest";
+import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../../db/schema";
 
-const MIGRATIONS = path.resolve(import.meta.dirname, "../../db/migrations");
+const dir = path.resolve(import.meta.dirname, "../../db/migrations");
+const migrations = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort().map((f) => readFileSync(path.join(dir, f), "utf8"));
 
-export function createTestDb() {
-  const sqlite = new DatabaseSync(":memory:");
-  for (const file of readdirSync(MIGRATIONS).filter((f) => f.endsWith(".sql")).sort()) {
-    for (const statement of readFileSync(path.join(MIGRATIONS, file), "utf8").split("--> statement-breakpoint")) {
-      if (statement.trim()) sqlite.exec(statement);
-    }
-  }
-  const run = async (query: string, params: unknown[], method: "run" | "all" | "values" | "get") => {
-    const statement = sqlite.prepare(query);
-    if (method === "run") {
-      statement.run(...(params as never[]));
-      return { rows: [] };
-    }
-    statement.setReturnArrays(true);
-    if (method === "get") return { rows: (statement.get(...(params as never[])) ?? undefined) as never };
-    return { rows: statement.all(...(params as never[])) as never };
-  };
-  // db.batch is one transaction on D1: all statements or none.
-  const db = drizzle(
-    run,
-    async (queries) => {
-      sqlite.exec("BEGIN");
-      try {
-        const results = [];
-        for (const q of queries) results.push(await run(q.sql, q.params, q.method));
-        sqlite.exec("COMMIT");
-        return results;
-      } catch (error) {
-        sqlite.exec("ROLLBACK");
-        throw error;
-      }
-    },
-    { schema },
-  );
-  return { db, sqlite };
+/** A fresh schema per suite, never a shared or deployed database. */
+export async function createTestDb() {
+  const connectionString = process.env.TEST_POSTGRES_URL;
+  if (!connectionString || !["127.0.0.1", "localhost"].includes(new URL(connectionString).hostname))
+    throw Error("Point TEST_POSTGRES_URL at a disposable local PostgreSQL server");
+  const name = "test_" + randomUUID().replaceAll("-", "");
+  const client = new Pool({ connectionString, max: 4, options: "-c search_path=" + name + " -c client_min_messages=warning" });
+  afterAll(async () => {
+    try { await client.query("DROP SCHEMA IF EXISTS " + name + " CASCADE"); }
+    finally { await client.end(); }
+  });
+  await client.query("CREATE SCHEMA " + name);
+  for (const migration of migrations) await client.query(migration);
+  return { db: drizzle(client, {schema}), client };
 }
 
-/** Module replacement for "void/db": a fresh database per test file, plus the query helpers the app imports. */
 export async function voidDbMock() {
-  const drizzleOrm = await import("drizzle-orm");
-  return { ...drizzleOrm, db: createTestDb().db };
+  return { ...(await import("drizzle-orm")), db: (await createTestDb()).db };
 }

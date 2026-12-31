@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("void/env", () => ({ env: {} }));
 import { request } from "../support/app";
 
 /** The installer lives once, at public/cli/install.sh (https://agenticid.cloud/cli/install.sh); its first address still answers with it. */

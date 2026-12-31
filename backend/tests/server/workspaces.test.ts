@@ -125,7 +125,7 @@ describe("POST /api/workspaces", () => {
 
   it("deletes the new organization when the rows cannot be written", async () => {
     const before = { orgs: orgs.size, rows: (await rows()).length };
-    const batch = vi.spyOn(db, "batch").mockRejectedValueOnce(new Error("D1 is down"));
+    const batch = vi.spyOn(db, "transaction").mockRejectedValueOnce(new Error("Database is down"));
     const res = await create(person(), { name: "Broken", slug: "broken-co" });
     batch.mockRestore();
     expect(res.status).toBe(500);
@@ -134,8 +134,8 @@ describe("POST /api/workspaces", () => {
   });
 
   it("keeps the organization when the rows were written but the answer was lost", async () => {
-    const write = db.batch.bind(db);
-    const batch = vi.spyOn(db, "batch").mockImplementationOnce(async (queries) => {
+    const write = db.transaction.bind(db);
+    const batch = vi.spyOn(db, "transaction").mockImplementationOnce(async (queries) => {
       await write(queries);
       throw new Error("connection lost");
     });

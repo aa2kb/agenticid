@@ -143,11 +143,12 @@ describe("the Cloudflare backend", () => {
 
   it("creates private instances from the registry's own ids, refreshes them every 15 minutes at most and maps chunks to hits", async () => {
     const f = fake();
-    const backend = cloudflareBackend(f.binding, { tokenId: "tok", mainD1: "main-uuid" });
+    const backend = cloudflareBackend(f.binding, { tokenId: "tok" });
     await backend.ensure({ kind: "drive", instance: "ix-aaa", workspaceId: "ws", bucket: "bucket-1" });
-    await backend.ensure({ kind: "records", instance: "ix-bbb", workspaceId: "ws", query: "SELECT 1" });
+    await expect(backend.ensure({ kind: "records", instance: "ix-app", workspaceId: "ws", query: "SELECT 1" })).rejects.toThrow("Postgres reader");
+    await backend.ensure({ kind: "table", instance: "ix-bbb", workspaceId: "ws", d1: "customer-uuid", table: "orders", columns: ["id"], query: "SELECT 1" });
     expect(f.created[0]).toMatchObject({ id: "ix-aaa", type: "r2", source: "bucket-1", token_id: "tok", sync_interval: SYNC_INTERVAL_SECONDS, indexing_options: { use_ocr: true } });
-    expect(f.created[1]).toMatchObject({ id: "ix-bbb", type: "d1", source: "main-uuid", token_id: "tok", source_params: { d1: { query: "SELECT 1", template: "labelled" } } });
+    expect(f.created[1]).toMatchObject({ id: "ix-bbb", type: "d1", source: "customer-uuid", token_id: "tok", source_params: { d1: { query: "SELECT 1", template: "labelled" } } });
     expect(SYNC_INTERVAL_SECONDS).toBeGreaterThanOrEqual(900);
     const hits = await backend.search({ instances: ["ix-bbb"], query: "report", limit: 5, kind: "task" });
     expect(f.searches[0]).toEqual({ instance_ids: ["ix-bbb"], kind: "task" });
@@ -156,7 +157,7 @@ describe("the Cloudflare backend", () => {
 
   it("refuses to name more than 10 instances in one request and turns a Cloudflare failure into a clean 503", async () => {
     const f = fake();
-    const backend = cloudflareBackend(f.binding, { tokenId: "tok", mainD1: "main-uuid" });
+    const backend = cloudflareBackend(f.binding, { tokenId: "tok" });
     await expect(backend.search({ instances: Array.from({ length: 11 }, (_, i) => `ix-${i}`), query: "x", limit: 5 })).rejects.toThrow(/at most 10/);
     f.fail();
     await expect(backend.search({ instances: ["ix-1"], query: "x", limit: 5 })).rejects.toMatchObject({ status: 503, code: "search_unavailable" });
@@ -169,7 +170,7 @@ describe("the Cloudflare backend", () => {
       throw new Error("instance already exists");
     };
     f.binding.get = () => ({ update: async (body) => void updates.push(body) });
-    await cloudflareBackend(f.binding, { tokenId: "tok", mainD1: "m" }).ensure({ kind: "drive", instance: "ix-1", workspaceId: "ws", bucket: "b" });
+    await cloudflareBackend(f.binding, { tokenId: "tok" }).ensure({ kind: "drive", instance: "ix-1", workspaceId: "ws", bucket: "b" });
     expect(updates).toMatchObject([{ paused: false, sync_interval: SYNC_INTERVAL_SECONDS }]);
     expect(updates[0]).not.toHaveProperty("source");
     expect(updates[0]).not.toHaveProperty("type");
@@ -183,30 +184,28 @@ describe("the Cloudflare backend", () => {
       stats: async () => ({ error: 1 }),
       jobs: { create: async () => {}, list: async () => ({ result: [{ started_at: "2026-12-16 10:00:00", ended_at: "2026-12-16 10:01:00", end_reason: "old" }, { started_at: "2026-12-16 18:48:18", ended_at: "2026-12-16 18:49:00", end_reason: null }] }) },
     });
-    const connected = cloudflareBackend(f.binding, { tokenId: "tok", mainD1: "m" }).connected!;
+    const connected = cloudflareBackend(f.binding, { tokenId: "tok" }).connected!;
     expect(await connected.latestSync("ix-1")).toEqual({ startedAt: Date.UTC(2026, 11, 16, 18, 48, 18), endedAt: Date.UTC(2026, 11, 16, 18, 49, 0), endReason: "", failedItems: 1 });
     await connected.pause("ix-1");
     expect(updates).toEqual([{ paused: true }]);
   });
 
-  it("serves a search end to end through the binding: recheck still decides what is shown", async () => {
+  it("serves permitted workspace records from Postgres without sending them to the external index", async () => {
     const { w } = await seeded();
-    const taskRef = ((await api(w.ann, "GET", "/v1/tasks")).data.tasks as { id: string }[])[0]!.id;
+    const taskRefs = ((await api(w.ann, "GET", "/v1/tasks")).data.tasks as { id: string }[]).map(t => "task/" + t.id).sort();
+    await api(w.bob, "POST", "/v1/tasks", { title: "Secret budget" });
     const f = fake();
-    f.binding.search = async (options) => {
-      const ids = (options as { ai_search_options: { instance_ids: string[] } }).ai_search_options.instance_ids;
-      return { chunks: [{ instance_id: ids[0], score: 1, text: "Review budget", item: { key: `task__${taskRef}.md`, metadata: { kind: "task" } } }, { instance_id: ids[0], score: 0.8, text: "Secret", item: { key: "task__tk_notmine.md", metadata: { kind: "task" } } }, { instance_id: "ix-not-asked", score: 0.7, text: "Other", item: { key: `task__${taskRef}.md` } }] };
-    };
-    f.binding.get = () => ({ jobs: { create: async () => {}, list: async () => ({ result: [{ started_at: new Date().toISOString(), ended_at: new Date().toISOString() }] }) } });
-    useBackend(cloudflareBackend(f.binding, { tokenId: "tok", mainD1: "m" }));
-    // The first search records the source; the job creates its instance and sees its first sync complete.
+    useBackend(cloudflareBackend(f.binding, { tokenId: "tok" }));
+    // Postgres workspace records never pass through the connected D1 or R2 service.
     await api(w.ann, "GET", "/v1/search?query=budget&scope=tasks");
     await runSearchSync();
     await runSearchSync();
     const out = await api(w.ann, "GET", "/v1/search?query=budget&scope=tasks");
     expect(out.status).toBe(200);
-    expect(out.data.results.map((r: { ref: string }) => r.ref)).toEqual([`task/${taskRef}`]);
+    expect(out.data.results.map((r: { ref: string }) => r.ref).sort()).toEqual(taskRefs);
     expect(JSON.stringify(out.data)).not.toMatch(/Secret|notmine/);
+    expect(f.created).toHaveLength(0);
+    expect(f.searches).toHaveLength(0);
   });
 });
 

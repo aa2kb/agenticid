@@ -106,7 +106,7 @@ export const searchText = (q: string | undefined) => (q ?? "").trim().slice(0, M
  * escape. Letter case is ignored for ASCII only.
  */
 const matches = (q: string) =>
-  or(...[messages.subject, messages.fromName, messages.fromAddress, messages.toJson].map((column) => sql`instr(lower(${column}), lower(${q})) > 0`));
+  or(...[messages.subject, messages.fromName, messages.fromAddress, messages.toJson].map((column) => sql`strpos(lower(${column}), lower(${q})) > 0`));
 
 /** The cursor of the next page is the last message shown: `<received_at ms>.<id>`. */
 const cursorOf = (m: InboxMessage) => `${m.receivedAt}.${m.id}`;

@@ -1,6 +1,5 @@
 /** Which backend runs: Cloudflare AI Search reading connected sources (the binding and the token id), else the in-process matcher. */
 import { env } from "void/env";
-import { MAIN_D1_UUID } from "../databases/store";
 import { cloudflareBackend, type AiSearchBinding } from "./cloudflare";
 import { collectLocal } from "./collect";
 import { localBackend, type LocalBackend } from "./local";
@@ -53,7 +52,7 @@ async function configuredBackend(): Promise<SearchBackend> {
   if (cloud === undefined) {
     const tokenId = env.AI_SEARCH_TOKEN_ID;
     const found = tokenId ? await binding() : null;
-    cloud = found && tokenId ? cloudflareBackend(found, { tokenId, mainD1: MAIN_D1_UUID }) : null;
+    cloud = found && tokenId ? cloudflareBackend(found, { tokenId }) : null;
   }
   return cloud ?? localInstance();
 }

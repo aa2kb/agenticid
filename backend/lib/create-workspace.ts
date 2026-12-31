@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 /**
  * Creates a workspace: first the Clerk Organization (the user becomes its admin), then the workspace row and its
  * audit entry together. If the rows cannot be written the organization is deleted again, so none is left behind.
@@ -37,7 +38,7 @@ async function conflict(userId: string, slug: string): Promise<Result | null> {
 async function writeWorkspace(userId: string, orgId: string, { name, slug }: WorkspaceInput): Promise<string> {
   const id = newId("ws");
   const createdAt = new Date();
-  await db.batch([
+  await atomic([
     db.insert(workspaces).values({ id, slug, name, clerkOrgId: orgId, mailDomain: MAIL_DOMAIN, teamUuid: crypto.randomUUID(), createdByUserId: userId, createdAt }),
     db.insert(auditLog).values({ id: newId("au"), workspaceId: id, actorType: "member", actorId: userId, action: "workspace.created", targetType: "workspace", targetId: id, createdAt }),
     allAgentsInsert(id, createdAt),

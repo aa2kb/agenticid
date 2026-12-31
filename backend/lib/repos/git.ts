@@ -1,3 +1,5 @@
+import { readOnly } from "@/server/cutover";
+import { atomic } from "@/server/transaction";
 /**
  * Git over HTTPS (smart HTTP) at /git/<repo id>/<name>.git. Every request is checked against the token and against what
  * its owner may do at this moment, then streamed to Artifacts with a 60 second token minted here: the caller never sees
@@ -45,7 +47,7 @@ type TokenRow = typeof repoTokens.$inferSelect;
 /** Turns off a token that no longer matches its owner's access (the triggers do this for changes made in the database). */
 async function disable(who: Who, token: TokenRow) {
   const now = new Date();
-  await db.batch([
+  await atomic([
     db.update(repoTokens).set({ revokedAt: now }).where(and(eq(repoTokens.id, token.id), isNull(repoTokens.revokedAt))),
     eventInsert(who, { repoId: token.repoId, action: "repo.token_disabled", subjectType: who.type, subjectId: who.id, detail: token.scope }, now),
   ]);
@@ -88,7 +90,7 @@ async function authorize(secret: string, repoId: string, service: Service): Prom
     return role ? unauthorized() : notFound();
   }
   if (service === "git-receive-pack" && token.scope !== "write") return refuse(403, "AgenticID: this token is read only. Pushing needs a write token and Write access");
-  if (!token.lastUsedAt || Date.now() - token.lastUsedAt.getTime() > USE_RESOLUTION_MS) await db.update(repoTokens).set({ lastUsedAt: new Date() }).where(eq(repoTokens.id, token.id));
+  if (!readOnly() && (!token.lastUsedAt || Date.now() - token.lastUsedAt.getTime() > USE_RESOLUTION_MS)) await db.update(repoTokens).set({ lastUsedAt: new Date() }).where(eq(repoTokens.id, token.id));
   return null;
 }
 

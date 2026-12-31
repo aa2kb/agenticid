@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 /**
  * Sharing a Shared Drive: grants for one agent or one agent team, and the transfer of ownership.
  * Only the owner manages grants and transfers. A drive always has exactly one owner, and the owner is never a grant.
@@ -75,7 +76,7 @@ export async function putGrant(who: Who, driveId: string, input: { subjectType: 
     if (!teams.some((t) => t.id === input.subjectId)) throw new ApiProblem(422, "invalid_subject", "Pick All Agents or an active team you belong to");
   }
   const now = new Date();
-  await db.batch([
+  await atomic([
     db
       .insert(driveGrants)
       .values({ id: newId("gr"), workspaceId: who.workspaceId, driveId: drive.id, subjectType: input.subjectType, subjectId: input.subjectId, role: input.role, grantedByAgentId: who.agentId, createdAt: now })
@@ -94,7 +95,7 @@ export async function removeGrant(who: Who, driveId: string, grantId: string): P
   const [grant] = await db.select({ id: driveGrants.id }).from(driveGrants).where(and(eq(driveGrants.workspaceId, who.workspaceId), eq(driveGrants.driveId, drive.id), eq(driveGrants.id, grantId))).limit(1);
   if (!grant) throw new ApiProblem(404, "not_found", "Not found");
   const now = new Date();
-  await db.batch([
+  await atomic([
     db.delete(driveGrants).where(and(eq(driveGrants.workspaceId, who.workspaceId), eq(driveGrants.driveId, drive.id), eq(driveGrants.id, grantId))),
     auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "drive.access_removed", "drive", drive.id, now),
   ]);
@@ -113,7 +114,7 @@ export async function transferOwnership(who: Who, driveId: string, newOwnerId: s
   if (!next || next.status !== "active") throw new ApiProblem(422, "invalid_owner", "Pick an active agent of this workspace. A team cannot own a drive");
   const now = new Date();
   try {
-    await db.batch([
+    await atomic([
       db.update(drives).set({ ownerAgentId: newOwnerId, updatedAt: now }).where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.id, drive.id), eq(drives.kind, "shared"), eq(drives.ownerAgentId, who.agentId))),
       db.delete(driveGrants).where(and(eq(driveGrants.workspaceId, who.workspaceId), eq(driveGrants.driveId, drive.id), eq(driveGrants.subjectType, "agent"), eq(driveGrants.subjectId, newOwnerId))),
       db.insert(driveGrants).values({ id: newId("gr"), workspaceId: who.workspaceId, driveId: drive.id, subjectType: "agent", subjectId: who.agentId, role: "editor", grantedByAgentId: who.agentId, createdAt: now }),

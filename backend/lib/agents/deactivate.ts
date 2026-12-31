@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 /**
  * Deactivation (the API's DELETE): the agent and its history stay, its keys are revoked, and new mail to its
  * address is refused (backend/lib/mail/recipients.ts). Repeating it changes nothing.
@@ -30,7 +31,7 @@ export async function deactivateAgent(actor: Actor, agentId: string): Promise<Ap
   const liveKeys = await db.select({ id: apiKeys.id }).from(apiKeys)
     .where(and(eq(apiKeys.workspaceId, actor.workspaceId), eq(apiKeys.agentId, agentId), isNull(apiKeys.revokedAt)));
   const at = new Date();
-  await db.batch([
+  await atomic([
     db.update(agents).set({ status: "deactivated" }).where(and(eq(agents.workspaceId, actor.workspaceId), eq(agents.id, agentId))),
     db
       .update(apiKeys)
@@ -46,7 +47,7 @@ export async function deactivateAgent(actor: Actor, agentId: string): Promise<Ap
 export async function reactivateAgent(actor: Actor, agentId: string): Promise<ApiAgent> {
   const current = await getAgent(actor, agentId);
   if (current.status !== "deactivated") return current;
-  await db.batch([
+  await atomic([
     db.update(agents).set({ status: "active" }).where(and(eq(agents.workspaceId, actor.workspaceId), eq(agents.id, agentId))),
     auditByAgent(actor, "agent.reactivated", "agent", agentId),
   ]);

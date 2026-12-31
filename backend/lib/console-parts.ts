@@ -29,9 +29,9 @@ function directory(id: string, offset: number, part: string, slug?: string) {
     avatar: avatarColumn, slug: agents.slug, name: agents.displayName, address, status: agents.status,
     ...(detail ? {
       title: agents.title, team: agents.team,
-      manager: sql`(select json_object('slug', a.slug, 'name', a.display_name) from ${agents} a
+      manager: sql`(select json_build_object('slug', a.slug, 'name', a.display_name)::text from ${agents} a
         where a.workspace_id = "agents"."workspace_id" and a.id = "agents"."manager_id")`.mapWith((v: string) => JSON.parse(v)),
-      messageCount: sql<number>`(select count(*) from ${messages} m where m.workspace_id = "agents"."workspace_id" and m.agent_id = "agents"."id")`,
+      messageCount: sql<number>`(select count(*)::integer from ${messages} m where m.workspace_id = "agents"."workspace_id" and m.agent_id = "agents"."id")`,
     } : {}),
   }).from(agents).where(and(eq(agents.workspaceId, id), sql`${address} is not null`,
     part === "agent" ? eq(agents.slug, slug!) : part === "reports" ? sql`"agents"."manager_id" = (${manager})` : undefined))

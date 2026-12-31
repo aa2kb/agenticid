@@ -1,7 +1,9 @@
+import { readOnly } from "@/server/cutover";
 /**
  * The single entry point for incoming mail, whatever brought it. It takes the envelope and the raw bytes,
  * and routes by the envelope recipient only, never by the To or any other header.
  */
+import { deferMail } from "./deferred";
 import { messages } from "@schema";
 import { and, count, db, eq, gte } from "void/db";
 import { MAX_MESSAGES_PER_MAILBOX_PER_DAY } from "./limits";
@@ -30,6 +32,7 @@ export async function ingestRawMessage({ from, to }: Envelope, raw: () => Promis
   const envelope = { from: from.toLowerCase(), to: to.toLowerCase() };
   const recipient = await findRecipient(envelope.to);
   if (!recipient) return { accepted: false, reason: "unknown_recipient" };
+  if (readOnly()) return { accepted: true, messageId: await deferMail(recipient, envelope, await raw()) };
   if (await isMailboxFull(recipient)) return { accepted: false, reason: "mailbox_full" };
   const bytes = await raw();
   return { accepted: true, messageId: await storeMail(recipient, envelope, bytes, await parseMail(bytes)) };

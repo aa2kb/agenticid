@@ -71,6 +71,7 @@ export async function runSearchSync(options: { now?: number } = {}): Promise<Syn
   let looked = 0;
   for (const row of rows) {
     if (looked >= RUN_BATCH) break;
+    if (row.kind === "records" && backend.postgresRecords) continue;
     // A catalog edit while a job is running must win over the old job's result.
     const unchanged = and(eq(searchIndexes.id, row.id), eq(searchIndexes.instance, row.instance), eq(searchIndexes.signature, row.signature), eq(searchIndexes.updatedAt, row.updatedAt));
     try {

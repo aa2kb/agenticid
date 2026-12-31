@@ -1,3 +1,5 @@
+import { readOnly } from "@/server/cutover";
+import { atomic } from "@/server/transaction";
 /**
  * What a team is, who may see and do what, and how every change is recorded. All team services build on this.
  * Rules : All Agents is automatic and untouchable; a custom team has stored members with one
@@ -34,7 +36,7 @@ export const allAgentsInsert = (workspaceId: string, at = new Date()) =>
 
 /** Makes sure the workspace has its All Agents team (older and new workspaces alike). Safe to repeat and to run at once. */
 export async function ensureAllAgents(workspaceId: string): Promise<void> {
-  await allAgentsInsert(workspaceId);
+  if (!readOnly()) await allAgentsInsert(workspaceId);
 }
 
 export const teamError = {
@@ -142,7 +144,7 @@ export function recordTeam(caller: Caller, teamId: string, action: string, opts:
 /** Run changes as one transaction; the list may be built from conditional parts, so it is not a fixed tuple. */
 export async function runBatch(statements: unknown[]): Promise<void> {
   if (!statements.length) return;
-  await db.batch(statements as unknown as Parameters<typeof db.batch>[0]);
+  await atomic(statements as Parameters<typeof atomic>[0]);
 }
 
 export type AgentLite = { avatar: import("@/lib/agent/avatar").Avatar; id: string; slug: string; displayName: string; status: "active" | "suspended" | "deactivated" };

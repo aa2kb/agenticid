@@ -1,3 +1,4 @@
+import { readOnly, retryWrite } from "@/server/cutover";
 /**
  * The MCP server (docs/mcp.md): Streamable HTTP, stateless, JSON responses, one agent key per request.
  * JSON-RPC by hand: initialize, notifications, ping, tools/list and tools/call are all it speaks.
@@ -103,6 +104,8 @@ export async function mcpResponse(req: Request): Promise<Response> {
   } catch {
     return json(failure(null, -32700, "Parse error"));
   }
+  if (readOnly() && (Array.isArray(raw) ? raw : [raw]).some((item) =>
+    item?.method === "tools/call" && !toolByName.get(item.params?.name)?.annotations.readOnlyHint)) return retryWrite();
   if (Array.isArray(raw)) {
     if (!raw.length) return json(failure(null, -32600, "Invalid request"));
     const answers = (await Promise.all(raw.map((item) => handle(actor, item)))).filter((a) => a !== null);

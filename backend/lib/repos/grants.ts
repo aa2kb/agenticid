@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 /**
  * Sharing a repository: the owner gives Read or Write to one agent, one agent team (All Agents or an active team) or one
  * person of the workspace, and changes or removes it. Changes apply from the next request, native Git included: database
@@ -96,7 +97,7 @@ export async function share(who: Who, repoId: string, input: { subjectType: Subj
   const existing = (await grantRows(repo)).find(isSame);
   if (existing?.role === input.role) return (await present(who, [existing]))[0]!;
   const now = new Date();
-  await db.batch([
+  await atomic([
     db
       .insert(repoGrants)
       .values({ id: newId("rg"), workspaceId: who.workspaceId, repoId: repo.id, subjectType: input.subjectType, subjectId: input.subjectId, role: input.role, createdAt: now, updatedAt: now })
@@ -119,7 +120,7 @@ export async function updateAccess(who: Who, repoId: string, grantId: string, in
   const grant = await findGrant(repo, grantId);
   if (grant.role === input.role) return (await present(who, [grant]))[0]!;
   const now = new Date();
-  await db.batch([
+  await atomic([
     db.update(repoGrants).set({ role: input.role, updatedAt: now }).where(and(eq(repoGrants.workspaceId, who.workspaceId), eq(repoGrants.id, grant.id))),
     eventInsert(who, { repoId: repo.id, action: "repo.access_changed", subjectType: grant.subjectType, subjectId: grant.subjectId, detail: input.role }, now),
     auditEntry(auditActor(who), "repo.access_changed", "repo", repo.id, now),
@@ -132,7 +133,7 @@ export async function removeAccess(who: Who, repoId: string, grantId: string): P
   const { repo } = await ownerOnly(who, repoId);
   const grant = await findGrant(repo, grantId);
   const now = new Date();
-  await db.batch([
+  await atomic([
     db.delete(repoGrants).where(and(eq(repoGrants.workspaceId, who.workspaceId), eq(repoGrants.id, grant.id))),
     eventInsert(who, { repoId: repo.id, action: "repo.access_removed", subjectType: grant.subjectType, subjectId: grant.subjectId }, now),
     auditEntry(auditActor(who), "repo.access_removed", "repo", repo.id, now),

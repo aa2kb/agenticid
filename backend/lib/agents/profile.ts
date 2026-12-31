@@ -1,3 +1,4 @@
+import { atomic } from "@/server/transaction";
 /**
  * An agent's profile page as data: who it is, its teams, and its activity (received and sent email, files it created
  * or edited, its repositories, team actions, profile changes). Every event comes from a record the product already keeps; nothing is
@@ -345,7 +346,7 @@ export async function setAvatar(caller: Caller, ref: string, input: Partial<Avat
   const next = { shape: input.shape ?? agent.avatar.shape, eyes: input.eyes ?? agent.avatar.eyes, color: input.color ?? agent.avatar.color };
   if (!AVATAR_SHAPES.includes(next.shape) || !AVATAR_EYES.includes(next.eyes) || !AVATAR_COLORS.includes(next.color)) throw new ApiProblem(400, "invalid_request", "Unknown shape, eyes or color");
   const at = new Date();
-  await db.batch([
+  await atomic([
     db.update(agents).set({ avatarShape: next.shape, avatarEyes: next.eyes, avatarColor: next.color }).where(and(eq(agents.workspaceId, caller.workspaceId), eq(agents.id, agent.id))),
     auditEntry(caller, "agent.avatar_changed", "agent", agent.id, at),
   ]);

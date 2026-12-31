@@ -1,3 +1,4 @@
+import { readOnly } from "@/server/cutover";
 /**
  * Workspace search , the one function every interface calls.
  *
@@ -12,7 +13,7 @@
  *    while an index is still catching up. Titles, snippets, parents and links come only from that fresh read.
  */
 import { agents, databases, driveNodes, drives, searchEvents } from "@schema";
-import { and, db, desc, eq, inArray, like } from "void/db";
+import { and, db, desc, eq, inArray, ilike } from "void/db";
 import { itemRef, parseRef, refString, type ItemKind, type ItemRef } from "@/lib/items/refs";
 import { ApiProblem } from "../api/problem";
 import { newId } from "../ids";
@@ -180,7 +181,7 @@ async function openableDatabases(ctx: ItemContext, only?: string) {
 
 async function eligible(ctx: ItemContext, scope: Scope): Promise<Eligible[]> {
   const opened = scope.tables ? await openableDatabases(ctx, scope.databaseId) : new Map();
-  if (scope.records) await ensureRecordsIndex(ctx.workspaceId);
+  const temporary = scope.records ? await ensureRecordsIndex(ctx.workspaceId) : undefined;
   for (const o of opened.values()) await ensureTableIndexes(o).catch((error) => console.error("Search could not prepare a database's indexes", error));
   const backend = await searchBackend(ctx.workspaceId);
   let registry = await registryFor(ctx.workspaceId);
@@ -197,8 +198,9 @@ async function eligible(ctx: ItemContext, scope: Scope): Promise<Eligible[]> {
     registry = await registryFor(ctx.workspaceId);
   }
   const out: Eligible[] = [];
+  if (readOnly() && temporary && !registry.some(r => r.kind === "records")) out.push({ row: temporary });
   for (const row of registry) {
-    if (backend.connected && !row.signature.startsWith(CONNECTED)) continue;
+    if (backend.connected && !(row.kind === "records" && backend.postgresRecords) && !row.signature.startsWith(CONNECTED)) continue;
     if (row.kind === "records" && scope.records) out.push({ row });
     else if (row.kind === "drive" && scope.drive && drivesOk.has(row.sourceId) && (!scope.driveId || row.sourceId === scope.driveId)) out.push({ row });
     else if (row.kind === "table" && scope.tables) {
@@ -231,7 +233,7 @@ function refOf(index: IndexRow, hit: RawHit): ItemRef | null {
 type Candidate = { ref: ItemRef; text: string; score: number; at: number | null; index: IndexRow; key: string; pages?: PdfRange };
 
 /** Whether an index's matches come from the configured backend. Until Cloudflare's first sync of it has completed they come from the built-in matcher. */
-const served = (row: IndexRow, backend: SearchBackend) => row.status === "ready" && (!backend.connected || row.signature.startsWith(CONNECTED));
+const served = (row: IndexRow, backend: SearchBackend) => !(row.kind === "records" && backend.postgresRecords) && row.status === "ready" && (!backend.connected || row.signature.startsWith(CONNECTED));
 
 /**
  * A bucket source indexes what is IN a file, not the name it has in the drive. So for the drive indexes Cloudflare answers, the
@@ -244,7 +246,7 @@ async function nameMatches(ctx: ItemContext, rows: IndexRow[], query: string): P
   const files = await db
     .select()
     .from(driveNodes)
-    .where(and(eq(driveNodes.workspaceId, ctx.workspaceId), inArray(driveNodes.driveId, [...byDrive.keys()].slice(0, 90)), eq(driveNodes.kind, "file"), ...words.map((w) => like(driveNodes.name, `%${w}%`))))
+    .where(and(eq(driveNodes.workspaceId, ctx.workspaceId), inArray(driveNodes.driveId, [...byDrive.keys()].slice(0, 90)), eq(driveNodes.kind, "file"), ...words.map((w) => ilike(driveNodes.name, `%${w}%`))))
     .orderBy(desc(driveNodes.updatedAt))
     .limit(MAX_RESULTS_PER_REQUEST);
   return files.map((f) => ({ id: f.id, name: f.name, at: f.updatedAt.getTime(), index: byDrive.get(f.driveId)! }));

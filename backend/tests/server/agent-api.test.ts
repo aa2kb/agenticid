@@ -56,7 +56,7 @@ async function call(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, {
 const state = async () => ({
   agents: await db.select().from(agents),
   mailboxes: await db.select().from(mailboxes),
-  keys: (await db.select().from(apiKeys)).map(({ lastUsedAt: _used, ...key }) => key),
+  keys: (await db.select().from(apiKeys).orderBy(apiKeys.id)).map(({ lastUsedAt: _used, ...key }) => key),
   audit: (await db.select().from(auditLog)).length,
 });
 

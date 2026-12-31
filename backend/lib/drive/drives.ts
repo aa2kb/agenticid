@@ -1,3 +1,5 @@
+import { readOnly } from "@/server/cutover";
+import { atomic } from "@/server/transaction";
 /**
  * Drives: who may see what (roles), My Drive and Shared Drives, and their R2 buckets (provisioning).
  * Every function takes `Who` (the workspace and agent making the call) and refuses with 404 what that agent cannot see.
@@ -95,7 +97,7 @@ async function createDriveBatch(who: Who, kind: "private" | "shared", name: stri
     readyAt: null,
   };
   const driveRow = { id: driveId, workspaceId: who.workspaceId, kind, name, ownerAgentId: who.agentId, createdAt: now, updatedAt: now };
-  await db.batch([
+  await atomic([
     db.insert(drives).values(driveRow),
     db.insert(driveBuckets).values(bucketRow),
     auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, kind === "private" ? "drive.private_created" : "drive.created", "drive", driveId, now),
@@ -148,14 +150,16 @@ async function describe(who: Who, rows: DriveRow[]): Promise<DriveInfo[]> {
 
 /** My Drive first, then every Shared Drive the agent owns or was given access to. */
 export async function listDrives(who: Who): Promise<DriveInfo[]> {
-  const mine = await privateDrive(who);
+  const mine = readOnly()
+    ? (await db.select().from(drives).where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.ownerAgentId, who.agentId), eq(drives.kind, "private"))).limit(1))[0]
+    : await privateDrive(who);
   const granted = db.select({ id: driveGrants.driveId }).from(driveGrants).where(and(eq(driveGrants.workspaceId, who.workspaceId), grantApplies(who)));
   const shared = await db
     .select()
     .from(drives)
     .where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.kind, "shared"), or(eq(drives.ownerAgentId, who.agentId), inArray(drives.id, granted))))
     .orderBy(asc(drives.name), asc(drives.id));
-  return describe(who, [mine, ...shared]);
+  return describe(who, mine ? [mine, ...shared] : shared);
 }
 
 /** One drive this agent may see, with its role and bucket; 404 otherwise. */
@@ -226,7 +230,7 @@ export async function renameDrive(who: Who, driveId: string, rawName: string): P
   const name = cleanName(rawName, DRIVE_NAME_MAX);
   if (!name.ok) throw new ApiProblem(400, "invalid_input", name.message);
   const now = new Date();
-  await db.batch([
+  await atomic([
     db.update(drives).set({ name: name.name, updatedAt: now }).where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.id, drive.id))),
     auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "drive.renamed", "drive", drive.id, now),
   ]);

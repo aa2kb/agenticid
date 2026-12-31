@@ -40,7 +40,7 @@ describe("Agent-level access", () => {
       for (const action of ["agent.role_admin", "agent.role_agent", "api_key.issued", "api_key.revoked"]) expect(JSON.stringify(activity.data)).toContain(action);
     }
     expect(JSON.stringify((await api(bob, "GET", "/v1/agents/" + ann.id + "/activity")).data)).not.toContain("Test backup");
-    await expect(db.update(apiKeys).set({ agentId: bob.id }).where(eq(apiKeys.id, issued.data.apiKey.id)).run()).rejects.toThrow();
+    await expect(db.update(apiKeys).set({ agentId: bob.id }).where(eq(apiKeys.id, issued.data.apiKey.id)).execute()).rejects.toThrow();
   });
 
   it("does not elevate a legacy manager or let one cross a workspace", async () => {

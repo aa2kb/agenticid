@@ -7,13 +7,14 @@ process.env.VITE_CLERK_PUBLISHABLE_KEY ??= "pk_test_dml0ZXN0LmV4YW1wbGUuY29tJA";
 
 /**
  * Tests run in Node (https://void.cloud/guide/testing): void/* modules that need Cloudflare are mocked,
- * D1 is replaced by an in-memory SQLite with db/migrations applied (tests/support/test-db.ts).
+ * Each server suite uses a fresh PostgreSQL schema with db/migrations applied (tests/support/test-db.ts).
  * Never put tests in pages/ or routes/: Void would serve them as routes.
  */
 export default mergeConfig(
   viteConfig,
   defineConfig({
     test: {
+      maxWorkers: 4,
       projects: [
         {
           extends: true,

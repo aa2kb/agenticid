@@ -1,42 +1,49 @@
 /**
- * Database schema (D1 / SQLite via Drizzle, read through `db` from "void/db"). Single source of truth:
+ * Database schema (PostgreSQL via Drizzle, read through `db` from "void/db"). Single source of truth:
  * after a change run `pnpm run db:generate` and commit the migration in db/migrations (applied by `void deploy`).
  * Times are epoch milliseconds. Clerk owns sign-in, email and names; the users row is ours (link app data to users.id).
  * Isolation: every customer table carries workspace_id, and child rows reference (workspace_id, parent id),
  * so a row can never point into another workspace.
  */
 import { sql } from "drizzle-orm";
-import { foreignKey, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "void/schema-d1";
+import { jsonb, bigint, boolean, customType, foreignKey, index, integer, primaryKey, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+
+/** Keep the public millisecond contract, including cursors and search source timestamps. */
+const epoch = customType<{ data: Date; driverData: string }>({
+  dataType: () => "bigint",
+  toDriver: (value) => String(value.getTime()),
+  fromDriver: (value) => new Date(Number(value)),
+});
 
 /** People who signed in with Clerk (linked by clerk_user_id, kept in step with the session claims). */
-export const users = sqliteTable("users", {
+export const users = pgTable("users", {
   id: text("id").primaryKey(), // us_…
   clerkUserId: text("clerk_user_id").unique(),
   email: text("email").notNull().unique(), // lower-case
   firstName: text("first_name").notNull().default(""),
   lastName: text("last_name").notNull().default(""),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  createdAt: epoch("created_at").notNull(),
+  updatedAt: epoch("updated_at").notNull(),
 });
 
 export type User = typeof users.$inferSelect;
 
 /** One customer company. */
-export const workspaces = sqliteTable(
+export const workspaces = pgTable(
   "workspaces",
   {
     id: text("id").primaryKey(), // ws_…
     slug: text("slug").notNull().unique(),
     name: text("name").notNull(),
     clerkOrgId: text("clerk_org_id").unique(), // org_…: whose members see this workspace in the console
-    mailDomain: text("mail_domain").notNull(), // agenticid.cloud, shared; lower-case (custom domains in M5)
+    mailDomain: text("mail_domain").notNull(), // Shared mail domain, lower-case (custom domains in M5)
     status: text("status", { enum: ["active", "suspended"] }).notNull().default("active"),
     /**
      * The workspace team UUID of Drive storage: server-owned, never shown, never changed (a trigger refuses it).
      * Null only until the first Drive use (or the migration) fills it; slug, name and URLs can change freely.
      */
     teamUuid: text("team_uuid").unique(),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
     /** users.id of who created it in the console, else null. At most WORKSPACE_LIMIT per person. */
     createdByUserId: text("created_by_user_id"),
   },
@@ -44,7 +51,7 @@ export const workspaces = sqliteTable(
 );
 
 /** An AI identity of a workspace. */
-export const agents = sqliteTable(
+export const agents = pgTable(
   "agents",
   {
     id: text("id").primaryKey(), // ag_…
@@ -60,18 +67,18 @@ export const agents = sqliteTable(
     role: text("role", { enum: ["agent", "admin"] }).notNull().default("agent"),
     permissions: text("permissions", { enum: ["", "agents:write"] }).notNull().default(""),
     /** Whether the agent may create teams (a workspace admin switches it off per agent). */
-    canCreateTeams: integer("can_create_teams", { mode: "boolean" }).notNull().default(true),
+    canCreateTeams: boolean("can_create_teams").notNull().default(true),
     /** The avatar: a shape, the animated eyes and a colour (backend/lib/shared/agent/avatar.ts). Always set; the migration filled the old agents. */
     avatarShape: text("avatar_shape").notNull().default("cloud"),
     avatarEyes: text("avatar_eyes").notNull().default("round"),
     avatarColor: text("avatar_color").notNull().default("indigo"),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
   },
   (t) => [uniqueIndex("agents_workspace_id").on(t.workspaceId, t.id), uniqueIndex("agents_workspace_slug").on(t.workspaceId, t.slug)],
 );
 
 /** The address lookup for inbound mail: address → workspace, agent. */
-export const mailboxes = sqliteTable(
+export const mailboxes = pgTable(
   "mailboxes",
   {
     id: text("id").primaryKey(), // mb_…
@@ -79,7 +86,7 @@ export const mailboxes = sqliteTable(
     agentId: text("agent_id").notNull(),
     address: text("address").notNull().unique(), // lower-case
     status: text("status", { enum: ["active", "disabled", "pending"] }).notNull().default("active"),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
   },
   (t) => [
     uniqueIndex("mailboxes_workspace_id").on(t.workspaceId, t.id),
@@ -88,7 +95,7 @@ export const mailboxes = sqliteTable(
 );
 
 /** Metadata of a received mail; the raw message is in R2 under raw_key. */
-export const messages = sqliteTable(
+export const messages = pgTable(
   "messages",
   {
     id: text("id").primaryKey(), // msg_…
@@ -101,7 +108,7 @@ export const messages = sqliteTable(
     fromName: text("from_name").notNull().default(""),
     subject: text("subject").notNull().default(""),
     snippet: text("snippet").notNull().default(""),
-    sizeBytes: integer("size_bytes").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
     rawKey: text("raw_key").notNull().unique(),
     messageIdHeader: text("message_id_header").notNull().default(""),
     inReplyTo: text("in_reply_to").notNull().default(""),
@@ -114,8 +121,8 @@ export const messages = sqliteTable(
     ccJson: text("cc_json").notNull().default("[]"),
     referencesHeader: text("references_header").notNull().default(""),
     providerMessageId: text("provider_message_id").notNull().default(""), // ids the sender's provider returned, space-separated
-    receivedAt: integer("received_at", { mode: "timestamp_ms" }).notNull(),
-    readAt: integer("read_at", { mode: "timestamp_ms" }),
+    receivedAt: epoch("received_at").notNull(),
+    readAt: epoch("read_at"),
   },
   (t) => [
     uniqueIndex("messages_workspace_id").on(t.workspaceId, t.id),
@@ -126,7 +133,7 @@ export const messages = sqliteTable(
   ],
 );
 
-export const attachments = sqliteTable(
+export const attachments = pgTable(
   "attachments",
   {
     id: text("id").primaryKey(), // att_…
@@ -134,7 +141,7 @@ export const attachments = sqliteTable(
     messageId: text("message_id").notNull(),
     filename: text("filename").notNull().default(""),
     contentType: text("content_type").notNull(),
-    sizeBytes: integer("size_bytes").notNull(),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull(),
     r2Key: text("r2_key").notNull().unique(),
   },
   (t) => [
@@ -144,7 +151,7 @@ export const attachments = sqliteTable(
 );
 
 /** API keys of agents. Only the hash and safe metadata are stored; the key itself is shown once. */
-export const apiKeys = sqliteTable(
+export const apiKeys = pgTable(
   "api_keys",
   {
     id: text("id").primaryKey(), // key_…
@@ -154,9 +161,9 @@ export const apiKeys = sqliteTable(
     name: text("name").notNull().default(""),
     prefix: text("prefix").notNull(), // first characters of the key, to recognise it
     scopes: text("scopes").notNull(), // space-separated
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
-    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+    createdAt: epoch("created_at").notNull(),
+    lastUsedAt: epoch("last_used_at"),
+    revokedAt: epoch("revoked_at"),
   },
   (t) => [
     index("api_keys_workspace_agent").on(t.workspaceId, t.agentId),
@@ -165,7 +172,7 @@ export const apiKeys = sqliteTable(
 );
 
 /** Every write, per workspace. */
-export const auditLog = sqliteTable(
+export const auditLog = pgTable(
   "audit_log",
   {
     id: text("id").primaryKey(), // au_…
@@ -175,27 +182,27 @@ export const auditLog = sqliteTable(
     action: text("action").notNull(), // e.g. message.received
     targetType: text("target_type").notNull(),
     targetId: text("target_id").notNull(),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
   },
   (t) => [index("audit_log_workspace_created").on(t.workspaceId, t.createdAt)],
 );
 
 /** The waiting list: people who asked for access on /request-access. One row per email; asking again only updates it. */
-export const accessRequests = sqliteTable("access_requests", {
+export const accessRequests = pgTable("access_requests", {
   id: text("id").primaryKey(), // ar_…
   email: text("email").notNull().unique(), // lower-case
   name: text("name").notNull().default(""),
   company: text("company").notNull().default(""),
   note: text("note").notNull().default(""),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+  createdAt: epoch("created_at").notNull(),
+  updatedAt: epoch("updated_at").notNull(),
 });
 
 /**
  * A drive: an agent's private My Drive or a Shared Drive. `ownerAgentId` is the single owner (for a private drive,
  * the agent itself). The name is display metadata and can change; storage never depends on it (drive_buckets).
  */
-export const drives = sqliteTable(
+export const drives = pgTable(
   "drives",
   {
     id: text("id").primaryKey(), // drv_…
@@ -203,8 +210,8 @@ export const drives = sqliteTable(
     kind: text("kind", { enum: ["private", "shared"] }).notNull(),
     name: text("name").notNull(),
     ownerAgentId: text("owner_agent_id").notNull(),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
   },
   (t) => [
     uniqueIndex("drives_workspace_id").on(t.workspaceId, t.id),
@@ -218,7 +225,7 @@ export const drives = sqliteTable(
  * Which private R2 bucket holds a drive. Both ids are generated by the server; the physical name is derived from them
  * once and stored. None of these columns changes after the row exists (triggers), whatever happens to names and URLs.
  */
-export const driveBuckets = sqliteTable(
+export const driveBuckets = pgTable(
   "drive_buckets",
   {
     id: text("id").primaryKey(), // db_…
@@ -231,9 +238,9 @@ export const driveBuckets = sqliteTable(
     status: text("status", { enum: ["provisioning", "ready", "failed"] }).notNull().default("provisioning"),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error").notNull().default(""),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
-    readyAt: integer("ready_at", { mode: "timestamp_ms" }),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
+    readyAt: epoch("ready_at"),
   },
   (t) => [
     uniqueIndex("drive_buckets_ids").on(t.teamUuid, t.bucketUuid),
@@ -242,7 +249,7 @@ export const driveBuckets = sqliteTable(
 );
 
 /** Folders and files of a drive. Names and structure live here; the bytes are in the drive's bucket under objectKey. */
-export const driveNodes = sqliteTable(
+export const driveNodes = pgTable(
   "drive_nodes",
   {
     id: text("id").primaryKey(), // nd_…
@@ -253,11 +260,11 @@ export const driveNodes = sqliteTable(
     name: text("name").notNull(),
     nameKey: text("name_key").notNull(), // lower-case name: unique within a folder
     contentType: text("content_type").notNull().default(""),
-    sizeBytes: integer("size_bytes").notNull().default(0),
+    sizeBytes: bigint("size_bytes", { mode: "number" }).notNull().default(0),
     objectKey: text("object_key").notNull().default(""), // nodes/<id> for a file, never derived from a name
     createdByAgentId: text("created_by_agent_id").notNull(),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
   },
   (t) => [
     uniqueIndex("drive_nodes_drive_id").on(t.driveId, t.id),
@@ -267,16 +274,16 @@ export const driveNodes = sqliteTable(
 );
 
 /** The manifest outlives its node so the next sweep can delete the private R2 copies. */
-export const searchPdfs = sqliteTable(
+export const searchPdfs = pgTable(
   "search_pdfs",
   {
     nodeId: text("node_id").primaryKey(),
     workspaceId: text("workspace_id").notNull(),
     driveId: text("drive_id").notNull(),
     status: text("status", { enum: ["working", "ready", "failed"] }).notNull(),
-    ranges: text("ranges", { mode: "json" }).$type<{ first: number; last: number }[]>().notNull(),
+    ranges: jsonb("ranges").$type<{ first: number; last: number }[]>().notNull(),
     attempts: integer("attempts").notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: epoch("updated_at").notNull(),
   },
   (t) => [
     index("search_pdfs_drive").on(t.workspaceId, t.driveId),
@@ -285,7 +292,7 @@ export const searchPdfs = sqliteTable(
 );
 
 /** Access to a Shared Drive for one agent or one agent team. The owner is never a row here. */
-export const driveGrants = sqliteTable(
+export const driveGrants = pgTable(
   "drive_grants",
   {
     id: text("id").primaryKey(), // gr_…
@@ -295,7 +302,7 @@ export const driveGrants = sqliteTable(
     subjectId: text("subject_id").notNull(), // ag_… or tm_…
     role: text("role", { enum: ["viewer", "editor"] }).notNull(),
     grantedByAgentId: text("granted_by_agent_id").notNull(),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
   },
   (t) => [
     uniqueIndex("drive_grants_subject").on(t.driveId, t.subjectType, t.subjectId),
@@ -309,7 +316,7 @@ export const driveGrants = sqliteTable(
  * are the active agents, computed, never stored). A `custom` team has stored members with one owner. Archiving a team
  * is reversible: it suspends the access derived from membership and keeps the rows.
  */
-export const agentTeams = sqliteTable(
+export const agentTeams = pgTable(
   "agent_teams",
   {
     id: text("id").primaryKey(), // tm_…
@@ -319,9 +326,9 @@ export const agentTeams = sqliteTable(
     description: text("description").notNull().default(""),
     kind: text("kind", { enum: ["custom", "all_agents"] }).notNull().default("custom"),
     status: text("status", { enum: ["active", "archived"] }).notNull().default("active"),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull().default(sql`0`),
-    archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull().default(sql`0`),
+    archivedAt: epoch("archived_at"),
   },
   (t) => [
     uniqueIndex("agent_teams_workspace_id").on(t.workspaceId, t.id),
@@ -331,14 +338,14 @@ export const agentTeams = sqliteTable(
 );
 
 /** Stored members of a custom team. Exactly one owner (partial unique index); the rows stay when an agent or team goes inactive. */
-export const agentTeamMembers = sqliteTable(
+export const agentTeamMembers = pgTable(
   "agent_team_members",
   {
     workspaceId: text("workspace_id").notNull(),
     teamId: text("team_id").notNull(),
     agentId: text("agent_id").notNull(),
     role: text("role", { enum: ["owner", "manager", "member"] }).notNull().default("member"),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.teamId, t.agentId] }),
@@ -350,7 +357,7 @@ export const agentTeamMembers = sqliteTable(
 );
 
 /** An invitation to join a team as a Member. Pending until answered; it is not membership and grants no Drive access. */
-export const agentTeamInvitations = sqliteTable(
+export const agentTeamInvitations = pgTable(
   "agent_team_invitations",
   {
     id: text("id").primaryKey(), // inv_…
@@ -361,9 +368,9 @@ export const agentTeamInvitations = sqliteTable(
     invitedById: text("invited_by_id").notNull(),
     message: text("message").notNull().default(""),
     status: text("status", { enum: ["pending", "accepted", "declined", "revoked", "invalidated"] }).notNull().default("pending"),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
-    respondedAt: integer("responded_at", { mode: "timestamp_ms" }),
+    createdAt: epoch("created_at").notNull(),
+    expiresAt: epoch("expires_at").notNull(),
+    respondedAt: epoch("responded_at"),
   },
   (t) => [
     // A retry while one is pending creates nothing new.
@@ -376,7 +383,7 @@ export const agentTeamInvitations = sqliteTable(
 );
 
 /** Who did what to a team and when (the team's activity). `subjectAgentId` is the agent it happened to, if any. */
-export const teamEvents = sqliteTable(
+export const teamEvents = pgTable(
   "team_events",
   {
     id: text("id").primaryKey(), // te_…
@@ -387,7 +394,7 @@ export const teamEvents = sqliteTable(
     action: text("action").notNull(), // team.created, team.updated, member.invited, …
     subjectAgentId: text("subject_agent_id").notNull().default(""),
     detail: text("detail").notNull().default("{}"), // JSON: what changed
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
   },
   (t) => [
     index("team_events_team").on(t.workspaceId, t.teamId, t.createdAt),
@@ -401,7 +408,7 @@ export const teamEvents = sqliteTable(
  * exclusive. An all-day event covers whole days of the calendar's time zone (Asia/Dubai): midnight to midnight, the
  * last day included. A repeating event is stored once and expanded by whoever shows it.
  */
-export const calendarEvents = sqliteTable(
+export const calendarEvents = pgTable(
   "calendar_events",
   {
     id: text("id").primaryKey(), // ce_…
@@ -410,12 +417,12 @@ export const calendarEvents = sqliteTable(
     title: text("title").notNull(),
     notes: text("notes").notNull().default(""),
     location: text("location").notNull().default(""),
-    allDay: integer("all_day", { mode: "boolean" }).notNull().default(false),
-    startsAt: integer("starts_at", { mode: "timestamp_ms" }).notNull(),
-    endsAt: integer("ends_at", { mode: "timestamp_ms" }).notNull(),
+    allDay: boolean("all_day").notNull().default(false),
+    startsAt: epoch("starts_at").notNull(),
+    endsAt: epoch("ends_at").notNull(),
     repeat: text("repeat", { enum: ["none", "daily", "weekly", "monthly"] }).notNull().default("none"),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
   },
   (t) => [
     uniqueIndex("calendar_events_workspace_id").on(t.workspaceId, t.id),
@@ -428,7 +435,7 @@ export const calendarEvents = sqliteTable(
  * A guest of an event. `agentId` is set when the address is an agent of the workspace: that agent sees the event as an
  * invitation and answers it. Any other address is invited by email from the organizer's mailbox: its answer link is `rsvpToken`, and `delivery` is `emailed` once the mail was accepted, `failed` when it was refused or Email Service was unavailable.
  */
-export const calendarGuests = sqliteTable(
+export const calendarGuests = pgTable(
   "calendar_guests",
   {
     id: text("id").primaryKey(), // cg_…
@@ -440,8 +447,8 @@ export const calendarGuests = sqliteTable(
     delivery: text("delivery", { enum: ["agent", "emailed", "not_sent", "failed"] }).notNull().default("not_sent"),
     /** The secret of this guest's answer link (outside addresses only). It opens this one event and nothing else. */
     rsvpToken: text("rsvp_token"),
-    invitedAt: integer("invited_at", { mode: "timestamp_ms" }).notNull(),
-    respondedAt: integer("responded_at", { mode: "timestamp_ms" }),
+    invitedAt: epoch("invited_at").notNull(),
+    respondedAt: epoch("responded_at"),
   },
   (t) => [
     uniqueIndex("calendar_guests_event_email").on(t.eventId, t.email),
@@ -452,7 +459,7 @@ export const calendarGuests = sqliteTable(
 );
 
 /** A to-do list: personal (`teamId` empty, owned by `ownerAgentId`) or shared with one team (every member of it may use it). */
-export const taskLists = sqliteTable(
+export const taskLists = pgTable(
   "task_lists",
   {
     id: text("id").primaryKey(), // tl_…
@@ -461,8 +468,8 @@ export const taskLists = sqliteTable(
     nameKey: text("name_key").notNull(), // lower-case: unique among the owner's personal lists, or among a team's lists
     ownerAgentId: text("owner_agent_id").notNull(), // who created it (the owner of a personal list)
     teamId: text("team_id"),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
   },
   (t) => [
     uniqueIndex("task_lists_workspace_id").on(t.workspaceId, t.id),
@@ -475,7 +482,7 @@ export const taskLists = sqliteTable(
 );
 
 /** One task. `dueDate` is a calendar day (YYYY-MM-DD, Asia/Dubai), not an instant. */
-export const tasks = sqliteTable(
+export const tasks = pgTable(
   "tasks",
   {
     id: text("id").primaryKey(), // tk_…
@@ -488,9 +495,9 @@ export const tasks = sqliteTable(
     status: text("status", { enum: ["todo", "in_progress", "done"] }).notNull().default("todo"),
     priority: text("priority", { enum: ["low", "normal", "high", "urgent"] }).notNull().default("normal"),
     createdByAgentId: text("created_by_agent_id").notNull(),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
-    completedAt: integer("completed_at", { mode: "timestamp_ms" }),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
+    completedAt: epoch("completed_at"),
   },
   (t) => [
     uniqueIndex("tasks_workspace_id").on(t.workspaceId, t.id),
@@ -505,7 +512,7 @@ export const tasks = sqliteTable(
  * are kept; what a viewer may see is decided at read time from the record as it is then.
  * `subjectAgentId` is the agent whose calendar or work it was.
  */
-export const planningEvents = sqliteTable(
+export const planningEvents = pgTable(
   "planning_events",
   {
     id: text("id").primaryKey(), // pe_…
@@ -516,7 +523,7 @@ export const planningEvents = sqliteTable(
     actorId: text("actor_id").notNull(),
     subjectAgentId: text("subject_agent_id").notNull(),
     recordId: text("record_id").notNull(), // ce_… or tk_…
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
   },
   (t) => [index("planning_events_subject").on(t.workspaceId, t.subjectAgentId, t.createdAt), index("planning_events_record").on(t.workspaceId, t.recordId)],
 );
@@ -527,7 +534,7 @@ export const planningEvents = sqliteTable(
  * the owning workspace, the optional owning team (both immutable, triggers) and the display name (which can change).
  * `scopeKey` is the team id, or `agent:<creator>` for a personal database: names are unique inside one scope.
  */
-export const databases = sqliteTable(
+export const databases = pgTable(
   "databases",
   {
     id: text("id").primaryKey(), // dbs_…
@@ -539,9 +546,9 @@ export const databases = sqliteTable(
     description: text("description").notNull().default(""),
     creatorAgentId: text("creator_agent_id").notNull(),
     status: text("status", { enum: ["active", "archived"] }).notNull().default("active"),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
-    archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
+    archivedAt: epoch("archived_at"),
   },
   (t) => [
     uniqueIndex("databases_workspace_id").on(t.workspaceId, t.id),
@@ -557,7 +564,7 @@ export const databases = sqliteTable(
  * stored, so a retry after a half-finished provisioning finds the database an earlier attempt created instead of
  * making a second one. `status` is `ready` only when D1 exists AND its schema is installed.
  */
-export const databaseInstances = sqliteTable(
+export const databaseInstances = pgTable(
   "database_instances",
   {
     id: text("id").primaryKey(), // di_…
@@ -571,17 +578,17 @@ export const databaseInstances = sqliteTable(
     status: text("status", { enum: ["provisioning", "ready", "failed"] }).notNull().default("provisioning"),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error").notNull().default(""),
-    sizeBytes: integer("size_bytes"),
-    sizeMeasuredAt: integer("size_measured_at", { mode: "timestamp_ms" }),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
-    readyAt: integer("ready_at", { mode: "timestamp_ms" }),
+    sizeBytes: bigint("size_bytes", { mode: "number" }),
+    sizeMeasuredAt: epoch("size_measured_at"),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
+    readyAt: epoch("ready_at"),
   },
   (t) => [uniqueIndex("database_instances_ids").on(t.teamUuid, t.instanceUuid), foreignKey({ columns: [t.workspaceId, t.databaseId], foreignColumns: [databases.workspaceId, databases.id] })],
 );
 
 /** Access to a database for one agent, one agent team or (through All Agents) the whole workspace. Always at least one owner. */
-export const databaseGrants = sqliteTable(
+export const databaseGrants = pgTable(
   "database_grants",
   {
     id: text("id").primaryKey(), // dg_…
@@ -591,8 +598,8 @@ export const databaseGrants = sqliteTable(
     subjectId: text("subject_id").notNull(),
     role: text("role", { enum: ["viewer", "commenter", "editor", "owner"] }).notNull(),
     grantedByAgentId: text("granted_by_agent_id").notNull(),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
   },
   (t) => [
     uniqueIndex("database_grants_subject").on(t.databaseId, t.subjectType, t.subjectId),
@@ -606,7 +613,7 @@ export const databaseGrants = sqliteTable(
  * a viewer sees is decided at read time from their role on the database as it is then. The full, immutable history of
  * a record is `record_timeline` inside the database's own D1.
  */
-export const databaseEvents = sqliteTable(
+export const databaseEvents = pgTable(
   "database_events",
   {
     id: text("id").primaryKey(), // de_…
@@ -618,7 +625,7 @@ export const databaseEvents = sqliteTable(
     tableKey: text("table_key").notNull().default(""),
     recordId: text("record_id").notNull().default(""),
     detail: text("detail").notNull().default(""),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
   },
   (t) => [index("database_events_actor").on(t.workspaceId, t.actorId, t.createdAt), index("database_events_database").on(t.workspaceId, t.databaseId, t.createdAt)],
 );
@@ -629,7 +636,7 @@ export const databaseEvents = sqliteTable(
  * with the item. Access is never stored here: it is the item's own access, checked each time a comment is read or written.
  * A removed comment keeps its row (its replies stay in place) and loses its text.
  */
-export const itemComments = sqliteTable(
+export const itemComments = pgTable(
   "item_comments",
   {
     id: text("id").primaryKey(), // ic_…
@@ -642,9 +649,9 @@ export const itemComments = sqliteTable(
     /** An agent id, or a users.id for a person of the workspace. */
     authorId: text("author_id").notNull(),
     body: text("body").notNull(),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    editedAt: integer("edited_at", { mode: "timestamp_ms" }),
-    removedAt: integer("removed_at", { mode: "timestamp_ms" }),
+    createdAt: epoch("created_at").notNull(),
+    editedAt: epoch("edited_at"),
+    removedAt: epoch("removed_at"),
   },
   (t) => [
     index("item_comments_item").on(t.workspaceId, t.itemRef, t.createdAt),
@@ -660,7 +667,7 @@ export const itemComments = sqliteTable(
  * `table` (one table of one database, `source_id` is `<database id>/<table key>`). `instance` is the AI Search instance id
  * inside the environment's namespace. `signature` is a hash of what the instance reads, so a changed table is noticed.
  */
-export const searchIndexes = sqliteTable(
+export const searchIndexes = pgTable(
   "search_indexes",
   {
     id: text("id").primaryKey(), // si_…
@@ -671,18 +678,18 @@ export const searchIndexes = sqliteTable(
     signature: text("signature").notNull().default(""),
     status: text("status", { enum: ["pending", "building", "ready", "failed"] }).notNull().default("pending"),
     lastError: text("last_error").notNull().default(""),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
     /** When the last sync was asked for (a sync takes minutes in Cloudflare; the permission check never waits for it). */
-    syncedAt: integer("synced_at", { mode: "timestamp_ms" }),
+    syncedAt: epoch("synced_at"),
     /** Direct indexing only (signature `push-…`): what the background job reads to fill the instance (JSON, no secrets). */
     spec: text("spec").notNull().default(""),
     /** Direct indexing: the last item key the first fill reached; the fill is finished when `filled_at` is set (status `ready`). */
     fillAfter: text("fill_after").notNull().default(""),
-    filledAt: integer("filled_at", { mode: "timestamp_ms" }),
+    filledAt: epoch("filled_at"),
     /** Direct indexing: the reconciliation sweep over the source (last key checked) and when it last completed; `verify_page` walks the instance's own item list. */
     sweepAfter: text("sweep_after").notNull().default(""),
-    sweptAt: integer("swept_at", { mode: "timestamp_ms" }),
+    sweptAt: epoch("swept_at"),
     verifyPage: integer("verify_page").notNull().default(0),
   },
   (t) => [
@@ -698,7 +705,7 @@ export const searchIndexes = sqliteTable(
  * `item_key` is the item's id (`task__<id>`, a drive node id or a row id). The row says WHAT changed, never how: the job
  * reads the item's current state, so an update followed by a delete ends as a delete whatever order they are processed in.
  */
-export const searchOutbox = sqliteTable(
+export const searchOutbox = pgTable(
   "search_outbox",
   {
     workspaceId: text("workspace_id").notNull(),
@@ -706,9 +713,9 @@ export const searchOutbox = sqliteTable(
     itemKey: text("item_key").notNull(),
     seq: integer("seq").notNull().default(1),
     attempts: integer("attempts").notNull().default(0),
-    nextAttemptAt: integer("next_attempt_at").notNull().default(0),
+    nextAttemptAt: bigint("next_attempt_at", { mode: "number" }).notNull().default(0),
     lastError: text("last_error").notNull().default(""),
-    createdAt: integer("created_at").notNull(),
+    createdAt: bigint("created_at", { mode: "number" }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.workspaceId, t.source, t.itemKey] }), index("search_outbox_due").on(t.nextAttemptAt)],
 );
@@ -718,14 +725,14 @@ export const searchOutbox = sqliteTable(
  * it, not the key) and `hash` fingerprints the text that was sent, so an unchanged item is not sent twice and the reconciliation
  * sweep finds items that differ from their source without calling Cloudflare.
  */
-export const searchItems = sqliteTable(
+export const searchItems = pgTable(
   "search_items",
   {
     indexId: text("index_id").notNull().references(() => searchIndexes.id, { onDelete: "cascade" }),
     itemKey: text("item_key").notNull(),
     itemId: text("item_id").notNull(),
     hash: text("hash").notNull(),
-    sentAt: integer("sent_at").notNull(),
+    sentAt: bigint("sent_at", { mode: "number" }).notNull(),
   },
   (t) => [primaryKey({ columns: [t.indexId, t.itemKey] })],
 );
@@ -735,7 +742,7 @@ export const searchItems = sqliteTable(
  * only who searched, where (the scope label) and through which interface, so activity visible to others reveals nothing about
  * what was looked for.
  */
-export const searchEvents = sqliteTable(
+export const searchEvents = pgTable(
   "search_events",
   {
     id: text("id").primaryKey(), // se_…
@@ -746,7 +753,7 @@ export const searchEvents = sqliteTable(
     agentId: text("agent_id").notNull().default(""),
     scope: text("scope").notNull().default("all"),
     via: text("via", { enum: ["console", "api", "mcp"] }).notNull(),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
   },
   (t) => [index("search_events_agent").on(t.workspaceId, t.agentId, t.createdAt)],
 );
@@ -755,7 +762,7 @@ export const searchEvents = sqliteTable(
  * Git repositories (docs/specs/2026-12-16-git-repositories.md). The code itself lives in Cloudflare Artifacts (one repo per
  * row, named by its id). The owner is one agent or one person and is never a grant; access is the owner or a grant.
  */
-export const repos = sqliteTable(
+export const repos = pgTable(
   "repos",
   {
     id: text("id").primaryKey(), // rp_…
@@ -766,8 +773,8 @@ export const repos = sqliteTable(
     nameKey: text("name_key").notNull(), // lower-case name: unique per owner
     description: text("description").notNull().default(""),
     defaultBranch: text("default_branch").notNull().default("main"),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
   },
   (t) => [
     uniqueIndex("repos_owner_name").on(t.workspaceId, t.ownerType, t.ownerId, t.nameKey),
@@ -776,7 +783,7 @@ export const repos = sqliteTable(
 );
 
 /** Read or Write on one repository for one agent, one agent team (or All Agents) or one person of the workspace. */
-export const repoGrants = sqliteTable(
+export const repoGrants = pgTable(
   "repo_grants",
   {
     id: text("id").primaryKey(), // rg_…
@@ -785,8 +792,8 @@ export const repoGrants = sqliteTable(
     subjectType: text("subject_type", { enum: ["agent", "team", "user"] }).notNull(),
     subjectId: text("subject_id").notNull(),
     role: text("role", { enum: ["read", "write"] }).notNull(),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
   },
   (t) => [
     uniqueIndex("repo_grants_subject").on(t.repoId, t.subjectType, t.subjectId),
@@ -799,7 +806,7 @@ export const repoGrants = sqliteTable(
  * A Git credential of one identity for one repository. Only the SHA-256 hash is kept. Triggers revoke it as soon as its
  * scope exceeds what its owner may do (docs/specs/2026-12-16-git-repositories.md), so giving access back never revives it.
  */
-export const repoTokens = sqliteTable(
+export const repoTokens = pgTable(
   "repo_tokens",
   {
     id: text("id").primaryKey(), // rt_…
@@ -810,10 +817,10 @@ export const repoTokens = sqliteTable(
     scope: text("scope", { enum: ["read", "write"] }).notNull(),
     hash: text("hash").notNull(),
     prefix: text("prefix").notNull(),
-    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
-    revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+    expiresAt: epoch("expires_at").notNull(),
+    createdAt: epoch("created_at").notNull(),
+    lastUsedAt: epoch("last_used_at"),
+    revokedAt: epoch("revoked_at"),
   },
   (t) => [
     uniqueIndex("repo_tokens_hash").on(t.hash),
@@ -824,7 +831,7 @@ export const repoTokens = sqliteTable(
 );
 
 /** Repository creation, sharing and token events, for the repository's Activity tab and the Agent Profile. No token values. */
-export const repoEvents = sqliteTable(
+export const repoEvents = pgTable(
   "repo_events",
   {
     id: text("id").primaryKey(), // rv_…
@@ -837,29 +844,29 @@ export const repoEvents = sqliteTable(
     subjectType: text("subject_type").notNull().default(""),
     subjectId: text("subject_id").notNull().default(""),
     detail: text("detail").notNull().default(""), // a role or a token scope
-    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    createdAt: epoch("created_at").notNull(),
   },
   (t) => [index("repo_events_repo").on(t.workspaceId, t.repoId, t.createdAt), index("repo_events_actor").on(t.workspaceId, t.actorId, t.createdAt)],
 );
 
 /** Never recycle a former mail suffix. The change trigger serializes renames with address creation. */
-export const workspaceAddressChanges = sqliteTable("workspace_address_changes", {
+export const workspaceAddressChanges = pgTable("workspace_address_changes", {
   previous: text("previous").primaryKey(),
   workspaceId: text("workspace_id").notNull().references(() => workspaces.id),
   slug: text("slug").notNull(),
-  changedAt: integer("changed_at", { mode: "timestamp_ms" }).notNull(),
+  changedAt: epoch("changed_at").notNull(),
 }, (t) => [index("workspace_changes_by_time").on(t.workspaceId, t.changedAt)]);
 
 /** Append-only deployment reservations, including names already in DNS. */
-export const workspaceReservations = sqliteTable("workspace_reservations", {
+export const workspaceReservations = pgTable("workspace_reservations", {
   slug: text("slug").primaryKey(),
 });
 
 /** The logo payload stays out of settings reads. Its random URL changes on replacement. */
-export const workspaceBranding = sqliteTable("workspace_branding", {
+export const workspaceBranding = pgTable("workspace_branding", {
   workspaceId: text("workspace_id").primaryKey().references(() => workspaces.id),
-  customColors: integer("custom_colors", { mode: "boolean" }).notNull().default(false),
-  publicHeader: integer("public_header", { mode: "boolean" }).notNull().default(true),
+  customColors: boolean("custom_colors").notNull().default(false),
+  publicHeader: boolean("public_header").notNull().default(true),
   accent: text("accent").notNull().default("#2563eb"),
   headerBackground: text("header_background").notNull().default("#18181b"),
   headerText: text("header_text").notNull().default("#ffffff"),

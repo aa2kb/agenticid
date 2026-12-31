@@ -31,10 +31,11 @@ const exists = (error: unknown) => /already exists|conflict|duplicate|409/i.test
 /** A scanned PDF or a picture of text has no text to read without OCR. */
 const DRIVE_INDEXING = { use_ocr: true };
 
-function definition(spec: IndexSpec, options: { tokenId: string; mainD1: string }): Record<string, unknown> {
+function definition(spec: IndexSpec, options: { tokenId: string }): Record<string, unknown> {
   const base = { sync_interval: SYNC_INTERVAL_SECONDS, token_id: options.tokenId };
   if (spec.kind === "drive") return { ...base, type: "r2", source: spec.bucket, source_params: { exclude_items: ["**/.keep"] }, indexing_options: DRIVE_INDEXING };
-  const source = spec.kind === "records" ? options.mainD1 : spec.d1;
+  if (spec.kind === "records") throw new Error("Application records use the Postgres reader");
+  const source = spec.d1;
   return { ...base, type: "d1", source, source_params: { d1: { query: spec.query, template: "labelled" } } };
 }
 
@@ -81,9 +82,10 @@ const epoch = (time: string | undefined): number | null => {
 
 const gone = (error: unknown) => /not.?found|7002|404/i.test(error instanceof Error ? error.message : String(error));
 
-export function cloudflareBackend(binding: AiSearchBinding, options: { tokenId: string; mainD1: string }): SearchBackend {
+export function cloudflareBackend(binding: AiSearchBinding, options: { tokenId: string }): SearchBackend {
   return {
     mode: "cloudflare",
+    postgresRecords: true,
     async ensure(spec) {
       const body = definition(spec, options);
       try {

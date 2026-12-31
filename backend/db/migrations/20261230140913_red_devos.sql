@@ -1,1 +1,0 @@
-ALTER TABLE `workspace_branding` ADD `custom_colors` integer DEFAULT false NOT NULL;
