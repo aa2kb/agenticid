@@ -1,1 +1,0 @@
-import{t as e}from"./home-screen-DdemIM7C.js";import{C as t,n}from"./index-CHiVBLmp.js";var r=t(n(),1);function i({screen:t,...n}){return(0,r.jsx)(e,{...n})}export{i as default};
