@@ -1,3 +1,4 @@
+import { ApiProblem } from "./api/problem";
 import { env } from "void/env";
 
 /** Operator switch. Normal operation requires no setting. */
@@ -13,4 +14,13 @@ export function blocksWrite(method: string, path: string) {
   if (method === "HEAD" || method === "GET" || method === "OPTIONS") return false;
   if (method === "POST" && (path === "/mcp" || (path.startsWith("/git/") && path.endsWith("/git-upload-pack")))) return false;
   return true;
+}
+
+export function refuseWrite(): never {
+  throw new ApiProblem(503, "temporarily_read_only", "Maintenance in progress. Retry this write shortly.");
+}
+
+/** Only single, application-generated SELECTs. Values are bound separately. No arbitrary SQL input. */
+export function requireSelect(text: string) {
+  if (!/^\s*select\b/i.test(text) || /;|--|\/\*|\b(into|insert|update|delete|replace|returning|drop|alter|create|truncate|merge|nextval|setval|set_config|load_extension|writefile)\b/i.test(text)) refuseWrite();
 }

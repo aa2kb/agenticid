@@ -1,7 +1,8 @@
 /** Changes profile fields. The slug, and so the mail address, never changes. */
 import { requireAdmin, requireManager } from "../keys/access";
 import { agents } from "@schema";
-import { and, db, eq } from "void/db";
+import { db } from "@/server/database";
+import { and, eq } from "void/db";
 import { ApiProblem } from "../api/problem";
 import type { AgentPatch } from "../api/schemas";
 import type { Actor } from "../keys/actor";

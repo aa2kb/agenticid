@@ -3,7 +3,8 @@
  * and from Drive access. Retries create no duplicates; archiving a team invalidates what is pending.
  */
 import { agentTeamInvitations, agentTeamMembers, agentTeams, users } from "@schema";
-import { and, desc, db, eq, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, desc, eq, inArray } from "void/db";
 import { INVITATION_DAYS } from "@/lib/teams/rules";
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";

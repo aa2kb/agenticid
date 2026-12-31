@@ -3,7 +3,8 @@
  * mailbox, its agent and its workspace are all active.
  */
 import { agents, mailboxes, workspaces } from "@schema";
-import { and, db, eq } from "void/db";
+import { db } from "@/server/database";
+import { and, eq } from "void/db";
 
 export interface Recipient {
   workspaceId: string;

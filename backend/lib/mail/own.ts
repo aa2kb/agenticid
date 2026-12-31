@@ -3,7 +3,8 @@
  * id, or one of another workspace, is simply not found.
  */
 import { agents, attachments, mailboxes, messages } from "@schema";
-import { and, asc, db, desc, eq, isNull, lt, or, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, desc, eq, isNull, lt, or, sql } from "void/db";
 import { notFound } from "../api/problem";
 import type { Actor } from "../keys/actor";
 import { downloadResponse } from "../inbox/download";

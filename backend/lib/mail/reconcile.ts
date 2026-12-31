@@ -1,5 +1,6 @@
 import { mailboxes } from "@schema";
-import { and, db, eq } from "void/db";
+import { db } from "@/server/database";
+import { and, eq } from "void/db";
 import { MAIL_DOMAIN } from "@/lib/brand";
 import { fresh, matches, owned, owner, routing, type Box, type Rule } from "./routing";
 

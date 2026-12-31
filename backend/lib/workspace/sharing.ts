@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import { agents, agentTeams, databaseGrants, driveGrants, repoGrants, users } from "@schema";
-import { and, asc, db, eq, inArray, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, inArray, sql } from "void/db";
 import { isColor, isEyes, isShape, type Avatar } from "@/lib/agent/avatar";
 import { avatarSchema } from "../api/schemas";
 

@@ -3,7 +3,7 @@
  * audit entry together. If the rows cannot be written the organization is deleted again, so none is left behind.
  */
 import { auditLog, workspaces, type User } from "@schema";
-import { db } from "void/db";
+import { db } from "@/server/database";
 import { MAIL_DOMAIN } from "@/lib/brand";
 import { WORKSPACE_LIMIT_MESSAGE } from "@/lib/workspace/rules";
 import { createOrganization, deleteOrganization } from "./clerk-orgs";

@@ -1,6 +1,6 @@
 /** repo_events: what happened to a repository's sharing and tokens. Token values are never part of an event. */
 import { repoEvents } from "@schema";
-import { db } from "void/db";
+import { db } from "@/server/database";
 import { newId } from "../ids";
 import type { Who } from "./access";
 

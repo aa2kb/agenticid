@@ -3,7 +3,8 @@
  * If anything fails, the objects written so far are removed and the error is rethrown, so the sender retries.
  */
 import { attachments, auditLog, messages } from "@schema";
-import { db, eq } from "void/db";
+import { db } from "@/server/database";
+import { eq } from "void/db";
 import { storage } from "void/storage";
 import { newId } from "../ids";
 import type { ParsedMail } from "./parse";

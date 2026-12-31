@@ -4,7 +4,8 @@
  * API, the CLI and the console list agents the same way. All Agents membership is effective: every active agent.
  */
 import { agentTeamMembers, agentTeams } from "@schema";
-import { and, db, eq, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, inArray } from "void/db";
 import { allAgentsId } from "@/lib/teams/rules";
 import { isManager } from "../keys/access";
 import type { Actor } from "../keys/actor";

@@ -9,7 +9,8 @@
  * What an agent may open (an invitation it received, a list shared with its team) is decided per record, from the subject.
  */
 import { agents } from "@schema";
-import { and, db, eq, or } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, or } from "void/db";
 import { ApiProblem } from "../api/problem";
 import type { Caller } from "../teams/caller";
 

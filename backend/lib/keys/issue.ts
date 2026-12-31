@@ -1,6 +1,7 @@
 /** Console and public API use the same transaction. Only explicit role edits affect existing keys. */
 import { agents, apiKeys } from "@schema";
-import { and, db, eq } from "void/db";
+import { db } from "@/server/database";
+import { and, eq } from "void/db";
 import { auditEntry, type Author } from "../agents/audit-entry";
 import { getAgent } from "../agents/read";
 import { ApiProblem } from "../api/problem";

@@ -4,7 +4,8 @@ import { readOnly } from "@/server/cutover";
  * active and a suspended workspace all count as no key.
  */
 import { agents, apiKeys, workspaces } from "@schema";
-import { and, db, eq, isNull } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, isNull } from "void/db";
 import { MAIL_SELF, scopesFor, type Scope } from "./scopes";
 import { hasKeyPrefix, hashKey } from "./secret";
 

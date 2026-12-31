@@ -114,3 +114,5 @@ describe("homeStats", () => {
     expect(await homeStats("ws_empty", NOW)).toEqual(NO_STATS);
   });
 });
+
+vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());

@@ -1,5 +1,6 @@
 import { workspaces, workspaceAddressChanges as changes, workspaceReservations as reservations } from "@schema";
-import { and, db, desc, eq } from "void/db";
+import { db } from "@/server/database";
+import { and, desc, eq } from "void/db";
 import { prepareRename } from "../mail/reconcile";
 import { slugError } from "@/lib/workspace/rules";
 import { auditEntry } from "../agents/audit-entry";

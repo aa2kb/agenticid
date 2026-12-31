@@ -5,7 +5,8 @@
  * (checked here for a clear answer, and by a trigger against races). Changes apply from the next request.
  */
 import { agents, agentTeamMembers, agentTeams, databaseGrants, users, workspaces } from "@schema";
-import { and, asc, db, eq, inArray, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, inArray, sql } from "void/db";
 import { ALL_AGENTS_NAME, allAgentsId } from "@/lib/teams/rules";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem } from "../api/problem";

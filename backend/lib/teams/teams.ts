@@ -1,6 +1,7 @@
 /** Teams: directory, details, create, edit, transfer, archive and restore. */
 import { agents, agentTeamInvitations, agentTeamMembers, agentTeams, driveGrants } from "@schema";
-import { and, asc, count, db, eq, inArray, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, count, eq, inArray, sql } from "void/db";
 import { ALL_AGENTS_NAME, TEAM_LIMIT, type TeamRole } from "@/lib/teams/rules";
 import { ApiProblem } from "../api/problem";
 import { newId } from "../ids";

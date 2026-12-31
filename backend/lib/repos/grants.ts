@@ -4,7 +4,8 @@
  * triggers revoke every Git token that then exceeds its owner's access.
  */
 import { agents, agentTeamMembers, agentTeams, repoGrants, users, workspaces } from "@schema";
-import { and, asc, db, eq, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, inArray } from "void/db";
 import { ALL_AGENTS_NAME, allAgentsId } from "@/lib/teams/rules";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";

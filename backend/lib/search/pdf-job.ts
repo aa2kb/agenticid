@@ -1,6 +1,7 @@
 /** Prepare private, immutable page ranges in the connected drive. Cloudflare alone reads and indexes them. */
 import { driveBuckets, driveNodes, searchPdfs } from "@schema";
-import { and, asc, db, eq, inArray, isNull, lt, ne, or } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, inArray, isNull, lt, ne, or } from "void/db";
 import { bucketStore, type BucketStore } from "../drive/store";
 import { connectedFor } from "./backend";
 import { CONNECTED, type IndexRow } from "./indexes";

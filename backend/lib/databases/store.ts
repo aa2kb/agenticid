@@ -1,3 +1,4 @@
+import { readOnly, refuseWrite, requireSelect } from "../cutover";
 /**
  * Where the data of a database lives: one D1 database of its own per AgenticID database, created and queried through
  * Cloudflare's REST API with a dedicated D1-only token (a Worker binding cannot open a database created after the
@@ -10,7 +11,8 @@
 import { notFound } from "../api/problem";
 import { grantApplies, type Who } from "./access";
 import { databaseGrants, databaseInstances, databases } from "@schema";
-import { and, asc, db, eq, gt, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, gt, inArray } from "void/db";
 import { env } from "void/env";
 
 export type Statement = { sql: string; params?: (string | number | null)[] };
@@ -61,7 +63,7 @@ export function restStore(account: string, token: string, owns: (uuid: string) =
     const found = await call<{ uuid: string; name: string }[]>(`?name=${encodeURIComponent(name)}`);
     return found.body?.success ? (found.body.result.find((d) => d.name === name) ?? null) : null;
   };
-  return {
+  return protectStore({
     async create(name) {
       if (!name.startsWith(D1_NAME_PREFIX)) throw new D1Error(`Refused: database names start with ${D1_NAME_PREFIX}`, "platform");
       const existing = await find(name);
@@ -92,14 +94,14 @@ export function restStore(account: string, token: string, owns: (uuid: string) =
       if (status >= 300 || !body?.success || typeof body.result.file_size !== "number") throw new D1Error(problem("the size request", status, body), "platform");
       return body.result.file_size;
     },
-  };
+  });
 }
 
 let override: DatabaseStore | null = null;
 
 /** Tests set the store; pass null to go back to the configured one. */
 export const useStore = (store: DatabaseStore | null) => {
-  override = store;
+  override = store && protectStore(store);
 };
 
 export function databaseStore(): DatabaseStore | null {
@@ -145,4 +147,20 @@ export async function navigationPage(who: Who, options: { databaseId?: string; c
     }
   }));
   return { databases: entries, next: rows.length > limit ? page[limit - 1]!.id : null };
+}
+
+/** Check the complete batch before handing any part of it to the REST client. */
+export function protectStore(store: DatabaseStore): DatabaseStore {
+  return {
+    async create(name) {
+      if (readOnly()) refuseWrite();
+      return store.create(name);
+    },
+    async batch(uuid, statements) {
+      const queries = statements.map(({sql, params}) => ({sql, params}));
+      if (readOnly()) for (const q of queries) requireSelect(q.sql);
+      return store.batch(uuid, queries);
+    },
+    size: uuid => store.size(uuid),
+  };
 }

@@ -4,7 +4,8 @@
  * the id of its first message.
  */
 import { messages } from "@schema";
-import { and, db, eq, inArray, or, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, inArray, or, sql } from "void/db";
 
 const MAX_CANDIDATES = 10;
 
