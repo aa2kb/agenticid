@@ -5,7 +5,8 @@ import { readOnly } from "@/server/cutover";
  * sign-in an existing row with the same (Clerk-verified) email is linked instead of creating a new one.
  */
 import { repoTokens, users, type User } from "@schema";
-import { and, db, eq, isNull } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, isNull } from "void/db";
 import type { SessionClaims } from "./session-claims";
 
 async function first(rows: Promise<User[]>): Promise<User | undefined> {

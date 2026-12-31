@@ -8,7 +8,8 @@ import { atomic } from "@/server/transaction";
  */
 import { avatarColumn } from "../workspace/sharing";
 import { agents, agentTeamMembers, agentTeams, teamEvents } from "@schema";
-import { and, db, eq, inArray, or } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, inArray, or } from "void/db";
 import { ALL_AGENTS_NAME, allAgentsId, TEAM_DESCRIPTION_MAX, TEAM_NAME_MAX, type TeamRole } from "@/lib/teams/rules";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";

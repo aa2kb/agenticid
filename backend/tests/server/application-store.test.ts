@@ -30,3 +30,5 @@ it("rolls the entire transaction back when the last statement fails", async () =
   await expect(atomic([sql`insert into atomic_test values (1)`, sql`insert into atomic_test values (1)`])).rejects.toThrow();
   expect((await db.execute(sql`select * from atomic_test`)).rows).toEqual([]);
 });
+
+vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());

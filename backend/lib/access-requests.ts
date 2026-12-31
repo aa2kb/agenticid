@@ -1,6 +1,7 @@
 /** The waiting list (docs/access-requests.md): anyone can ask for access; one row per email. */
 import { accessRequests } from "@schema";
-import { count, db, gt } from "void/db";
+import { db } from "@/server/database";
+import { count, gt } from "void/db";
 import { accessRequestInput } from "@/lib/access-request";
 import { apiError, type ApiError } from "./errors";
 import { newId } from "./ids";

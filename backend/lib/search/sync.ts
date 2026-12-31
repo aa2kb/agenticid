@@ -10,7 +10,8 @@
 import { sendRecords } from "./records";
 import { preparePdfs } from "./pdf-job";
 import { searchIndexes } from "@schema";
-import { and, asc, db, eq, like } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, like } from "void/db";
 import { connectedFor, searchBackend } from "./backend";
 import { CONNECTED, type IndexRow } from "./indexes";
 import type { IndexSpec, SearchBackend, SyncJob } from "./types";

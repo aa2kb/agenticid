@@ -5,7 +5,8 @@ import { readOnly } from "@/server/cutover";
  */
 import { deferMail } from "./deferred";
 import { messages } from "@schema";
-import { and, count, db, eq, gte } from "void/db";
+import { db } from "@/server/database";
+import { and, count, eq, gte } from "void/db";
 import { MAX_MESSAGES_PER_MAILBOX_PER_DAY } from "./limits";
 import { parseMail } from "./parse";
 import { findRecipient, type Recipient } from "./recipients";

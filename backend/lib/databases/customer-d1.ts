@@ -1,3 +1,4 @@
+import { readOnly, refuseWrite, requireSelect } from "../cutover";
 /** Customer SQL is sent only to an owned D1 database. No application driver is imported here. */
 export type Statement = { sql: string; params?: (string | number | null)[] };
 export type Row = Record<string, string | number | null>;
@@ -47,7 +48,7 @@ export function restStore(account: string, token: string, owns: (uuid: string) =
     const found = await call<{ uuid: string; name: string }[]>(`?name=${encodeURIComponent(name)}`);
     return found.body?.success ? (found.body.result.find((d) => d.name === name) ?? null) : null;
   };
-  return {
+  return protectStore({
     async create(name) {
       if (!name.startsWith(D1_NAME_PREFIX)) throw new D1Error(`Refused: database names start with ${D1_NAME_PREFIX}`, "platform");
       const existing = await find(name);
@@ -78,5 +79,21 @@ export function restStore(account: string, token: string, owns: (uuid: string) =
       if (status >= 300 || !body?.success || typeof body.result.file_size !== "number") throw new D1Error(problem("the size request", status, body), "platform");
       return body.result.file_size;
     },
+  });
+}
+
+/** Check the complete batch before handing any part of it to the REST client. */
+export function protectStore(store: DatabaseStore): DatabaseStore {
+  return {
+    async create(name) {
+      if (readOnly()) refuseWrite();
+      return store.create(name);
+    },
+    async batch(uuid, statements) {
+      const queries = statements.map(({sql, params}) => ({sql, params}));
+      if (readOnly()) for (const q of queries) requireSelect(q.sql);
+      return store.batch(uuid, queries);
+    },
+    size: uuid => store.size(uuid),
   };
 }

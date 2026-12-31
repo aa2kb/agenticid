@@ -1,7 +1,8 @@
 import { atomic } from "@/server/transaction";
 /** Creating, listing and opening repositories. A new repository is private to the identity that created it. */
 import { repoGrants, repos } from "@schema";
-import { and, asc, db, eq, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, inArray } from "void/db";
 import { APP_URL } from "@/lib/brand";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem } from "../api/problem";

@@ -1,6 +1,7 @@
 /** PostgreSQL triggers queue keys in the transaction. Only this job contacts the index. */
 import { searchIndexes, searchItems, searchOutbox } from "@schema";
-import { and, asc, db, eq, lte, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, lte, sql } from "void/db";
 import { connectedFor } from "./backend";
 import { currentText } from "./current";
 import { recordRevision, ensureRecordsIndex, RECORDS, type IndexRow } from "./indexes";

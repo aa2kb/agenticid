@@ -10,17 +10,18 @@
 import { notFound } from "../api/problem";
 import { grantApplies, type Who } from "./access";
 import { databaseGrants, databaseInstances, databases } from "@schema";
-import { and, asc, db, eq, gt, inArray } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, gt, inArray } from "void/db";
 import { env } from "void/env";
 
-import { type DatabaseStore, restStore } from "./customer-d1";
+import { type DatabaseStore, protectStore, restStore } from "./customer-d1";
 export * from "./customer-d1";
 
 let override: DatabaseStore | null = null;
 
 /** Tests set the store; pass null to go back to the configured one. */
 export const useStore = (store: DatabaseStore | null) => {
-  override = store;
+  override = store && protectStore(store);
 };
 
 export function databaseStore(): DatabaseStore | null {

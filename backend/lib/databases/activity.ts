@@ -5,7 +5,8 @@
  * full, immutable history of a row stays in its own D1 timeline.
  */
 import { databaseEvents, databases } from "@schema";
-import { and, db, desc, eq } from "void/db";
+import { db } from "@/server/database";
+import { and, desc, eq } from "void/db";
 import type { ActivityEvent } from "../agents/profile";
 import { agentsById } from "../teams/model";
 import type { Caller } from "../teams/caller";

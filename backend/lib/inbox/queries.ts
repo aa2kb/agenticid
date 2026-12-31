@@ -4,7 +4,8 @@
  */
 import { avatarColumn } from "@/server/workspace/sharing";
 import { agents, attachments, mailboxes, messages } from "@schema";
-import { and, asc, count, db, desc, eq, lt, or, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, count, desc, eq, lt, or, sql } from "void/db";
 import type { AgentEntry, InboxMessage, MessagePage } from "@/lib/console/types";
 
 export const PAGE_SIZE = 25;

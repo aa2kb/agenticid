@@ -5,7 +5,8 @@
  * so a rename or a move never breaks a link.
  */
 import { agents, calendarEvents, calendarGuests, driveNodes, mailboxes, messages, taskLists, tasks } from "@schema";
-import { and, asc, db, eq, or } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, or } from "void/db";
 import { displayValue } from "@/lib/databases/fields";
 import { itemPath, itemRef, itemUrl, KIND_LABEL, refString, type ItemKind, type ItemRef } from "@/lib/items/refs";
 import { notFound } from "../api/problem";

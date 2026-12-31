@@ -58,3 +58,5 @@ describe("the D1 REST client guards", () => {
     expect(calls).toHaveLength(0);
   });
 });
+
+vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());

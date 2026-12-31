@@ -5,7 +5,8 @@
  * and keeps the first that may open the item. A person can already switch to any of those agents, so this opens nothing new.
  */
 import { agents } from "@schema";
-import { and, asc, db, eq } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq } from "void/db";
 import { ApiProblem } from "../api/problem";
 import type { Actor } from "../keys/actor";
 import { callerForActor, type Caller } from "../teams/caller";

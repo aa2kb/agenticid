@@ -5,7 +5,8 @@
  * the same safe 404 as what does not exist.
  */
 import { agents, agentTeamMembers, agentTeams, repoGrants, repos, users } from "@schema";
-import { and, db, eq, inArray, or } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, inArray, or } from "void/db";
 import { allAgentsId } from "@/lib/teams/rules";
 import { ApiProblem, notFound } from "../api/problem";
 

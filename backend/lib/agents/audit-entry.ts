@@ -1,6 +1,6 @@
 /** The audit row of a change to agents or keys; add it to the same batch as the change. */
 import { auditLog } from "@schema";
-import { db } from "void/db";
+import { db } from "@/server/database";
 import { newId } from "../ids";
 import type { Actor } from "../keys/actor";
 

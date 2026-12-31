@@ -1,6 +1,6 @@
 /** database_events: the record of who did what, for the agent profile's All activity. Written after the change committed. */
 import { databaseEvents } from "@schema";
-import { db } from "void/db";
+import { db } from "@/server/database";
 import { newId } from "../ids";
 import type { Who } from "./access";
 import { searchLayoutChanged } from "../search/layout";

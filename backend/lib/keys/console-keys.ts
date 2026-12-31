@@ -1,7 +1,8 @@
 import { atomic } from "@/server/transaction";
 import { mint, roleChange, type Options } from "./issue";
 import { agents, apiKeys } from "@schema";
-import { and, db, eq, isNull } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, isNull } from "void/db";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem } from "../api/problem";
 import { ADMIN_ROLE } from "../session-claims";

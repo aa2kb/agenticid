@@ -3,7 +3,8 @@
  * console's signed-in person is a workspace admin (org:admin) or a read-only member and acts as no agent.
  */
 import { agents } from "@schema";
-import { and, db, eq } from "void/db";
+import { db } from "@/server/database";
+import { and, eq } from "void/db";
 import { ApiProblem } from "../api/problem";
 import { isManager } from "../keys/access";
 import type { Actor } from "../keys/actor";

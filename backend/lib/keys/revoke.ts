@@ -1,7 +1,8 @@
 import { atomic } from "@/server/transaction";
 /** Revocation is final and idempotent. */
 import { apiKeys } from "@schema";
-import { and, db, eq, isNull } from "void/db";
+import { db } from "@/server/database";
+import { and, eq, isNull } from "void/db";
 import { auditByAgent } from "../agents/audit-entry";
 import { requireAdmin } from "./access";
 import type { Actor } from "./actor";

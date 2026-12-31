@@ -11,7 +11,7 @@ import { drainDeferredMail } from "../../../lib/mail/deferred";
 import { objects } from "../../support/storage";
 
 const switchState = vi.hoisted(() => ({ on: false }));
-vi.mock("../../../lib/cutover", () => ({readOnly: () => switchState.on}));
+vi.mock("../../../lib/cutover", async (original) => ({ ...await original<typeof import("../../../lib/cutover")>(), readOnly: () => switchState.on }));
 vi.mock("void/db", async () => (await import("../../support/test-db")).voidDbMock());
 vi.mock("void/storage", async () => (await import("../../support/storage")).voidStorageMock());
 

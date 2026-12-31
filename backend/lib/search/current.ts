@@ -6,7 +6,8 @@
  * Drive files need no such read: an object is written once under its own key and never replaced, so a chunk cannot be out of date
  * (whether the file may still be opened is checked like every other match, engine.ts).
  */
-import { db, sql } from "void/db";
+import { db } from "@/server/database";
+import { sql } from "void/db";
 import { databaseStore } from "../databases/store";
 import type { IndexSpec } from "./types";
 

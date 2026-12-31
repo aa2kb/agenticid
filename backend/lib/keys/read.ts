@@ -1,7 +1,8 @@
 /** Safe key metadata: never the key or its hash. */
 import { owners, type Principal } from "../workspace/sharing";
 import { apiKeys } from "@schema";
-import { and, db, desc, eq } from "void/db";
+import { db } from "@/server/database";
+import { and, desc, eq } from "void/db";
 import { requireAdmin } from "./access";
 import { getAgentByRef } from "../agents/read";
 import { notFound } from "../api/problem";

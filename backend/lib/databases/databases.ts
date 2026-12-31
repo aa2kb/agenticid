@@ -6,7 +6,8 @@ import { atomic } from "@/server/transaction";
  * and is stored, so a repeat finds what an earlier attempt created.
  */
 import { agents, agentTeamMembers, agentTeams, databaseGrants, databaseInstances, databases } from "@schema";
-import { and, asc, db, eq, inArray, ne, sql } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, eq, inArray, ne, sql } from "void/db";
 import { LIMITS } from "@/lib/databases/fields";
 import { allAgentsId } from "@/lib/teams/rules";
 import { auditEntry } from "../agents/audit-entry";

@@ -1,7 +1,8 @@
 import type { CloudContext } from "void";
 import { avatarColumn } from "@/server/workspace/sharing";
 import { agents, attachments, mailboxes, messages } from "@schema";
-import { and, asc, count, db, eq, sql, sum } from "void/db";
+import { db } from "@/server/database";
+import { and, asc, count, eq, sql, sum } from "void/db";
 import { z } from "zod";
 import { dayOf } from "@/lib/console/stats";
 import { listAudit } from "./audit";
