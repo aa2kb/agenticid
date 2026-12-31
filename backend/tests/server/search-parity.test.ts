@@ -196,7 +196,7 @@ describe("the Cloudflare backend", () => {
     const taskRefs = ((await api(w.ann, "GET", "/v1/tasks")).data.tasks as { id: string }[]).map(t => "task/" + t.id).sort();
     await api(w.bob, "POST", "/v1/tasks", { title: "Secret budget" });
     const f = fake();
-    useBackend(cloudflareBackend(f.binding, { tokenId: "tok" }), new Set([w.workspaceId]));
+    useBackend(cloudflareBackend(f.binding, { tokenId: "tok" }), [w.workspaceId]);
     // Postgres workspace records never pass through the connected D1 or R2 service.
     await api(w.ann, "GET", "/v1/search?query=budget&scope=tasks");
     await runSearchSync();
