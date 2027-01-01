@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 import type { Who } from "@/server/databases/access";
+import { createTable } from "@/server/databases/create-table";
 import { getTable } from "@/server/databases/get-table";
 import type { ApiTable } from "@/server/databases/present-table";
 import type { TableTarget } from "@/server/databases/targets";
@@ -59,4 +60,11 @@ it("lets only one of two labels set from the same version win", async () => {
     updateTable(ann, orders, { label: "Two", updatedAt }),
   ]);
   expect(results.map(({ status }) => status).toSorted()).toEqual(["fulfilled", "rejected"]);
+});
+
+it("answers a new table as it is stored, with the time of its creation", async () => {
+  const { ann, orders } = await seedTable();
+  const fields = [{ name: "title", type: "short_text" } as const];
+  const created = await createTable(ann, orders.databaseId, { key: "notes", fields });
+  expect(created).toEqual(await getTable(ann, orders.databaseId, "notes"));
 });

@@ -89,5 +89,6 @@ export async function createTable(
     ...fields.map((field) => fieldInsert(key, field, at)),
   ]);
   await recordEvent(who, { databaseId, action: "table.created", tableKey: key, detail: label });
-  return presentTable(table);
+  const saved = fields.map((field) => ({ ...field, updatedAt: at }));
+  return presentTable({ ...table, updatedAt: at, fields: saved });
 }

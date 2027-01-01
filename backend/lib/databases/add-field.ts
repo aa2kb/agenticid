@@ -40,11 +40,12 @@ export async function addField(
   const field = buildField(input, catalog, table);
   checkColumnLimit(table.fields.length + 1);
   checkRowsFit(field, await countRows(source, tableKey));
+  const at = Date.now();
   await runStatements(source, [
     versionGuard(catalog.version),
     { sql: `ALTER TABLE ${ident(tableKey)} ADD COLUMN ${columnSql(specOf(field))}` },
-    fieldInsert(tableKey, field, Date.now()),
+    fieldInsert(tableKey, field, at),
   ]);
   await recordEvent(who, { databaseId, action: "field.added", tableKey, detail: field.key });
-  return presentField(field);
+  return presentField({ ...field, updatedAt: at });
 }

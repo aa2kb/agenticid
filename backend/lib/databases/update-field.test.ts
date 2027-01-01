@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 
 import type { Who } from "@/server/databases/access";
+import { addField } from "@/server/databases/add-field";
 import { addRow } from "@/server/databases/add-row";
 import { archiveField } from "@/server/databases/archive-field";
 import { getTable } from "@/server/databases/get-table";
@@ -94,4 +95,12 @@ it("changes a type and a name and keeps the data", async () => {
   expect(renamed.field.key).toBe("quantity__text");
   await archiveField(ann, { ...orders, field: "quantity__text" });
   expect(await readField("quantity__text")).toMatchObject({ archived: true });
+});
+
+it("changes a new field with the time its creation answered", async () => {
+  const { ann, orders } = await seedUnits();
+  const { key, updatedAt } = await addField(ann, orders, { name: "note", type: "short_text" });
+  const note = { ...orders, field: key };
+  const { field } = await updateField(ann, note, { label: "Remark", updatedAt });
+  expect(field.label).toBe("Remark");
 });
