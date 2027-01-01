@@ -46,6 +46,7 @@ const plain = (markdown: string) => {
     .replace(/(?<![\p{L}\p{N}])_+|_+(?![\p{L}\p{N}])/gu, "")
     .replace(/\s+/g, " ")
     .trim()
+    // oxlint-disable-next-line no-control-regex -- the NUL marks are this function's own placeholders for code
     .replace(/\u0000(\d+)\u0000/g, (_, n: string) => code[Number(n)]!);
 };
 

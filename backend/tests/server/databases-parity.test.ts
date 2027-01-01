@@ -57,7 +57,7 @@ function normalizer(w: World) {
       return ordered.map((x) => walk(x, key));
     }
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [name(k), walk(x, k)]));
-    if (typeof v === "number" && /At$/.test(key)) return "<time>";
+    if (typeof v === "number" && key.endsWith("At")) return "<time>";
     if (typeof v !== "string") return v;
     if (key === "next" || key === "cursor") return "<cursor>";
     // Ids inside a sentence (for example "First: rec_… must be …") come in no fixed order, so they stay unnumbered.

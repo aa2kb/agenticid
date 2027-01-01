@@ -32,7 +32,7 @@ async function subject(c: Context): Promise<{ subjectType: string; subjectId: st
   if ([agent, team, user].filter((v) => v !== undefined).length !== 1) throw usage("Name exactly one of --agent, --team or --user");
   if (agent !== undefined) return { subjectType: "agent", subjectId: await agentId(c, agent) };
   if (team !== undefined) return { subjectType: "team", subjectId: await teamId(c, team) };
-  if (/^us_/.test(user!)) return { subjectType: "user", subjectId: user! };
+  if (user!.startsWith("us_")) return { subjectType: "user", subjectId: user! };
   const { people } = (await c.call("GET", `${repo(c)}/access/candidates`)) as Json;
   const found = people.find((p: Json) => p.email.toLowerCase() === user!.toLowerCase());
   if (!found) throw new CliError("not_found", `No person "${user}" to share with (they must be a member who has signed in)`, EXIT.refused);

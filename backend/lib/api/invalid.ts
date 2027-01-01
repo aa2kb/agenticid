@@ -3,7 +3,7 @@ import type { Hook } from "@hono/zod-openapi";
 import type { ApiEnv } from "./route";
 import { apiError } from "../errors";
 
-// oxlint-disable-next-line typescript/no-explicit-any -- the hook serves every route's input and path types
+// The hook serves every route's input and path types.
 export const invalidRequest: Hook<any, ApiEnv, any, any> = (result, c) => {
   if (result.success) return;
   const issue = result.error.issues[0];

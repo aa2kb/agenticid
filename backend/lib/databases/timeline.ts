@@ -39,7 +39,10 @@ export async function timeline(who: Who, databaseId: string, tableKey: string, r
   const limit = Math.min(Math.max(query.limit ?? LIMITS.pageDefault, 1), LIMITS.pageMax);
   const where = [`"record_ref_id" = ?`, `NOT ("kind" = 'comment' AND "removed_at" IS NOT NULL)`];
   const params: (string | number | null)[] = [refId];
-  if (filter !== "all") where.push(`"kind" = ?`), params.push(filter === "comments" ? "comment" : "activity");
+  if (filter !== "all") {
+    where.push(`"kind" = ?`);
+    params.push(filter === "comments" ? "comment" : "activity");
+  }
   if (query.cursor) {
     const [at, id] = decodeCursor(query.cursor);
     where.push(`("created_at" > ? OR ("created_at" = ? AND "id" > ?))`);

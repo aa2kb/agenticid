@@ -77,7 +77,7 @@ export function cleanName(raw: string, max = NAME_MAX): { ok: true; name: string
   const name = raw.normalize("NFC").trim();
   if (!name) return { ok: false, message: "Give it a name" };
   if (name.length > max) return { ok: false, message: `Names can have up to ${max} characters` };
-  // eslint-disable-next-line no-control-regex
+  // oxlint-disable-next-line no-control-regex -- refusing control characters is the purpose of this check
   if (/[\u0000-\u001f\u007f/\\]/u.test(name)) return { ok: false, message: "A name cannot contain slashes or control characters" };
   if (name === "." || name === "..") return { ok: false, message: "That name is not allowed" };
   return { ok: true, name, key: name.toLowerCase() };

@@ -40,7 +40,8 @@ export async function reconcileMail(api = routing()) {
   let budget = 12;
   let failures = 0;
   // Leave a short window for a create or rename whose reservation precedes its D1 transaction.
-  for (const rule of [...rules]) {
+  // Iterate over a copy, because each removal takes the rule out of `rules`.
+  for (const rule of rules.slice()) {
     if (!budget || !owned(rule) || required.some((box) => matches(rule, box))) continue;
     if (boxes.some((box) => !box.address.endsWith("@" + MAIL_DOMAIN) && owner(rule)?.[1] === box.id)) continue;
     if (fresh(rule)) continue;

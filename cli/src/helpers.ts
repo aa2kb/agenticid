@@ -1,7 +1,7 @@
 import { CliError, EXIT, type Context, type Flag } from "./types";
 import { pretty } from "./render";
 
-// oxlint-disable-next-line typescript/no-explicit-any -- the API's answers are JSON of many shapes
+/** The API's answers are JSON of many shapes. */
 export type Json = any;
 
 export const str = (c: Context, name: string) => c.parsed.flags[name] as string | undefined;
@@ -43,7 +43,7 @@ export function enc(c: Context, i: number) {
 
 /** An agent by id (ag_…), slug or address. */
 export async function agentId(c: Context, ref: string): Promise<string> {
-  if (/^ag_/.test(ref)) return ref;
+  if (ref.startsWith("ag_")) return ref;
   const { agents } = (await c.call("GET", `/v1/agents${query({ q: ref.split("@")[0]!.split(".")[0], limit: 200 })}`)) as Json;
   const found = agents.find((a: Json) => a.slug === ref || a.address === ref);
   if (!found) throw new CliError("not_found", `No agent "${ref}" in your workspace`, EXIT.refused);

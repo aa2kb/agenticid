@@ -35,14 +35,14 @@ beforeEach(() => {
 afterEach(() => outbox.dispose());
 
 let n = 0;
-// oxlint-disable-next-line typescript/no-explicit-any -- tests read whatever the server answered
+// The tests read whatever the server answered.
 async function rpc(key: string | undefined, message: unknown): Promise<{ status: number; body: any }> {
   const response = await request("/mcp", { method: "POST", bearer: key, body: JSON.stringify(message), headers: { "content-type": "application/json" } });
   const text = await response.text();
   return { status: response.status, body: text ? JSON.parse(text) : null };
 }
 const call = (key: string, name: string, args: unknown = {}) => rpc(key, { jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name, arguments: args } });
-// oxlint-disable-next-line typescript/no-explicit-any -- tool results are JSON of many shapes
+// Tool results are JSON of many shapes.
 const data = (r: { body: any }) => r.body.result.structuredContent;
 
 describe("protocol", () => {

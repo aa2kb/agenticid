@@ -162,6 +162,7 @@ function cleanText(field: string, raw: string, max: number, required = false): s
   const text = raw.trim();
   if (required && !text) throw bad(field, field === "title" ? "Enter a title" : "Required");
   if (text.length > max) throw bad(field, `At most ${max} characters`);
+  // oxlint-disable-next-line no-control-regex -- refusing control characters is the purpose of this check
   if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(text)) throw bad(field, "No control characters");
   if (field !== "notes" && /[\r\n]/.test(text)) throw bad(field, "No line breaks");
   return text;

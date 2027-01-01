@@ -54,7 +54,7 @@ export const RECORDS = "push-records-v2";
 
 export async function digest(text: string): Promise<string> {
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
-  return [...bytes.slice(0, 12)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(bytes.slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Some kinds lack a modification timestamp. Validate the actual text even for semantic matches. */

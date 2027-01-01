@@ -42,7 +42,7 @@ export function restStore(account: string, token: string, owns: (uuid: string) =
   };
   const base = `https://api.cloudflare.com/client/v4/accounts/${account}/d1/database`;
   const call = async <T>(path: string, init: RequestInit = {}): Promise<{ status: number; body: Envelope<T> | null }> => {
-    const response = await fetch(`${base}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...(init.headers ?? {}) }, signal: deadline ?? AbortSignal.timeout(28_000) });
+    const response = await fetch(`${base}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, "content-type": "application/json", ...init.headers }, signal: deadline ?? AbortSignal.timeout(28_000) });
     const body = (await response.json().catch(() => null)) as Envelope<T> | null;
     return { status: response.status, body };
   };

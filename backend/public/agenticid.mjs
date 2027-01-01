@@ -6496,7 +6496,7 @@ function enc(c, i) {
   return encodeURIComponent(value);
 }
 async function agentId(c, ref) {
-  if (/^ag_/.test(ref)) return ref;
+  if (ref.startsWith("ag_")) return ref;
   const { agents } = await c.call("GET", `/v1/agents${query({ q: ref.split("@")[0].split(".")[0], limit: 200 })}`);
   const found = agents.find((a) => a.slug === ref || a.address === ref);
   if (!found) throw new CliError("not_found", `No agent "${ref}" in your workspace`, EXIT.refused);
@@ -6691,7 +6691,7 @@ var PAGE = [
 var more = (answer) => answer.next ? `More: --cursor ${answer.next}
 ` : "";
 async function teamId(c, ref) {
-  if (/^tm_/.test(ref)) return ref;
+  if (ref.startsWith("tm_")) return ref;
   const answer = await c.call("GET", `/v1/teams${query({ q: ref, status: "all", limit: 100 })}`);
   const found = answer.teams.filter((t) => t.name.toLowerCase() === ref.toLowerCase());
   if (found.length !== 1) throw new CliError("not_found", `No single team named "${ref}" (use its id, which starts with tm_)`, EXIT.refused);
@@ -8029,7 +8029,7 @@ async function subject(c) {
   if ([agent2, team2, user].filter((v) => v !== void 0).length !== 1) throw usage5("Name exactly one of --agent, --team or --user");
   if (agent2 !== void 0) return { subjectType: "agent", subjectId: await agentId(c, agent2) };
   if (team2 !== void 0) return { subjectType: "team", subjectId: await teamId(c, team2) };
-  if (/^us_/.test(user)) return { subjectType: "user", subjectId: user };
+  if (user.startsWith("us_")) return { subjectType: "user", subjectId: user };
   const { people: people2 } = await c.call("GET", `${repo(c)}/access/candidates`);
   const found = people2.find((p) => p.email.toLowerCase() === user.toLowerCase());
   if (!found) throw new CliError("not_found", `No person "${user}" to share with (they must be a member who has signed in)`, EXIT.refused);
@@ -8317,7 +8317,7 @@ var PAGE3 = [
 var DRIVE_ARG = { name: "drive", description: "Drive id (drv_\u2026) or its exact name; `My Drive` is yours", required: true };
 var NODE_ARG = { name: "node", description: "File or folder id (nd_\u2026, see `drive ls`)", required: true };
 async function driveId(c, ref) {
-  if (/^drv_/.test(ref)) return ref;
+  if (ref.startsWith("drv_")) return ref;
   const { drives } = await c.call("GET", "/v1/drives");
   const found = drives.filter((d) => d.name.toLowerCase() === ref.toLowerCase());
   if (found.length !== 1) throw new CliError("not_found", `No single drive named "${ref}" (use its id, which starts with drv_)`, EXIT.refused);

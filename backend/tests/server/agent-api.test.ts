@@ -48,7 +48,7 @@ async function call(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, {
     body: sent,
     headers: sent === undefined ? undefined : { "content-type": type },
   });
-  // oxlint-disable-next-line typescript/no-explicit-any -- test reads whatever the API sent
+  // The tests read whatever the API sent.
   return { status: response.status, cache: response.headers.get("cache-control"), data: (await response.json()) as any };
 }
 

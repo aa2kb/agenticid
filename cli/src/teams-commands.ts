@@ -12,7 +12,7 @@ const more = (answer: Json) => (answer.next ? `More: --cursor ${answer.next}\n` 
 
 /** A team by id (tm_…) or by its exact name. */
 export async function teamId(c: Context, ref: string): Promise<string> {
-  if (/^tm_/.test(ref)) return ref;
+  if (ref.startsWith("tm_")) return ref;
   const answer = (await c.call("GET", `/v1/teams${query({ q: ref, status: "all", limit: 100 })}`)) as Json;
   const found = answer.teams.filter((t: Json) => t.name.toLowerCase() === ref.toLowerCase());
   if (found.length !== 1) throw new CliError("not_found", `No single team named "${ref}" (use its id, which starts with tm_)`, EXIT.refused);

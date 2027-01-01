@@ -145,33 +145,38 @@ describe("home, org chart, profile and settings", () => {
 const PAGES = ["/", "/agents", "/agents/bot-beta", "/org-chart", "/inbox?message=msg_beta", "/webhooks", "/settings"];
 const FILES = ["/api/messages/msg_beta/raw", "/api/messages/msg_beta/attachments/att_beta"];
 
-/** Nothing of workspace beta in any page, and no file. */
-async function expectNoBetaData(cookie: string) {
+/** Every page that shows something of workspace beta, and every file that is not refused. */
+async function betaLeaks(cookie: string) {
+  const leaks: string[] = [];
   for (const path of PAGES) {
     const res = await request(path, { cookie, document: true });
     const body = (await res.json()) as Record<string, any>;
-    expect(body.console.workspaceName, path).not.toBe("Name beta");
+    if (body.console.workspaceName === "Name beta") leaks.push(`${path}: workspace name`);
     // The profile path itself names the agent, so look for the stored values.
-    for (const stored of ["Name beta", "Bot beta", "Secret beta", "Body of beta", "msg_beta"]) expect(JSON.stringify(body), path).not.toContain(stored);
+    for (const stored of ["Name beta", "Bot beta", "Secret beta", "Body of beta", "msg_beta"]) if (JSON.stringify(body).includes(stored)) leaks.push(`${path}: ${stored}`);
   }
-  for (const path of FILES) expect((await request(path, { cookie })).status, path).toBe(404);
+  for (const path of FILES) {
+    const { status } = await request(path, { cookie });
+    if (status !== 404) leaks.push(`${path}: ${status}`);
+  }
+  return leaks;
 }
 
 describe("losing access", () => {
   it("gives nothing once the session no longer carries the organization", async () => {
     expect((await request(FILES[0]!, { cookie: member("beta") })).status).toBe(200);
-    await expectNoBetaData(sessionToken({ sub: "user_beta", email: "member@beta.example" }));
+    expect(await betaLeaks(sessionToken({ sub: "user_beta", email: "member@beta.example" }))).toEqual([]);
   });
 
   it("gives nothing from any page or download while the workspace is suspended", async () => {
     await db.update(workspaces).set({ status: "suspended" }).where(eq(workspaces.id, "ws_beta"));
-    await expectNoBetaData(member("beta"));
+    expect(await betaLeaks(member("beta"))).toEqual([]);
     await db.update(workspaces).set({ status: "active" }).where(eq(workspaces.id, "ws_beta"));
   });
 
   it("gives nothing to an unlinked organization, or to the other workspace", async () => {
-    await expectNoBetaData(member("unlinked"));
-    await expectNoBetaData(member("alpha"));
+    expect(await betaLeaks(member("unlinked"))).toEqual([]);
+    expect(await betaLeaks(member("alpha"))).toEqual([]);
   });
 });
 

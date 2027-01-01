@@ -31,7 +31,7 @@ const asset = {
 };
 
 const app = new Hono();
-// oxlint-disable-next-line typescript/no-explicit-any -- Void's middleware type is a Hono middleware
+// Void's middleware type is a Hono middleware.
 app.use("*", hosts as any);
 app.all("*", (c) => c.text("worker"));
 

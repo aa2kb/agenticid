@@ -445,24 +445,25 @@ describe("databases: an update never replaces a newer edit", () => {
     "PATCH /v1/databases/dbs_1/tables/orders": { body: { table: { key: "orders", label: "Customer orders", updatedAt: 1765540800001, fields: [] } } },
     "PATCH /v1/databases/dbs_1/tables/orders/fields/units__integer": { body: { field: { key: "units__integer", name: "units", type: "integer", label: "Units", required: false, default: null, settings: {}, updatedAt: 1765540800001 }, impact: { rows: 0, invalid: 0, rewrites: 0, samples: [] }, applied: true } },
   };
-  const refused = async (argv: string[], pattern: RegExp) => {
+  /** Runs a command that must be refused before anything is sent, and returns its message. */
+  const refused = async (argv: string[]) => {
     const h = harness({ env: signedIn, answers });
     expect(await run(argv, h.io), argv.join(" ")).toBe(1);
     expect(errorOf(h).code).toBe("usage");
-    expect(errorOf(h).message).toMatch(pattern);
     expect(h.seen, "nothing is sent").toEqual([]);
     expect(h.out()).toBe("");
+    return errorOf(h).message;
   };
 
   it("rows update without --version is a usage error that sends nothing, and says where the version comes from", async () => {
-    await refused(["databases", "rows", "update", "dbs_1", "orders", "rec_1", "--set", "units__integer=14"], /--version is required.*`databases rows get`.*`version`.*never replaces a newer edit/);
+    expect(await refused(["databases", "rows", "update", "dbs_1", "orders", "rec_1", "--set", "units__integer=14"])).toMatch(/--version is required.*`databases rows get`.*`version`.*never replaces a newer edit/);
   });
 
   it("tables update and fields update without --updated-at are usage errors that send nothing", async () => {
-    await refused(["databases", "tables", "update", "dbs_1", "orders", "--label", "Customer orders"], /--updated-at is required.*`databases tables get`/);
-    await refused(["databases", "fields", "update", "dbs_1", "orders", "units__integer", "--label", "Units"], /--updated-at is required.*`databases fields get`.*--preview/);
+    expect(await refused(["databases", "tables", "update", "dbs_1", "orders", "--label", "Customer orders"])).toMatch(/--updated-at is required.*`databases tables get`/);
+    expect(await refused(["databases", "fields", "update", "dbs_1", "orders", "units__integer", "--label", "Units"])).toMatch(/--updated-at is required.*`databases fields get`.*--preview/);
     // Also when a default would need a lookup first.
-    await refused(["databases", "fields", "update", "dbs_1", "orders", "units__integer", "--default", "3"], /--updated-at is required/);
+    expect(await refused(["databases", "fields", "update", "dbs_1", "orders", "units__integer", "--default", "3"])).toMatch(/--updated-at is required/);
   });
 
   it("sends the number as given, and a preview needs no --updated-at", async () => {

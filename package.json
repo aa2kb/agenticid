@@ -14,7 +14,7 @@
     "build:cli": "node scripts/build-cli.mjs",
     "build:docs": "node scripts/docs/build.mjs",
     "typecheck": "pnpm -r typecheck",
-    "lint": "pnpm -r lint",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives",
     "test": "pnpm -r test",
     "check:ui": "node scripts/paid-ui.mjs",
     "check:root": "node scripts/check-root.ts",
@@ -27,7 +27,8 @@
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath scripts/hooks || true"
   },
   "devDependencies": {
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "oxlint": "^1.98.0"
   },
   "license": "Apache-2.0"
 }

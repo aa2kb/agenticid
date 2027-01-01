@@ -207,7 +207,10 @@ describe("schema and rows", () => {
     while (cursor) {
       const page = await listRows(w.ann, id, "orders", { limit: 10, sort: "units__integer", cursor });
       expect(page.total).toBeNull();
-      for (const r of page.rows) expect(seen.has(r.id)).toBe(false), seen.add(r.id);
+      for (const r of page.rows) {
+        expect(seen.has(r.id)).toBe(false);
+        seen.add(r.id);
+      }
       cursor = page.next;
     }
     expect(seen.size).toBe(25);

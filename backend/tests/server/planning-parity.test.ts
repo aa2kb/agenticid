@@ -36,7 +36,7 @@ function normalizer(w: World) {
     if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x, k)]));
     if (typeof v !== "string") return v;
     let s = v.split(w.suffix).join("W");
-    if (/At$/.test(key) && /^\d{4}-\d\d-\d\dT/.test(s)) return "<time>";
+    if (key.endsWith("At") && /^\d{4}-\d\d-\d\dT/.test(s)) return "<time>";
     const id = (x: string) => {
       if (!seen.has(x)) seen.set(x, `<id${seen.size + 1}>`);
       return seen.get(x)!;

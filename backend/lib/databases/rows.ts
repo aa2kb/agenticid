@@ -172,7 +172,7 @@ export async function updateRow(who: Who, databaseId: string, tableKey: string, 
   const expected = input.version;
   if (num(before.version) !== expected) throw new ApiProblem(409, "version_conflict", `Someone changed this row (it is now at version ${num(before.version)}). Reload it and apply your change again`);
   // Only the values that differ are written and logged.
-  for (const key of [...prepared.values.keys()]) {
+  for (const key of prepared.values.keys()) {
     if (before[key] === prepared.values.get(key)) {
       prepared.values.delete(key);
       prepared.shown.delete(key);

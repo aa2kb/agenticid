@@ -202,9 +202,7 @@ export async function declineInvitation(caller: Caller, id: string): Promise<Inv
       if (winner?.status === "declined") return;
       throw closed("invalidated");
     }
-    for (const statement of [
-      ...recordTeam(caller, row.teamId, "invitation_declined", { subjectAgentId: row.agentId, detail: { invitationId: id }, at }),
-    ]) await tx.execute(statement.getSQL());
+    for (const statement of recordTeam(caller, row.teamId, "invitation_declined", { subjectAgentId: row.agentId, detail: { invitationId: id }, at })) await tx.execute(statement.getSQL());
   });
   return getInvitation(caller, id);
 }
@@ -225,9 +223,7 @@ export async function revokeInvitation(caller: Caller, id: string): Promise<Invi
       if (winner?.status === "revoked") return;
       throw closed("invalidated");
     }
-    for (const statement of [
-      ...recordTeam(caller, row.teamId, "invitation_revoked", { subjectAgentId: row.agentId, detail: { invitationId: id }, at }),
-    ]) await tx.execute(statement.getSQL());
+    for (const statement of recordTeam(caller, row.teamId, "invitation_revoked", { subjectAgentId: row.agentId, detail: { invitationId: id }, at })) await tx.execute(statement.getSQL());
   });
   return getInvitation(caller, id);
 }

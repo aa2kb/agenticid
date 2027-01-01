@@ -194,7 +194,7 @@ describe("the .ics file and the words", () => {
     expect(timed).toContain("UID:ce_1@mail.agenticid.cloud\r\n");
     expect(timed).toContain("DTSTART:20261214T050000Z\r\n");
     expect(timed).toContain("DTEND:20261214T053000Z\r\n");
-    expect(timed).toContain("SUMMARY:Offsite\\, day\; one\r\n");
+    expect(timed).toContain("SUMMARY:Offsite\\, day; one\r\n");
     expect(timed).toContain("DESCRIPTION:Line 1\\nLine 2\\n\\nAnswer: https://app.agenticid.cloud/rsvp/t\r\n");
     expect(timed).toContain("ORGANIZER;CN=Ann:mailto:ann@mail.agenticid.cloud\r\n");
     expect(timed).not.toContain("RRULE");

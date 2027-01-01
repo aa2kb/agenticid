@@ -51,7 +51,7 @@ async function call(method: "GET" | "POST" | "PATCH", path: string, { key, body 
   const sent = body === undefined ? undefined : JSON.stringify(body);
   const response = await request(path, { method: method === "GET" ? undefined : method, bearer: key, body: sent, headers: sent ? { "content-type": "application/json" } : undefined });
   const type = response.headers.get("content-type") ?? "";
-  // oxlint-disable-next-line typescript/no-explicit-any -- tests read whatever the API sent
+  // The tests read whatever the API sent.
   return { status: response.status, response, data: (type.includes("json") ? await response.json() : null) as any };
 }
 

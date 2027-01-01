@@ -41,16 +41,16 @@ async function call(key: string | undefined, path: string, { method = "GET", bod
     headers: { ...(body !== undefined ? { "content-type": "application/json" } : {}), ...headers },
   });
   const type = response.headers.get("content-type") ?? "";
-  // oxlint-disable-next-line typescript/no-explicit-any -- tests read whatever the API sent
+  // The tests read whatever the API sent.
   const data: any = type.includes("json") ? await response.json() : new Uint8Array(await response.arrayBuffer());
   return { status: response.status, headers: response.headers, data };
 }
 
-/** The database driver wraps trigger messages; look at the cause. */
-const refusedWith = async (pending: PromiseLike<unknown>, message: RegExp) => {
+/** Why the database refused a write. The driver wraps trigger messages, so this includes the cause. */
+const refusal = async (pending: PromiseLike<unknown>) => {
   const error = await Promise.resolve(pending).then(() => null, (e: unknown) => e as { message: string; cause?: { message: string } });
   expect(error, "the database should have refused").not.toBeNull();
-  expect(`${error!.message} ${error!.cause?.message ?? ""}`).toMatch(message);
+  return `${error!.message} ${error!.cause?.message ?? ""}`;
 };
 const bytesOf = (text: string) => new TextEncoder().encode(text);
 const upload = (key: string, driveId: string, name: string, content: string | Uint8Array, parent?: string) =>
@@ -351,9 +351,9 @@ describe("downloads and previews", () => {
     const part = await call(w.ann.key, `/v1/drives/${id}/files/${node.id}/content`, { headers: { range: "bytes=100-199" } });
     expect(part.status).toBe(206);
     expect(part.headers.get("content-range")).toBe("bytes 100-199/1000");
-    expect([...part.data]).toEqual([...bytes.slice(100, 200)]);
+    expect([...part.data]).toEqual(Array.from(bytes.slice(100, 200)));
     const tail = await call(w.ann.key, `/v1/drives/${id}/files/${node.id}/content`, { headers: { range: "bytes=-10" } });
-    expect([...tail.data]).toEqual([...bytes.slice(990)]);
+    expect([...tail.data]).toEqual(Array.from(bytes.slice(990)));
     const bad = await call(w.ann.key, `/v1/drives/${id}/files/${node.id}/content`, { headers: { range: "bytes=5000-6000" } });
     expect(bad.status).toBe(416);
   });
@@ -606,12 +606,12 @@ describe("names, slugs and endpoints are free to change", () => {
     const w = await seed();
     const id = await shared(w.ann);
     const node = (await upload(w.ann.key, id, "a.txt", "x")).data.node;
-    await refusedWith(db.update(workspaces).set({ teamUuid: crypto.randomUUID() }).where(eq(workspaces.id, w.workspaceId)), /immutable/);
+    expect(await refusal(db.update(workspaces).set({ teamUuid: crypto.randomUUID() }).where(eq(workspaces.id, w.workspaceId)))).toMatch(/immutable/);
     for (const change of [{ teamUuid: crypto.randomUUID() }, { bucketUuid: crypto.randomUUID() }, { logicalKey: "x_y" }, { physicalName: "other" }, { driveId: "drv_other" }]) {
-      await refusedWith(db.update(driveBuckets).set(change).where(eq(driveBuckets.driveId, id)), /immutable/);
+      expect(await refusal(db.update(driveBuckets).set(change).where(eq(driveBuckets.driveId, id)))).toMatch(/immutable/);
     }
-    await refusedWith(db.update(driveNodes).set({ objectKey: "nodes/other" }).where(eq(driveNodes.id, node.id)), /immutable/);
-    await refusedWith(db.update(drives).set({ workspaceId: "ws_other" }).where(eq(drives.id, id)), /immutable/);
+    expect(await refusal(db.update(driveNodes).set({ objectKey: "nodes/other" }).where(eq(driveNodes.id, node.id)))).toMatch(/immutable/);
+    expect(await refusal(db.update(drives).set({ workspaceId: "ws_other" }).where(eq(drives.id, id)))).toMatch(/immutable/);
   });
 
   it("rejects a bucket row that does not match the workspace team UUID", async () => {

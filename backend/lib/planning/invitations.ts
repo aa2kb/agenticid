@@ -55,7 +55,7 @@ export function whenText(event: Pick<EventRow, "allDay" | "startsAt" | "endsAt" 
 
 const stamp = (instant: Date) => instant.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 const compact = (day: string) => day.replace(/-/g, "");
-const escape = (text: string) => text.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const escape = (text: string) => text.replace(/\\/g, "\\\\").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 
 /** Folds a content line to 75 bytes, as the iCalendar format asks (continuation lines start with a space). */
 function fold(line: string): string[] {

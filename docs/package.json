@@ -7,8 +7,7 @@
     "generate": "node ../scripts/docs/generate.mjs",
     "build": "pnpm run generate && next build",
     "dev": "pnpm run generate && next dev",
-    "types:check": "pnpm run generate && next typegen && tsc --noEmit",
-    "lint": "oxlint"
+    "types:check": "pnpm run generate && next typegen && tsc --noEmit"
   },
   "dependencies": {
     "@scalar/api-reference": "^1.87.1",
@@ -28,7 +27,6 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "oxlint": "^1.96.0",
     "postcss": "^8.5.34",
     "serve": "^14.2.8",
     "tailwindcss": "^4.3.5",

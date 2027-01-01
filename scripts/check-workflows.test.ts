@@ -71,7 +71,7 @@ test("every job runs on a GitHub-hosted runner; Sengi, self-hosted and other lab
     "[self-hosted, linux]",
     "[ubuntu-latest, sengi-premium-2-ubuntu-2404]",
     "buildjet-4vcpu-ubuntu-2204",
-    "\${{ matrix.runner }}",
+    "${{ matrix.runner }}",
     "",
   ]) {
     const problems = checkWorkflow(job(runner));

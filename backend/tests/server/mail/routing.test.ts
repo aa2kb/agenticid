@@ -26,11 +26,10 @@ beforeEach(async () => {
   await db.insert(workspaces).values({ id: creator.workspaceId, slug: "checks", name: "Test", mailDomain: MAIL_DOMAIN, createdAt }).onConflictDoNothing();
   writes = 0; failed = 0; rules = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
-    expect(init.redirect).toBe("manual");
     const u = new URL(url);
-    expect(u.origin).toBe("https://api.cloudflare.com");
-    expect(u.pathname).toMatch(new RegExp("^/client/v4/zones/" + zone + "/email/routing/rules"));
-    expect(new Headers(init.headers).get("authorization")).toBe("Bearer fixture");
+    if (init.redirect !== "manual" || u.origin !== "https://api.cloudflare.com"
+      || !u.pathname.startsWith("/client/v4/zones/" + zone + "/email/routing/rules")
+      || new Headers(init.headers).get("authorization") !== "Bearer fixture") throw new Error("Unexpected mail routing request: " + url);
     if (init.method === "GET") {
       const start = (Number(u.searchParams.get("page")) - 1) * 100;
       return Response.json({ success: true, result: rules.slice(start, start + 100), result_info: { total_count: rules.length } });

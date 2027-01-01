@@ -14,7 +14,7 @@ const NODE_ARG = { name: "node", description: "File or folder id (nd_…, see `d
 
 /** A drive by id (drv_…) or by its exact name among the drives you can see. */
 async function driveId(c: Context, ref: string): Promise<string> {
-  if (/^drv_/.test(ref)) return ref;
+  if (ref.startsWith("drv_")) return ref;
   const { drives } = (await c.call("GET", "/v1/drives")) as Json;
   const found = drives.filter((d: Json) => d.name.toLowerCase() === ref.toLowerCase());
   if (found.length !== 1) throw new CliError("not_found", `No single drive named "${ref}" (use its id, which starts with drv_)`, EXIT.refused);

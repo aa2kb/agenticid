@@ -341,7 +341,7 @@ async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: El
 async function fingerprint(ctx: ItemContext, scope: Scope, query: string): Promise<string> {
   const text = [ctx.workspaceId, ctx.me.type, ctx.me.id, ctx.agentId ?? "", scope.value, query.toLowerCase()].join("\u0000");
   const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
-  return [...bytes.slice(0, 8)].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return Array.from(bytes.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 const b64 = (text: string) => btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
