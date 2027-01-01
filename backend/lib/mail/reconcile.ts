@@ -1,9 +1,11 @@
 import { mailboxes } from "@schema";
 import { and, eq } from "void/db";
+import { logger } from "void/log";
 
 import { MAIL_DOMAIN } from "@/lib/brand";
 import { db } from "@/server/database";
 
+import { errorKind } from "../error-kind";
 import { fresh, matches, owned, owner, routing } from "./routing";
 import type { Box, Rule } from "./routing";
 
@@ -55,7 +57,7 @@ export async function reconcileMail(api = routing()) {
   const boxes = await db.select(columns).from(mailboxes);
   const required = boxes.filter(wanted);
   let budget = 12;
-  let failures = 0;
+  const failures: string[] = [];
   // Leave a short window for a create or rename whose reservation precedes its D1 transaction.
   // Iterate over a copy, because each removal takes the rule out of `rules`.
   for (const rule of rules.slice()) {
@@ -70,8 +72,8 @@ export async function reconcileMail(api = routing()) {
     try {
       await api.remove(rule);
       rules.splice(rules.indexOf(rule), 1);
-    } catch {
-      failures++;
+    } catch (error) {
+      failures.push(errorKind(error));
     }
   }
   for (const box of required) {
@@ -85,9 +87,9 @@ export async function reconcileMail(api = routing()) {
     try {
       await api.ensure(box, rules);
       await setStatus({ ...box, status: "pending" }, "active");
-    } catch {
-      failures++;
+    } catch (error) {
+      failures.push(errorKind(error));
     }
   }
-  if (failures) console.warn("Mailbox routing repairs pending", { failures });
+  if (failures.length > 0) logger.warn("Mailbox routing repairs pending", { failures });
 }

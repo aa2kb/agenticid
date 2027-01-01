@@ -1,5 +1,6 @@
 import { verifyWebhook } from "@clerk/backend/webhooks";
 import { env } from "void/env";
+import { logger } from "void/log";
 
 import { APP_URL } from "@/lib/brand";
 
@@ -13,6 +14,8 @@ import {
   putOrg,
   putUser,
 } from "./directory";
+import { errorKind } from "./error-kind";
+import { logFailure } from "./log-failure";
 
 type Event = Awaited<ReturnType<typeof verifyWebhook>>;
 const limit = 256 * 1024;
@@ -143,7 +146,8 @@ export async function clerkEvent(request: Request) {
     if (!raw) return respond(400);
     event = await verifyWebhook(raw, { signingSecret: secret });
     if (event.instance_id !== env.CLERK_INSTANCE_ID) return respond(400);
-  } catch {
+  } catch (error) {
+    logFailure("A Clerk event was refused")(error);
     return respond(400);
   }
   const type = /^[a-zA-Z]+\.(created|updated|deleted)$/.test(event.type) ? event.type : "other";
@@ -159,8 +163,8 @@ export async function clerkEvent(request: Request) {
     }
     console.info("Clerk event", type, id, result);
     return response;
-  } catch {
-    console.warn("Clerk event", type, id, "retry");
+  } catch (error) {
+    logger.warn("Clerk event will retry", { type, id, error: errorKind(error) });
     return respond(503);
   }
 }

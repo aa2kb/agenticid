@@ -1,10 +1,9 @@
 /** The console reaches Calendar and Tasks through /api/calendar and /api/tasks: the same rules as the agent API, for a signed-in member. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { memoryStore, useStore } from "@/server/drive/store";
-
 import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken, signIn, testEnv } from "../support/clerk";
+import { installMemoryDrive } from "../support/stores";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
@@ -69,7 +68,7 @@ async function call(
 
 beforeEach(() => {
   testEnv.WORKSPACE_CREATORS = "*";
-  useStore(memoryStore());
+  installMemoryDrive();
 });
 
 const event = {

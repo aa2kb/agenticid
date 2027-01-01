@@ -4,6 +4,7 @@
  * change, so a rename or a move never breaks a link; the parent is read from the data each time the link is opened.
  */
 import { APP_URL } from "../brand";
+import { decodeUri } from "../decode-uri";
 
 /** Each kind and how many id segments its ref has (a row: database, table key, row id). */
 export const ITEM_KINDS = {
@@ -62,13 +63,7 @@ export function parseRef(input: string): ItemRef | null {
   const at = text.indexOf(`${ITEM_PATH}/`);
   if (at !== -1) text = text.slice(at + ITEM_PATH.length + 1);
   text = text.replace(/[?#].*$/, "").replace(/\/+$/, "");
-  const parts = text.split("/").map((s) => {
-    try {
-      return decodeURIComponent(s);
-    } catch {
-      return "";
-    }
-  });
+  const parts = text.split("/").map((s) => decodeUri(s) ?? "");
   const [kind, ...ids] = parts;
   if (!kind || !isItemKind(kind)) return null;
   if (ids.length !== ITEM_KINDS[kind] || !ids.every((id) => SEGMENT.test(id))) return null;

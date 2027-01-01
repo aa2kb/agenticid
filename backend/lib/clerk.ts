@@ -7,6 +7,7 @@
  */
 import { createClerkClient } from "@clerk/backend";
 
+import { logFailure } from "./log-failure";
 import { toSessionClaims } from "./session-claims";
 import type { SessionClaims } from "./session-claims";
 
@@ -44,7 +45,8 @@ export async function authenticate(request: Request, keys: ClerkKeys): Promise<C
     return claims
       ? { kind: "signed-in", claims, issued: Number(payload.iat) * 1000 }
       : { kind: "signed-out" };
-  } catch {
+  } catch (error) {
+    logFailure("A session could not be checked")(error);
     return { kind: "signed-out" };
   }
 }

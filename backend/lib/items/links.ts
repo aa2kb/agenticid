@@ -11,6 +11,7 @@ import { ITEM_PATH, itemUrl, refString } from "@/lib/items/refs";
 import type { ItemKind } from "@/lib/items/refs";
 
 import type { ApiEnv } from "../api/route";
+import { jsonBody } from "../json-body";
 
 type Obj = Record<string, unknown>;
 export type LinkParent = { ref: string | null; url: string };
@@ -244,10 +245,7 @@ export const linkResponses = createMiddleware<ApiEnv>(async (c, next) => {
   if (c.req.method !== "GET" || c.res.status !== 200) return;
   if (!c.res.headers.get("content-type")?.includes("application/json")) return;
   if (c.req.path.includes(ITEM_PATH) || c.req.path.includes("/items/")) return;
-  const body = await c.res
-    .clone()
-    .json()
-    .catch(() => null);
+  const body = await jsonBody(c.res.clone());
   if (!isObj(body)) return;
   addLinks(c.req.path, body, { agentId: c.var.actor?.readAgentId ?? c.var.actor?.agentId ?? null });
   const headers = new Headers(c.res.headers);

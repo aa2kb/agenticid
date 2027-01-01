@@ -9,6 +9,8 @@ import { db } from "@/server/database";
  */
 import { avatarColumn } from "@/server/workspace/sharing";
 
+import { jsonList } from "../json-list";
+
 export const PAGE_SIZE = 25;
 export const MAX_QUERY_CHARS = 100;
 
@@ -90,18 +92,16 @@ const selectMessages = () =>
 
 export type MessageRow = Awaited<ReturnType<typeof selectMessages>>[number];
 
-const recipients = (json: string): { address: string; name: string }[] => {
-  try {
-    return (JSON.parse(json) as { address: string; name: string }[]).filter(
-      (p) => typeof p?.address === "string",
-    );
-  } catch {
-    return [];
-  }
-};
+const isPerson = (value: unknown): value is { address: string; name?: string | null } =>
+  typeof value === "object" &&
+  value !== null &&
+  "address" in value &&
+  typeof value.address === "string";
 
 export const recipientsOf = (row: Pick<MessageRow, "toJson">) =>
-  recipients(row.toJson).map((p) => ({ address: p.address, name: p.name ?? "" }));
+  jsonList(row.toJson)
+    .filter((p) => isPerson(p))
+    .map((p) => ({ address: p.address, name: p.name ?? "" }));
 
 export function toInboxMessage(row: MessageRow): InboxMessage {
   const first = recipientsOf(row)[0];

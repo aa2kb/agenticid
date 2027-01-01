@@ -24,7 +24,7 @@ export default mergeConfig(
             environment: "node",
             include: ["lib/**/*.test.ts", "tests/server/**/*.test.ts"],
             exclude: ["lib/shared/**", "node_modules/**"],
-            setupFiles: ["./tests/support/html-rewriter.ts"],
+            setupFiles: ["./tests/support/html-rewriter.ts", "./tests/support/mock-stores.ts"],
           },
         },
         {

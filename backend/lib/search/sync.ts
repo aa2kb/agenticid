@@ -3,7 +3,9 @@ import { and, asc, eq, like } from "void/db";
 
 import { db } from "@/server/database";
 
-import { connectedFor, searchBackend } from "./backend";
+import { logFailure } from "../log-failure";
+import { searchBackend } from "./backend";
+import { connectedFor } from "./connected-for";
 import { CONNECTED } from "./indexes";
 import type { IndexRow } from "./indexes";
 import { preparePdfs } from "./pdf-job";
@@ -103,7 +105,7 @@ export async function runSearchSync(options: { now?: number } = {}): Promise<Syn
   const backend = configured as Connected;
   report.enabled = true;
   if (backend.records) {
-    await sendRecords(backend, now, report).catch(() => console.warn("Record search will retry"));
+    await sendRecords(backend, now, report).catch(logFailure("Record search will retry"));
   }
   const rows = await db
     .select()
@@ -159,6 +161,6 @@ export async function runSearchSync(options: { now?: number } = {}): Promise<Syn
         .where(unchanged);
     }
   }
-  await preparePdfs(rows, new Date(now)).catch(() => console.error("Search PDF sweep failed"));
+  await preparePdfs(rows, new Date(now)).catch(logFailure("Search PDF sweep failed", "error"));
   return report;
 }

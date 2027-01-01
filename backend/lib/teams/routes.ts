@@ -16,6 +16,7 @@ import { invalidRequest } from "../api/invalid";
 import { body, json, keyIdentity, routeWith } from "../api/route";
 import type { ApiEnv } from "../api/route";
 import { agent as agentSchema } from "../api/schemas";
+import { jsonBody } from "../json-body";
 import { teamActivity } from "./activity";
 import { callerForActor } from "./caller";
 import {
@@ -451,8 +452,7 @@ export function teamRoutes(
         },
       }),
       async (c) => {
-        const input = (await c.req.json().catch(() => ({}))) as { ownerId?: string };
-        const parsed = restoreInput.safeParse(input ?? {});
+        const parsed = restoreInput.safeParse((await jsonBody(c.req)) ?? {});
         const ownerId =
           parsed.success && parsed.data.ownerId
             ? await agentIdOf(c.var.caller.workspaceId, parsed.data.ownerId)

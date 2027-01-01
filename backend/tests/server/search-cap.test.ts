@@ -2,17 +2,16 @@
  * The built-in matcher in production mode (issue #195, phase 1): which backend runs without Cloudflare configuration, and what
  * happens when an index reaches its cap. Permissions and revocation must hold exactly the same at the cap.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useStore as useDatabases } from "@/server/databases/store";
-import { memoryStore, useStore as useDrive } from "@/server/drive/store";
-import { searchBackend, useBackend } from "@/server/search/backend";
-import { collectLocal, setMaxDocs } from "@/server/search/collect";
+import { searchBackend } from "@/server/search/backend";
+import { createCollector } from "@/server/search/collect";
 import { localBackend } from "@/server/search/local";
 import type { LocalBackend } from "@/server/search/local";
 
 import { request } from "../support/app";
 import { memoryD1 } from "../support/memory-d1";
+import { installDatabases, installMemoryDrive, installSearch } from "../support/stores";
 import { api, cli, seedWorld } from "../support/teams-world";
 import type { Person } from "../support/teams-world";
 
@@ -23,12 +22,16 @@ vi.mock("@/server/clerk-orgs", () => ({ memberClerkIds: async () => [] }));
 
 let backend: LocalBackend;
 beforeEach(() => {
-  useDatabases(memoryD1());
-  useDrive(memoryStore());
-  backend = localBackend(collectLocal, 0);
-  useBackend(backend);
+  installDatabases(memoryD1());
+  installMemoryDrive();
+  backend = localBackend(createCollector(), 0);
+  installSearch(backend);
 });
-afterEach(() => setMaxDocs());
+/** A matcher whose indexes hold at most this many items of a kind. */
+const capAt = (maxDocs: number): void => {
+  backend = localBackend(createCollector(maxDocs), 0);
+  installSearch(backend);
+};
 
 const find = (who: Person, query: string, extra = "") =>
   api(who, "GET", `/v1/search?query=${encodeURIComponent(query)}${extra}`);
@@ -51,7 +54,7 @@ const upload = async (who: Person, driveId: string, name: string, text: string) 
 
 describe("production mode without Cloudflare configuration", () => {
   it("runs the built-in matcher, never Cloudflare AI Search", async () => {
-    useBackend(null);
+    installSearch(null);
     const configured = await searchBackend();
     expect(configured.mode).toBe("local");
   });
@@ -74,7 +77,7 @@ describe("production mode without Cloudflare configuration", () => {
 
 describe("when an index reaches its cap", () => {
   it("keeps the newest files, finds them, fails nothing and shows the other agent nothing", async () => {
-    setMaxDocs(3);
+    capAt(3);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const w = await seedWorld();
     const drive = await privateDrive(w.ann);
@@ -91,7 +94,7 @@ describe("when an index reaches its cap", () => {
   });
 
   it("still drops a deleted item and a revoked grant at the cap", async () => {
-    setMaxDocs(2);
+    capAt(2);
     const w = await seedWorld();
     const drive = (await api(w.ann, "POST", "/v1/drives", { name: "Legal" })).data.drive
       .id as string;
@@ -114,7 +117,7 @@ describe("when an index reaches its cap", () => {
   });
 
   it("keeps the newest rows of a table and the newest tasks, and a busy kind does not push another kind out", async () => {
-    setMaxDocs(2);
+    capAt(2);
     const w = await seedWorld();
     const list = (await api(w.ann, "POST", "/v1/tasks/lists", { name: "Launch" })).data.list
       .id as string;
@@ -151,7 +154,7 @@ describe("when an index reaches its cap", () => {
 
 describe("API, CLI and MCP at the cap", () => {
   it("answer the same data and the same refusals when the index is full", async () => {
-    setMaxDocs(2);
+    capAt(2);
     const w = await seedWorld();
     const list = (await api(w.ann, "POST", "/v1/tasks/lists", { name: "Launch" })).data.list
       .id as string;

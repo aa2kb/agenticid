@@ -4,9 +4,7 @@ import { agents, driveNodes, searchIndexes, searchPdfs } from "@schema";
 import { afterEach, expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
-import { memoryStore, useStore } from "@/server/drive/store";
 import { actorForKey } from "@/server/keys/actor";
-import { useBackend } from "@/server/search/backend";
 import { consoleSearch } from "@/server/search/console";
 import { pagePassage } from "@/server/search/pdf-hits";
 import { runSearchSync } from "@/server/search/sync";
@@ -15,6 +13,7 @@ import { callerForActor } from "@/server/teams/caller";
 import { request } from "../support/app";
 import { connectedBackend } from "../support/connected-backend";
 import { volume } from "../support/pdf-volume";
+import { installDrive, installMemoryDrive, installSearch } from "../support/stores";
 import { api, cli, seedWorld } from "../support/teams-world";
 import type { Person } from "../support/teams-world";
 
@@ -25,8 +24,8 @@ vi.mock("@/server/clerk-orgs", () => ({ memberClerkIds: async () => [] }));
 
 afterEach(() => {
   vi.restoreAllMocks();
-  useStore(null);
-  useBackend(null);
+  installDrive(null);
+  installSearch(null);
 });
 
 const query = "What colour hard hat is worn by the dock worker at the end of the week?";
@@ -55,8 +54,7 @@ async function check(who: Person, q: string) {
 }
 
 it("maps ranges back to the original and drops stale hits, even before the source catches up", async () => {
-  const store = memoryStore();
-  useStore(store);
+  const store = installMemoryDrive();
   const backend = connectedBackend();
   const w = await seedWorld();
   const drive = (await api(w.ann, "POST", "/v1/drives", { name: "Test volumes" })).data.drive.id;
@@ -72,7 +70,7 @@ it("maps ranges back to the original and drops stale hits, even before the sourc
   const sha = (data: Uint8Array) => createHash("sha256").update(data).digest("hex");
   const digest = "488b2c38bc299cf70fd82bd592d1101774612f15cccf5fb9e2cc53d6150fe123";
   expect(sha(bytes)).toBe(digest);
-  useBackend(backend, [w.workspaceId]);
+  installSearch(backend, [w.workspaceId]);
   const add = async (name: string, body: Uint8Array) => {
     const res = await request(`${base}/files?name=${name}`, {
       method: "POST",
@@ -183,11 +181,10 @@ it("never invents a page from an ambiguous or invalid marker", () => {
 });
 
 it("keeps partial writes private, retries once due and cleans orphaned text after a failed delete", async () => {
-  const store = memoryStore();
-  useStore(store);
+  const store = installMemoryDrive();
   const backend = connectedBackend();
   const w = await seedWorld();
-  useBackend(backend, [w.workspaceId]);
+  installSearch(backend, [w.workspaceId]);
   const drive = (await api(w.ann, "POST", "/v1/drives", { name: "Test retry" })).data.drive.id;
   const res = await request(`/v1/drives/${drive}/files?name=Test-again.pdf`, {
     method: "POST",

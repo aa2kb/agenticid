@@ -23,11 +23,11 @@ import {
 } from "@/server/databases/databases";
 import { putGrant, revokeGrant, updateGrant, listGrants } from "@/server/databases/grants";
 import { addRow, archiveRow, getRow, listRows, updateRow } from "@/server/databases/rows";
-import { useStore } from "@/server/databases/store";
 import { addComment, editComment, removeComment, timeline } from "@/server/databases/timeline";
 
 import { memoryD1 } from "../support/memory-d1";
 import type { MemoryD1 } from "../support/memory-d1";
+import { installDatabases } from "../support/stores";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
@@ -73,7 +73,7 @@ const problem = async (pending: PromiseLike<unknown>) => {
 
 beforeEach(() => {
   store = memoryD1();
-  useStore(store);
+  installDatabases(store);
 });
 
 describe("provisioning", () => {

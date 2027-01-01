@@ -14,6 +14,7 @@ import { createOrganization, deleteOrganization } from "./clerk-orgs";
 import { apiError } from "./errors";
 import type { ApiError } from "./errors";
 import { newId } from "./ids";
+import { logFailure } from "./log-failure";
 import { allAgentsInsert } from "./teams/model";
 import { mayCreateWorkspace } from "./workspace-creators";
 import { workspaceInput } from "./workspace-input";
@@ -122,7 +123,9 @@ export async function createWorkspace(
     return created(await writeWorkspace(user.id, orgId, input.data));
   } catch (error) {
     // A lost answer can follow a successful write: keep the organization its workspace points to.
-    const written = await workspaceForOrg(orgId).catch(() => null);
+    const written = await workspaceForOrg(orgId).catch(
+      logFailure("A new workspace could not be looked up"),
+    );
     if (written) return created(written.id);
     await discardOrganization(orgId);
     // Two requests at once for one address: the unique column rejected the second one.

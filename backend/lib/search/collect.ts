@@ -4,9 +4,11 @@ import { and, asc, desc, eq, sql } from "void/db";
 
 import { db } from "@/server/database";
 
-import { databaseStore } from "../databases/store";
-import { bucketStore } from "../drive/store";
-import type { LocalDoc } from "./local";
+import { databaseStore } from "../databases/current-store";
+import { bucketStore } from "../drive/current-store";
+import { createFileTextReader } from "./file-text";
+import type { FileTextReader } from "./file-text";
+import type { Collector, LocalDoc } from "./local";
 import type { IndexSpec } from "./types";
 
 /**
@@ -15,32 +17,24 @@ import type { IndexSpec } from "./types";
  * until newer ones are removed; nothing fails and nothing is shown that the asker may not open. A log line says when a cap is hit.
  */
 export const DEFAULT_MAX_DOCS = 2000;
-let maxDocs = DEFAULT_MAX_DOCS;
-/** Tests lower the cap; call with no argument to restore it. */
-export const setMaxDocs = (n?: number) => {
-  maxDocs = n ?? DEFAULT_MAX_DOCS;
-};
-/** A Worker request may make at most 1,000 subrequests (R2 reads count), so a sync reads the text of at most this many files. */
-export const MAX_BODY_READS = 150;
-export const MAX_FILE_BYTES = 256 * 1024;
-const capped = (what: string, found: number) => {
+const capped = (what: string, found: number, maxDocs: number) => {
   if (found >= maxDocs) {
     console.warn(
       `Search: the ${what} index reached its cap of ${maxDocs}; older items are not searchable`,
     );
   }
 };
-export const TEXTUAL =
-  /^(text\/|application\/(json|xml|x-yaml|yaml|csv)|application\/.*\+(json|xml))/;
+/** What one collector keeps between its reads. */
+type Collecting = {
+  /** The cap per index. */
+  readonly maxDocs: number;
+  readonly textReader: FileTextReader;
+};
 
-/** Text already read, by object: an object key is written once, so a refresh re-reads only new files. */
-const bodies = new Map<string, string>();
-const BODY_CACHE_MAX = 2000;
-
-export const decode = async (body: ReadableStream | ArrayBuffer): Promise<string> =>
-  body instanceof ArrayBuffer ? new TextDecoder().decode(body) : await new Response(body).text();
-
-async function driveDocs(spec: Extract<IndexSpec, { kind: "drive" }>): Promise<LocalDoc[]> {
+async function driveDocs(
+  spec: Extract<IndexSpec, { kind: "drive" }>,
+  { maxDocs, textReader }: Collecting,
+): Promise<LocalDoc[]> {
   const store = bucketStore();
   if (!store) return [];
   const [bucket] = await db
@@ -66,26 +60,12 @@ async function driveDocs(spec: Extract<IndexSpec, { kind: "drive" }>): Promise<L
     )
     .orderBy(desc(driveNodes.updatedAt), asc(driveNodes.id))
     .limit(maxDocs);
-  capped("drive", files.length);
+  capped("drive", files.length, maxDocs);
   const out: LocalDoc[] = [];
-  let reads = 0;
+  const textOf = textReader(store, spec.bucket);
   for (const f of files) {
-    // The file's name is always indexed; its text only when it is a text file of a size worth reading (newest files first, up to MAX_BODY_READS new reads).
-    let body = "";
-    if (f.objectKey && TEXTUAL.test(f.contentType ?? "") && (f.sizeBytes ?? 0) <= MAX_FILE_BYTES) {
-      const memo = `${spec.bucket}/${f.objectKey}`;
-      const known = bodies.get(memo);
-      if (known !== undefined) body = known;
-      else if (reads < MAX_BODY_READS) {
-        reads += 1;
-        const object = await store.get(spec.bucket, f.objectKey, null).catch(() => null);
-        if (object) {
-          body = await decode(object.body).catch(() => "");
-          if (bodies.size >= BODY_CACHE_MAX) bodies.delete(bodies.keys().next().value!);
-          bodies.set(memo, body);
-        }
-      }
-    }
+    // The file's name is always indexed; its text only when there is any to read (newest files first).
+    const body = await textOf(f);
     out.push({
       key: f.objectKey ?? `nodes/${f.id}`,
       text: `${f.name}\n${body}`,
@@ -96,7 +76,10 @@ async function driveDocs(spec: Extract<IndexSpec, { kind: "drive" }>): Promise<L
   return out;
 }
 
-async function recordDocs(spec: Extract<IndexSpec, { kind: "records" }>): Promise<LocalDoc[]> {
+async function recordDocs(
+  spec: Extract<IndexSpec, { kind: "records" }>,
+  maxDocs: number,
+): Promise<LocalDoc[]> {
   // The driver answers rows as objects (D1) or as value lists in column order (the test database): read both.
   const raw = (
     await db.execute(
@@ -115,6 +98,7 @@ async function recordDocs(spec: Extract<IndexSpec, { kind: "records" }>): Promis
         }, {}),
       ),
     ),
+    maxDocs,
   );
   const rows = raw.map((r) => {
     const [id, kind, title, content, updatedAt] = Array.isArray(r)
@@ -136,13 +120,16 @@ async function recordDocs(spec: Extract<IndexSpec, { kind: "records" }>): Promis
   }));
 }
 
-async function tableDocs(spec: Extract<IndexSpec, { kind: "table" }>): Promise<LocalDoc[]> {
+async function tableDocs(
+  spec: Extract<IndexSpec, { kind: "table" }>,
+  maxDocs: number,
+): Promise<LocalDoc[]> {
   const store = databaseStore();
   if (!store) return [];
   const [rows] = await store.batch(spec.d1, [
     { sql: `SELECT * FROM (${spec.query}) ORDER BY meta_updated DESC, id LIMIT ${maxDocs}` },
   ]);
-  capped("table", rows?.length ?? 0);
+  capped("table", rows?.length ?? 0, maxDocs);
   return (rows ?? []).map((r) => ({
     key: `${r.id}.md`,
     text: `${r.title ?? ""}\n${r.content ?? ""}`,
@@ -151,9 +138,11 @@ async function tableDocs(spec: Extract<IndexSpec, { kind: "table" }>): Promise<L
   }));
 }
 
-export const collectLocal = (spec: IndexSpec): Promise<LocalDoc[]> =>
-  spec.kind === "drive"
-    ? driveDocs(spec)
-    : spec.kind === "records"
-      ? recordDocs(spec)
-      : tableDocs(spec);
+/** Reads the sources for one built-in matcher, which owns the collector and the text it keeps. Tests lower the cap. */
+export function createCollector(maxDocs: number = DEFAULT_MAX_DOCS): Collector {
+  const collecting: Collecting = { maxDocs, textReader: createFileTextReader() };
+  return (spec) => {
+    if (spec.kind === "drive") return driveDocs(spec, collecting);
+    return spec.kind === "records" ? recordDocs(spec, maxDocs) : tableDocs(spec, maxDocs);
+  };
+}

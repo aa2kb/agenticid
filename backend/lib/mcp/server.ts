@@ -10,6 +10,7 @@ import { ApiProblem } from "../api/problem";
 import { actorForKey } from "../keys/actor";
 import type { Actor } from "../keys/actor";
 import { forReading } from "../keys/subject";
+import { parseJson } from "../shared/parse-json";
 import { toolByName, tools, UNTRUSTED } from "./tools";
 
 const LATEST = "2025-06-18";
@@ -144,12 +145,8 @@ export async function mcpResponse(req: Request): Promise<Response> {
   }
   const text = await req.text();
   if (text.length > MAX_BODY_BYTES) return json(failure(null, -32_600, "Request too large"), 413);
-  let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    return json(failure(null, -32_700, "Parse error"));
-  }
+  const raw = parseJson(text);
+  if (raw === undefined) return json(failure(null, -32_700, "Parse error"));
   if (
     readOnly() &&
     (Array.isArray(raw) ? raw : [raw]).some(

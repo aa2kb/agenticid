@@ -4,10 +4,8 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useStore as useDatabases } from "@/server/databases/store";
-import { memoryStore, useStore as useDrive } from "@/server/drive/store";
-
 import { memoryD1 } from "../support/memory-d1";
+import { installDatabases, installMemoryDrive } from "../support/stores";
 import { api, cli, seedWorld } from "../support/teams-world";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
@@ -16,8 +14,8 @@ vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock()
 vi.mock("@/server/clerk-orgs", () => ({ memberClerkIds: async () => [] }));
 
 beforeEach(() => {
-  useDatabases(memoryD1());
-  useDrive(memoryStore());
+  installDatabases(memoryD1());
+  installMemoryDrive();
 });
 
 describe("items: API and CLI parity", () => {

@@ -5,6 +5,7 @@ import { z } from "zod";
 import { ApiProblem } from "@/server/api/problem";
 import { keyInput, accessRole } from "@/server/api/schemas";
 import { requireSameOriginJson, requireUser, signedInUser } from "@/server/guards";
+import { jsonBody } from "@/server/json-body";
 import { consoleKeyAnswer } from "@/server/keys/console-answer";
 import { issueConsoleKey, listConsoleKeys, setConsoleRole } from "@/server/keys/console-keys";
 
@@ -45,7 +46,7 @@ export const PATCH = defineHandler(requireUser, requireSameOriginJson, (c) =>
   consoleKeyAnswer(
     c,
     async () => {
-      const input = await c.req.json().catch(() => null);
+      const input = await jsonBody(c.req);
       const role = z.strictObject({ role: accessRole }).safeParse(input);
       if (!role.success) throw new ApiProblem(400, "invalid_request", "Choose Agent or Admin");
       return setConsoleRole(session(c), c.req.param("slug") ?? "", role.data.role);

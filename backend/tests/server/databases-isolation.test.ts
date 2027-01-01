@@ -7,9 +7,9 @@ import { createTable, listTables } from "@/server/databases/catalog";
 import { createDatabase, databaseInfo, listDatabases } from "@/server/databases/databases";
 import { candidates, listGrants, putGrant, revokeGrant } from "@/server/databases/grants";
 import { addRow, listRows, archiveRow, getRow, updateRow } from "@/server/databases/rows";
-import { useStore } from "@/server/databases/store";
 
 import { memoryD1 } from "../support/memory-d1";
+import { installDatabases } from "../support/stores";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
@@ -81,7 +81,7 @@ const problem = async (pending: PromiseLike<unknown>) => {
 };
 
 beforeEach(() => {
-  useStore(memoryD1());
+  installDatabases(memoryD1());
   failing.on = false;
 });
 

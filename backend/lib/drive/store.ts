@@ -4,11 +4,12 @@
  * comes from drive_buckets, never from a request.
  *
  * Three implementations: S3 (production), the app's own STORAGE bucket (local development, DRIVE_STORAGE_MODE=binding)
- * and memory (tests).
+ * and memory for tests (backend/tests/support/memory-bucket.ts).
  */
 import { AwsClient } from "aws4fetch";
-import { env } from "void/env";
 import { storage } from "void/storage";
+
+import { logFailure } from "../log-failure";
 
 export type ObjectRange = { start: number; end: number } | null;
 
@@ -20,10 +21,13 @@ export type StoredObject = {
   range: { start: number; end: number } | null;
 };
 
+/** What a store keeps under a key. */
+export type NewObject = { readonly body: ArrayBuffer; readonly contentType: string };
+
 export interface BucketStore {
   /** Creates the bucket; true when it already existed in this account (an earlier attempt). Throws on any other answer. */
   createBucket(name: string): Promise<"created" | "exists">;
-  put(bucket: string, key: string, body: ArrayBuffer, contentType: string): Promise<void>;
+  put(bucket: string, key: string, file: NewObject): Promise<void>;
   get(bucket: string, key: string, range: ObjectRange): Promise<StoredObject | null>;
   remove(bucket: string, key: string): Promise<void>;
 }
@@ -71,14 +75,14 @@ export function s3Store(
     async createBucket(name) {
       const response = await send(url(name), { method: "PUT" });
       if (response.ok) return "created";
-      const text = await response.text().catch(() => "");
+      const text = (await response.text().catch(logFailure("No reason came with a refusal"))) ?? "";
       // The same account created it before: an earlier attempt got as far as R2 and then lost the answer.
       if (response.status === 409 && text.includes("BucketAlreadyOwnedByYou")) return "exists";
       throw new StorageError(
         `R2 refused the bucket (${response.status}${/<Code>([^<]+)<\/Code>/.exec(text)?.[1] ? ` ${/<Code>([^<]+)<\/Code>/.exec(text)?.[1]}` : ""})`,
       );
     },
-    async put(bucket, key, body, contentType) {
+    async put(bucket, key, { body, contentType }) {
       const response = await send(url(bucket, key), {
         method: "PUT",
         body,
@@ -119,7 +123,7 @@ export function bindingStore(): BucketStore {
     async createBucket() {
       return "created";
     },
-    async put(bucket, key, body, contentType) {
+    async put(bucket, key, { body, contentType }) {
       await storage.put(full(bucket, key), body, { httpMetadata: { contentType } });
     },
     async get(bucket, key, range) {
@@ -136,66 +140,4 @@ export function bindingStore(): BucketStore {
       await storage.delete(full(bucket, key));
     },
   };
-}
-
-// --- Memory (tests) ---------------------------------------------------------------------------------------------------
-
-export type MemoryStore = BucketStore & {
-  buckets: Map<string, Map<string, { bytes: Uint8Array; contentType: string }>>;
-  /** Calls to createBucket, in order. */
-  creates: string[];
-  /** Fail the next createBucket calls with this error (a number: how many). */
-  failCreate: { times: number; error: string };
-};
-
-export function memoryStore(): MemoryStore {
-  const buckets: MemoryStore["buckets"] = new Map();
-  const store: MemoryStore = {
-    buckets,
-    creates: [],
-    failCreate: { times: 0, error: "R2 refused the bucket (500)" },
-    async createBucket(name) {
-      store.creates.push(name);
-      if (store.failCreate.times > 0) {
-        store.failCreate.times -= 1;
-        throw new StorageError(store.failCreate.error);
-      }
-      if (buckets.has(name)) return "exists";
-      buckets.set(name, new Map());
-      return "created";
-    },
-    async put(bucket, key, body, contentType) {
-      const objects = buckets.get(bucket);
-      if (!objects) throw new StorageError("R2 could not store the file (404)");
-      objects.set(key, { bytes: new Uint8Array(body.slice(0)), contentType });
-    },
-    async get(bucket, key, range) {
-      const object = buckets.get(bucket)?.get(key);
-      if (!object) return null;
-      const bytes = range ? object.bytes.slice(range.start, range.end + 1) : object.bytes.slice();
-      return { body: bytes.buffer, size: object.bytes.byteLength, range };
-    },
-    async remove(bucket, key) {
-      buckets.get(bucket)?.delete(key);
-    },
-  };
-  return store;
-}
-
-// --- Which one is in use ----------------------------------------------------------------------------------------------
-
-let override: BucketStore | null = null;
-
-/** Tests set the store; pass null to go back to the configured one. */
-export const useStore = (store: BucketStore | null) => {
-  override = store;
-};
-
-export function bucketStore(): BucketStore | null {
-  if (override) return override;
-  if (env.DRIVE_STORAGE_MODE === "binding") return bindingStore();
-  if (env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY) {
-    return s3Store(env.R2_ACCOUNT_ID, env.R2_ACCESS_KEY_ID, env.R2_SECRET_ACCESS_KEY);
-  }
-  return null;
 }

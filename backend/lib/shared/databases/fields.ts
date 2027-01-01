@@ -73,7 +73,7 @@ export const SQL_TYPE: Record<FieldType, "TEXT" | "INTEGER"> = {
   relation: "TEXT",
 };
 
-const SUFFIX_TO_TYPE = new Map(
+const SUFFIX_TO_TYPE: ReadonlyMap<string, FieldType> = new Map(
   Object.entries(SUFFIX).map(([type, suffix]) => [suffix, type as FieldType]),
 );
 
@@ -393,15 +393,10 @@ export function parseValue(rules: Rules, value: unknown): Parsed {
       return { ok: true, stored: `+${digits}` };
     }
     case "url": {
-      if (typeof value !== "string") {
+      if (typeof value !== "string" || !URL.canParse(value.trim())) {
         return bad("must be a web address starting with http:// or https://");
       }
-      let url: URL;
-      try {
-        url = new URL(value.trim());
-      } catch {
-        return bad("must be a web address starting with http:// or https://");
-      }
+      const url = new URL(value.trim());
       if (url.protocol !== "http:" && url.protocol !== "https:") {
         return bad("must start with http:// or https://");
       }

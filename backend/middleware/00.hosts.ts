@@ -1,5 +1,6 @@
 import { defineMiddleware } from "void";
 
+import { decodeUri } from "@/lib/decode-uri";
 import {
   developerSite,
   hostRedirect,
@@ -22,11 +23,8 @@ type Assets = { fetch(request: Request): Promise<Response> };
 /** Whether two spellings of a path name the same file ("$" and "%24"). */
 function sameFile(a: string, b: string): boolean {
   if (a === b) return false;
-  try {
-    return decodeURIComponent(a) === decodeURIComponent(b);
-  } catch {
-    return false;
-  }
+  const name = decodeUri(a);
+  return name !== null && name === decodeUri(b);
 }
 
 /** Serves one file of a developer site (apex /docs, /docs/api-reference) from the static assets (public/_sites/<site>/), or its own 404 page. */

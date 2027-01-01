@@ -13,11 +13,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
 import { apiDocument } from "@/server/api/app";
-import { useRepoStorage } from "@/server/repos/backend";
 
 import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken } from "../support/clerk";
 import { artifactsSimulator, git, gitHttpServer } from "../support/git-server";
+import { installRepoStorage } from "../support/stores";
 import { api, cli, seedWorld } from "../support/teams-world";
 import type { Outcome, World } from "../support/teams-world";
 
@@ -184,13 +184,13 @@ let dir: string;
 
 beforeAll(async () => {
   simulator = await artifactsSimulator();
-  useRepoStorage(simulator.storage);
+  installRepoStorage(simulator.storage);
   server = await gitHttpServer();
   dir = await mkdtemp(path.join(tmpdir(), "agenticid-parity-"));
 }, 60_000);
 
 afterAll(async () => {
-  useRepoStorage(undefined);
+  installRepoStorage(null);
   server.server.close();
   await simulator.close();
   await rm(dir, { recursive: true, force: true });

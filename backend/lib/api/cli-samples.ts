@@ -12,6 +12,8 @@
  * also lists, per command, the operations that point to it here.
  */
 
+import { HTTP_METHODS } from "./http-methods";
+
 /** Operation key: `METHOD /v1/path`, upper-case method, the path as OpenAPI writes it. */
 export type OperationKey = `${"GET" | "POST" | "PUT" | "PATCH" | "DELETE"} /${string}`;
 
@@ -360,9 +362,7 @@ export const CLI_SAMPLES: Record<OperationKey, string[]> = {
  * here only as a named, temporary exception; the test fails when an entry has a sample, or is not an operation of
  * the API any more.
  */
-export const PARITY_GAPS: Record<string, string> = {};
-
-const HTTP_METHODS = new Set(["get", "put", "post", "delete", "options", "head", "patch", "trace"]);
+export const PARITY_GAPS: Readonly<Record<string, string>> = {};
 
 type Operation = Record<string, unknown>;
 /** Any OpenAPI document: only `paths` is read. */

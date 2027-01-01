@@ -5,7 +5,6 @@
  * so a rename or a move never breaks a link.
  */
 import {
-  agents,
   calendarEvents,
   calendarGuests,
   driveNodes,
@@ -22,6 +21,7 @@ import type { ItemKind, ItemRef } from "@/lib/items/refs";
 import { db } from "@/server/database";
 
 import { getAgentByRef } from "../agents/read";
+import { nullWhenRefused } from "../api/null-when-refused";
 import { notFound } from "../api/problem";
 import { can as dbCan } from "../databases/access";
 import { getTable } from "../databases/catalog";
@@ -33,6 +33,7 @@ import { listVisibleTo } from "../planning/tasks";
 import { searchableFields } from "../search/indexes";
 import { agentsById } from "../teams/model";
 import { getTeam } from "../teams/teams";
+import { agentRowFor } from "./agent-row";
 import { isMissing, viaAgents } from "./context";
 import type { ItemContext } from "./context";
 
@@ -309,7 +310,7 @@ async function nodeItem(ctx: ItemContext, kind: "folder" | "file", id: string): 
   const slug = await slugOf(ctx.workspaceId, agentId);
   const above: NodeLite[] = [];
   for (let at = node.parentId, guard = 0; at && guard < 40; guard++) {
-    const p = await nodeOf(ctx.workspaceId, at).catch(() => null);
+    const p = await nodeOf(ctx.workspaceId, at).catch(nullWhenRefused);
     if (!p || p.driveId !== node.driveId) break;
     above.unshift(p);
     at = p.parentId;
@@ -411,18 +412,6 @@ async function taskItem(ctx: ItemContext, id: string): Promise<Resolved> {
     chips: [{ label: "list", value: list.name }],
     comment: mayChange(ctx),
   };
-}
-
-async function agentRowFor(ctx: ItemContext, ref: string) {
-  const [a] = await db
-    .select({ id: agents.id, slug: agents.slug, name: agents.displayName })
-    .from(agents)
-    .where(
-      and(eq(agents.workspaceId, ctx.workspaceId), or(eq(agents.id, ref), eq(agents.slug, ref))),
-    )
-    .limit(1);
-  if (!a) throw notFound();
-  return a;
 }
 
 async function calendarItem(
@@ -589,7 +578,7 @@ async function messageItem(ctx: ItemContext, id: string): Promise<Resolved> {
 /** The ref as stored for comments: ids only, so an agent slug becomes the agent's id. */
 export async function canonicalRef(ctx: ItemContext, ref: ItemRef): Promise<ItemRef> {
   if (ref.kind === "agent" || ref.kind === "calendar" || ref.kind === "inbox") {
-    const a = await agentRowFor(ctx, ref.ids[0]!).catch(() => null);
+    const a = await agentRowFor(ctx, ref.ids[0]!).catch(nullWhenRefused);
     if (a) return itemRef(ref.kind, a.id);
   }
   return ref;

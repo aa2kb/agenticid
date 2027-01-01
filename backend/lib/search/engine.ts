@@ -30,6 +30,8 @@ import { resolveGroup, resolveWithText } from "../items/resolve";
 import { localInstance, searchBackend } from "./backend";
 import { currentText } from "./current";
 import type { LiveText } from "./current";
+import { searchCursor } from "./cursor";
+import { fingerprint } from "./fingerprint";
 import {
   CONNECTED,
   RECORDS,
@@ -122,7 +124,7 @@ type Scope = {
   tableKey?: string | undefined;
 };
 
-const LOCATION_KINDS = new Set<ItemKind>([
+const LOCATION_KINDS: ReadonlySet<ItemKind> = new Set<ItemKind>([
   "drive",
   "folder",
   "database",
@@ -590,42 +592,6 @@ async function retrieve(
     .map(([, c]) => c);
 }
 
-// --- Cursor ------------------------------------------------------------------------------------------------------------------
-
-async function fingerprint(ctx: ItemContext, scope: Scope, query: string): Promise<string> {
-  const text = [
-    ctx.workspaceId,
-    ctx.me.type,
-    ctx.me.id,
-    ctx.agentId ?? "",
-    scope.value,
-    query.toLowerCase(),
-  ].join("\u0000");
-  const bytes = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
-  );
-  return Array.from(bytes.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-const b64 = (text: string) =>
-  btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
-const unb64 = (text: string) => atob(text.replaceAll("-", "+").replaceAll("_", "/"));
-
-async function offsetOf(cursor: string | undefined, expected: string): Promise<number> {
-  if (!cursor) return 0;
-  try {
-    const { o, f } = JSON.parse(unb64(cursor)) as { o: number; f: string };
-    if (f === expected && Number.isInteger(o) && o >= 0 && o < MAX_WINDOW) return o;
-  } catch {
-    // falls through
-  }
-  throw new ApiProblem(
-    400,
-    "invalid_cursor",
-    "The cursor is not valid for this search. Start from the first page",
-  );
-}
-
 // --- Search ------------------------------------------------------------------------------------------------------------------
 
 const GROUP = 8;
@@ -751,7 +717,7 @@ export async function runSearch(ctx: ItemContext, request: SearchRequest): Promi
     request.scope?.trim() ? request.scope : (split.typed ?? "all"),
   );
   const print = await fingerprint(ctx, scope, query);
-  const offset = await offsetOf(request.cursor, print);
+  const offset = searchCursor.offset(request.cursor, print);
 
   const found = await eligible(ctx, scope);
   const prepared = Date.now();
@@ -776,7 +742,7 @@ export async function runSearch(ctx: ItemContext, request: SearchRequest): Promi
     position += group.length;
   }
   const results = valid.slice(0, limit).map((v) => v.result);
-  const next = valid.length > limit ? b64(JSON.stringify({ o: valid[limit]!.at, f: print })) : null;
+  const next = valid.length > limit ? searchCursor.at(valid[limit]!.at, print) : null;
 
   const verified = Date.now();
   if (!readOnly() && !request.cursor) {

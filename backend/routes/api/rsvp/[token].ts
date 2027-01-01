@@ -3,6 +3,7 @@ import { defineHandler } from "void";
 import { ApiProblem } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireSameOriginJson } from "@/server/guards";
+import { jsonBody } from "@/server/json-body";
 import { rsvpAnswer, rsvpView } from "@/server/planning/rsvp";
 
 const NO_STORE = {
@@ -33,7 +34,7 @@ export const GET = defineHandler(async (c) => {
 /** ... and answers it: POST /api/rsvp/<token> { response: "accepted" | "tentative" | "declined" }. */
 export const POST = defineHandler(requireSameOriginJson, async (c) => {
   try {
-    const body = (await c.req.json().catch(() => null)) as { response?: unknown } | null;
+    const body = (await jsonBody(c.req)) as { response?: unknown } | null;
     return c.json(await rsvpAnswer(c.req.param("token") ?? "", body?.response), 200, NO_STORE);
   } catch (error) {
     return failed(c, error);

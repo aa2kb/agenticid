@@ -23,18 +23,18 @@ import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";
 import { cleanName } from "../drive/names";
 import { newId } from "../ids";
+import { logFailure } from "../log-failure";
 import { ensureAllAgents } from "../teams/model";
 import { can, ensureTeamUuid, grantApplies, openDatabase, rolesFor } from "./access";
 import type { DatabaseRow, InstanceRow, Opened, Role, Who } from "./access";
+import { databaseStore } from "./current-store";
 import { eventInsert, recordEvent } from "./events";
 import { INSTALL } from "./install";
-import { databaseStore, isCustomerInstance, physicalD1Name } from "./store";
+import { isCustomerInstance, physicalD1Name } from "./store";
 import type { DatabaseStore } from "./store";
 
 export const DATABASE_NAME_MAX = 80;
 export const MAX_DATABASES_PER_AGENT = 50;
-
-export { physicalD1Name } from "./store";
 
 export type Usage = {
   /** Bytes the database file takes, as last measured; null when it has never been measured. */
@@ -138,12 +138,8 @@ export async function provision(instance: InstanceRow): Promise<InstanceRow> {
     throw new ApiProblem(503, "database_not_ready", "The database is not ready yet. Try again");
   }
   const now = new Date();
-  let size: number | null = null;
-  try {
-    size = await store.size(uuid);
-  } catch {
-    // measured on the next usage request
-  }
+  // A failure leaves it to the next usage request.
+  const size = await store.size(uuid).catch(logFailure("A database could not be measured"));
   await db
     .update(databaseInstances)
     .set({

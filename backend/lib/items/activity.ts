@@ -10,6 +10,7 @@ import { parseRef } from "@/lib/items/refs";
 import { db } from "@/server/database";
 
 import type { ActivityEvent } from "../agents/profile";
+import { nullWhenRefused } from "../api/null-when-refused";
 import type { Caller } from "../teams/caller";
 import { agentsById } from "../teams/model";
 import { viewerContext } from "./context";
@@ -44,7 +45,7 @@ export async function commentEvents(
   for (const ref of new Set(rows.map((r) => r.itemRef))) {
     if (opened.size >= ITEM_CAP) break;
     const parsed = parseRef(ref);
-    opened.set(ref, parsed ? await resolveItem(ctx, parsed).catch(() => null) : null);
+    opened.set(ref, parsed ? await resolveItem(ctx, parsed).catch(nullWhenRefused) : null);
   }
   const people = await agentsById(caller.workspaceId, [agent.id]);
   const actor = {

@@ -13,7 +13,6 @@ import { eq } from "void/db";
 import { apiDocument } from "@/server/api/app";
 import { consoleDatabases } from "@/server/databases/console";
 import { navigationSchema } from "@/server/databases/schemas";
-import { useStore as installStore } from "@/server/databases/store";
 
 import {
   apiDatabases,
@@ -23,6 +22,7 @@ import {
 } from "../support/databases-surfaces";
 import type { DatabasesSurface, FieldIn } from "../support/databases-surfaces";
 import { memoryD1 } from "../support/memory-d1";
+import { installDatabases } from "../support/stores";
 import { api, cli, seedWorld } from "../support/teams-world";
 import type { Outcome, World } from "../support/teams-world";
 
@@ -38,7 +38,7 @@ vi.mock("@/server/clerk-orgs", () => ({
 type Step = { step: string; ok: boolean; code: string | null; data: unknown };
 
 beforeEach(() => {
-  installStore(memoryD1());
+  installDatabases(memoryD1());
 });
 
 /** Makes a trace comparable across workspaces: ids become the order they first appear; times, cursors and the workspace name vanish. */
@@ -161,7 +161,7 @@ const ORDERS: FieldIn[] = [
 
 /** One long scenario, written once and driven by whichever surface is passed in. */
 async function scenario(s: DatabasesSurface): Promise<Step[]> {
-  installStore(memoryD1());
+  installDatabases(memoryD1());
   const w = await seedWorld();
   const norm = normalizer(w);
   const trace: Step[] = [];
@@ -2270,7 +2270,7 @@ describe("coverage", () => {
 describe("database navigation", () => {
   it("pages visible databases on both interfaces and isolates a failed catalog without loading fields", async () => {
     const store = memoryD1();
-    installStore(store);
+    installDatabases(store);
     const w = await seedWorld();
     const make = async (name: string) =>
       (await apiDatabases.create(w.ann, { name })).data.database.id as string;
@@ -2335,7 +2335,7 @@ describe("database navigation", () => {
 
   it("never provisions storage on a navigation read and starts independent catalogs together", async () => {
     const store = memoryD1();
-    installStore(store);
+    installDatabases(store);
     const w = await seedWorld();
     await apiDatabases.create(w.ann, { name: "First" });
     await apiDatabases.create(w.ann, { name: "Second" });

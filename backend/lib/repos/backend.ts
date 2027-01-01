@@ -4,6 +4,7 @@
  * AgenticID's own remote (git.ts) and tokens (tokens.ts). Without the binding every repository call answers 503.
  */
 import { ApiProblem } from "../api/problem";
+import { configuredRepoStorage } from "./current-storage";
 
 export type TreeEntry = {
   name: string;
@@ -37,23 +38,8 @@ export type RepoStorage = {
   get(name: string): Promise<RepoHandle>;
 };
 
-let override: RepoStorage | null | undefined;
-/** Tests set the storage (null: none configured); pass undefined to go back to the binding. */
-export const useRepoStorage = (storage: RepoStorage | null | undefined) => {
-  override = storage;
-};
-
 export async function repoStorage(): Promise<RepoStorage> {
-  let found = override;
-  if (found === undefined) {
-    try {
-      const module = "cloudflare:workers";
-      const { env } = (await import(/* @vite-ignore */ module)) as { env: Record<string, unknown> };
-      found = (env.ARTIFACTS as RepoStorage | undefined) ?? null;
-    } catch {
-      found = null;
-    }
-  }
+  const found = await configuredRepoStorage();
   if (!found) {
     throw new ApiProblem(
       503,

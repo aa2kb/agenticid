@@ -1,5 +1,6 @@
 import { readOnly, refuseWrite, requireSelect } from "../cutover";
 import { base32, uuidBytes } from "../drive/names";
+import { jsonBody } from "../json-body";
 /** Customer SQL is sent only to an owned D1 database. No application driver is imported here. */
 export type Statement = { sql: string; params?: (string | number | null)[] | undefined };
 export type Row = Record<string, string | number | null>;
@@ -40,7 +41,7 @@ export function isCustomerInstance(row: { instanceUuid: string; physicalName: st
 export function restStore(
   account: string,
   token: string,
-  owns: (uuid: string) => Promise<boolean>,
+  owns: (uuid: string) => Promise<boolean> | boolean,
   deadline?: AbortSignal,
 ): DatabaseStore {
   const guard = async (uuid: string) => {
@@ -65,7 +66,7 @@ export function restStore(
       },
       signal: deadline ?? AbortSignal.timeout(28_000),
     });
-    const body = (await response.json().catch(() => null)) as Envelope<T> | null;
+    const body = (await jsonBody(response)) as Envelope<T> | null;
     return { status: response.status, body };
   };
   const problem = (action: string, status: number, body: Envelope<unknown> | null) =>

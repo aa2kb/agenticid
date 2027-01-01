@@ -9,7 +9,7 @@ import { APP_URL, SITE_URL } from "@/lib/brand";
  * Cookies that sign-out leaves alone: the sidebar's own state. Every other cookie of the request goes, because a
  * Clerk session can sit in cookies that scripts cannot see or list (HttpOnly) under names and domains we do not control.
  */
-const KEEP = new Set(["sidebar_state"]);
+const KEEP: ReadonlySet<string> = new Set(["sidebar_state"]);
 
 const APP_HOST = new URL(APP_URL).hostname;
 const SITE_HOST = new URL(SITE_URL).hostname;

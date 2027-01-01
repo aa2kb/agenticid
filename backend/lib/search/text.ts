@@ -1,6 +1,6 @@
 /** Small text helpers for search: tokens, stems, excerpts. */
 
-const STOP = new Set([
+const STOP: ReadonlySet<string> = new Set([
   "the",
   "a",
   "an",
@@ -50,8 +50,9 @@ const SYNONYMS: string[][] = [
   ["email", "mail", "message"],
   ["doc", "document", "file", "report"],
 ];
-const GROUP = new Map<string, number>();
-SYNONYMS.forEach((g, i) => g.forEach((w) => GROUP.set(stem(w), i)));
+const GROUP: ReadonlyMap<string, number> = new Map(
+  SYNONYMS.flatMap((words, group) => words.map((word) => [stem(word), group] as const)),
+);
 export const meaning = (token: string): string =>
   GROUP.has(token) ? `~${GROUP.get(token)}` : token;
 

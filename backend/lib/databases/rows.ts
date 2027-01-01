@@ -9,8 +9,10 @@ import { LIMITS, parseFullName, parseValue, showValue } from "@/lib/databases/fi
 import type { FieldDef, Shown } from "@/lib/databases/fields";
 import { db } from "@/server/database";
 
+import { cursorText } from "../api/cursor-text";
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
+import { jsonObject } from "../json-object";
 import { need, openDatabase, rolesFor } from "./access";
 import type { Who } from "./access";
 import { activeTable, invalid, loadCatalog, presentTable, run } from "./catalog";
@@ -427,7 +429,7 @@ const SQL_OP: Record<string, string> = {
   lt: "<",
   lte: "<=",
 };
-const SYSTEM_SORT = new Set(["created_at", "updated_at"]);
+const SYSTEM_SORT: ReadonlySet<string> = new Set(["created_at", "updated_at"]);
 
 /** A filter value typed as text (a query string) becomes the JSON value the field takes. */
 function filterValue(field: FieldDef, text: string): string | number | null {
@@ -507,16 +509,11 @@ function parseFilter(
 }
 
 type Cursor = { s: string; d: "asc" | "desc"; v: string | number | null; id: string };
-const encodeCursor = (c: Cursor) =>
-  btoa(JSON.stringify(c)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+const encodeCursor = (c: Cursor) => cursorText.encode(JSON.stringify(c));
 function decodeCursor(text: string): Cursor {
-  try {
-    const c = JSON.parse(atob(text.replaceAll("-", "+").replaceAll("_", "/"))) as Cursor;
-    if (typeof c.s === "string" && (c.d === "asc" || c.d === "desc") && typeof c.id === "string") {
-      return c;
-    }
-  } catch {
-    // falls through
+  const c = jsonObject(cursorText.decode(text) ?? "") as Partial<Cursor>;
+  if (typeof c.s === "string" && (c.d === "asc" || c.d === "desc") && typeof c.id === "string") {
+    return c as Cursor;
   }
   throw new ApiProblem(400, "invalid_cursor", "The cursor is not valid. Start from the first page");
 }

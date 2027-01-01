@@ -1,6 +1,7 @@
 /** Reads what we index from a raw message. A message that cannot be parsed is still kept, with empty fields. */
 import PostalMime from "postal-mime";
 
+import { logFailure } from "../log-failure";
 import { htmlToText } from "./html-text";
 
 const SNIPPET = 200;
@@ -76,7 +77,8 @@ export async function parseMail(raw: ArrayBuffer): Promise<ParsedMail> {
         content: bytes(a.content),
       })),
     };
-  } catch {
+  } catch (error) {
+    logFailure("A received message could not be read")(error);
     return empty;
   }
 }

@@ -3,8 +3,8 @@
  * person of the workspace, and changes or removes it. Changes apply from the next request, native Git included: database
  * triggers revoke every Git token that then exceeds its owner's access.
  */
-import { agents, agentTeamMembers, agentTeams, repoGrants, users, workspaces } from "@schema";
-import { and, isNull, asc, eq, inArray } from "void/db";
+import { agents, agentTeamMembers, agentTeams, repoGrants } from "@schema";
+import { and, asc, eq } from "void/db";
 
 import { ALL_AGENTS_NAME, allAgentsId } from "@/lib/teams/rules";
 import { db } from "@/server/database";
@@ -12,10 +12,11 @@ import { atomic } from "@/server/transaction";
 
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";
-import { memberClerkIds } from "../clerk-orgs";
 import { newId } from "../ids";
+import { logFailure } from "../log-failure";
+import { memberPeople } from "../member-people";
 import { ensureAllAgents } from "../teams/model";
-import { GRANT_ROLES, namesOf, ownerOnly, personName, refKey } from "./access";
+import { GRANT_ROLES, namesOf, ownerOnly, refKey } from "./access";
 import type { GrantRole, GrantRow, RepoRow, Subject, Who } from "./access";
 import { auditActor, eventInsert } from "./events";
 
@@ -109,34 +110,6 @@ async function pickableTeams(who: Who) {
   ];
 }
 
-/** The members of the workspace's organization who have signed in to AgenticID. */
-async function memberPeople(workspaceId: string) {
-  const [workspace] = await db
-    .select({ orgId: workspaces.clerkOrgId })
-    .from(workspaces)
-    .where(eq(workspaces.id, workspaceId))
-    .limit(1);
-  if (!workspace?.orgId) return [];
-  let clerkIds: string[];
-  try {
-    clerkIds = await memberClerkIds(workspace.orgId);
-  } catch {
-    throw new ApiProblem(
-      503,
-      "members_unavailable",
-      "The workspace members cannot be read right now. Try again in a moment",
-    );
-  }
-  if (clerkIds.length === 0) return [];
-  const rows = await db
-    .select({ id: users.id, email: users.email, first: users.firstName, last: users.lastName })
-    .from(users)
-    .where(and(isNull(users.deletedAt), inArray(users.clerkUserId, clerkIds)));
-  return rows
-    .map((u) => ({ id: u.id, name: personName(u), email: u.email }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
-
 /** Who the owner can share with: active agents, teams and people, without the owner. */
 export async function candidates(who: Who, repoId: string) {
   const { repo } = await ownerOnly(who, repoId);
@@ -148,12 +121,12 @@ export async function candidates(who: Who, repoId: string) {
       .orderBy(asc(agents.displayName)),
     pickableTeams(who),
     // Without Clerk, agents and teams can still be shared with.
-    memberPeople(who.workspaceId).catch(() => []),
+    memberPeople(who.workspaceId).catch(logFailure("Members could not be listed")),
   ]);
   return {
     agents: agentRows.filter((a) => !(repo.ownerType === "agent" && a.id === repo.ownerId)),
     teams,
-    people: people.filter((p) => !(repo.ownerType === "user" && p.id === repo.ownerId)),
+    people: (people ?? []).filter((p) => !(repo.ownerType === "user" && p.id === repo.ownerId)),
   };
 }
 

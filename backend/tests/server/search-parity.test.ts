@@ -8,18 +8,16 @@ import { searchEvents } from "@schema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
-import { useStore as useDatabases } from "@/server/databases/store";
-import { memoryStore, useStore as useDrive } from "@/server/drive/store";
-import { useBackend } from "@/server/search/backend";
 import { cloudflareBackend, SYNC_INTERVAL_SECONDS } from "@/server/search/cloudflare";
 import type { AiSearchBinding } from "@/server/search/cloudflare";
-import { collectLocal } from "@/server/search/collect";
+import { createCollector } from "@/server/search/collect";
 import { consoleSearch } from "@/server/search/console";
 import { localBackend } from "@/server/search/local";
 import { runSearchSync } from "@/server/search/sync";
 
 import { request } from "../support/app";
 import { memoryD1 } from "../support/memory-d1";
+import { installDatabases, installMemoryDrive, installSearch } from "../support/stores";
 import { api, cli, seedWorld } from "../support/teams-world";
 import type { Person } from "../support/teams-world";
 
@@ -29,9 +27,9 @@ vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock()
 vi.mock("@/server/clerk-orgs", () => ({ memberClerkIds: async () => [] }));
 
 beforeEach(() => {
-  useDatabases(memoryD1());
-  useDrive(memoryStore());
-  useBackend(localBackend(collectLocal, 0));
+  installDatabases(memoryD1());
+  installMemoryDrive();
+  installSearch(localBackend(createCollector(), 0));
 });
 
 let n = 0;
@@ -369,7 +367,7 @@ describe("the Cloudflare backend", () => {
       .sort();
     await api(w.bob, "POST", "/v1/tasks", { title: "Secret budget" });
     const f = fake();
-    useBackend(cloudflareBackend(f.binding, { tokenId: "tok" }), [w.workspaceId]);
+    installSearch(cloudflareBackend(f.binding, { tokenId: "tok" }), [w.workspaceId]);
     // Postgres workspace records never pass through the connected D1 or R2 service.
     await api(w.ann, "GET", "/v1/search?query=budget&scope=tasks");
     await runSearchSync();

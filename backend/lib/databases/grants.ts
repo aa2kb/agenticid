@@ -13,8 +13,8 @@ import { atomic } from "@/server/transaction";
 
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem } from "../api/problem";
-import { memberClerkIds } from "../clerk-orgs";
 import { newId } from "../ids";
+import { memberPeople } from "../member-people";
 import { ensureAllAgents } from "../teams/model";
 import { ROLES, need, openDatabase } from "./access";
 import type { Role, Who } from "./access";
@@ -186,34 +186,6 @@ async function pickableTeams(who: Who) {
   ];
 }
 
-/** The people of the workspace who can be given access: members of its organization who have signed in to AgenticID. */
-async function memberPeople(who: Who) {
-  const [workspace] = await db
-    .select({ orgId: workspaces.clerkOrgId })
-    .from(workspaces)
-    .where(eq(workspaces.id, who.workspaceId))
-    .limit(1);
-  if (!workspace?.orgId) return [];
-  let clerkIds: string[];
-  try {
-    clerkIds = await memberClerkIds(workspace.orgId);
-  } catch {
-    throw new ApiProblem(
-      503,
-      "members_unavailable",
-      "The workspace members cannot be read right now. Try again in a moment",
-    );
-  }
-  if (clerkIds.length === 0) return [];
-  const rows = await db
-    .select({ id: users.id, email: users.email, first: users.firstName, last: users.lastName })
-    .from(users)
-    .where(and(isNull(users.deletedAt), inArray(users.clerkUserId, clerkIds)));
-  return rows
-    .map((u) => ({ id: u.id, name: personName(u), email: u.email }))
-    .sort((a, b) => a.name.localeCompare(b.name));
-}
-
 /** Active agents, workspace people, the whole workspace and the teams that can still be picked. */
 export async function candidates(who: Who, databaseId: string) {
   await ownerOnly(who, databaseId);
@@ -224,7 +196,7 @@ export async function candidates(who: Who, databaseId: string) {
       .where(and(eq(agents.workspaceId, who.workspaceId), eq(agents.status, "active")))
       .orderBy(asc(agents.displayName)),
     pickableTeams(who),
-    memberPeople(who),
+    memberPeople(who.workspaceId),
     db
       .select({ id: workspaces.id, name: workspaces.name })
       .from(workspaces)
@@ -253,7 +225,7 @@ async function checkSubject(who: Who, input: GrantInput) {
       throw new ApiProblem(422, "invalid_subject", "Pick an active agent of this workspace");
     }
   } else if (input.subjectType === "user") {
-    if (!(await memberPeople(who)).some((p) => p.id === input.subjectId)) {
+    if (!(await memberPeople(who.workspaceId)).some((p) => p.id === input.subjectId)) {
       throw new ApiProblem(
         422,
         "invalid_subject",

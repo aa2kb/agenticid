@@ -7,6 +7,7 @@ import { db } from "@/server/database";
 
 import { readOnly } from "../cutover";
 import { newId } from "../ids";
+import { logFailure } from "../log-failure";
 import { parseMail } from "./parse";
 import { findRecipient } from "./recipients";
 import type { Recipient } from "./recipients";
@@ -73,8 +74,8 @@ export async function drainDeferredMail() {
     try {
       await replay(object.key);
       if (++processed >= 5) break;
-    } catch {
-      console.warn("Deferred delivery retained for retry");
+    } catch (error) {
+      logFailure("Deferred delivery retained for retry")(error);
     }
   }
 }

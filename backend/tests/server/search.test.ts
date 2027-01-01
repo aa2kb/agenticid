@@ -5,15 +5,13 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useStore as useDatabases } from "@/server/databases/store";
-import { memoryStore, useStore as useDrive } from "@/server/drive/store";
-import { useBackend } from "@/server/search/backend";
-import { collectLocal } from "@/server/search/collect";
+import { createCollector } from "@/server/search/collect";
 import { localBackend } from "@/server/search/local";
 import type { LocalBackend } from "@/server/search/local";
 
 import { request } from "../support/app";
 import { memoryD1 } from "../support/memory-d1";
+import { installDatabases, installMemoryDrive, installSearch } from "../support/stores";
 import { api, seedWorld } from "../support/teams-world";
 import type { Person, World } from "../support/teams-world";
 
@@ -24,10 +22,10 @@ vi.mock("@/server/clerk-orgs", () => ({ memberClerkIds: async () => [] }));
 
 let backend: LocalBackend;
 beforeEach(() => {
-  useDatabases(memoryD1());
-  useDrive(memoryStore());
-  backend = localBackend(collectLocal, 0);
-  useBackend(backend);
+  installDatabases(memoryD1());
+  installMemoryDrive();
+  backend = localBackend(createCollector(), 0);
+  installSearch(backend);
 });
 
 const find = (who: Person, query: string, extra = "") =>

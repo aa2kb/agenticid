@@ -5,6 +5,7 @@ import { and, desc, eq, gte, lt } from "void/db";
 import { db } from "@/server/database";
 
 import { ApiProblem } from "../api/problem";
+import { jsonObject } from "../json-object";
 import type { Caller } from "./caller";
 import { agentsById, forbid, openTeam } from "./model";
 
@@ -37,17 +38,6 @@ const time = (value: string | undefined, name: string): Date | undefined => {
     );
   }
   return at;
-};
-
-const parse = (json: string): Record<string, unknown> => {
-  try {
-    const value: unknown = JSON.parse(json);
-    return value && typeof value === "object" && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
 };
 
 /** Newest first. The cursor is `<milliseconds>_<id>` of the last event seen. Owners, managers and admins may read it. */
@@ -101,7 +91,7 @@ export async function teamActivity(caller: Caller, teamId: string, query: Activi
     subject: r.subjectAgentId
       ? { id: r.subjectAgentId, name: people.get(r.subjectAgentId)?.displayName ?? null }
       : null,
-    detail: parse(r.detail),
+    detail: jsonObject(r.detail),
   }));
   const last = slice.at(-1);
   return {

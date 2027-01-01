@@ -3,7 +3,7 @@
  * then holds what its source held at that moment. Nothing can be uploaded to it. It matches words like the built-in matcher, keeps a
  * clock the test moves, and, like a bucket source, indexes what is in a drive file and not the file's name.
  */
-import { collectLocal } from "@/server/search/collect";
+import { createCollector } from "@/server/search/collect";
 import { localBackend } from "@/server/search/local";
 import type { IndexSpec, SearchBackend, SyncJob } from "@/server/search/types";
 
@@ -24,7 +24,7 @@ export type ConnectedDouble = SearchBackend & {
 
 export function connectedBackend(): ConnectedDouble {
   const inner = localBackend(async (spec) => {
-    const docs = await collectLocal(spec);
+    const docs = await createCollector()(spec);
     return spec.kind === "drive"
       ? docs.map((d) => ({ ...d, text: d.text.slice(d.text.indexOf("\n") + 1) }))
       : docs;

@@ -4,15 +4,16 @@ import { and, asc, eq, lte, sql } from "void/db";
 
 import { db } from "@/server/database";
 
-import { connectedFor } from "./backend";
+import { errorKind } from "../error-kind";
+import { connectedFor } from "./connected-for";
 import { currentText } from "./current";
 import { recordRevision, ensureRecordsIndex, RECORDS } from "./indexes";
 import type { IndexRow } from "./indexes";
+import { RECORDS_PAGE, seedRecords } from "./seed-records";
 import type { SyncReport } from "./sync";
 import type { IndexSpec, RecordItems, SearchBackend } from "./types";
 
 type Task = typeof searchOutbox.$inferSelect;
-const PAGE = 50;
 const keyOf = (t: Task) =>
   and(
     eq(searchOutbox.workspaceId, t.workspaceId),
@@ -31,33 +32,10 @@ const itemKey = (row: IndexRow, key: string) =>
   and(eq(searchItems.indexId, row.id), eq(searchItems.itemKey, key));
 const missing = (err: unknown) => err instanceof Error && /not found|\b404\b/i.test(err.message);
 
-async function seed(row: IndexRow, now: number) {
-  // Keyset paging never copies record contents into the queue. Concurrent edits increment seq.
-  const after = row.filledAt ? row.sweepAfter : row.fillAfter;
-  const keys = (
-    await db.execute(sql`SELECT id FROM (SELECT * FROM search_records UNION ALL SELECT * FROM search_database_records) AS docs
-    WHERE workspace_id = ${row.workspaceId} AND id > ${after} ORDER BY id LIMIT ${PAGE}`)
-  ).rows.map((r) => String(r.id));
-  if (keys.length > 0) {
-    await db
-      .insert(searchOutbox)
-      .values(
-        keys.map((itemKey) => ({
-          workspaceId: row.workspaceId,
-          itemKey,
-          source: "records",
-          createdAt: now,
-        })),
-      )
-      .onConflictDoNothing();
-  }
-  return { last: keys.at(-1) ?? after, end: keys.length < PAGE };
-}
-
 async function reconcile(row: IndexRow, items: RecordItems, now: number) {
   // Recover uploads whose acknowledgement was lost, including an intervening delete.
   const page = row.verifyPage + 1;
-  const { result } = await items.list({ page, per_page: PAGE, source: "builtin" });
+  const { result } = await items.list({ page, per_page: RECORDS_PAGE, source: "builtin" });
   for (const item of result) {
     const match = /^((?:task|agent|database|event|list|message)__[a-zA-Z0-9_.-]+)\.md$/.exec(
       item.key,
@@ -77,7 +55,7 @@ async function reconcile(row: IndexRow, items: RecordItems, now: number) {
         .onConflictDoNothing();
     });
   }
-  return result.length < PAGE ? 0 : page;
+  return result.length < RECORDS_PAGE ? 0 : page;
 }
 
 async function deliver(
@@ -163,7 +141,7 @@ async function drain(row: IndexRow, backend: SearchBackend, now: number, report:
     eq(searchOutbox.source, "records"),
   );
   const sweep = row.filledAt && now - (row.syncedAt?.getTime() ?? 0) >= 3_600_000;
-  const page = !row.filledAt || sweep ? await seed(row, now) : undefined;
+  const page = !row.filledAt || sweep ? await seedRecords(row, now) : undefined;
   const changes = await db
     .select()
     .from(searchOutbox)
@@ -178,8 +156,8 @@ async function drain(row: IndexRow, backend: SearchBackend, now: number, report:
   for (const task of changes) {
     try {
       await deliver(row, items, task, live.get(task.itemKey), now);
-    } catch {
-      error = "Record indexing will retry";
+    } catch (error_) {
+      error = `Record indexing will retry: ${errorKind(error_)}`;
       report.failed++;
       await db
         .update(searchOutbox)
@@ -233,9 +211,10 @@ export async function sendRecords(backend: SearchBackend, now: number, report: S
     if (lease.length === 0) continue;
     try {
       await drain(row, backend, now, report);
-    } catch {
+    } catch (error) {
       report.failed++;
-      await db.update(searchIndexes).set({ lastError: "Record sync will retry" }).where(owner(row));
+      const lastError = `Record sync will retry: ${errorKind(error)}`;
+      await db.update(searchIndexes).set({ lastError }).where(owner(row));
     }
   }
 }

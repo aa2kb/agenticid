@@ -14,17 +14,17 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { and, db, eq } from "void/db";
 
-import { memoryStore, useStore } from "@/server/drive/store";
-import type { MemoryStore } from "@/server/drive/store";
 import { hashKey, newKeySecret, shownPrefix } from "@/server/keys/secret";
 
 import { request } from "../support/app";
+import type { MemoryBucket } from "../support/memory-bucket";
+import { installDrive, installMemoryDrive } from "../support/stores";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 
 const now = new Date();
-let store: MemoryStore;
+let store: MemoryBucket;
 let n = 0;
 
 type Person = { id: string; key: string; slug: string };
@@ -137,8 +137,7 @@ const grant = (
   });
 
 beforeEach(() => {
-  store = memoryStore();
-  useStore(store);
+  store = installMemoryDrive();
 });
 
 it("only the owner sees a shared drive roster, with the members’ actual avatars", async () => {
@@ -403,7 +402,7 @@ describe("provisioning", () => {
   });
 
   it("answers 503 storage_unavailable when no storage is configured", async () => {
-    useStore(null);
+    installDrive(null);
     const w = await seed();
     const id = await myDrive(w.ann);
     const res = await upload(w.ann.key, id, "a.txt", "hi");

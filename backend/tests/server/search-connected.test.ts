@@ -7,12 +7,10 @@ import { searchEvents, searchIndexes } from "@schema";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "void/db";
 
-import { useStore as useDatabases } from "@/server/databases/store";
-import { memoryStore, useStore as useDrive } from "@/server/drive/store";
 import { actorForKey } from "@/server/keys/actor";
-import { includesWorkspace, useBackend } from "@/server/search/backend";
 import { consoleSearch } from "@/server/search/console";
 import { CHECK_MS, RETRY_MS, runSearchSync } from "@/server/search/sync";
+import { includesWorkspace } from "@/server/search/workspace-scope";
 import { callerForActor } from "@/server/teams/caller";
 
 import { request } from "../support/app";
@@ -20,6 +18,7 @@ import { testEnv } from "../support/clerk";
 import { connectedBackend } from "../support/connected-backend";
 import type { ConnectedDouble } from "../support/connected-backend";
 import { memoryD1 } from "../support/memory-d1";
+import { installDatabases, installMemoryDrive, installSearch } from "../support/stores";
 import { api, cli, seedWorld } from "../support/teams-world";
 import type { Person } from "../support/teams-world";
 
@@ -32,10 +31,10 @@ let backend: ConnectedDouble;
 beforeEach(async () => {
   // The test database lives as long as the file: start each test with no index.
   await db.delete(searchIndexes);
-  useDatabases(memoryD1());
-  useDrive(memoryStore());
+  installDatabases(memoryD1());
+  installMemoryDrive();
   backend = connectedBackend();
-  useBackend(backend);
+  installSearch(backend);
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -349,7 +348,7 @@ describe("connected search scope (AI_SEARCH_WORKSPACES)", () => {
   it("uses Cloudflare only for the listed workspace", async () => {
     const pilot = await seedWorld();
     const other = await seedWorld();
-    useBackend(backend, [pilot.workspaceId]);
+    installSearch(backend, [pilot.workspaceId]);
     for (const w of [pilot, other]) {
       await api(w.ann, "POST", "/v1/tasks", { list: await list(w.ann), title: "Kestrel task" });
     }
@@ -362,13 +361,13 @@ describe("connected search scope (AI_SEARCH_WORKSPACES)", () => {
 
   it("stops the sync of a workspace taken off the list, and gives it a new instance when it returns", async () => {
     const w = await seedWorld();
-    useBackend(backend, [w.workspaceId]);
+    installSearch(backend, [w.workspaceId]);
     await api(w.ann, "POST", "/v1/tasks", { list: await list(w.ann), title: "Plover task" });
     await find(w.ann, "plover");
     await firstSync();
     const [first] = await indexes();
 
-    useBackend(backend, []);
+    installSearch(backend, []);
     backend.searched.length = 0;
     expect(titles(await find(w.ann, "plover"))).toEqual(["Plover task"]);
     expect(backend.searched).toEqual([]);
@@ -376,7 +375,7 @@ describe("connected search scope (AI_SEARCH_WORKSPACES)", () => {
     expect([...backend.paused]).toEqual([first!.instance]);
     expect(titles(await find(w.ann, "plover"))).toEqual(["Plover task"]);
 
-    useBackend(backend, [w.workspaceId]);
+    installSearch(backend, [w.workspaceId]);
     expect(titles(await find(w.ann, "plover"))).toEqual(["Plover task"]);
     expect((await indexes())[0]!.instance).not.toBe(first!.instance);
   });
@@ -571,7 +570,7 @@ it("requires literal evidence for standalone numbers and codes across search cli
 it("reads a table once per hit group and renews the catalog interval after an unchanged check", async () => {
   const store = memoryD1();
   const queries = vi.spyOn(store, "batch");
-  useDatabases(store);
+  installDatabases(store);
   const w = await seedWorld();
   const id = await database(w.ann, "Shipping");
   const expected = ["Freight east", "Freight north", "Freight west"];
@@ -600,7 +599,7 @@ it("reads a table once per hit group and renews the catalog interval after an un
 it("rechecks the grant after retrieval before reading a group of customer rows", async () => {
   const store = memoryD1();
   const queries = vi.spyOn(store, "batch");
-  useDatabases(store);
+  installDatabases(store);
   const w = await seedWorld();
   const id = await database(w.ann, "Shipping");
   for (const title of ["Freight east", "Freight west"]) {

@@ -11,6 +11,7 @@ import type { ItemRef } from "@/lib/items/refs";
 import { db } from "@/server/database";
 
 import { ApiProblem, notFound } from "../api/problem";
+import { timeCursor } from "../api/time-cursor";
 import {
   editComment as editRowComment,
   removeComment as removeRowComment,
@@ -18,6 +19,7 @@ import {
 } from "../databases/timeline";
 import { newId } from "../ids";
 import { agentsById } from "../teams/model";
+import { nextCommentTime } from "./comment-time";
 import { viaAgents } from "./context";
 import type { ItemContext } from "./context";
 import { resolveItem } from "./resolve";
@@ -172,18 +174,6 @@ function visible(all: Raw[]): Raw[] {
   return all.filter((r) => !r.removed || parents.has(r.id));
 }
 
-const encode = (at: number, id: string) =>
-  btoa(`${at}|${id}`).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-function decode(cursor: string): [number, string] {
-  try {
-    const [at, id] = atob(cursor.replaceAll("-", "+").replaceAll("_", "/")).split("|");
-    if (at && id && Number.isFinite(Number(at))) return [Number(at), id];
-  } catch {
-    // falls through
-  }
-  throw new ApiProblem(400, "invalid_cursor", "The cursor is not valid. Start from the first page");
-}
-
 function allowed(ctx: ItemContext, item: ResolvedItem, raw: Raw) {
   const own = item.access.comment && sameAuthor(ctx, raw) && !raw.removed;
   // A comment kept in a database's own timeline is changed there by its author's key; a console person edits it in the row's Timeline.
@@ -200,7 +190,7 @@ export async function listComments(
   const canonical = parseRef(item.ref)!;
   const shown = visible(await loadAll(ctx, canonical));
   const limit = Math.min(Math.max(query.limit ?? PAGE_DEFAULT, 1), PAGE_MAX);
-  const after = query.cursor ? decode(query.cursor) : null;
+  const after = query.cursor ? timeCursor.decode(query.cursor) : null;
   const rest = after
     ? shown.filter((r) => r.createdAt > after[0] || (r.createdAt === after[0] && r.id > after[1]))
     : shown;
@@ -210,7 +200,7 @@ export async function listComments(
   return {
     item: { ref: item.ref, title: item.title, url: item.url },
     comments: slice.map((r) => present(item.ref, r, names, allowed(ctx, item, r))),
-    next: rest.length > limit && last ? encode(last.createdAt, last.id) : null,
+    next: rest.length > limit && last ? timeCursor.encode(last.createdAt, last.id) : null,
     total: shown.filter((r) => !r.removed).length,
     access: item.access,
   };
@@ -235,25 +225,28 @@ export async function addComment(
     parentId = parent.parentId ?? parent.id;
   }
   const id = newId("ic");
-  const at = new Date(nextTime());
-  await db.insert(itemComments).values({
-    id,
-    workspaceId: ctx.workspaceId,
-    itemKind: canonical.kind,
-    itemRef: item.ref,
-    parentId,
-    authorType: ctx.me.type,
-    authorId: ctx.me.id,
-    body,
-    createdAt: at,
-  });
+  const [saved] = await db
+    .insert(itemComments)
+    .values({
+      id,
+      workspaceId: ctx.workspaceId,
+      itemKind: canonical.kind,
+      itemRef: item.ref,
+      parentId,
+      authorType: ctx.me.type,
+      authorId: ctx.me.id,
+      body,
+      createdAt: nextCommentTime(ctx.workspaceId, item.ref),
+    })
+    .returning({ createdAt: itemComments.createdAt });
+  if (!saved) throw new Error("The comment was not stored");
   const raw: Raw = {
     id,
     parentId,
     authorType: ctx.me.type,
     authorId: ctx.me.id,
     body,
-    createdAt: at.getTime(),
+    createdAt: saved.createdAt.getTime(),
     editedAt: null,
     removed: false,
     legacy: false,
@@ -263,10 +256,6 @@ export async function addComment(
     remove: true,
   });
 }
-
-/** Comments of one instance never share a millisecond, so they keep the order they were written in. */
-let lastTime = 0;
-const nextTime = () => (lastTime = Math.max(Date.now(), lastTime + 1));
 
 type Stored = typeof itemComments.$inferSelect;
 

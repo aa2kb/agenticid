@@ -4,13 +4,16 @@ import { and, asc, eq, inArray, isNull, lt, ne, or } from "void/db";
 
 import { db } from "@/server/database";
 
-import { bucketStore } from "../drive/store";
-import type { BucketStore } from "../drive/store";
-import { connectedFor } from "./backend";
+import { bucketStore } from "../drive/current-store";
+import type { BucketStore, NewObject } from "../drive/store";
+import { logFailure } from "../log-failure";
+import { connectedFor } from "./connected-for";
 import { CONNECTED } from "./indexes";
 import type { IndexRow } from "./indexes";
 import { PDF_LIMIT, sectionKey, splitPdf } from "./pdf-sections";
 import type { PdfRange } from "./pdf-sections";
+
+const asText = (body: ArrayBuffer): NewObject => ({ body, contentType: "text/plain" });
 
 const leaseMs = 15 * 60_000;
 const maxAttempts = 3;
@@ -131,12 +134,12 @@ async function prepareOne(store: BucketStore, ids: string[], now: Date) {
       if ((await db.update(searchPdfs).set({ ranges }).where(mine).returning()).length === 0) {
         throw new Error("Lost PDF lease");
       }
-      await store.put(bucket, sectionKey(file.id, range), part, "text/plain");
+      await store.put(bucket, sectionKey(file.id, range), asText(part));
     });
     await db.update(searchPdfs).set({ status: "ready", ranges }).where(mine);
-  } catch {
+  } catch (error) {
     await db.update(searchPdfs).set({ status: "failed" }).where(mine);
-    console.error("Search PDF preparation failed", file.id, state.attempts);
+    logFailure(`Search PDF preparation failed (${file.id})`, "error")(error);
   }
   return true;
 }
@@ -144,7 +147,7 @@ async function prepareOne(store: BucketStore, ids: string[], now: Date) {
 export async function preparePdfs(rows: IndexRow[], now: Date) {
   const store = bucketStore();
   if (!store) return;
-  await cleanUp(store, now).catch(() => console.error("Search PDF cleanup will retry"));
+  await cleanUp(store, now).catch(logFailure("Search PDF cleanup will retry", "error"));
   const ids = rows
     .filter(
       (r) => r.kind === "drive" && r.signature.startsWith(CONNECTED) && connectedFor(r.workspaceId),

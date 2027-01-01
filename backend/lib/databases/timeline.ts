@@ -6,6 +6,7 @@ import { LIMITS } from "@/lib/databases/fields";
  * time; its author edits it, its author or an Owner removes it (the text disappears, an activity entry says who).
  */
 import { ApiProblem, notFound } from "../api/problem";
+import { timeCursor } from "../api/time-cursor";
 import { newId } from "../ids";
 import { atLeast, can, need, openDatabase } from "./access";
 import type { Who } from "./access";
@@ -66,6 +67,12 @@ const present = (row: Row): TimelineEntry =>
         changes: JSON.parse(String(row.changes_json)) as unknown[],
       };
 
+const presentCounts = (row: Row): TimelineCounts => {
+  const comments = Number(row.comments);
+  const activity = Number(row.activity);
+  return { all: comments + activity, comments, activity };
+};
+
 /** The record reference of a row that exists (archived rows keep their timeline). */
 async function refOf(r: Ready, tableKey: string, rowId: string): Promise<string> {
   const catalog = await loadCatalog(r);
@@ -104,7 +111,7 @@ export async function timeline(
     params.push(filter === "comments" ? "comment" : "activity");
   }
   if (query.cursor) {
-    const [at, id] = decodeCursor(query.cursor);
+    const [at, id] = timeCursor.decode(query.cursor);
     where.push(`("created_at" > ? OR ("created_at" = ? AND "id" > ?))`);
     params.push(at, at, id);
   }
@@ -120,29 +127,14 @@ export async function timeline(
   ]);
   const page = rows!.slice(0, limit);
   const last = page.at(-1);
-  const c = counts![0]!;
   return {
     entries: page.map(present),
-    counts: {
-      all: Number(c.comments) + Number(c.activity),
-      comments: Number(c.comments),
-      activity: Number(c.activity),
-    },
+    counts: presentCounts(counts![0]!),
     next:
-      rows!.length > limit && last ? encodeCursor(Number(last.created_at), String(last.id)) : null,
+      rows!.length > limit && last
+        ? timeCursor.encode(Number(last.created_at), String(last.id))
+        : null,
   };
-}
-
-const encodeCursor = (at: number, id: string) =>
-  btoa(`${at}|${id}`).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-function decodeCursor(text: string): [number, string] {
-  try {
-    const [at, id] = atob(text.replaceAll("-", "+").replaceAll("_", "/")).split("|");
-    if (at && id && Number.isFinite(Number(at))) return [Number(at), id];
-  } catch {
-    // falls through
-  }
-  throw new ApiProblem(400, "invalid_cursor", "The cursor is not valid. Start from the first page");
 }
 
 function cleanBody(body: string): string {

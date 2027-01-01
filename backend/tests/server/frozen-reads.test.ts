@@ -9,18 +9,17 @@ import { expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
 import { apiDocument } from "@/server/api/app";
-import { useStore } from "@/server/databases/store";
-import { memoryStore, useStore as useDrive } from "@/server/drive/store";
 import { tools } from "@/server/mcp/tools";
-import { useRepoStorage } from "@/server/repos/backend";
 
 import hosts from "../../middleware/00.hosts";
 import clerk from "../../middleware/01.clerk";
 import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken, testEnv } from "../support/clerk";
 import { artifactsSimulator, git, gitHttpServer } from "../support/git-server";
+import { memoryBucket } from "../support/memory-bucket";
 import { memoryD1 } from "../support/memory-d1";
 import { objects } from "../support/storage";
+import { installStores } from "../support/stores";
 import { api, seedWorld } from "../support/teams-world";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
@@ -56,9 +55,7 @@ it("freezes all 42 tables across every GET, read-only MCP tool and a real git fe
   const dir = await mkdtemp(join(tmpdir(), "paused-fetch-"));
   const state = testEnv as typeof testEnv & { CUTOVER_READ_ONLY?: string };
   const customer = memoryD1();
-  useRepoStorage(artifacts.storage);
-  useStore(customer);
-  useDrive(memoryStore());
+  installStores({ databases: customer, drive: memoryBucket(), repos: artifacts.storage });
   try {
     const w = await seedWorld();
     const { boss, workspaceId } = w;
@@ -315,9 +312,7 @@ it("freezes all 42 tables across every GET, read-only MCP tool and a real git fe
   } finally {
     delete state.CUTOVER_READ_ONLY;
     vi.restoreAllMocks();
-    useRepoStorage(undefined);
-    useStore(null);
-    useDrive(null);
+    installStores({});
     http.server.close();
     await artifacts.close();
     await rm(dir, { recursive: true, force: true });

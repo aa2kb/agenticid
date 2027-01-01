@@ -4,8 +4,10 @@
  */
 import { decodeHTML } from "entities";
 
+import { logFailure } from "../log-failure";
+
 /** Elements whose content is not part of the message. */
-const HIDDEN = new Set([
+const HIDDEN: ReadonlySet<string> = new Set([
   "head",
   "iframe",
   "noembed",
@@ -16,8 +18,19 @@ const HIDDEN = new Set([
   "template",
   "title",
 ]);
-const BLOCKS = new Set(["div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "p", "tr"]);
-const CELLS = new Set(["td", "th"]);
+const BLOCKS: ReadonlySet<string> = new Set([
+  "div",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "li",
+  "p",
+  "tr",
+]);
+const CELLS: ReadonlySet<string> = new Set(["td", "th"]);
 /** Marks a wanted line break, so the source's own line breaks can be folded into spaces. */
 const BREAK = "\u0001";
 const MAX_HTML_CHARS = 2_000_000;
@@ -53,7 +66,8 @@ export async function htmlToText(html: string): Promise<string> {
       .replaceAll(/ ?\n ?/g, "\n")
       .replaceAll(/\n{3,}/g, "\n\n")
       .trim();
-  } catch {
+  } catch (error) {
+    logFailure("HTML mail could not be read")(error);
     return "";
   }
 }

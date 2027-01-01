@@ -54,12 +54,10 @@ describe("s3Store", () => {
         ? new Response("hello", { status: 200, headers: { "content-length": "5" } })
         : new Response(null, { status: 200 }),
     );
-    await store().put(
-      "bkt",
-      "nodes/n1",
-      new TextEncoder().encode("hello").buffer,
-      "application/octet-stream",
-    );
+    await store().put("bkt", "nodes/n1", {
+      body: new TextEncoder().encode("hello").buffer,
+      contentType: "application/octet-stream",
+    });
     const got = await store().get("bkt", "nodes/n1", { start: 0, end: 4 });
     expect(await new Response(got!.body as BodyInit).text()).toBe("hello");
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([

@@ -1,6 +1,5 @@
 import { databaseGrants, databaseInstances, databases } from "@schema";
 import { and, asc, eq, gt, inArray } from "void/db";
-import { env } from "void/env";
 
 import { db } from "@/server/database";
 
@@ -10,42 +9,25 @@ import { db } from "@/server/database";
  * deploy). The D1 UUID always comes from database_instances after the caller was authorized, never from a request,
  * and the token and the SQL stay on the server.
  *
- * Two implementations: the REST one (production) and an in-memory one for tests (backend/tests/support/memory-d1.ts), set with
- * useStore().
+ * Two implementations: the REST one (production, current-store.ts) and an in-memory one for tests
+ * (backend/tests/support/memory-d1.ts), set with installDatabases() of backend/tests/support/stores.ts.
  */
 import { notFound } from "../api/problem";
+import { logFailure } from "../log-failure";
 import { grantApplies } from "./access";
 import type { Who } from "./access";
-import { isCustomerInstance, protectStore, restStore } from "./customer-d1";
-import type { DatabaseStore } from "./customer-d1";
+import { isCustomerInstance } from "./customer-d1";
+import { pageStore } from "./page-store";
 
 export * from "./customer-d1";
 
-let override: DatabaseStore | null = null;
+const NAVIGATION_TIMEOUT_MS = 3000;
 
-/** Tests set the store; pass null to go back to the configured one. */
-export const useStore = (store: DatabaseStore | null) => {
-  override = store && protectStore(store);
-};
-
-const identity = {
-  instanceUuid: databaseInstances.instanceUuid,
-  physicalName: databaseInstances.physicalName,
-};
-
-export function databaseStore(): DatabaseStore | null {
-  if (override) return override;
-  if (env.D1_ACCOUNT_ID && env.D1_API_TOKEN) {
-    return restStore(env.D1_ACCOUNT_ID, env.D1_API_TOKEN, async (uuid) => {
-      const [row] = await db
-        .select(identity)
-        .from(databaseInstances)
-        .where(eq(databaseInstances.d1Uuid, uuid))
-        .limit(1);
-      return row !== undefined && isCustomerInstance(row);
-    });
+function tableOf({ key, label }: Record<string, unknown>): { key: string; label: string } {
+  if (typeof key !== "string" || typeof label !== "string") {
+    throw new TypeError("Invalid table metadata");
   }
-  return null;
+  return { key, label };
 }
 
 /** Resolve grants and D1 mappings together. Only the mapped, ready databases on this page can be queried. */
@@ -64,7 +46,8 @@ export async function navigationPage(
     .where(and(eq(databaseGrants.workspaceId, who.workspaceId), grantApplies(who)));
   const rows = await db
     .select({
-      ...identity,
+      instanceUuid: databaseInstances.instanceUuid,
+      physicalName: databaseInstances.physicalName,
       id: databases.id,
       status: databaseInstances.status,
       uuid: databaseInstances.d1Uuid,
@@ -94,16 +77,7 @@ export async function navigationPage(
     page.flatMap((r) => (r.status === "ready" && r.uuid && isCustomerInstance(r) ? [r.uuid] : [])),
   );
   // Each catalog lives in its own D1. Bound the whole page so one slow store cannot hold the others indefinitely.
-  const store =
-    override ??
-    (env.D1_ACCOUNT_ID && env.D1_API_TOKEN && allowed.size > 0
-      ? restStore(
-          env.D1_ACCOUNT_ID,
-          env.D1_API_TOKEN,
-          async (uuid) => allowed.has(uuid),
-          AbortSignal.timeout(3000),
-        )
-      : null);
+  const store = pageStore(allowed, NAVIGATION_TIMEOUT_MS);
   const entries = await Promise.all(
     page.map(async ({ id, uuid, status }) => {
       const unavailable = {
@@ -120,14 +94,10 @@ export async function navigationPage(
           },
         ]);
         if (!result) return unavailable;
-        const tables = result.map(({ key, label }) => {
-          if (typeof key !== "string" || typeof label !== "string") {
-            throw new Error("Invalid table metadata");
-          }
-          return { key, label };
-        });
+        const tables = result.map((row) => tableOf(row));
         return { id, state: "ready" as const, tables, can: { open: true, retry: false } };
-      } catch {
+      } catch (error) {
+        logFailure("A database could not list its tables")(error);
         return unavailable;
       }
     }),

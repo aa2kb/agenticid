@@ -1,7 +1,9 @@
 import { ApiProblem, notFound } from "../api/problem";
+import { decodeUtf8 } from "../decode-utf8";
 import { unsatisfiable } from "../drive/deliver";
 /** Reading a repository: branches, files, one file, commits. Read access is enough for all of it. */
 import { parseRange } from "../drive/store";
+import { logFailure } from "../log-failure";
 import { openRepo } from "./access";
 import type { RepoRow, Who } from "./access";
 import { storageFailed, withRepo } from "./backend";
@@ -218,17 +220,10 @@ const base64 = (bytes: Uint8Array) => {
 };
 
 export function encodeFile(bytes: Uint8Array): { encoding: "utf-8" | "base64"; content: string } {
-  if (!bytes.includes(0)) {
-    try {
-      return {
-        encoding: "utf-8",
-        content: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes),
-      };
-    } catch {
-      // Not text: fall through to base64.
-    }
-  }
-  return { encoding: "base64", content: base64(bytes) };
+  const text = bytes.includes(0) ? null : decodeUtf8(bytes, { keepMark: true });
+  return text === null
+    ? { encoding: "base64", content: base64(bytes) }
+    : { encoding: "utf-8", content: text };
 }
 
 async function openFile(
@@ -357,7 +352,7 @@ export async function getCommit(
   if (!SHA.test(sha)) throw new ApiProblem(404, "not_found", "No such commit");
   return withRepo(repo.id, async (handle) => {
     // A hash that names a tree or a file is not a commit either.
-    const found = await handle.readCommit(sha).catch(() => null);
+    const found = await handle.readCommit(sha).catch(logFailure("No commit has the hash"));
     if (!found) throw new ApiProblem(404, "not_found", "No such commit");
     // Against the first parent: for a merge, that is what it brought into the branch.
     const parent = found.parents[0] ? await handle.readCommit(found.parents[0]) : null;

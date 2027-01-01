@@ -15,6 +15,7 @@ import { atomic } from "@/server/transaction";
 
 import type { ReplyInput, SendInput } from "../api/mail-schemas";
 import { ApiProblem, notFound } from "../api/problem";
+import { decodeBase64 } from "../decode-base64";
 import { newId } from "../ids";
 import type { Actor } from "../keys/actor";
 import { MAX_ATTACHMENT_BYTES, MAX_RECIPIENTS, MAX_SENT_PER_AGENT_PER_DAY } from "./limits";
@@ -42,11 +43,8 @@ export type Outgoing = {
 };
 
 const decode = (value: string): Uint8Array | null => {
-  try {
-    return Uint8Array.from(atob(value.replaceAll(/\s+/g, "")), (c) => c.charCodeAt(0));
-  } catch {
-    return null;
-  }
+  const binary = decodeBase64(value.replaceAll(/\s+/g, ""));
+  return binary === null ? null : Uint8Array.from(binary, (c) => c.charCodeAt(0));
 };
 
 function decodeFiles(list: SendInput["attachments"]): File[] {

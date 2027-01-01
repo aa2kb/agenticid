@@ -7,6 +7,7 @@ import { defineScheduled } from "void";
 
 import { dailyDirectory } from "@/server/clerk-reconcile";
 import { readOnly } from "@/server/cutover";
+import { logFailure } from "@/server/log-failure";
 import { drainDeferredMail } from "@/server/mail/deferred";
 import { reconcileMail } from "@/server/mail/reconcile";
 import { runSearchSync } from "@/server/search/sync";
@@ -17,9 +18,9 @@ export default defineScheduled(async () => {
   if (readOnly()) return;
   const [report] = await Promise.all([
     runSearchSync(),
-    dailyDirectory().catch(() => console.warn("Clerk reconciliation incomplete, retrying")),
-    drainDeferredMail().catch(() => console.warn("Deferred mail will retry next minute")),
-    reconcileMail().catch(() => console.warn("Mail route check unavailable, retrying next minute")),
+    dailyDirectory().catch(logFailure("Clerk reconciliation incomplete, retrying")),
+    drainDeferredMail().catch(logFailure("Deferred mail will retry next minute")),
+    reconcileMail().catch(logFailure("Mail route check unavailable, retrying next minute")),
   ]);
   if (
     report.enabled &&

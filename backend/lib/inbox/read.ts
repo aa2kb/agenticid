@@ -4,6 +4,7 @@ import { storage } from "void/storage";
 
 import type { MessageDetail } from "@/lib/console/types";
 
+import { logFailure } from "../log-failure";
 import { htmlToText } from "../mail/html-text";
 import {
   findMessage,
@@ -24,7 +25,8 @@ export async function bodyText(rawKey: string): Promise<string> {
     const mail = await PostalMime.parse(await object.arrayBuffer());
     const text = mail.text?.trim() || (await htmlToText(mail.html ?? ""));
     return text.slice(0, MAX_BODY_CHARS);
-  } catch {
+  } catch (error) {
+    logFailure("A received message could not be read")(error);
     return "";
   }
 }
@@ -40,7 +42,8 @@ export async function textOf(row: Pick<MessageRow, "direction" | "rawKey">): Pro
       html?: string;
     };
     return (record.text?.trim() || (await htmlToText(record.html ?? ""))).slice(0, MAX_BODY_CHARS);
-  } catch {
+  } catch (error) {
+    logFailure("A sent message could not be read")(error);
     return "";
   }
 }

@@ -12,7 +12,7 @@ import { APP_SECTIONS, hostRedirect } from "@/lib/hosts";
  * would 404). This test fails until the new page is placed in one of them (backend/lib/shared/hosts.ts).
  */
 const LANDING = ["about", "notes", "blog"];
-const NOT_PAGES = new Set(["layout", "_not-found", "index"]);
+const NOT_PAGES: ReadonlySet<string> = new Set(["layout", "_not-found", "index"]);
 
 const top = (dir: string) =>
   readdirSync(join(import.meta.dirname, "../..", dir))

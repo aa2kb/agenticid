@@ -20,11 +20,10 @@ import {
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, db, eq } from "void/db";
 
-import { useRepoStorage } from "@/server/repos/backend";
-
 import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken } from "../support/clerk";
 import { artifactsSimulator, git, gitHttpServer } from "../support/git-server";
+import { installRepoStorage } from "../support/stores";
 import { api, seedWorld } from "../support/teams-world";
 import type { Person, World } from "../support/teams-world";
 
@@ -51,7 +50,7 @@ let dir: string;
 
 beforeAll(async () => {
   simulator = await artifactsSimulator();
-  useRepoStorage(simulator.storage);
+  installRepoStorage(simulator.storage);
   http = await gitHttpServer();
   dir = await mkdtemp(path.join(tmpdir(), "agenticid-git-"));
   w = await seedWorld();
@@ -59,7 +58,7 @@ beforeAll(async () => {
 }, 60_000);
 
 afterAll(async () => {
-  useRepoStorage(undefined);
+  installRepoStorage(null);
   http.server.close();
   await simulator.close();
   await rm(dir, { recursive: true, force: true });

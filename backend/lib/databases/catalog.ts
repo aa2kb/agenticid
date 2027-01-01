@@ -633,7 +633,7 @@ function convert(oldType: FieldType, newType: FieldType, shown: Shown): unknown 
   }
 }
 
-const BLOCKED = new Set<FieldType>(["person", "relation"]);
+const BLOCKED: ReadonlySet<FieldType> = new Set<FieldType>(["person", "relation"]);
 const SCAN_LIMIT = 100_000;
 const REWRITE_LIMIT = 2000;
 

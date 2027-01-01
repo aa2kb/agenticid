@@ -5,11 +5,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { useStore as useDatabases } from "@/server/databases/store";
-import { memoryStore, useStore as useDrive } from "@/server/drive/store";
-
 import { request } from "../support/app";
 import { memoryD1 } from "../support/memory-d1";
+import { installDatabases, installMemoryDrive } from "../support/stores";
 import { api, seedWorld } from "../support/teams-world";
 import type { Person } from "../support/teams-world";
 
@@ -19,8 +17,8 @@ vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock()
 vi.mock("@/server/clerk-orgs", () => ({ memberClerkIds: async () => [] }));
 
 beforeEach(() => {
-  useDatabases(memoryD1());
-  useDrive(memoryStore());
+  installDatabases(memoryD1());
+  installMemoryDrive();
 });
 
 const resolve = (who: Person, ref: string) =>

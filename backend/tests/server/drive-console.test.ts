@@ -3,12 +3,10 @@ import { driveBuckets } from "@schema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
-import { memoryStore, useStore } from "@/server/drive/store";
-import type { MemoryStore } from "@/server/drive/store";
-
 import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken, signIn, testEnv } from "../support/clerk";
 import type { TestUser } from "../support/clerk";
+import { installMemoryDrive } from "../support/stores";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
@@ -18,7 +16,6 @@ vi.mock("@clerk/backend", async (original) =>
 
 const JSON_HEADERS = { origin: TEST_ORIGIN, "content-type": "application/json" };
 let n = 0;
-let store: MemoryStore;
 
 async function team() {
   const who: TestUser = signIn(`drive-owner${++n}@example.com`, "Ada", "Lovelace");
@@ -84,8 +81,7 @@ async function api(
 
 beforeEach(() => {
   testEnv.WORKSPACE_CREATORS = "*";
-  store = memoryStore();
-  useStore(store);
+  installMemoryDrive();
 });
 
 describe("/api/drives", () => {

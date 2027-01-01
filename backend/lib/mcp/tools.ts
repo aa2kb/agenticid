@@ -7,6 +7,7 @@ import { getAgent } from "../agents/read";
 import type { markInput } from "../api/mail-schemas";
 import { replyInput, sendInput } from "../api/mail-schemas";
 import { ApiProblem } from "../api/problem";
+import { decodeUtf8 } from "../decode-utf8";
 import { addComment, deleteComment, listComments, updateComment } from "../items/comments";
 import { keyContext } from "../items/context";
 import { resolveItem } from "../items/resolve";
@@ -99,16 +100,13 @@ async function attachment(
       untrusted: true,
     };
   }
-  if (bytes.length <= ATTACHMENT_TEXT_BYTES) {
-    try {
-      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-      return {
-        data: { filename, sizeBytes: bytes.length, encoding: "utf8", content: text },
-        untrusted: true,
-      };
-    } catch {
-      // not text: falls through to base64
-    }
+  const small = bytes.length <= ATTACHMENT_TEXT_BYTES;
+  const text = small ? decodeUtf8(bytes, { keepMark: false }) : null;
+  if (text !== null) {
+    return {
+      data: { filename, sizeBytes: bytes.length, encoding: "utf8", content: text },
+      untrusted: true,
+    };
   }
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x80_00) {
@@ -404,5 +402,5 @@ export const tools: Tool[] = [
   },
 ];
 
-export const toolByName = new Map(tools.map((t) => [t.name, t]));
+export const toolByName: ReadonlyMap<string, Tool> = new Map(tools.map((t) => [t.name, t]));
 export { UNTRUSTED };

@@ -2,6 +2,8 @@ import { sql } from "void/db";
 
 import { db } from "@/server/database";
 
+import { logFailure } from "./log-failure";
+
 export type HealthResponse = { status: "ok" | "degraded"; database: boolean };
 
 /** Builds the health payload from the database check. */
@@ -14,7 +16,8 @@ export async function pingDb(): Promise<boolean> {
   try {
     await db.execute(sql`select 1`);
     return true;
-  } catch {
+  } catch (error) {
+    logFailure("The database did not answer", "error")(error);
     return false;
   }
 }

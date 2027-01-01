@@ -19,9 +19,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { and, db, eq } from "void/db";
 
 import { allAgentsId } from "@/lib/teams/rules";
-import { memoryStore, useStore } from "@/server/drive/store";
 import { hashKey, newKeySecret, shownPrefix } from "@/server/keys/secret";
 
+import { installMemoryDrive } from "../support/stores";
 import { surfaces } from "../support/teams-surfaces";
 import { api, cli, seedWorld } from "../support/teams-world";
 import type { Outcome, Person, World } from "../support/teams-world";
@@ -29,7 +29,7 @@ import type { Outcome, Person, World } from "../support/teams-world";
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 
-beforeEach(() => useStore(memoryStore()));
+beforeEach(() => installMemoryDrive());
 
 const each = surfaces.map((s) => [s.name, s] as const);
 const slugs = (o: Outcome, key: string) => (o.data[key] as { slug: string }[]).map((x) => x.slug);

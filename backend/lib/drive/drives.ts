@@ -21,8 +21,8 @@ import { atomic } from "@/server/transaction";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
+import { bucketStore } from "./current-store";
 import { cleanName, DRIVE_NAME_MAX, logicalKey, physicalBucketName } from "./names";
-import { bucketStore } from "./store";
 
 export type Who = { workspaceId: string; agentId: string };
 export type Role = "owner" | "editor" | "viewer";

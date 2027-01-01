@@ -11,6 +11,7 @@ import { atomic } from "@/server/transaction";
 
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, forbidden, notFound } from "../api/problem";
+import { logFailure } from "../log-failure";
 import { prepareRename } from "../mail/reconcile";
 import type { Caller } from "../teams/caller";
 
@@ -109,6 +110,6 @@ export async function rename(
     if (raced) return raced;
     throw error;
   }
-  await retire?.().catch(() => console.warn("Old mailbox rules awaiting cleanup"));
+  await retire?.().catch(logFailure("Old mailbox rules awaiting cleanup"));
   return address(caller);
 }

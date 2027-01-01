@@ -25,7 +25,7 @@ export const SYSTEM_COLUMNS = [
   "archived_at",
   "version",
 ] as const;
-export const RESERVED_TABLE_KEYS = new Set(["record_refs", "record_timeline"]);
+export const RESERVED_TABLE_KEYS: ReadonlySet<string> = new Set(["record_refs", "record_timeline"]);
 
 const literal = (value: string | number): string => {
   if (typeof value === "number") {

@@ -5,10 +5,12 @@ import { expect, it, vi } from "vitest";
 import { sql } from "void/db";
 
 import { db } from "@/server/database";
-import { restStore, databaseStore, useStore } from "@/server/databases/store";
+import { databaseStore } from "@/server/databases/current-store";
+import { restStore } from "@/server/databases/store";
 
 import { testEnv } from "../support/clerk";
 import { memoryD1 } from "../support/memory-d1";
+import { installDatabases } from "../support/stores";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
@@ -40,7 +42,7 @@ it("refuses writes at both database boundaries, even outside HTTP", async () => 
     .mockRejectedValue(new Error("unexpected network request"));
   const storage = memoryD1();
   const { uuid } = await storage.create("agenticid-db-frozen");
-  useStore(storage);
+  installDatabases(storage);
   const memory = databaseStore()!;
   const remote = restStore("fake", "fake", async () => true);
   const state = testEnv as typeof testEnv & { CUTOVER_READ_ONLY?: string };
@@ -86,7 +88,7 @@ it("refuses writes at both database boundaries, even outside HTTP", async () => 
   } finally {
     delete state.CUTOVER_READ_ONLY;
     network.mockRestore();
-    useStore(null);
+    installDatabases(null);
   }
   expect(await db.select().from(users)).toEqual([]);
 });

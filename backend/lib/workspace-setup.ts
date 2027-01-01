@@ -4,15 +4,15 @@ import type { User } from "@schema";
 import type { WorkspaceSetup } from "@/lib/console/types";
 
 import { organizationIdsOf } from "./clerk-orgs";
+import { logFailure } from "./log-failure";
 import { mayCreateWorkspace } from "./workspace-creators";
 import { reachedWorkspaceLimit, workspacesForOrgs } from "./workspaces";
 
 export async function workspaceSetup(user: User): Promise<WorkspaceSetup> {
   const orgIds = user.clerkUserId
-    ? await organizationIdsOf(user.clerkUserId).catch(() => {
-        console.error("Could not list organizations");
-        return null;
-      })
+    ? await organizationIdsOf(user.clerkUserId).catch(
+        logFailure("Could not list organizations", "error"),
+      )
     : [];
   // Unknown memberships: offering "create" now could give a member a workspace they did not need.
   if (!orgIds) return { open: [], canCreate: false, unchecked: true };

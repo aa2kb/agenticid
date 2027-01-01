@@ -2,12 +2,12 @@ import { searchEvents, searchIndexes, searchOutbox, tasks } from "@schema";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
-import { useBackend } from "@/server/search/backend";
 import { cloudflareBackend } from "@/server/search/cloudflare";
 import { ensureRecordsIndex } from "@/server/search/indexes";
 import { runSearchSync } from "@/server/search/sync";
 
 import { testEnv } from "../support/clerk";
+import { installSearch } from "../support/stores";
 import { api, seedWorld } from "../support/teams-world";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
@@ -71,11 +71,11 @@ beforeEach(async () => {
   await db.delete(searchIndexes);
   await db.delete(searchOutbox);
   stores.clear();
-  useBackend(client);
+  installSearch(client);
 });
 afterEach(() => {
   vi.restoreAllMocks();
-  useBackend(null);
+  installSearch(null);
 });
 async function seed() {
   const w = await seedWorld();

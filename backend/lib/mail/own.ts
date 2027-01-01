@@ -11,18 +11,13 @@ import { notFound } from "../api/problem";
 import { downloadResponse } from "../inbox/download";
 import { searchText } from "../inbox/queries";
 import { textOf } from "../inbox/read";
+import { jsonList } from "../json-list";
 import type { Actor } from "../keys/actor";
 
 type Row = typeof messages.$inferSelect;
 type Person = { address: string; name: string };
 
-const people = (json: string): Person[] => {
-  try {
-    return JSON.parse(json) as Person[];
-  } catch {
-    return [];
-  }
-};
+const people = (json: string): Person[] => jsonList(json) as Person[];
 
 export const toSummary = (row: Row) => ({
   id: row.id,

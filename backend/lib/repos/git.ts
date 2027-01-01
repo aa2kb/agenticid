@@ -14,6 +14,7 @@ import { atomic } from "@/server/transaction";
 
 import { ApiProblem } from "../api/problem";
 import { accountEnabled, organizationIdsOf } from "../clerk-orgs";
+import { decodeBase64 } from "../decode-base64";
 import { directoryReady, membership } from "../directory";
 import { hashKey } from "../keys/secret";
 import { atLeast, rolesFor } from "./access";
@@ -50,13 +51,9 @@ export function tokenFrom(authorization: string | null): string | null {
   if (!scheme || !value) return null;
   if (scheme.toLowerCase() === "bearer") return value;
   if (scheme.toLowerCase() !== "basic") return null;
-  try {
-    const decoded = atob(value);
-    const colon = decoded.indexOf(":");
-    return colon === -1 ? null : decoded.slice(colon + 1) || null;
-  } catch {
-    return null;
-  }
+  const decoded = decodeBase64(value) ?? "";
+  const colon = decoded.indexOf(":");
+  return colon === -1 ? null : decoded.slice(colon + 1) || null;
 }
 
 type TokenRow = typeof repoTokens.$inferSelect;

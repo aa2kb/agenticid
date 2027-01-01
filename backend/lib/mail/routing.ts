@@ -4,6 +4,7 @@ import { env } from "void/env";
 import { MAIL_DOMAIN } from "@/lib/brand";
 
 import { ApiProblem } from "../api/problem";
+import { logFailure } from "../log-failure";
 
 export type Box = { id: string; address: string };
 type Matcher = { type: string; field?: string; value?: string };
@@ -111,12 +112,11 @@ export function client(zone: string, token: string, send: typeof fetch = fetch) 
     throw unavailable();
   }
   async function list() {
-    try {
-      return await readAll();
-    } catch {
+    return readAll().catch(async (error: unknown) => {
+      logFailure("Mail routes will be read once more")(error);
       await new Promise((resolve) => setTimeout(resolve, 150));
       return readAll();
-    }
+    });
   }
   async function ensure(box: Box, rows: Rule[]) {
     if (!box.address.endsWith(`@${MAIL_DOMAIN}`) || !/^mbx?_[a-zA-Z0-9_-]{1,64}$/.test(box.id)) {

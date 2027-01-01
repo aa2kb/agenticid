@@ -178,8 +178,9 @@ async function provision(
   }
   const now = new Date();
   if (!row) {
-    try {
-      await db.insert(searchIndexes).values({
+    await db
+      .insert(searchIndexes)
+      .values({
         id: newId("si"),
         workspaceId,
         kind,
@@ -189,10 +190,8 @@ async function provision(
         status: "pending",
         createdAt: now,
         updatedAt: now,
-      });
-    } catch {
-      // another request created it first
-    }
+      })
+      .onConflictDoNothing();
     row = (await find(workspaceId, kind, sourceId))!;
   }
   try {
@@ -255,13 +254,11 @@ async function provisionConnected(
   };
   if (found) await db.update(searchIndexes).set(next).where(eq(searchIndexes.id, found.id));
   else {
-    try {
-      await db
-        .insert(searchIndexes)
-        .values({ id: newId("si"), workspaceId, kind, sourceId, createdAt: now, ...next });
-    } catch {
-      // another request created it first
-    }
+    // Another request may have created it first.
+    await db
+      .insert(searchIndexes)
+      .values({ id: newId("si"), workspaceId, kind, sourceId, createdAt: now, ...next })
+      .onConflictDoNothing();
   }
   const made = (await find(workspaceId, kind, sourceId))!;
   if (made.status !== "ready") await fallback(build(made.instance));

@@ -9,40 +9,17 @@ import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
 /** Folders and files of a drive: listing, search, folders, upload and download. Names live in D1, bytes in the drive's bucket. */
 import { ensureDriveIndex } from "../search/indexes";
+import { bucketStore } from "./current-store";
 import { can, openDrive, provision } from "./drives";
 import type { Who } from "./drives";
 import { cleanName, contentTypeFor, MAX_DEPTH, MAX_FILE_BYTES, OPAQUE } from "./names";
-import { bucketStore, parseRange, StorageError } from "./store";
+import { toInfo } from "./node-info";
+import type { NodeInfo, NodeRow } from "./node-info";
+import { parseRange, StorageError } from "./store";
 import type { StoredObject } from "./store";
-
-export type NodeRow = typeof driveNodes.$inferSelect;
-
-export type NodeInfo = {
-  id: string;
-  kind: "folder" | "file";
-  name: string;
-  parentId: string | null;
-  contentType: string | null;
-  size: number | null;
-  createdBy: string;
-  createdAt: number;
-  updatedAt: number;
-};
 
 export const PAGE_DEFAULT = 200;
 export const PAGE_MAX = 500;
-
-const toInfo = (n: NodeRow, creators: Map<string, string>): NodeInfo => ({
-  id: n.id,
-  kind: n.kind,
-  name: n.name,
-  parentId: n.parentId || null,
-  contentType: n.kind === "file" ? n.contentType : null,
-  size: n.kind === "file" ? n.sizeBytes : null,
-  createdBy: creators.get(n.createdByAgentId) ?? "",
-  createdAt: n.createdAt.getTime(),
-  updatedAt: n.updatedAt.getTime(),
-});
 
 async function withCreators(workspaceId: string, rows: NodeRow[]): Promise<NodeInfo[]> {
   const ids = [...new Set(rows.map((r) => r.createdByAgentId))];
@@ -275,7 +252,7 @@ export async function uploadFile(
   const objectKey = `nodes/${id}`;
   const contentType = contentTypeFor(name.name);
   try {
-    await store.put(bucket.physicalName, objectKey, input.bytes, contentType);
+    await store.put(bucket.physicalName, objectKey, { body: input.bytes, contentType });
   } catch (error) {
     console.error("Drive upload failed", error);
     throw new ApiProblem(503, "drive_not_ready", "The file could not be stored. Try again");

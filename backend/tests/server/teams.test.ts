@@ -3,9 +3,9 @@ import { agentTeamInvitations, agentTeamMembers, agentTeams, auditLog, messages 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
-import { memoryStore, useStore } from "@/server/drive/store";
 import { ensureAllAgents } from "@/server/teams/model";
 
+import { installMemoryDrive } from "../support/stores";
 import { surfaces } from "../support/teams-surfaces";
 import type { Surface } from "../support/teams-surfaces";
 import { api, seedWorld } from "../support/teams-world";
@@ -198,7 +198,7 @@ describe("the team lifecycle", () => {
   });
 });
 
-beforeEach(() => useStore(memoryStore()));
+beforeEach(() => installMemoryDrive());
 
 const slugs = (o: Outcome, key = "agents") =>
   (o.data[key] as { slug: string }[]).map((x) => x.slug);

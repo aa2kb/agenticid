@@ -35,6 +35,8 @@ import { ApiProblem, notFound } from "../api/problem";
 import { databaseActivity } from "../databases/activity";
 import { rolesFor } from "../drive/drives";
 import { commentEvents } from "../items/activity";
+import { jsonList } from "../json-list";
+import { jsonObject } from "../json-object";
 import { planningActivity } from "../planning/activity";
 import { repoProfileActivity } from "../repos/activity";
 import type { Caller } from "../teams/caller";
@@ -321,8 +323,8 @@ async function emailEvents(
       fromName: m.fromName,
       subject: m.subject,
       snippet: m.snippet,
-      to: safeList(m.toJson),
-      cc: safeList(m.ccJson),
+      to: jsonList(m.toJson),
+      cc: jsonList(m.ccJson),
       sizeBytes: m.sizeBytes,
       attachmentCount: m.attachmentCount,
       threadId: m.threadId,
@@ -330,15 +332,6 @@ async function emailEvents(
     },
   }));
 }
-
-const safeList = (json: string): unknown[] => {
-  try {
-    const parsed: unknown = JSON.parse(json);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-};
 
 async function fileEvents(caller: Caller, agent: ApiAgent): Promise<ActivityEvent[]> {
   const rows = await db
@@ -477,21 +470,10 @@ async function teamActionEvents(caller: Caller, agent: ApiAgent): Promise<Activi
       subject: r.subjectAgentId
         ? { id: r.subjectAgentId, name: people.get(r.subjectAgentId) ?? null }
         : null,
-      ...parseDetail(r.detail),
+      ...jsonObject(r.detail),
     },
   }));
 }
-
-const parseDetail = (json: string): Record<string, unknown> => {
-  try {
-    const parsed: unknown = JSON.parse(json);
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? (parsed as Record<string, unknown>)
-      : {};
-  } catch {
-    return {};
-  }
-};
 
 async function profileEvents(caller: Caller, agent: ApiAgent): Promise<ActivityEvent[]> {
   const rows = await db
