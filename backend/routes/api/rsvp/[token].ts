@@ -4,7 +4,8 @@ import { ApiProblem } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireSameOriginJson } from "@/server/guards";
 import { jsonBody } from "@/server/json-body";
-import { rsvpAnswer, rsvpView } from "@/server/planning/rsvp";
+import { rsvpAnswer } from "@/server/planning/rsvp/rsvp-answer";
+import { rsvpView } from "@/server/planning/rsvp/rsvp-view";
 
 const NO_STORE = {
   "cache-control": "no-store",

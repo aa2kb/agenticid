@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { eventSchema } from "@/server/planning/schemas";
+import { eventSchema } from "@/server/planning/api/event-schemas";
 
 const eventEnvelope = z.object({ event: eventSchema });
 

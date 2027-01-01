@@ -1,6 +1,9 @@
 import { z } from "zod";
 
-import { eventSchema, taskSchema, listSchema, deadlineSchema } from "@/server/planning/schemas";
+import { deadlineSchema } from "@/server/planning/api/deadline-schemas";
+import { eventSchema } from "@/server/planning/api/event-schemas";
+import { listSchema } from "@/server/planning/api/list-schemas";
+import { taskSchema } from "@/server/planning/api/task-schemas";
 
 /** Validate the payloads we inspect without modifying the complete responses used in parity traces. */
 export const response = {

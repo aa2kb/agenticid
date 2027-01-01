@@ -4,7 +4,7 @@ import { and, eq } from "void/db";
 import { db } from "@/server/database";
 
 import { notFound } from "../api/problem";
-import { listVisibleTo } from "../planning/tasks";
+import { listVisibleTo } from "../planning/tasks/list-visible-to";
 import type { ItemContext } from "./context";
 
 /** A task list the asker may open; any other list gives the same 404 as a missing one. */

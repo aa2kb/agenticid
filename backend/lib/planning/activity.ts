@@ -14,105 +14,72 @@ import { db } from "@/server/database";
 import type { ActivityEvent } from "../agents/profile";
 import { agentsById } from "../teams/agents-by-id";
 import type { Caller } from "../teams/caller";
-import { eventExists } from "./calendar";
-import { listVisibleTo, recordsForActivity } from "./tasks";
+import type { PlanningRow } from "./activity/activity-entry";
+import { calendarEntries } from "./activity/calendar-entries";
+import { taskEntries } from "./activity/task-entries";
 
-const CAP = 1000;
+const MAX_ACTIONS = 1000;
 
-const CALENDAR_TITLES: Record<string, string> = {
-  created: "Created event",
-  updated: "Updated event",
-  rescheduled: "Rescheduled event",
-  responded: "Responded to invitation",
-};
-const TASK_TITLES: Record<string, string> = {
-  created: "Created task",
-  updated: "Updated task",
-  completed: "Completed task",
-  reopened: "Reopened task",
-  list_created: "Created list",
-  list_renamed: "Renamed list",
-};
+type Kind = PlanningRow["kind"];
 
-export async function planningActivity(
-  caller: Caller,
-  agent: { id: string; slug: string },
-  kinds: ("calendar" | "tasks")[],
-): Promise<ActivityEvent[]> {
+async function latestActions(
+  workspaceId: string,
+  subjectAgentId: string,
+  kinds: Kind[],
+): Promise<PlanningRow[]> {
   if (kinds.length === 0) return [];
-  const operator = caller.admin || caller.readAll;
-  const seesCalendar = operator || caller.agentId === agent.id;
-  const wanted = kinds.filter((k) => k !== "calendar" || seesCalendar);
-  if (wanted.length === 0) return [];
-  const rows = await db
+  return db
     .select()
     .from(planningEvents)
     .where(
       and(
-        eq(planningEvents.workspaceId, caller.workspaceId),
-        eq(planningEvents.subjectAgentId, agent.id),
-        inArray(planningEvents.kind, wanted),
+        eq(planningEvents.workspaceId, workspaceId),
+        eq(planningEvents.subjectAgentId, subjectAgentId),
+        inArray(planningEvents.kind, kinds),
       ),
     )
     .orderBy(desc(planningEvents.createdAt), desc(planningEvents.id))
-    .limit(CAP);
+    .limit(MAX_ACTIONS);
+}
+
+async function agentNames(
+  workspaceId: string,
+  rows: PlanningRow[],
+): Promise<ReadonlyMap<string, string>> {
+  const agentIds = rows.filter((row) => row.actorType === "agent").map((row) => row.actorId);
+  const people = await agentsById(workspaceId, agentIds);
+  return new Map([...people.values()].map((person) => [person.id, person.displayName]));
+}
+
+/** The calendar and task actions of an agent that the caller may see now, newest first. */
+export async function planningActivity(
+  caller: Caller,
+  agent: { id: string; slug: string },
+  kinds: Kind[],
+): Promise<ActivityEvent[]> {
+  const { workspaceId } = caller;
+  const operator = caller.admin || caller.readAll;
+  const seesCalendar = operator || caller.agentId === agent.id;
+  const visible = kinds.filter((kind) => kind !== "calendar" || seesCalendar);
+  const rows = await latestActions(workspaceId, agent.id, visible);
   if (rows.length === 0) return [];
-  const events = await eventExists(
-    caller.workspaceId,
-    rows.filter((r) => r.kind === "calendar").map((r) => r.recordId),
-  );
-  const records = await recordsForActivity(
-    caller.workspaceId,
-    rows.filter((r) => r.kind === "tasks").map((r) => r.recordId),
-  );
-  const seen = await listVisibleTo(caller, [...records.lists.values()]);
-  const people = await agentsById(
-    caller.workspaceId,
-    rows.filter((r) => r.actorType === "agent").map((r) => r.actorId),
-  );
+  const events = await calendarEntries(workspaceId, rows);
+  const entries = new Map([...events, ...(await taskEntries(caller, rows))]);
+  const names = await agentNames(workspaceId, rows);
   const query = operator ? `?agent=${encodeURIComponent(agent.slug)}` : "";
-  const out: ActivityEvent[] = [];
-  for (const r of rows) {
-    const actor =
-      r.actorType === "agent"
-        ? {
-            type: "agent" as const,
-            id: r.actorId,
-            name: people.get(r.actorId)?.displayName ?? null,
-          }
-        : { type: "member" as const, id: r.actorId, name: null };
-    const base = {
-      id: `${r.kind}:${r.id}`,
-      at: r.createdAt.toISOString(),
-      actor,
-      action: r.action,
+  return rows.flatMap(({ id, kind, createdAt, actorType, actorId, action }) => {
+    const entry = entries.get(id);
+    if (!entry) return [];
+    const name = names.get(actorId) ?? null;
+    return {
+      id: `${kind}:${id}`,
+      at: createdAt.toISOString(),
+      actor: { type: actorType, id: actorId, name },
+      action,
+      type: entry.type,
+      title: entry.title,
+      source: `${entry.source}${query}`,
+      detail: entry.detail,
     };
-    if (r.kind === "calendar") {
-      const event = events.get(r.recordId);
-      if (!event) continue;
-      out.push({
-        ...base,
-        type: "calendar",
-        title: `${CALENDAR_TITLES[r.action] ?? r.action}: ${event.title}`,
-        source: `/v1/calendar/events/${r.recordId}${query}`,
-        detail: { event: { id: r.recordId, title: event.title } },
-      });
-      continue;
-    }
-    const isList = r.recordId.startsWith("tl_");
-    const task = isList ? undefined : records.tasks.get(r.recordId);
-    const list = records.lists.get(isList ? r.recordId : (task?.listId ?? ""));
-    if (!list || (!isList && !task) || !seen.has(list.id)) continue;
-    out.push({
-      ...base,
-      type: "tasks",
-      title: `${TASK_TITLES[r.action] ?? r.action}: ${task?.title ?? list.name}`,
-      source: isList ? `/v1/tasks/lists/${list.id}${query}` : `/v1/tasks/${r.recordId}${query}`,
-      detail: {
-        list: { id: list.id, name: list.name },
-        ...(task ? { task: { id: task.id, title: task.title, status: task.status } } : {}),
-      },
-    });
-  }
-  return out;
+  });
 }

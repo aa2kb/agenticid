@@ -4,24 +4,19 @@
  * cannot do with its key, the person cannot do here.
  */
 import { OpenAPIHono } from "@hono/zod-openapi";
-import type { MiddlewareHandler } from "hono";
 
 import { apiNotFound, onApiError } from "../api/app";
-import { ApiProblem } from "../api/problem";
 import type { ApiEnv } from "../api/route";
 import type { Caller } from "../teams/caller";
+import { ConsoleCaller } from "../teams/console-caller";
+import { consoleIdentity } from "../teams/console-identity";
 import { planningRoutes } from "./routes";
 
-const identify: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  const caller = (c.env as { caller?: Caller } | undefined)?.caller;
-  if (!caller) throw new ApiProblem(401, "unauthorized", "Sign in required");
-  c.set("caller", caller);
-  await next();
-};
-
 const app = new OpenAPIHono<ApiEnv>();
-app.route("/", planningRoutes("/api", identify, false));
+app.route("/", planningRoutes("/api", consoleIdentity));
 app.notFound(apiNotFound);
 app.onError(onApiError);
 
-export const consolePlanning = (request: Request, caller: Caller) => app.fetch(request, { caller });
+/** Answers a Calendar or Tasks request of the console for the signed-in person. */
+export const consolePlanning = async (request: Request, caller: Caller): Promise<Response> =>
+  app.fetch(request, new ConsoleCaller(caller));

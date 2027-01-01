@@ -1,6 +1,7 @@
 import { expect, it as base, vi } from "vitest";
 
-import { icsFor, whenText } from "@/server/planning/invitations";
+import { icsFor } from "@/server/planning/mail/ics-for";
+import { whenText } from "@/server/planning/mail/when-text";
 
 import { openOutbox } from "../../../support/mail-test";
 
@@ -19,20 +20,21 @@ function checkAllDayAndCancellation(): void {
       startsAt: new Date("2026-12-19T20:00:00Z"),
       endsAt: new Date("2026-12-21T20:00:00Z"),
     }),
-    { name: "Ann", address: "a@x.io" },
-    "invite",
-    "g@example.com",
-    "l",
+    {
+      kind: "invite",
+      organizer: { name: "Ann", address: "a@x.io" },
+      guestEmail: "g@example.com",
+      link: "l",
+    },
   );
   expect(allDay).toContain("DTSTART;VALUE=DATE:20261220\r\n");
   expect(allDay).toContain("DTEND;VALUE=DATE:20261222\r\n");
-  const canceled = icsFor(
-    row(),
-    { name: "Ann", address: "a@x.io" },
-    "cancel",
-    "g@example.com",
-    "l",
-  );
+  const canceled = icsFor(row(), {
+    kind: "cancel",
+    organizer: { name: "Ann", address: "a@x.io" },
+    guestEmail: "g@example.com",
+    link: "l",
+  });
   expect(canceled).toContain("METHOD:CANCEL\r\n");
   expect(canceled).toContain("STATUS:CANCELLED\r\n");
   expect(canceled).toContain("ATTENDEE:mailto:g@example.com\r\n");
@@ -55,13 +57,12 @@ const row = (extra: Partial<EventRow> = {}): EventRow => ({
 // the .ics file and the words
 it("escapes text and quotes the organizer's name as iCalendar asks", () => {
   const file = (name: string, extra: Partial<EventRow> = {}): string =>
-    icsFor(
-      row(extra),
-      { name, address: "ann@mail.agenticid.cloud" },
-      "invite",
-      "g@example.com",
-      "https://x.test/r",
-    );
+    icsFor(row(extra), {
+      kind: "invite",
+      organizer: { name, address: "ann@mail.agenticid.cloud" },
+      guestEmail: "g@example.com",
+      link: "https://x.test/r",
+    });
   const text = file("Ann", {
     title: String.raw`a\b;c,d`,
     location: "Floor 2; Room 4",
@@ -77,13 +78,12 @@ it("escapes text and quotes the organizer's name as iCalendar asks", () => {
 });
 
 it("writes a timed, a repeating and an all-day event, and a cancellation", () => {
-  const timed = icsFor(
-    row(),
-    { name: "Ann", address: "ann@mail.agenticid.cloud" },
-    "invite",
-    "g@example.com",
-    "https://app.agenticid.cloud/rsvp/t",
-  );
+  const timed = icsFor(row(), {
+    kind: "invite",
+    organizer: { name: "Ann", address: "ann@mail.agenticid.cloud" },
+    guestEmail: "g@example.com",
+    link: "https://app.agenticid.cloud/rsvp/t",
+  });
   expect(timed).toContain("METHOD:PUBLISH\r\n");
   expect(timed).toContain("UID:ce_1@mail.agenticid.cloud\r\n");
   expect(timed).toContain("DTSTART:20261214T050000Z\r\n");
@@ -95,13 +95,12 @@ it("writes a timed, a repeating and an all-day event, and a cancellation", () =>
   expect(timed).toContain("ORGANIZER;CN=Ann:mailto:ann@mail.agenticid.cloud\r\n");
   expect(timed).not.toContain("RRULE");
   expect(
-    icsFor(
-      row({ repeat: "weekly" }),
-      { name: "Ann", address: "a@x.io" },
-      "update",
-      "g@example.com",
-      "l",
-    ),
+    icsFor(row({ repeat: "weekly" }), {
+      kind: "update",
+      organizer: { name: "Ann", address: "a@x.io" },
+      guestEmail: "g@example.com",
+      link: "l",
+    }),
   ).toContain("RRULE:FREQ=WEEKLY\r\n");
   checkAllDayAndCancellation();
   expect(timed.split("\r\n").every((line) => new TextEncoder().encode(line).length <= 75)).toBe(
