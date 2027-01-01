@@ -2136,30 +2136,6 @@
       "import/first": 1,
       "standard/tests-beside-code": 1
     },
-    "backend/tests/server/items-parity.test.ts": {
-      "max-lines-per-function": 92,
-      "standard/short-names": 2,
-      "standard/tests-beside-code": 1,
-      "typescript/no-unsafe-argument": 6,
-      "typescript/no-unsafe-assignment": 1,
-      "typescript/no-unsafe-member-access": 28,
-      "vitest/prefer-strict-boolean-matchers": 2
-    },
-    "backend/tests/server/items.test.ts": {
-      "max-lines": 248,
-      "max-lines-per-function": 266,
-      "max-params": 2,
-      "promise/prefer-await-to-then": 1,
-      "standard/short-names": 23,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 5,
-      "typescript/no-explicit-any": 1,
-      "typescript/no-unsafe-argument": 4,
-      "typescript/no-unsafe-assignment": 9,
-      "typescript/no-unsafe-call": 10,
-      "typescript/no-unsafe-member-access": 105,
-      "vitest/prefer-strict-boolean-matchers": 2
-    },
     "backend/tests/server/keys-access.test.ts": {
       "max-depth": 1,
       "max-lines-per-function": 186,
