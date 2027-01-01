@@ -1912,22 +1912,6 @@
       "standard/tests-beside-code": 1,
       "typescript/explicit-function-return-type": 2
     },
-    "backend/tests/server/agent-mail.test.ts": {
-      "max-lines": 331,
-      "max-lines-per-function": 266,
-      "standard/clear-names": 1,
-      "standard/short-names": 2,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 7,
-      "typescript/no-explicit-any": 1,
-      "typescript/no-unnecessary-type-assertion": 3,
-      "typescript/no-unsafe-argument": 3,
-      "typescript/no-unsafe-assignment": 6,
-      "typescript/no-unsafe-call": 5,
-      "typescript/no-unsafe-member-access": 38,
-      "typescript/no-unsafe-return": 1,
-      "unicorn/prefer-spread": 1
-    },
     "backend/tests/server/apex-paths.test.ts": {
       "standard/tests-beside-code": 1,
       "typescript/explicit-function-return-type": 1
@@ -1945,21 +1929,6 @@
     },
     "backend/tests/server/authentication-guide.test.ts": {
       "standard/tests-beside-code": 1
-    },
-    "backend/tests/server/calendar-invitations.test.ts": {
-      "max-lines": 335,
-      "max-lines-per-function": 306,
-      "max-lines-per-function guestScenario": 6,
-      "standard/short-names": 12,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 8,
-      "typescript/no-unnecessary-type-assertion": 3,
-      "typescript/no-unsafe-argument": 1,
-      "typescript/no-unsafe-assignment": 2,
-      "typescript/no-unsafe-call": 2,
-      "typescript/no-unsafe-member-access": 19,
-      "unicorn/no-array-sort": 1,
-      "unicorn/no-useless-undefined": 1
     },
     "backend/tests/server/clerk-events.test.ts": {
       "max-lines": 179,
@@ -1988,22 +1957,6 @@
       "typescript/no-explicit-any": 1,
       "typescript/no-unnecessary-type-assertion": 2,
       "typescript/no-unsafe-member-access": 1
-    },
-    "backend/tests/server/console.test.ts": {
-      "max-lines": 479,
-      "max-lines-per-function": 158,
-      "max-lines-per-function seed": 12,
-      "max-params": 3,
-      "standard/clear-names": 1,
-      "standard/short-names": 2,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 11,
-      "typescript/no-explicit-any": 3,
-      "typescript/no-unnecessary-type-assertion": 4,
-      "typescript/no-unsafe-argument": 1,
-      "typescript/no-unsafe-assignment": 4,
-      "typescript/no-unsafe-call": 9,
-      "typescript/no-unsafe-member-access": 32
     },
     "backend/tests/server/cutover.test.ts": {
       "standard/tests-beside-code": 1
@@ -2080,26 +2033,6 @@
     "backend/tests/server/drive-store.test.ts": {
       "standard/tests-beside-code": 1,
       "typescript/explicit-function-return-type": 2
-    },
-    "backend/tests/server/frozen-reads.test.ts": {
-      "complexity": 5,
-      "max-depth": 2,
-      "max-lines": 106,
-      "max-lines-per-function": 212,
-      "no-console": 1,
-      "no-inner-declarations": 2,
-      "prefer-template": 2,
-      "standard/clear-names": 2,
-      "standard/short-names": 4,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 5,
-      "typescript/no-unnecessary-type-assertion": 1,
-      "typescript/no-unsafe-argument": 1,
-      "typescript/no-unsafe-assignment": 18,
-      "typescript/no-unsafe-member-access": 9,
-      "typescript/no-unsafe-return": 1,
-      "unicorn/no-array-sort": 1,
-      "unicorn/no-nested-ternary": 2
     },
     "backend/tests/server/header-logo.test.ts": {
       "standard/tests-beside-code": 1
