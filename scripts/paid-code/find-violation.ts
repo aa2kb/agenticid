@@ -2,10 +2,10 @@ import { hashFile } from "../console-files/hash-file.ts";
 import fingerprints from "./fingerprints.json" with { type: "json" };
 
 const vendors =
-  /[@]reui\b|@react-?bits(?:-pro|-starter)?\b|(?:pro\.)?reactbits\.dev|reui\.io\/(?:r|registry)|reui[-_ ](?:premium|ultimate|pro)|reui\.io\/(?:premium|blocks)|react[-_ ]?bits[-_ ]pro|template[s]?\/(?:genai|agentframe)\b/i;
+  /[@]reui\b|@react-?bits(?:-pro|-starter)?\b|(?:pro\.)?reactbits\.dev|reui\.io\/(?:r|registry)|reui[-_ ](?:premium|ultimate|pro)|reui\.io\/(?:premium|blocks)|react[-_ ]?bits[-_ ]pro|(?:templates?|components\/adapted)\/(?:genai|agentframe)\b/i;
 
 const interfacePath =
-  /(^|\/)(ui-registry\.json|components\.json|reui(-premium)?|react-?bits(-pro|-starter)?|pikaicons\.json|src\/(templates|reui|hooks)|components\/(blocks|icons|ui)|ports?\/agentframe)(\/|$)/i;
+  /(^|\/)(ui-(registry|adapted)\.json|components\.json|reui(-premium)?|react-?bits(-pro|-starter)?|pikaicons\.json|src\/(templates|reui|hooks)|components\/(adapted|blocks|icons|ui)|ports?\/agentframe)(\/|$)/i;
 
 const docsViews: ReadonlySet<string> = new Set([
   "docs/src/app/(docs)/[[...slug]]/page.tsx",

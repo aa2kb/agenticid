@@ -11,6 +11,10 @@ await describe("the public repo's paid code check", async () => {
   await it("rejects nested registries, blocks, ports and new views", () => {
     for (const path of [
       "other/ui-registry.json",
+      "shared/ui-adapted.json",
+      "shared/components/adapted/product/config.ts",
+      "backend/src/components/adapted/theme/data.json",
+      String.raw`components\adapted\product\other.ts`,
       "src/components/icons/x.ts",
       "a.jsx",
       "docs/src/components/new.tsx",
@@ -27,6 +31,7 @@ await describe("the public repo's paid code check", async () => {
       joined("@", "reactbits-", "pro/blog-13"),
       joined("pro.", "reactbits", ".dev/r/x"),
       joined("template/", "agentframe"),
+      joined("components/adapted/", "genai/widgets"),
     ]) {
       assert.equal(findViolation("other.ts", text), "registry identifier");
     }
