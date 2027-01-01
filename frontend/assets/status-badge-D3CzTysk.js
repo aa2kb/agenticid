@@ -1,1 +1,0 @@
-import{a as e}from"./indicators-SV4Ws999.js";import{C as t,n}from"./index-DxkvMpsn.js";var r=t(n(),1),i={active:{label:`Active`,variant:`success-light`},suspended:{label:`Suspended`,variant:`warning-light`},deactivated:{label:`Deactivated`,variant:`destructive-light`}};function a({status:t}){return(0,r.jsx)(e,{tone:i[t].variant,label:i[t].label})}export{a as t};

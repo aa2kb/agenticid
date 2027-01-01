@@ -1,1 +1,0 @@
-import{t as e}from"./repositories-screen-C8c-wRfs.js";import{C as t,n}from"./index-DxkvMpsn.js";var r=t(n(),1);function i(t){return(0,r.jsx)(e,{console:t.console,repo:t.repo},t.repo)}export{i as default};
