@@ -1342,10 +1342,6 @@
     "backend/tests/server/apex-paths.test.ts": {
       "standard/tests-beside-code": 1
     },
-    "backend/tests/server/application-store.test.ts": {
-      "standard/tests-beside-code": 1,
-      "typescript/consistent-type-imports": 1
-    },
     "backend/tests/server/auth.test.ts": {
       "max-lines-per-function": 2,
       "standard/tests-beside-code": 1,
@@ -1387,15 +1383,6 @@
     "backend/tests/server/cutover.test.ts": {
       "standard/tests-beside-code": 1
     },
-    "backend/tests/server/database-guard.test.ts": {
-      "max-lines-per-function": 6,
-      "standard/tests-beside-code": 1,
-      "typescript/no-unsafe-return": 1,
-      "typescript/return-await": 2
-    },
-    "backend/tests/server/databases-guide.test.ts": {
-      "standard/tests-beside-code": 1
-    },
     "backend/tests/server/databases-parity.test.ts": {
       "max-lines": 2058,
       "max-lines-per-function": 1169,
@@ -1403,12 +1390,6 @@
       "max-params": 1,
       "standard/short-names": 3,
       "standard/tests-beside-code": 1
-    },
-    "backend/tests/server/databases-store.test.ts": {
-      "max-lines-per-function": 15,
-      "standard/clear-names": 1,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 1
     },
     "backend/tests/server/docs-menu-names.test.ts": {
       "standard/tests-beside-code": 1
@@ -1586,11 +1567,6 @@
     },
     "backend/tests/support/html-rewriter.ts": {
       "unicorn/prefer-spread": 1
-    },
-    "backend/tests/support/memory-d1.ts": {
-      "max-lines-per-function memoryD1": 21,
-      "standard/short-names": 2,
-      "typescript/method-signature-style": 2
     },
     "backend/tests/support/pdf-volume.ts": {
       "max-lines-per-function volume": 2,

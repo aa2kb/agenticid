@@ -1,88 +1,98 @@
 /** An in-memory D1 per database for tests: node:sqlite files in memory, one transaction per batch, like D1's batch. */
 import { DatabaseSync } from "node:sqlite";
 
-import { D1Error } from "../../lib/databases/d1-error";
-import type { DatabaseStore, Row, Statement } from "../../lib/databases/store";
+import { D1Error } from "@/server/databases/d1-error";
+import type { DatabaseStore, Row, Statement } from "@/server/databases/store";
 
+const PAGE_BYTES = 4096;
+const READS = [/^\s*(select|with|pragma)/i, /\breturning\b/i];
+
+type Failures = { times: number };
+
+/** The store, with what a test may look at or make fail. */
 export type MemoryD1 = DatabaseStore & {
   databases: Map<string, { name: string; sqlite: DatabaseSync }>;
   creates: string[];
   /** Fail the next create calls (a number: how many). */
-  failCreate: { times: number };
-  /** Fail the next batch calls to the database with this uuid (or any when null). */
-  failBatch: { times: number };
-  sqlite(uuid: string): DatabaseSync;
-  setSize(uuid: string, bytes: number): void;
+  failCreate: Failures;
+  /** Fail the next batch calls, of any database. */
+  failBatch: Failures;
+  sqlite: (uuid: string) => DatabaseSync;
+  setSize: (uuid: string, bytes: number) => void;
   failSize: boolean;
 };
 
+function failWhenAsked(failures: Failures, action: string): void {
+  if (failures.times === 0) return;
+  failures.times -= 1;
+  throw new D1Error(`Cloudflare D1 refused ${action} (500)`, "platform");
+}
+
+function addDatabase(databases: MemoryD1["databases"], name: string): string {
+  const uuid = crypto.randomUUID();
+  const sqlite = new DatabaseSync(":memory:");
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  databases.set(uuid, { name, sqlite });
+  return uuid;
+}
+
+function runStatement(sqlite: DatabaseSync, { sql, params = [] }: Statement): Row[] {
+  const prepared = sqlite.prepare(sql);
+  if (READS.some((read) => read.test(sql))) return prepared.all(...params) as Row[];
+  prepared.run(...params);
+  return [];
+}
+
+function runTransaction(sqlite: DatabaseSync, statements: readonly Statement[]): Row[][] {
+  sqlite.exec("BEGIN");
+  try {
+    const results = statements.map((statement) => runStatement(sqlite, statement));
+    sqlite.exec("COMMIT");
+    return results;
+  } catch (error) {
+    sqlite.exec("ROLLBACK");
+    throw new D1Error(error instanceof Error ? error.message : "SQL error", "sql");
+  }
+}
+
+function measure(sqlite: DatabaseSync): number {
+  const objects = sqlite.prepare("SELECT name FROM sqlite_master").all();
+  return PAGE_BYTES * (1 + objects.length);
+}
+
+/** Creates an empty store; every database made in it lives in memory. */
 export function memoryD1(): MemoryD1 {
   const databases: MemoryD1["databases"] = new Map();
   const sizes = new Map<string, number>();
+  const open = (uuid: string): DatabaseSync => {
+    const entry = databases.get(uuid);
+    if (!entry) throw new D1Error("no such database", "platform");
+    return entry.sqlite;
+  };
   const store: MemoryD1 = {
     databases,
     creates: [],
     failCreate: { times: 0 },
     failBatch: { times: 0 },
     failSize: false,
-    sqlite: (uuid) => databases.get(uuid)!.sqlite,
-    setSize: (uuid, bytes) => void sizes.set(uuid, bytes),
-    async create(name) {
+    sqlite: open,
+    setSize: (uuid, bytes) => {
+      sizes.set(uuid, bytes);
+    },
+    create: async (name) => {
       store.creates.push(name);
-      if (store.failCreate.times > 0) {
-        store.failCreate.times -= 1;
-        throw new D1Error("Cloudflare D1 refused creating the database (500)", "platform");
-      }
-      for (const [uuid, d] of databases) if (d.name === name) return { uuid, existed: true };
-      const uuid = crypto.randomUUID();
-      const sqlite = new DatabaseSync(":memory:");
-      sqlite.exec("PRAGMA foreign_keys = ON");
-      databases.set(uuid, { name, sqlite });
-      return { uuid, existed: false };
+      failWhenAsked(store.failCreate, "creating the database");
+      const existing = [...databases].find(([, database]) => database.name === name);
+      if (existing) return { uuid: existing[0], existed: true };
+      return { uuid: addDatabase(databases, name), existed: false };
     },
-    async batch(uuid, statements: Statement[]) {
-      if (store.failBatch.times > 0) {
-        store.failBatch.times -= 1;
-        throw new D1Error("Cloudflare D1 refused the query (500)", "platform");
-      }
-      const entry = databases.get(uuid);
-      if (!entry) throw new D1Error("no such database", "platform");
-      const { sqlite } = entry;
-      sqlite.exec("BEGIN");
-      try {
-        const results: Row[][] = [];
-        for (const s of statements) {
-          const prepared = sqlite.prepare(s.sql);
-          const params = (s.params ?? []) as never[];
-          if (/^\s*(select|with|pragma)/i.test(s.sql) || /\breturning\b/i.test(s.sql)) {
-            results.push(prepared.all(...params) as Row[]);
-          } else {
-            prepared.run(...params);
-            results.push([]);
-          }
-        }
-        sqlite.exec("COMMIT");
-        return results;
-      } catch (error) {
-        sqlite.exec("ROLLBACK");
-        throw new D1Error(error instanceof Error ? error.message : "SQL error", "sql");
-      }
+    batch: async (uuid, statements) => {
+      failWhenAsked(store.failBatch, "the query");
+      return runTransaction(open(uuid), statements);
     },
-    async size(uuid) {
-      if (store.failSize) {
-        throw new D1Error("Cloudflare D1 refused the size request (500)", "platform");
-      }
-      return (
-        sizes.get(uuid) ??
-        4096 *
-          (1 +
-            [
-              ...databases
-                .get(uuid)!
-                .sqlite.prepare("SELECT count(*) AS n FROM sqlite_master")
-                .all(),
-            ].length)
-      );
+    size: async (uuid) => {
+      failWhenAsked({ times: store.failSize ? 1 : 0 }, "the size request");
+      return sizes.get(uuid) ?? measure(open(uuid));
     },
   };
   return store;
