@@ -5,7 +5,7 @@ import { allAgentsId } from "@/lib/teams/rules";
 import { db } from "@/server/database";
 
 import { ApiProblem } from "../api/problem";
-import { ensureAllAgents } from "../teams/model";
+import { ensureAllAgents } from "../teams/ensure-all-agents";
 import type { Who } from "./access";
 
 const refuseTeam = (message: string): ApiProblem => new ApiProblem(422, "invalid_team", message);

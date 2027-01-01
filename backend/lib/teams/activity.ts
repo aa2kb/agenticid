@@ -1,16 +1,20 @@
 /** A team's activity: who did what and when (creation, settings, invitations, members, roles, transfer, archive, restore). */
 import { teamEvents } from "@schema";
 import { and, desc, eq, gte, lt } from "void/db";
+import type { SQL } from "void/db";
 
 import { jsonObject } from "@/lib/json-object";
 import { db } from "@/server/database";
 
 import { ApiProblem } from "../api/problem";
 import { agentsById } from "./agents-by-id";
+import type { AgentLite } from "./agents-by-id";
 import type { Caller } from "./caller";
-import { forbid, openTeam } from "./model";
+import { openTeam } from "./open-team";
+import { teamError } from "./team-error";
 
-export type TeamActivity = {
+type EventRow = typeof teamEvents.$inferSelect;
+type TeamActivity = {
   id: string;
   action: string;
   at: string;
@@ -19,7 +23,7 @@ export type TeamActivity = {
   detail: Record<string, unknown>;
 };
 
-export type ActivityQuery = {
+type ActivityQuery = {
   action?: string | undefined;
   actor?: string | undefined;
   since?: string | undefined;
@@ -28,8 +32,10 @@ export type ActivityQuery = {
   limit?: number | undefined;
 };
 
-const time = (value: string | undefined, name: string): Date | undefined => {
-  if (!value) return undefined;
+const PAGE = 25;
+const PAGE_MAX = 100;
+
+function timeOf(value: string, name: string): Date {
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) {
     throw new ApiProblem(
@@ -39,64 +45,78 @@ const time = (value: string | undefined, name: string): Date | undefined => {
     );
   }
   return at;
-};
+}
+
+function filtersOf({ action, actor, since, until }: ActivityQuery): SQL[] {
+  return [
+    ...(action ? [eq(teamEvents.action, action)] : []),
+    ...(actor ? [eq(teamEvents.actorId, actor)] : []),
+    ...(since ? [gte(teamEvents.createdAt, timeOf(since, "since"))] : []),
+    ...(until ? [lt(teamEvents.createdAt, timeOf(until, "until"))] : []),
+  ];
+}
+
+const cursorAt = (event: EventRow): string => `${event.createdAt.getTime()}_${event.id}`;
+const badCursor = (): ApiProblem =>
+  new ApiProblem(400, "invalid_request", "cursor: Not a cursor from this list");
+
+/** Where the page after the cursor starts; 400 when the cursor names no event of this list. */
+function startOf(events: EventRow[], cursor: string | undefined): number {
+  if (!cursor) return 0;
+  const last = events.findIndex((event) => cursorAt(event) === cursor);
+  if (last === -1) throw badCursor();
+  return last + 1;
+}
+
+function describeEvent(event: EventRow, people: Map<string, AgentLite>): TeamActivity {
+  const { id, action, createdAt, actorType, actorId, subjectAgentId, detail } = event;
+  const nameOf = (agentId: string): string | null => people.get(agentId)?.displayName ?? null;
+  return {
+    id,
+    action,
+    at: createdAt.toISOString(),
+    actor: {
+      type: actorType,
+      id: actorId,
+      name: actorType === "agent" ? nameOf(actorId) : null,
+    },
+    subject: subjectAgentId ? { id: subjectAgentId, name: nameOf(subjectAgentId) } : null,
+    detail: jsonObject(detail),
+  };
+}
 
 /** Newest first. The cursor is `<milliseconds>_<id>` of the last event seen. Owners, managers and admins may read it. */
-export async function teamActivity(caller: Caller, teamId: string, query: ActivityQuery) {
+export async function teamActivity(
+  caller: Caller,
+  teamId: string,
+  query: ActivityQuery,
+): Promise<{ events: TeamActivity[]; next: string | null }> {
   const { team, can } = await openTeam(caller, teamId);
-  forbid(
-    can.viewActivity,
-    "Only the owner, a manager or a workspace admin can read a team's activity",
-  );
-  const since = time(query.since, "since");
-  const until = time(query.until, "until");
-  const limit = Math.min(Math.max(query.limit ?? 25, 1), 100);
-  const cursor = query.cursor?.match(/^(\d+)_(.+)$/);
-  if (query.cursor && !cursor) {
-    throw new ApiProblem(400, "invalid_request", "cursor: Not a cursor from this list");
+  if (!can.viewActivity) {
+    throw teamError.forbidden(
+      "Only the owner, a manager or a workspace admin can read a team's activity",
+    );
   }
+  const { workspaceId } = caller;
   const rows = await db
     .select()
     .from(teamEvents)
     .where(
       and(
-        eq(teamEvents.workspaceId, caller.workspaceId),
+        eq(teamEvents.workspaceId, workspaceId),
         eq(teamEvents.teamId, team.id),
-        ...(query.action ? [eq(teamEvents.action, query.action)] : []),
-        ...(query.actor ? [eq(teamEvents.actorId, query.actor)] : []),
-        ...(since ? [gte(teamEvents.createdAt, since)] : []),
-        ...(until ? [lt(teamEvents.createdAt, until)] : []),
+        ...filtersOf(query),
       ),
     )
     .orderBy(desc(teamEvents.createdAt), desc(teamEvents.id));
-  const start = cursor
-    ? rows.findIndex((r) => r.createdAt.getTime() === Number(cursor[1]) && r.id === cursor[2]) + 1
-    : 0;
-  if (cursor && start === 0) {
-    throw new ApiProblem(400, "invalid_request", "cursor: Not a cursor from this list");
-  }
-  const slice = rows.slice(start, start + limit);
-  const people = await agentsById(
-    caller.workspaceId,
-    slice.flatMap((r) => [r.actorId, r.subjectAgentId]),
-  );
-  const items: TeamActivity[] = slice.map((r) => ({
-    id: r.id,
-    action: r.action,
-    at: r.createdAt.toISOString(),
-    actor: {
-      type: r.actorType,
-      id: r.actorId,
-      name: r.actorType === "agent" ? (people.get(r.actorId)?.displayName ?? null) : null,
-    },
-    subject: r.subjectAgentId
-      ? { id: r.subjectAgentId, name: people.get(r.subjectAgentId)?.displayName ?? null }
-      : null,
-    detail: jsonObject(r.detail),
-  }));
-  const last = slice.at(-1);
+  const start = startOf(rows, query.cursor);
+  const end = start + Math.min(Math.max(query.limit ?? PAGE, 1), PAGE_MAX);
+  const shown = rows.slice(start, end);
+  const ids = shown.flatMap(({ actorId, subjectAgentId }) => [actorId, subjectAgentId]);
+  const people = await agentsById(workspaceId, ids);
+  const last = shown.at(-1);
   return {
-    events: items,
-    next: last && start + limit < rows.length ? `${last.createdAt.getTime()}_${last.id}` : null,
+    events: shown.map((event) => describeEvent(event, people)),
+    next: last && end < rows.length ? cursorAt(last) : null,
   };
 }

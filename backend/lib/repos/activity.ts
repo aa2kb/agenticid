@@ -8,7 +8,7 @@ import { and, desc, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { page } from "../teams/model";
+import { pageOf } from "../teams/page-of";
 import { eventViewer } from "./event-viewer";
 import type { Who } from "./model";
 import { openRepo } from "./open-repo";
@@ -35,6 +35,6 @@ export async function repoActivity(
     eventViewer(who),
   ]);
   const visible = rows.filter((event) => maySee(repo, event));
-  const { items, next } = page(visible, query.cursor, query.limit, PAGE);
+  const { items, next } = pageOf(visible, query, PAGE);
   return { events: await shownEvents(who.workspaceId, items), next };
 }

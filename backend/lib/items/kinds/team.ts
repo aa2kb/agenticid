@@ -1,4 +1,4 @@
-import { getTeam } from "../../teams/teams";
+import { getTeam } from "../../teams/get-team";
 import { AREA_CRUMBS } from "../area-crumbs";
 import type { ItemContext } from "../context";
 import type { KindItem } from "../item";

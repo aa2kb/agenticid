@@ -21,15 +21,17 @@ function takesLinks({ req, res }: Context<ApiEnv>): boolean {
   return req.method === "GET" && res.status === 200 && json && !own;
 }
 
+/** The agent the answer is for; a refused or public answer has none, whatever the type of the context says. */
+const readerOf = ({ actor }: Partial<ApiEnv["Variables"]>): string | null =>
+  actor?.readAgentId ?? actor?.agentId ?? null;
+
 /** Mounted on every feature route: reads a successful JSON answer and adds `url` and `parent` to the items in it. */
 export const linkResponses = createMiddleware<ApiEnv>(async (c, next) => {
   await next();
   if (!takesLinks(c)) return;
   const answer = await jsonBody(c.res.clone());
   if (!isRecord(answer)) return;
-  // A refused or public answer has no actor, whatever the type of the context says.
-  const { actor }: Partial<ApiEnv["Variables"]> = c.var;
-  const linked = addLinks(c.req.path, answer, actor?.readAgentId ?? actor?.agentId ?? null);
+  const linked = addLinks(c.req.path, answer, readerOf(c.var));
   const headers = new Headers(c.res.headers);
   headers.delete("content-length");
   c.res = Response.json(linked, { status: 200, headers });

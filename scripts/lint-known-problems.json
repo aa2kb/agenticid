@@ -42,7 +42,7 @@
     },
     "backend/lib/agents/create.ts": {
       "complexity writeAgent": 1,
-      "max-lines-per-function writeAgent": 28,
+      "max-lines-per-function writeAgent": 25,
       "standard/documented-exports": 2,
       "standard/one-main-export": 1,
       "typescript/explicit-function-return-type": 1,
@@ -67,7 +67,7 @@
     "backend/lib/agents/profile.ts": {
       "complexity fileEvents": 5,
       "complexity getProfile": 1,
-      "max-lines": 447,
+      "max-lines": 445,
       "max-lines-per-function emailEvents": 2,
       "max-lines-per-function fileEvents": 38,
       "max-lines-per-function getProfile": 53,
@@ -406,9 +406,6 @@
       "typescript/no-unsafe-type-assertion": 1,
       "typescript/prefer-nullish-coalescing": 2
     },
-    "backend/lib/items/links.ts": {
-      "typescript/no-unnecessary-condition": 3
-    },
     "backend/lib/keys/access.ts": {
       "standard/documented-exports": 3,
       "standard/one-main-export": 5
@@ -608,7 +605,7 @@
     "backend/lib/planning/calendar.ts": {
       "complexity resolveTimes": 24,
       "complexity updateEvent": 19,
-      "max-lines": 397,
+      "max-lines": 395,
       "max-lines-per-function present": 7,
       "max-lines-per-function resolveTimes": 10,
       "max-lines-per-function updateEvent": 51,
@@ -685,12 +682,12 @@
       "typescript/no-deprecated": 2
     },
     "backend/lib/planning/tasks.ts": {
-      "complexity": 14,
+      "complexity": 13,
       "complexity listTasks": 3,
       "complexity updateTask": 2,
       "max-lines": 516,
       "max-lines-per-function listDeadlines": 3,
-      "max-lines-per-function listTasks": 31,
+      "max-lines-per-function listTasks": 30,
       "max-params nameTaken": 2,
       "max-params present": 2,
       "max-params presentTasks": 1,
@@ -921,103 +918,6 @@
       "typescript/explicit-function-return-type": 1,
       "typescript/no-explicit-any": 1,
       "typescript/no-unsafe-argument": 1
-    },
-    "backend/lib/teams/activity.ts": {
-      "complexity teamActivity": 4,
-      "max-lines-per-function teamActivity": 8,
-      "no-magic-numbers": 1,
-      "standard/short-names": 1,
-      "typescript/explicit-function-return-type": 1
-    },
-    "backend/lib/teams/console.ts": {
-      "standard/documented-exports": 1,
-      "typescript/explicit-function-return-type": 1,
-      "typescript/no-unsafe-type-assertion": 1,
-      "typescript/promise-function-async": 1
-    },
-    "backend/lib/teams/invitations.ts": {
-      "complexity": 2,
-      "complexity inviteAgent": 1,
-      "complexity listInvitations": 7,
-      "complexity loadInvitation": 1,
-      "max-lines": 211,
-      "max-lines-per-function describeInvitations": 25,
-      "max-lines-per-function inviteAgent": 45,
-      "max-lines-per-function listInvitations": 6,
-      "no-magic-numbers": 2,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 5,
-      "typescript/explicit-function-return-type": 2,
-      "typescript/no-unsafe-type-assertion": 3,
-      "typescript/non-nullable-type-assertion-style": 2,
-      "typescript/prefer-optional-chain": 2,
-      "unicorn/no-await-expression-member": 4,
-      "unicorn/no-nested-ternary": 1
-    },
-    "backend/lib/teams/members.ts": {
-      "complexity removeMember": 1,
-      "max-lines": 37,
-      "max-params setMemberRole": 1,
-      "standard/documented-exports": 1,
-      "standard/one-main-export": 4,
-      "standard/short-names": 6,
-      "typescript/no-unsafe-type-assertion": 5,
-      "typescript/non-nullable-type-assertion-style": 1,
-      "unicorn/no-array-sort": 1,
-      "unicorn/no-await-expression-member": 1
-    },
-    "backend/lib/teams/model.ts": {
-      "complexity abilities": 13,
-      "max-lines": 7,
-      "max-params page": 1,
-      "max-params recordTeam": 1,
-      "standard/documented-exports": 8,
-      "standard/no-boolean-flags": 1,
-      "standard/one-main-export": 16,
-      "standard/short-names": 1,
-      "typescript/explicit-function-return-type": 3,
-      "typescript/no-unsafe-type-assertion": 1,
-      "typescript/prefer-optional-chain": 1,
-      "unicorn/no-await-expression-member": 4,
-      "unicorn/prefer-number-coercion": 1
-    },
-    "backend/lib/teams/routes.ts": {
-      "max-lines": 401,
-      "max-lines-per-function teamRoutes": 480,
-      "standard/documented-exports": 1,
-      "standard/no-boolean-flags": 1,
-      "standard/one-main-export": 1,
-      "standard/short-names": 3,
-      "typescript/explicit-function-return-type": 2,
-      "typescript/no-deprecated": 1,
-      "typescript/no-unsafe-type-assertion": 1,
-      "unicorn/max-nested-calls": 52,
-      "unicorn/no-await-expression-member": 2
-    },
-    "backend/lib/teams/schemas.ts": {
-      "max-lines": 72,
-      "typescript/no-deprecated": 1,
-      "typescript/prefer-nullish-coalescing": 2
-    },
-    "backend/lib/teams/teams.ts": {
-      "complexity createTeam": 3,
-      "complexity restoreTeam": 8,
-      "complexity updateTeam": 3,
-      "max-lines": 383,
-      "max-lines-per-function createTeam": 39,
-      "max-lines-per-function describeTeams": 30,
-      "max-lines-per-function restoreTeam": 46,
-      "max-lines-per-function transferTeam": 47,
-      "max-lines-per-function updateTeam": 12,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 7,
-      "standard/short-names": 2,
-      "typescript/consistent-type-imports": 1,
-      "typescript/explicit-function-return-type": 2,
-      "typescript/no-unsafe-type-assertion": 1,
-      "typescript/non-nullable-type-assertion-style": 1,
-      "unicorn/no-await-expression-member": 5,
-      "unicorn/no-nested-ternary": 1
     },
     "backend/lib/types/dom.d.ts": {
       "typescript/consistent-type-definitions": 1,

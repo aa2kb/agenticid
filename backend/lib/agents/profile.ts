@@ -40,7 +40,9 @@ import { jsonList } from "../json-list";
 import { planningActivity } from "../planning/activity";
 import { repoProfileActivity } from "../repos/profile-activity";
 import type { Caller } from "../teams/caller";
-import { ensureAllAgents, page } from "../teams/model";
+import { ensureAllAgents } from "../teams/ensure-all-agents";
+import { pageOf } from "../teams/page-of";
+import type { PageQuery } from "../teams/page-of";
 import { auditEntry } from "./audit-entry";
 import { getAgentByRef } from "./read";
 import type { ApiAgent } from "./read";
@@ -625,15 +627,11 @@ async function collect(
 export async function listActivity(
   caller: Caller,
   ref: string,
-  query: {
-    type?: ActivityType | undefined;
-    cursor?: string | undefined;
-    limit?: number | undefined;
-  },
+  query: PageQuery & { type?: ActivityType | undefined },
 ): Promise<{ items: ActivityEvent[]; next: string | null }> {
   const agent = await subjectOf(caller, ref);
   const events = await collect(caller, agent, query.type ? [query.type] : ACTIVITY_TYPES);
-  return page(events, query.cursor, query.limit, 25);
+  return pageOf(events, query, 25);
 }
 
 /** One event with its details, under the same access checks as the list (an event the viewer may not see is a 404). */

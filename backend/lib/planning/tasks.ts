@@ -8,7 +8,9 @@ import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
 import { agentsById } from "../teams/agents-by-id";
 import type { Caller } from "../teams/caller";
-import { ensureAllAgents, page, runBatch } from "../teams/model";
+import { ensureAllAgents } from "../teams/ensure-all-agents";
+import { pageOf } from "../teams/page-of";
+import { atomic } from "../transaction";
 /**
  * Task lists and tasks. A list is personal (only its owner agent, and operators) or shared with one team (every active
  * member of it). Access is worked out when asked, never copied: a member who is added gains the list, a member who is
@@ -267,7 +269,7 @@ export async function createList(
   const id = newId("tl");
   const at = new Date();
   try {
-    await runBatch([
+    await atomic([
       db.insert(taskLists).values({
         id,
         workspaceId: caller.workspaceId,
@@ -323,7 +325,7 @@ export async function renameList(
   if (await nameTaken(caller.workspaceId, subject, row.teamId, key, id)) throw exists();
   const at = new Date();
   try {
-    await runBatch([
+    await atomic([
       db
         .update(taskLists)
         .set({ name, nameKey: key, updatedAt: at })
@@ -351,7 +353,7 @@ export async function deleteList(caller: Caller, id: string, agent?: string) {
   await leadOf(subject, row, teams);
   const removed = (await countsFor(caller.workspaceId, [id])).get(id)?.total ?? 0;
   const at = new Date();
-  await runBatch([
+  await atomic([
     db.delete(tasks).where(and(eq(tasks.workspaceId, caller.workspaceId), eq(tasks.listId, id))),
     db
       .delete(taskLists)
@@ -479,8 +481,7 @@ export async function listTasks(caller: Caller, query: TaskQuery) {
     if (assigneeId !== undefined && t.assigneeAgentId !== assigneeId) return false;
     if (query.dueFrom && (!t.dueDate || t.dueDate < query.dueFrom)) return false;
     if (query.dueTo && (!t.dueDate || t.dueDate > query.dueTo)) return false;
-    if (needle && !`${t.title}\n${t.notes}`.toLowerCase().includes(needle)) return false;
-    return true;
+    return !needle || `${t.title}\n${t.notes}`.toLowerCase().includes(needle);
   });
   kept.sort(
     (a, b) =>
@@ -490,7 +491,7 @@ export async function listTasks(caller: Caller, query: TaskQuery) {
       a.createdAt.getTime() - b.createdAt.getTime() ||
       a.id.localeCompare(b.id),
   );
-  const { items, next } = page(kept, query.cursor, query.limit, 100);
+  const { items, next } = pageOf(kept, query, 100);
   return {
     agent: { id: subject.id, slug: subject.slug, name: subject.name },
     tasks: await presentTasks(
@@ -549,8 +550,7 @@ async function assigneeFor(
     if (a.id !== list.ownerAgentId) throw refuse();
     return a.id;
   }
-  const team = (await teamsOf(workspaceId, a.id)).get(list.teamId);
-  if (!team) throw refuse();
+  if (!(await teamsOf(workspaceId, a.id)).has(list.teamId)) throw refuse();
   return a.id;
 }
 
@@ -593,7 +593,7 @@ export async function createTask(caller: Caller, input: TaskInput, agent?: strin
   const status = input.status ?? "todo";
   const title = cleanTitle(input.title);
   const assignee = await assigneeFor(caller.workspaceId, list, input.assignee ?? null);
-  await runBatch([
+  await atomic([
     db.insert(tasks).values({
       id,
       workspaceId: caller.workspaceId,
@@ -638,7 +638,7 @@ export async function updateTask(caller: Caller, id: string, patch: TaskPatch, a
         : row.status === "done"
           ? "reopened"
           : "updated";
-  await runBatch([
+  await atomic([
     db
       .update(tasks)
       .set({
@@ -668,7 +668,7 @@ export async function deleteTask(caller: Caller, id: string, agent?: string) {
   const subject = await resolveSubject(caller, agent, "write");
   await openTask(caller.workspaceId, subject, id);
   const at = new Date();
-  await runBatch([
+  await atomic([
     db.delete(tasks).where(and(eq(tasks.workspaceId, caller.workspaceId), eq(tasks.id, id))),
     ...recordPlanning(caller, {
       kind: "tasks",

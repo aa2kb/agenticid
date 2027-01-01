@@ -8,7 +8,7 @@ import { deactivateAgent, reactivateAgent } from "../agents/deactivate";
 import { getDirectoryAgent, listDirectory } from "../agents/directory";
 import { getAgent } from "../agents/read";
 import { updateAgent } from "../agents/update";
-import { directoryQuery } from "../teams/schemas";
+import { directoryQuery } from "../teams/api/directory-query";
 import { invalidRequest } from "./invalid";
 import { body, json, keyRoute } from "./route";
 import type { ApiEnv } from "./route";

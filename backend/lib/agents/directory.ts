@@ -13,7 +13,9 @@ import { isManager } from "../keys/access";
 import type { Actor } from "../keys/actor";
 import { callerForActor } from "../teams/caller";
 import type { Caller } from "../teams/caller";
-import { ensureAllAgents, openTeam, page } from "../teams/model";
+import { ensureAllAgents } from "../teams/ensure-all-agents";
+import { openTeam } from "../teams/open-team";
+import { pageOf } from "../teams/page-of";
 import { getAgent, listAgents } from "./read";
 import type { ApiAgent } from "./read";
 
@@ -165,7 +167,7 @@ export async function listDirectory(actor: Actor, query: DirectoryQuery = {}) {
         a.team.toLowerCase().includes(q),
     );
   }
-  const { items, next } = page(list, query.cursor, query.limit, 100);
+  const { items, next } = pageOf(list, query, 100);
   const teams = await teamsFor(caller, items);
   return {
     agents: items.map((a) => forViewer(actor, { ...a, teams: teams.get(a.id) ?? [] })),

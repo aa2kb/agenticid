@@ -3,7 +3,7 @@ import { agentTeamInvitations, agentTeamMembers, agentTeams, auditLog } from "@s
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
-import { ensureAllAgents } from "@/server/teams/model";
+import { ensureAllAgents } from "@/server/teams/ensure-all-agents";
 
 import { installMemoryDrive } from "../support/stores";
 import { surfaces, apiSurface, cliSurface } from "../support/teams-surfaces";

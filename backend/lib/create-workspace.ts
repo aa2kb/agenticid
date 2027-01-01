@@ -15,7 +15,7 @@ import { apiError } from "./errors";
 import type { ApiError } from "./errors";
 import { newId } from "./ids";
 import { logFailure } from "./log-failure";
-import { allAgentsInsert } from "./teams/model";
+import { allAgentsInsert } from "./teams/all-agents-insert";
 import { mayCreateWorkspace } from "./workspace-creators";
 import { workspaceInput } from "./workspace-input";
 import type { WorkspaceInput } from "./workspace-input";

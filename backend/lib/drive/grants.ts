@@ -12,7 +12,7 @@ import { atomic } from "@/server/transaction";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem } from "../api/problem";
 import { newId } from "../ids";
-import { ensureAllAgents } from "../teams/model";
+import { ensureAllAgents } from "../teams/ensure-all-agents";
 import { can, driveInfo, openDrive } from "./drives";
 import type { DriveInfo, Who } from "./drives";
 

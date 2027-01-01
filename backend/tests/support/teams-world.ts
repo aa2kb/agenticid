@@ -8,7 +8,7 @@ import { db } from "void/db";
 
 import { allAgentsId } from "@/lib/teams/rules";
 import { hashKey, newKeySecret, shownPrefix } from "@/server/keys/secret";
-import { ensureAllAgents } from "@/server/teams/model";
+import { ensureAllAgents } from "@/server/teams/ensure-all-agents";
 
 import { runCommandLine as run } from "../../../cli/src/main";
 import type { Io } from "../../../cli/src/types";

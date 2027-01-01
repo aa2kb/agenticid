@@ -4,7 +4,7 @@ import { and, asc, eq } from "void/db";
 import { ALL_AGENTS_NAME, allAgentsId } from "@/lib/teams/rules";
 import { db } from "@/server/database";
 
-import { ensureAllAgents } from "../teams/model";
+import { ensureAllAgents } from "../teams/ensure-all-agents";
 import { memberTeamIds } from "./member-team-ids";
 import type { Who } from "./model";
 

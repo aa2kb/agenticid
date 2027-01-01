@@ -7,6 +7,7 @@
  */
 import { agents, calendarEvents, calendarGuests, mailboxes } from "@schema";
 import { and, asc, eq, gt, inArray, lt, ne, or } from "void/db";
+import type { SQLWrapper } from "void/db";
 
 import {
   addDays,
@@ -24,7 +25,8 @@ import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
 import { agentsById } from "../teams/agents-by-id";
 import type { Caller } from "../teams/caller";
-import { page, runBatch } from "../teams/model";
+import { pageOf } from "../teams/page-of";
+import { atomic } from "../transaction";
 import { resolveSubject } from "./access";
 import type { Subject } from "./access";
 import { mailGuests, newRsvpToken, recordDelivery } from "./invitations";
@@ -139,15 +141,11 @@ function rangeOf(query: { from?: string | undefined; to?: string | undefined }):
   to: Date;
 } {
   const from = query.from ? parseRangeEdge(query.from) : dayStart(dayOf(new Date()));
-  if (!from) {
-    throw bad("from", EDGE_HINT);
-  }
+  if (!from) throw bad("from", EDGE_HINT);
   const to = query.to
     ? parseRangeEdge(query.to)
     : new Date(from.getTime() + RANGE_DEFAULT_DAYS * DAY_MS);
-  if (!to) {
-    throw bad("to", EDGE_HINT);
-  }
+  if (!to) throw bad("to", EDGE_HINT);
   if (to <= from) throw bad("to", "to must be after from");
   if (to.getTime() - from.getTime() > RANGE_MAX_DAYS * DAY_MS) {
     throw bad("to", `Ask for at most ${RANGE_MAX_DAYS} days at a time`);
@@ -198,7 +196,7 @@ export async function listEvents(
       ),
     )
     .orderBy(asc(calendarEvents.startsAt), asc(calendarEvents.id));
-  const { items, next } = page(rows, query.cursor, query.limit, 100);
+  const { items, next } = pageOf(rows, query, 100);
   return {
     agent: { id: subject.id, slug: subject.slug, name: subject.name },
     events: await present(caller.workspaceId, subject, items),
@@ -414,7 +412,7 @@ export async function createEvent(caller: Caller, input: EventInput, agent?: str
   const self = emails.find((e) => own.includes(e));
   if (self) throw bad("guests", "You are the organizer: leave your own address out");
   const known = await agentsByAddress(caller.workspaceId, emails);
-  await runBatch([
+  await atomic([
     db.insert(calendarEvents).values({
       id,
       workspaceId: caller.workspaceId,
@@ -469,7 +467,7 @@ export async function updateEvent(caller: Caller, id: string, patch: EventPatch,
     times.allDay !== row.allDay ||
     repeat !== row.repeat;
 
-  const statements: unknown[] = [
+  const statements: SQLWrapper[] = [
     db
       .update(calendarEvents)
       .set({
@@ -533,7 +531,7 @@ export async function updateEvent(caller: Caller, id: string, patch: EventPatch,
       at,
     }),
   );
-  await runBatch(statements);
+  await atomic(statements);
   // What the guests were told: a change to what the event is or when it happens, a new or failed invitation, a cancellation for removed guests.
   const changed =
     moved ||
@@ -572,7 +570,7 @@ export async function deleteEvent(caller: Caller, id: string, agent?: string) {
         and(eq(calendarGuests.workspaceId, caller.workspaceId), eq(calendarGuests.eventId, id)),
       )
   ).filter((g) => !g.agentId && g.delivery === "emailed");
-  await runBatch([
+  await atomic([
     db
       .delete(calendarGuests)
       .where(
@@ -611,7 +609,7 @@ export async function respondToEvent(
     );
   }
   const at = new Date();
-  await runBatch([
+  await atomic([
     db
       .update(calendarGuests)
       .set({ response, respondedAt: at })

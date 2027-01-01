@@ -14,7 +14,9 @@ import type { AgentInput } from "../api/schemas";
 import { newId } from "../ids";
 import type { Actor } from "../keys/actor";
 import { routing } from "../mail/routing";
-import { ensureAllAgents, recordTeam, runBatch } from "../teams/model";
+import { ensureAllAgents } from "../teams/ensure-all-agents";
+import { recordTeam } from "../teams/record-team";
+import { atomic } from "../transaction";
 import { auditEntry } from "./audit-entry";
 import type { Author } from "./audit-entry";
 import { assertManager } from "./manager-check";
@@ -104,8 +106,10 @@ export async function writeAgent(
   // Resolve the current suffix inside the insert, serialized with any concurrent rename.
   const address = sql`(SELECT ${slug} || '.' || slug || '@' || mail_domain FROM ${workspaces} WHERE id = ${workspaceId} ${routes ? sql`AND slug = ${creator.workspaceSlug} AND mail_domain = ${creator.mailDomain}` : sql``})`;
   const createdAt = new Date();
+  const detail = { via: "agent_created" };
+  const joined = { action: "member_added", subjectAgentId: id, detail, at: createdAt };
   try {
-    await runBatch([
+    await atomic([
       db.insert(agents).values({
         id,
         workspaceId,
@@ -126,12 +130,7 @@ export async function writeAgent(
         db
           .insert(agentTeamMembers)
           .values({ workspaceId, teamId, agentId: id, role: "member", createdAt }),
-        ...recordTeam(
-          { ...creator, agentId: null, admin: false, readAll: false },
-          teamId,
-          "member_added",
-          { subjectAgentId: id, detail: { via: "agent_created" }, at: createdAt },
-        ),
+        ...recordTeam(creator, { ...joined, teamId }),
       ]),
     ]);
   } catch (error) {
