@@ -1,0 +1,1 @@
+var e=e=>`/repositories/${encodeURIComponent(e)}`;export{e as t};

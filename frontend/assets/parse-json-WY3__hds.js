@@ -1,1 +1,0 @@
-function e(e){try{return JSON.parse(e)}catch(e){if(e instanceof SyntaxError)return;throw e}}export{e as t};

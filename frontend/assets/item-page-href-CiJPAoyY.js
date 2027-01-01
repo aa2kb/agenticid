@@ -1,0 +1,1 @@
+var e=(e,t)=>`${e===`/preview/agentframe-app`?e:``}/items/${t}`;export{e as t};

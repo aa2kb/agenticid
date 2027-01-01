@@ -1,1 +1,0 @@
-import{mt as e,on as t}from"./console-shell-Dl7Vbxfh.js";import{t as n}from"./preview-fetch-CN6cV34b.js";function r(){if(e())throw Object.assign(new t(n.message),{data:{error:n}})}export{r as t};

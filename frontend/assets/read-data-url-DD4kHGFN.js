@@ -1,0 +1,1 @@
+function e(e,{onRead:t,onFail:n}){let r=new FileReader;return r.addEventListener(`load`,()=>{typeof r.result==`string`&&t(r.result)}),r.addEventListener(`error`,n),r.readAsDataURL(e),()=>{r.abort()}}export{e as t};

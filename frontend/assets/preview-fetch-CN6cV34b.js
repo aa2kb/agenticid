@@ -1,1 +1,0 @@
-var e=(e,t=200)=>new Response(JSON.stringify(e),{status:t,headers:{"content-type":`application/json`}}),t={code:`preview_read_only`,message:`This is a design preview with sample data, so nothing is saved.`},n=()=>e({error:t},403),r=()=>e({error:{code:`not_found`,message:`Not part of the preview.`}},404);export{n as i,e as n,r,t};

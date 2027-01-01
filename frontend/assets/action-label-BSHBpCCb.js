@@ -1,0 +1,1 @@
+function e(e){let t=e.replaceAll(/[._]+/g,` `).replaceAll(/\bapi\b/g,`API`).replaceAll(/\bworkspace\b/g,`team`);return t.charAt(0).toUpperCase()+t.slice(1)}export{e as t};

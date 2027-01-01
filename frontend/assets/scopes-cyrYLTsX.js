@@ -1,0 +1,1 @@
+var e=[{value:``,label:`All sources`},{value:`drive`,label:`Drive`},{value:`inbox`,label:`Inbox`},{value:`databases`,label:`Databases`},{value:`tasks`,label:`Tasks`},{value:`calendar`,label:`Calendar`},{value:`agents`,label:`Agents`}];export{e as t};

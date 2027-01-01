@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{t}from"./jsx-runtime-DsDUoChv.js";var n=e(t(),1);function r({id:e,children:t}){return(0,n.jsx)(`p`,{id:e,className:`text-xs text-muted-foreground`,children:t})}export{r as t};

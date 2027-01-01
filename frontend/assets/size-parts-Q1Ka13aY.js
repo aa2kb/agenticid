@@ -1,0 +1,1 @@
+var e=1024,t=e*e,n=t*e;function r(r){return r<e?{value:r,decimals:0,unit:`B`}:r<t?{value:Math.round(r/e),decimals:0,unit:`KB`}:r<n?{value:r/t,decimals:1,unit:`MB`}:{value:r/n,decimals:1,unit:`GB`}}export{r as t};

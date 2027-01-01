@@ -1,0 +1,1 @@
+function e(e){return/^\/(?:preview\/agentframe-app\/)?(?:agents(?:\/[^/?]+)?|inbox|org-chart|items\/[^?]+|databases|calendar|drive|tasks)(?:\?.*)?$/u.test(e)}function t(t,n){let r=n===`/preview/agentframe-app`&&t.startsWith(`/`)&&!t.startsWith(n)?`${n}${t}`:t;if(e(r))return r;throw TypeError(`Unknown item destination`)}export{t};

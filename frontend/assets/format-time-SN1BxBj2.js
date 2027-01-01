@@ -1,0 +1,1 @@
+var e=[`Jan`,`Feb`,`Mar`,`Apr`,`May`,`Jun`,`Jul`,`Aug`,`Sep`,`Oct`,`Nov`,`Dec`],t=e=>String(e).padStart(2,`0`);function n(n){let r=new Date(n),i=`${t(r.getUTCHours())}:${t(r.getUTCMinutes())}`;return`${r.getUTCDate()} ${e[r.getUTCMonth()]}, ${i} UTC`}export{n as t};

@@ -1,0 +1,1 @@
+var e={code:`preview_read_only`,message:`This is a design preview with sample data, so nothing is saved.`},t=(e,t=200)=>Response.json(e,{status:t});export{t as n,e as t};
