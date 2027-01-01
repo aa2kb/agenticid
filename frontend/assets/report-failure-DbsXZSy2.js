@@ -1,0 +1,1 @@
+function e(e){`reportError`in globalThis&&reportError(e)}export{e as t};

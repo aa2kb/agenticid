@@ -1,1 +1,0 @@
-import{t as e}from"./webhooks-screen-DBrTRg8n.js";import{C as t,n}from"./index-DMqm4iP-.js";var r=t(n(),1);function i(t){return(0,r.jsx)(e,{...t})}export{i as default};

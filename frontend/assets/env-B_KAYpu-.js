@@ -1,0 +1,1 @@
+import{t as e}from"./console-settings-BsStb1iy.js";var t=()=>e.clerkPublishableKey;export{t};

@@ -1,0 +1,1 @@
+import{t as e}from"./brand-0ktOZbtf.js";var t=`/items`,n=e=>[e.kind,...e.ids].join(`/`),r=(e,...t)=>({kind:e,ids:t}),i=(r,i=e)=>`${i}${t}/${typeof r==`string`?r:n(r)}`,a=2e3;export{n as i,r as n,i as r,a as t};
