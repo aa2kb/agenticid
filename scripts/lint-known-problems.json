@@ -1912,20 +1912,6 @@
       "standard/tests-beside-code": 1,
       "typescript/explicit-function-return-type": 2
     },
-    "backend/tests/server/agent-api.test.ts": {
-      "max-lines": 274,
-      "max-lines-per-function": 152,
-      "standard/clear-names": 1,
-      "standard/short-names": 1,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 5,
-      "typescript/no-explicit-any": 1,
-      "typescript/no-unsafe-argument": 5,
-      "typescript/no-unsafe-assignment": 26,
-      "typescript/no-unsafe-call": 5,
-      "typescript/no-unsafe-member-access": 41,
-      "unicorn/no-array-sort": 3
-    },
     "backend/tests/server/agent-mail.test.ts": {
       "max-lines": 331,
       "max-lines-per-function": 266,
@@ -2135,16 +2121,6 @@
     "backend/tests/server/install-script.test.ts": {
       "import/first": 1,
       "standard/tests-beside-code": 1
-    },
-    "backend/tests/server/keys-access.test.ts": {
-      "max-depth": 1,
-      "max-lines-per-function": 186,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 1,
-      "typescript/no-unsafe-argument": 4,
-      "typescript/no-unsafe-assignment": 3,
-      "typescript/no-unsafe-member-access": 18,
-      "typescript/no-unsafe-return": 1
     },
     "backend/tests/server/mail/inbound.test.ts": {
       "max-lines": 144,
