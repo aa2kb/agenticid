@@ -5,6 +5,7 @@ import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken, signIn, testEnv } from "../support/clerk";
 import { installMemoryDrive } from "../support/stores";
 import { uniqueName } from "../support/unique-name";
+import { read } from "./teams-response";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
@@ -22,14 +23,14 @@ async function workspace(role: "admin" | "basic_member" = "admin") {
     body: JSON.stringify({ name: `Teams ${id}`, slug: `orchard-teams-${id}` }),
     headers: JSON_HEADERS,
   });
-  const { workspace } = (await res.json()) as { workspace: { id: string; orgId: string } };
+  const created = read.workspace({ data: await res.json() });
   const session = (rol: string) =>
     sessionToken({
       sub: who.clerkUserId,
       email: who.email,
       first_name: "Ada",
       last_name: "Lovelace",
-      o: { id: workspace.orgId, rol },
+      o: { id: created.orgId, rol },
     });
   const admin = session("admin");
   for (const agent of ["ann", "bob"]) {
@@ -44,7 +45,7 @@ async function workspace(role: "admin" | "basic_member" = "admin") {
       ).status,
     ).toBe(201);
   }
-  return { admin, member: session("basic_member"), id: workspace.id, role };
+  return { admin, member: session("basic_member"), id: created.id, role };
 }
 
 async function call(
@@ -61,7 +62,8 @@ async function call(
       method === "GET" ? undefined : body === undefined ? { origin: TEST_ORIGIN } : JSON_HEADERS,
   });
   const json = (res.headers.get("content-type") ?? "").includes("json");
-  return { status: res.status, ok: res.ok, data: (json ? await res.json() : null) as any };
+  const data: unknown = json ? await res.json() : null;
+  return { status: res.status, ok: res.ok, data };
 }
 
 beforeEach(() => {
@@ -74,72 +76,68 @@ describe("the console's team routes", () => {
     const w = await workspace();
     // A signed-in person owns nothing: an owner is required, and a stranger cannot be the owner.
     const noOwner = await call(w.admin, "POST", "/api/teams", { name: "Research" });
-    expect(noOwner.data.error.code).toBe("owner_required");
+    expect(read.error(noOwner).code).toBe("owner_required");
     expect(
-      (await call(w.admin, "POST", "/api/teams", { name: "Research", ownerId: "ghost" })).data.error
+      read.error(await call(w.admin, "POST", "/api/teams", { name: "Research", ownerId: "ghost" }))
         .code,
     ).toBe("invalid_agent");
     const made = await call(w.admin, "POST", "/api/teams", { name: "Research", ownerId: "ann" });
     expect(made.status).toBe(201);
-    const team = made.data.team.id as string;
-    expect(made.data.team.owner.slug).toBe("ann");
+    const team = read.team(made).id;
+    expect(read.team(made).owner.slug).toBe("ann");
     expect(
-      (await call(w.admin, "POST", "/api/teams", { name: "research", ownerId: "ann" })).data.error
+      read.error(await call(w.admin, "POST", "/api/teams", { name: "research", ownerId: "ann" }))
         .code,
     ).toBe("name_taken");
 
     // Directory with the automatic team first, and a member sees it read-only.
     const listed = await call(w.admin, "GET", "/api/teams");
-    expect(listed.data.teams.map((t: { name: string }) => t.name)).toEqual([
-      "All Agents",
-      "Research",
-    ]);
-    expect(listed.data.teams[0]).toMatchObject({ default: true, automatic: true });
+    expect(read.teams(listed).map((t) => t.name)).toEqual(["All Agents", "Research"]);
+    expect(read.teams(listed)[0]).toMatchObject({ default: true, automatic: true });
 
     const invited = await call(w.admin, "POST", `/api/teams/${team}/invitations?agent=ann`, {
       agentId: "bob",
     });
     expect(invited.status).toBe(201);
-    const inv = invited.data.invitation.id as string;
+    const inv = read.invitation(invited).id;
     expect(
-      (await call(w.admin, "GET", `/api/invitations?agent=bob&direction=incoming`)).data
-        .invitations,
+      read.invitations(await call(w.admin, "GET", `/api/invitations?agent=bob&direction=incoming`)),
     ).toHaveLength(1);
     expect((await call(w.admin, "POST", `/api/invitations/${inv}/accept?agent=ann`)).ok).toBe(
       false,
     ); // not addressed to ann
     expect((await call(w.admin, "POST", `/api/invitations/${inv}/accept?agent=bob`)).ok).toBe(true);
     expect(
-      (
+      read.member(
         await call(w.admin, "PATCH", `/api/teams/${team}/members/bob?agent=ann`, {
           role: "manager",
-        })
-      ).data.member.role,
+        }),
+      ).role,
     ).toBe("manager");
     expect(
-      (await call(w.admin, "PATCH", `/api/teams/${team}/members/bob?agent=ann`, { role: "king" }))
-        .data.error.code,
+      read.error(
+        await call(w.admin, "PATCH", `/api/teams/${team}/members/bob?agent=ann`, { role: "king" }),
+      ).code,
     ).toBe("invalid_role");
     expect(
-      (await call(w.admin, "POST", `/api/teams/${team}/transfer?agent=ann`, { agentId: "bob" }))
-        .data.team.owner.slug,
+      read.team(
+        await call(w.admin, "POST", `/api/teams/${team}/transfer?agent=ann`, { agentId: "bob" }),
+      ).owner.slug,
     ).toBe("bob");
-    expect(
-      (await call(w.admin, "POST", `/api/teams/${team}/leave?agent=bob`)).data.error.code,
-    ).toBe("owner_cannot_leave");
+    expect(read.error(await call(w.admin, "POST", `/api/teams/${team}/leave?agent=bob`)).code).toBe(
+      "owner_cannot_leave",
+    );
     expect((await call(w.admin, "POST", `/api/teams/${team}/archive`)).ok).toBe(true); // an admin administers regardless of membership
     expect(
-      (await call(w.admin, "GET", `/api/teams/${team}/activity`)).data.events.map(
-        (e: { action: string }) => e.action,
-      ),
+      read.events(await call(w.admin, "GET", `/api/teams/${team}/activity`)).map((e) => e.action),
     ).toContain("archived");
     const restored = await call(w.admin, "POST", `/api/teams/${team}/restore`);
     expect(restored.data).toMatchObject({ team: { status: "active" } });
-    expect((await call(w.admin, "POST", "/api/teams/tm_all_x/archive")).data.error.code).toBe(
+    expect(read.error(await call(w.admin, "POST", "/api/teams/tm_all_x/archive")).code).toBe(
       "not_found",
     );
     expect(
-      (await call(w.admin, "POST", `/api/teams/${listed.data.teams[0].id}/archive`)).data.error
+      read.error(await call(w.admin, "POST", `/api/teams/${read.teams(listed)[0]?.id}/archive`))
         .code,
     ).toBe("automatic_team");
   });
@@ -147,8 +145,9 @@ describe("the console's team routes", () => {
   it("keeps outsiders and read-only members out, and serves the profile", async () => {
     const w = await workspace();
     const other = await workspace();
-    const team = (await call(w.admin, "POST", "/api/teams", { name: "Private", ownerId: "ann" }))
-      .data.team.id as string;
+    const team = read.team(
+      await call(w.admin, "POST", "/api/teams", { name: "Private", ownerId: "ann" }),
+    ).id;
     // Another workspace's admin sees nothing of this one, not even that it exists.
     expect((await call(other.admin, "GET", `/api/teams/${team}`)).status).toBe(404);
     await call(w.admin, "POST", "/api/agents", { firstName: "Zed", slug: "zed" });
@@ -162,21 +161,23 @@ describe("the console's team routes", () => {
     ).toBe(403);
 
     const profile = await call(w.admin, "GET", "/api/agents/ann/profile");
-    expect(profile.data.agent).toMatchObject({ slug: "ann" });
-    expect(profile.data.teams.map((t: { name: string }) => t.name).sort()).toEqual([
-      "All Agents",
-      "Private",
-    ]);
+    expect(read.agent(profile)).toMatchObject({ slug: "ann" });
     expect(
-      (await call(w.admin, "PUT", "/api/agents/ann/avatar", { shape: "star" })).data.avatar.shape,
+      read
+        .memberships(profile)
+        .map((t) => t.name)
+        .toSorted(),
+    ).toEqual(["All Agents", "Private"]);
+    expect(
+      read.avatar(await call(w.admin, "PUT", "/api/agents/ann/avatar", { shape: "star" })).shape,
     ).toBe("star");
     expect((await call(w.admin, "POST", "/api/agents/ann/avatar/randomize")).ok).toBe(true);
     expect(
       (await call(w.member, "PUT", "/api/agents/ann/avatar", { shape: "ripple" })).status,
     ).toBe(403);
     const events = await call(w.admin, "GET", "/api/agents/ann/activity");
-    expect(events.data.events).toHaveLength(
-      (await call(w.admin, "GET", "/api/agents/ann/profile")).data.counts.all,
+    expect(read.events(events)).toHaveLength(
+      read.counts(await call(w.admin, "GET", "/api/agents/ann/profile")).all,
     );
     // Creating an agent from the console takes teams and an avatar in one step, and the keys route still works.
     const eve = await call(w.admin, "POST", "/api/agents", {
@@ -187,9 +188,10 @@ describe("the console's team routes", () => {
     });
     expect(eve.status).toBe(201);
     expect(
-      (await call(w.admin, "GET", "/api/agents/eve/profile")).data.teams
-        .map((t: { name: string }) => t.name)
-        .sort(),
+      read
+        .memberships(await call(w.admin, "GET", "/api/agents/eve/profile"))
+        .map((t) => t.name)
+        .toSorted(),
     ).toEqual(["All Agents", "Private"]);
     expect((await call(w.admin, "GET", "/api/agents/eve/keys")).status).toBe(200);
   });
