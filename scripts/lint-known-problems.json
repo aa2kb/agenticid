@@ -2094,17 +2094,6 @@
     "backend/tests/server/docs-menu-names.test.ts": {
       "standard/tests-beside-code": 1
     },
-    "backend/tests/server/drive-console.test.ts": {
-      "max-lines-per-function": 26,
-      "max-params api": 1,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 1,
-      "typescript/no-explicit-any": 1,
-      "typescript/no-unnecessary-type-assertion": 1,
-      "typescript/no-unsafe-argument": 2,
-      "typescript/no-unsafe-assignment": 6,
-      "typescript/no-unsafe-member-access": 20
-    },
     "backend/tests/server/drive-guide.test.ts": {
       "standard/tests-beside-code": 1
     },
@@ -2122,26 +2111,6 @@
     "backend/tests/server/drive-store.test.ts": {
       "standard/tests-beside-code": 1,
       "typescript/explicit-function-return-type": 2
-    },
-    "backend/tests/server/drive.test.ts": {
-      "max-lines": 838,
-      "max-lines-per-function": 392,
-      "max-params": 4,
-      "promise/prefer-catch": 1,
-      "standard/clear-names": 1,
-      "standard/short-names": 43,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 13,
-      "typescript/no-explicit-any": 1,
-      "typescript/no-unnecessary-type-assertion": 1,
-      "typescript/no-unsafe-argument": 17,
-      "typescript/no-unsafe-assignment": 34,
-      "typescript/no-unsafe-call": 16,
-      "typescript/no-unsafe-member-access": 100,
-      "typescript/no-unsafe-return": 2,
-      "typescript/require-array-sort-compare": 3,
-      "unicorn/no-array-sort": 5,
-      "unicorn/prefer-spread": 2
     },
     "backend/tests/server/frozen-reads.test.ts": {
       "complexity": 5,
