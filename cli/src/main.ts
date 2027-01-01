@@ -1,7 +1,9 @@
 /** `agenticid`: the command line for an agent's own mail. `run` is the whole program; bin.ts connects it to the real terminal. */
+import { apiRefusal } from "./api-refusal";
 import { parseArgs, globalFlags } from "./args";
 import { canTarget, commands, commandTree } from "./commands";
 import { DEFAULT_API_URL, DEFAULT_WORKSPACE, folderSelection, readConfig } from "./config";
+import { isTimeout } from "./is-timeout";
 import { CliError, EXIT } from "./types";
 import type { Command, Context, Io } from "./types";
 
@@ -260,45 +262,16 @@ export async function run(argv: string[], io: Io): Promise<number> {
           signal: AbortSignal.timeout(30_000),
         });
       } catch (error) {
-        const timeout =
-          error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
         throw new CliError(
           "network",
-          timeout ? `No answer from ${apiUrl} within 30 seconds` : `Cannot reach ${apiUrl}`,
+          isTimeout(error)
+            ? `No answer from ${apiUrl} within 30 seconds`
+            : `Cannot reach ${apiUrl}`,
           EXIT.network,
         );
       }
       if (!response.ok) {
-        let cooldown: CliError["cooldown"];
-        let error = {
-          code: `http_${response.status}`,
-          message: `The API answered ${response.status}`,
-        };
-        try {
-          const parsedBody = (await response.json()) as {
-            error?: { code?: string; message?: string };
-            nextAllowedAt?: string;
-            serverTime?: string;
-          };
-          if (response.status === 429 && parsedBody.nextAllowedAt && parsedBody.serverTime) {
-            cooldown = {
-              nextAllowedAt: parsedBody.nextAllowedAt,
-              serverTime: parsedBody.serverTime,
-              retryAfter: Number(response.headers.get("retry-after")),
-            };
-          }
-          if (parsedBody.error?.code && parsedBody.error.message) {
-            error = { code: parsedBody.error.code, message: parsedBody.error.message };
-          }
-        } catch {
-          // keep the generic error
-        }
-        throw new CliError(
-          error.code,
-          error.message,
-          response.status === 401 ? EXIT.signIn : EXIT.refused,
-          cooldown,
-        );
+        throw await apiRefusal(response);
       }
       if (raw) return new Uint8Array(await response.arrayBuffer());
       return response.json();

@@ -7,6 +7,25 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 
+// backend/lib/shared/is-record.ts
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+
+// backend/lib/shared/parse-json.ts
+function parseJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    if (error instanceof SyntaxError) return void 0;
+    throw error;
+  }
+}
+
+// backend/lib/shared/json-object.ts
+function jsonObject(text) {
+  const value = parseJson(text);
+  return isRecord(value) ? value : {};
+}
+
 // cli/src/types.ts
 var CliError = class extends Error {
   code;
@@ -20,6 +39,27 @@ var CliError = class extends Error {
   }
 };
 var EXIT = { ok: 0, usage: 1, signIn: 2, refused: 3, network: 4 };
+
+// cli/src/api-refusal.ts
+var TOO_MANY_REQUESTS = 429;
+var SIGNED_OUT = 401;
+function cooldownOf(response, body) {
+  const { nextAllowedAt, serverTime } = body;
+  if (response.status !== TOO_MANY_REQUESTS) return void 0;
+  if (typeof nextAllowedAt !== "string" || typeof serverTime !== "string") return void 0;
+  return { nextAllowedAt, serverTime, retryAfter: Number(response.headers.get("retry-after")) };
+}
+async function apiRefusal(response) {
+  const body = jsonObject(await response.text());
+  const { code, message } = isRecord(body.error) ? body.error : {};
+  const own = typeof code === "string" && typeof message === "string" && code !== "" && message !== "";
+  return new CliError(
+    own ? code : `http_${response.status}`,
+    own ? message : `The API answered ${response.status}`,
+    response.status === SIGNED_OUT ? EXIT.signIn : EXIT.refused,
+    cooldownOf(response, body)
+  );
+}
 
 // cli/src/args.ts
 var GLOBAL_FLAGS = [
@@ -6405,6 +6445,17 @@ function stringify3(value, replacer, options) {
   return new Document(value, _replacer, options).toString(options);
 }
 
+// cli/src/read-if-present.ts
+var isMissing = (error) => error instanceof Error && "code" in error && error.code === "ENOENT";
+async function readIfPresent(io2, path) {
+  try {
+    return new TextDecoder().decode(await io2.readFile(path));
+  } catch (error) {
+    if (isMissing(error)) return null;
+    throw new CliError("usage", `Cannot read ${path}`, EXIT.usage);
+  }
+}
+
 // cli/src/config.ts
 var DEFAULT_API_URL = "https://app.agenticid.cloud";
 var CONFIG_FILE = "config.yaml";
@@ -6416,15 +6467,9 @@ var invalid = (io2) => new CliError(
   `${configPath(io2)} is not a valid AgenticID config. Fix or remove it, then run agenticid login`,
   EXIT.usage
 );
-var isRecord = (v) => Boolean(v) && typeof v === "object" && !Array.isArray(v);
 var optString = (v) => v === void 0 || typeof v === "string" && v.length > 0;
 async function readConfig(io2) {
-  let text;
-  try {
-    text = new TextDecoder().decode(await io2.readFile(configPath(io2)));
-  } catch {
-    return { workspaces: {} };
-  }
+  const text = await readIfPresent(io2, configPath(io2)) ?? "";
   let raw;
   try {
     raw = text.trim() ? parse(text) : {};
@@ -6567,6 +6612,22 @@ async function agentId(c, ref) {
   const found = agents.find((a) => a.slug === ref || a.address === ref);
   if (!found) throw new CliError("not_found", `No agent "${ref}" in your workspace`, EXIT.refused);
   return found.id;
+}
+
+// cli/src/is-timeout.ts
+var isTimeout = (error) => error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
+
+// cli/src/legacy-sign-ins.ts
+async function legacySignIns(io2) {
+  const text = io2.legacyConfigFile ? await readIfPresent(io2, io2.legacyConfigFile) : null;
+  const { profiles } = jsonObject(text ?? "");
+  if (!isRecord(profiles)) return [];
+  return Object.entries(profiles).flatMap(([name, saved]) => {
+    const key = isRecord(saved) && typeof saved.key === "string" ? saved.key.trim() : "";
+    if (!isRecord(saved) || !key) return [];
+    const apiUrl = typeof saved.apiUrl === "string" ? saved.apiUrl.replace(/\/+$/, "") : DEFAULT_API_URL;
+    return [{ name, key, apiUrl }];
+  });
 }
 
 // cli/src/config-commands.ts
@@ -6775,20 +6836,10 @@ ${rows.length > 0 ? table(rows, ["WORKSPACE", "AGENT", "NAME", "KEY", "API"]) : 
     positionals: [],
     flags: [],
     run: async (c) => {
-      const from = c.io.legacyConfigFile;
-      let legacy = {};
-      try {
-        const parsed = JSON.parse(new TextDecoder().decode(await c.io.readFile(from ?? "")));
-        if (parsed?.profiles && typeof parsed.profiles === "object") legacy = parsed.profiles;
-      } catch {
-      }
       const config = await readConfig(c.io);
       const imported = [];
       const skipped = [];
-      for (const [name, old] of Object.entries(legacy)) {
-        const key = typeof old?.key === "string" ? old.key.trim() : "";
-        if (!key) continue;
-        const apiUrl = typeof old.apiUrl === "string" ? old.apiUrl.replace(/\/+$/, "") : DEFAULT_API_URL;
+      for (const { name, key, apiUrl } of await legacySignIns(c.io)) {
         const target = apiUrl === (config.workspaces[c.workspace]?.api_url ?? c.apiUrl) ? c.workspace : name;
         let me;
         try {
@@ -6804,8 +6855,9 @@ ${rows.length > 0 ? table(rows, ["WORKSPACE", "AGENT", "NAME", "KEY", "API"]) : 
             continue;
           }
           me = await response.json();
-        } catch {
-          skipped.push({ from: name, reason: `cannot reach ${apiUrl}` });
+        } catch (error) {
+          const reason = isTimeout(error) ? "no answer within 30 seconds from" : "cannot reach";
+          skipped.push({ from: name, reason: `${reason} ${apiUrl}` });
           continue;
         }
         const p = workspaceOf(config, target);
@@ -8584,6 +8636,15 @@ ${m.body}
   }
 ];
 
+// cli/src/read-user-file.ts
+async function readUserFile(io2, path) {
+  try {
+    return await io2.readFile(path);
+  } catch {
+    throw new CliError("usage", `Cannot read ${path}`, EXIT.usage);
+  }
+}
+
 // cli/src/drive-commands.ts
 var PAGE3 = [
   { name: "limit", type: "number", description: "How many (1 to 500)" },
@@ -8775,7 +8836,7 @@ ${answer.items.length > 0 ? table(answer.items.map(nodeRow), NODE_HEAD) : "Empty
     auth: true,
     run: async (c) => {
       const path = pos(c, 1);
-      const bytes2 = await c.io.readFile(path).catch(() => c.fail("usage", `Cannot read ${path}`, EXIT.usage));
+      const bytes2 = await readUserFile(c.io, path);
       const name = str(c, "name") ?? path.split("/").pop();
       const answer = await c.call(
         "POST",
@@ -10470,9 +10531,7 @@ async function bodyOf(c) {
   }
   let body;
   if (textFile !== void 0) {
-    body = textFile === "-" ? await c.io.stdin() : new TextDecoder().decode(
-      await c.io.readFile(textFile).catch(() => c.fail("usage", `Cannot read ${textFile}`, EXIT.usage))
-    );
+    body = textFile === "-" ? await c.io.stdin() : new TextDecoder().decode(await readUserFile(c.io, textFile));
   } else if (text !== void 0) {
     body = text === "-" ? await c.io.stdin() : text;
   }
@@ -10484,12 +10543,10 @@ async function bodyOf(c) {
     );
   }
   const htmlFile = str(c, "html-file");
-  const html = htmlFile ? new TextDecoder().decode(
-    await c.io.readFile(htmlFile).catch(() => c.fail("usage", `Cannot read ${htmlFile}`, EXIT.usage))
-  ) : void 0;
+  const html = htmlFile ? new TextDecoder().decode(await readUserFile(c.io, htmlFile)) : void 0;
   const attachments = [];
   for (const path of list(c, "attach")) {
-    const bytes2 = await c.io.readFile(path).catch(() => c.fail("usage", `Cannot read ${path}`, EXIT.usage));
+    const bytes2 = await readUserFile(c.io, path);
     const filename = path.split("/").pop();
     const type = TYPES[filename.split(".").pop().toLowerCase()];
     attachments.push({ filename, ...type ? { contentType: type } : {}, content: base64(bytes2) });
@@ -11488,39 +11545,14 @@ async function run(argv, io2) {
           signal: AbortSignal.timeout(3e4)
         });
       } catch (error) {
-        const timeout = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
         throw new CliError(
           "network",
-          timeout ? `No answer from ${apiUrl} within 30 seconds` : `Cannot reach ${apiUrl}`,
+          isTimeout(error) ? `No answer from ${apiUrl} within 30 seconds` : `Cannot reach ${apiUrl}`,
           EXIT.network
         );
       }
       if (!response.ok) {
-        let cooldown;
-        let error = {
-          code: `http_${response.status}`,
-          message: `The API answered ${response.status}`
-        };
-        try {
-          const parsedBody = await response.json();
-          if (response.status === 429 && parsedBody.nextAllowedAt && parsedBody.serverTime) {
-            cooldown = {
-              nextAllowedAt: parsedBody.nextAllowedAt,
-              serverTime: parsedBody.serverTime,
-              retryAfter: Number(response.headers.get("retry-after"))
-            };
-          }
-          if (parsedBody.error?.code && parsedBody.error.message) {
-            error = { code: parsedBody.error.code, message: parsedBody.error.message };
-          }
-        } catch {
-        }
-        throw new CliError(
-          error.code,
-          error.message,
-          response.status === 401 ? EXIT.signIn : EXIT.refused,
-          cooldown
-        );
+        throw await apiRefusal(response);
       }
       if (raw) return new Uint8Array(await response.arrayBuffer());
       return response.json();

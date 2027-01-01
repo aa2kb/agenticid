@@ -1,5 +1,6 @@
 import { agentId, bool, enc, need, num, pos, query, show, str, YES, confirmed } from "./helpers";
 import type { Json } from "./helpers";
+import { readUserFile } from "./read-user-file";
 /** The commands for Drive: drives, folders, files, grants and ownership. Each one is one API call (or a name lookup before it). */
 import { clip, table } from "./render";
 import { teamId } from "./teams-commands";
@@ -204,9 +205,7 @@ export const driveCommands: Command[] = [
     auth: true,
     run: async (c) => {
       const path = pos(c, 1)!;
-      const bytes = await c.io
-        .readFile(path)
-        .catch(() => c.fail("usage", `Cannot read ${path}`, EXIT.usage));
+      const bytes = await readUserFile(c.io, path);
       const name = str(c, "name") ?? path.split("/").pop()!;
       const answer = (await c.call(
         "POST",

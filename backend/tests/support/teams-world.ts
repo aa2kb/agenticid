@@ -126,7 +126,7 @@ export async function cli(
     err: (t) => void err.push(t),
     configDir: "/cfg",
     readFile: async () => {
-      throw new Error("ENOENT");
+      throw Object.assign(new Error("No such file"), { code: "ENOENT" });
     },
     writeFile: async () => {},
     fetch: async (input: string | URL | Request, init?: RequestInit) => {

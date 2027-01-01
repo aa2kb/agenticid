@@ -27,6 +27,7 @@ import { and, desc, eq, inArray, or } from "void/db";
 
 import { AVATAR_COLORS, AVATAR_EYES, AVATAR_SHAPES, randomAvatar } from "@/lib/agent/avatar";
 import type { Avatar } from "@/lib/agent/avatar";
+import { jsonObject } from "@/lib/json-object";
 import { allAgentsId } from "@/lib/teams/rules";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
@@ -36,7 +37,6 @@ import { databaseActivity } from "../databases/activity";
 import { rolesFor } from "../drive/drives";
 import { commentEvents } from "../items/activity";
 import { jsonList } from "../json-list";
-import { jsonObject } from "../json-object";
 import { planningActivity } from "../planning/activity";
 import { repoProfileActivity } from "../repos/activity";
 import type { Caller } from "../teams/caller";

@@ -1289,7 +1289,7 @@ describe("the CLI on its own", () => {
         err: () => {},
         configDir: "/cfg",
         readFile: async () => {
-          throw new Error("ENOENT");
+          throw Object.assign(new Error("No such file"), { code: "ENOENT" });
         },
         writeFile: async () => {},
         fetch: async (input: string | URL | Request, init?: RequestInit) => {
@@ -1660,7 +1660,7 @@ describe("the CLI on its own", () => {
         err: () => {},
         configDir: "/cfg",
         readFile: async () => {
-          throw new Error("ENOENT");
+          throw Object.assign(new Error("No such file"), { code: "ENOENT" });
         },
         writeFile: async () => {},
         fetch: async (input: string | URL | Request, init?: RequestInit) => {

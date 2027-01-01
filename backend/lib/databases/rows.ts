@@ -7,12 +7,12 @@ import { and, eq, inArray } from "void/db";
 
 import { LIMITS, parseFullName, parseValue, showValue } from "@/lib/databases/fields";
 import type { FieldDef, Shown } from "@/lib/databases/fields";
+import { jsonObject } from "@/lib/json-object";
 import { db } from "@/server/database";
 
 import { cursorText } from "../api/cursor-text";
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
-import { jsonObject } from "../json-object";
 import { need, openDatabase, rolesFor } from "./access";
 import type { Who } from "./access";
 import { activeTable, invalid, loadCatalog, presentTable, run } from "./catalog";

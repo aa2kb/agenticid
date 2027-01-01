@@ -1,6 +1,7 @@
+import { jsonObject } from "@/lib/json-object";
+
 import { cursorText } from "../api/cursor-text";
 import { ApiProblem } from "../api/problem";
-import { jsonObject } from "../json-object";
 import { MAX_WINDOW } from "./types";
 
 const inWindow = (offset: unknown): offset is number =>

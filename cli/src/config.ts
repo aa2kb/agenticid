@@ -14,6 +14,9 @@
  */
 import { parse, stringify } from "yaml";
 
+import { isRecord } from "@/lib/is-record";
+
+import { readIfPresent } from "./read-if-present";
 import { CliError, EXIT } from "./types";
 import type { Io } from "./types";
 
@@ -41,18 +44,11 @@ const invalid = (io: Io) =>
     `${configPath(io)} is not a valid AgenticID config. Fix or remove it, then run agenticid login`,
     EXIT.usage,
   );
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  Boolean(v) && typeof v === "object" && !Array.isArray(v);
 const optString = (v: unknown) => v === undefined || (typeof v === "string" && v.length > 0);
 
 /** A missing file is an empty config. A file that is there but malformed stops the command: keys are never guessed. */
 export async function readConfig(io: Io): Promise<Config> {
-  let text: string;
-  try {
-    text = new TextDecoder().decode(await io.readFile(configPath(io)));
-  } catch {
-    return { workspaces: {} };
-  }
+  const text = (await readIfPresent(io, configPath(io))) ?? "";
   let raw: unknown;
   try {
     raw = text.trim() ? parse(text) : {};

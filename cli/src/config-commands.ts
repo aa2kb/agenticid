@@ -6,6 +6,8 @@ import { configPath, DEFAULT_API_URL, mask, readConfig, writeConfig } from "./co
 import type { Config, Workspace } from "./config";
 import { bool, show, str } from "./helpers";
 import type { Json } from "./helpers";
+import { isTimeout } from "./is-timeout";
+import { legacySignIns } from "./legacy-sign-ins";
 import { table } from "./render";
 import { CliError, EXIT } from "./types";
 import type { Command, Context } from "./types";
@@ -233,22 +235,10 @@ export const configCommands: Command[] = [
     positionals: [],
     flags: [],
     run: async (c) => {
-      const from = c.io.legacyConfigFile;
-      let legacy: Record<string, { key?: unknown; apiUrl?: unknown }> = {};
-      try {
-        const parsed = JSON.parse(new TextDecoder().decode(await c.io.readFile(from ?? "")));
-        if (parsed?.profiles && typeof parsed.profiles === "object") legacy = parsed.profiles;
-      } catch {
-        // nothing to import
-      }
       const config = await readConfig(c.io);
       const imported: { from: string; workspace: string; agent: string }[] = [];
       const skipped: { from: string; reason: string }[] = [];
-      for (const [name, old] of Object.entries(legacy)) {
-        const key = typeof old?.key === "string" ? old.key.trim() : "";
-        if (!key) continue;
-        const apiUrl =
-          typeof old.apiUrl === "string" ? old.apiUrl.replace(/\/+$/, "") : DEFAULT_API_URL;
+      for (const { name, key, apiUrl } of await legacySignIns(c.io)) {
         // Same server as the chosen workspace: into it. Another server: a workspace of the old name.
         const target =
           apiUrl === (config.workspaces[c.workspace]?.api_url ?? c.apiUrl) ? c.workspace : name;
@@ -269,8 +259,9 @@ export const configCommands: Command[] = [
             continue;
           }
           me = await response.json();
-        } catch {
-          skipped.push({ from: name, reason: `cannot reach ${apiUrl}` });
+        } catch (error) {
+          const reason = isTimeout(error) ? "no answer within 30 seconds from" : "cannot reach";
+          skipped.push({ from: name, reason: `${reason} ${apiUrl}` });
           continue;
         }
         const p = workspaceOf(config, target);

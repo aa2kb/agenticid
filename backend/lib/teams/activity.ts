@@ -2,10 +2,10 @@
 import { teamEvents } from "@schema";
 import { and, desc, eq, gte, lt } from "void/db";
 
+import { jsonObject } from "@/lib/json-object";
 import { db } from "@/server/database";
 
 import { ApiProblem } from "../api/problem";
-import { jsonObject } from "../json-object";
 import type { Caller } from "./caller";
 import { agentsById, forbid, openTeam } from "./model";
 

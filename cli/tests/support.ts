@@ -35,7 +35,7 @@ export function harness(
     configDir: "/cfg",
     readFile: async (p) => {
       const f = files.get(p);
-      if (!f) throw new Error("ENOENT");
+      if (!f) throw Object.assign(new Error("No such file"), { code: "ENOENT" });
       return f;
     },
     writeFile: async (p, d) => void files.set(p, d),

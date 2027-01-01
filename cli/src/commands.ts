@@ -20,6 +20,7 @@ import {
 import type { Json } from "./helpers";
 import { itemCommands } from "./item-commands";
 import { planningCommands } from "./planning-commands";
+import { readUserFile } from "./read-user-file";
 import { clip, people, person, pretty, table, when } from "./render";
 import { reposCommands } from "./repos-commands";
 import { searchCommands } from "./search-commands";
@@ -60,11 +61,7 @@ async function bodyOf(c: Context) {
     body =
       textFile === "-"
         ? await c.io.stdin()
-        : new TextDecoder().decode(
-            await c.io
-              .readFile(textFile)
-              .catch(() => c.fail("usage", `Cannot read ${textFile}`, EXIT.usage)),
-          );
+        : new TextDecoder().decode(await readUserFile(c.io, textFile));
   } else if (text !== undefined) {
     body = text === "-" ? await c.io.stdin() : text;
   }
@@ -76,18 +73,10 @@ async function bodyOf(c: Context) {
     );
   }
   const htmlFile = str(c, "html-file");
-  const html = htmlFile
-    ? new TextDecoder().decode(
-        await c.io
-          .readFile(htmlFile)
-          .catch(() => c.fail("usage", `Cannot read ${htmlFile}`, EXIT.usage)),
-      )
-    : undefined;
+  const html = htmlFile ? new TextDecoder().decode(await readUserFile(c.io, htmlFile)) : undefined;
   const attachments = [];
   for (const path of list(c, "attach")) {
-    const bytes = await c.io
-      .readFile(path)
-      .catch(() => c.fail("usage", `Cannot read ${path}`, EXIT.usage));
+    const bytes = await readUserFile(c.io, path);
     const filename = path.split("/").pop()!;
     const type = TYPES[filename.split(".").pop()!.toLowerCase()];
     attachments.push({ filename, ...(type ? { contentType: type } : {}), content: base64(bytes) });
