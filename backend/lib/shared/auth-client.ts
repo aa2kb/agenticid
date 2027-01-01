@@ -64,8 +64,15 @@ export const authClient = {
   signIn: { sendCode: signIn.sendCode, resendCode: signIn.resendCode, verifyCode: signIn.verifyCode, saveName: signIn.saveName },
   /** The empty callback stops Clerk's own redirect: the page load that follows is ours (shared/hooks/use-sign-out.ts). */
   signOut: async () => (await clerk()).signOut(() => undefined),
-  /** Makes this Clerk Organization the session's active one (the next page load shows its workspace). */
-  openOrganization: async (orgId: string) => (await clerk()).setActive({ organization: orgId }),
+  /**
+   * Makes this Clerk Organization the session's active one (the next page load shows its workspace). setActive tells
+   * Clerk's server only while the window has focus; without touch() the next page load would go back to no team.
+   */
+  openOrganization: async (orgId: string) => {
+    const instance = await clerk();
+    await instance.setActive({ organization: orgId });
+    await instance.session?.touch();
+  },
 };
 
 export type { SignInMode } from "./clerk-sign-in";

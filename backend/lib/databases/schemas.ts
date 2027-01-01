@@ -35,7 +35,7 @@ export const usageSchema = z
     limitBytes: z.number(),
     availableBytes: z.number().nullable(),
     measuredAt: z.number().nullable(),
-    state: z.enum(["measured", "stale", "unavailable"]).openapi({ description: "`measured`: fresh; `stale`: the last measurement could not be renewed; `unavailable`: never measured. Never shown as zero" }),
+    state: z.enum(["measured", "stale", "unavailable"]).openapi({ description: "`measured`: fresh; `stale`: the last measurement is more than 10 minutes old or could not be renewed; `unavailable`: never measured. Never shown as zero" }),
     ratio: z.number().nullable(),
   })
   .openapi("DatabaseUsage");

@@ -31,7 +31,7 @@ export type Usage = {
   limitBytes: number;
   availableBytes: number | null;
   measuredAt: number | null;
-  /** `measured`: fresh; `stale`: the last measurement is older than the refresh window and could not be renewed; `unavailable`: never measured. */
+  /** `measured`: fresh; `stale`: the last measurement is more than 10 minutes old or could not be renewed; `unavailable`: never measured. */
   state: "measured" | "stale" | "unavailable";
   /** Fraction of the limit used (0 to 1); null when unavailable. */
   ratio: number | null;
