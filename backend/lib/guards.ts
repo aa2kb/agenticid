@@ -1,3 +1,9 @@
+import type { User } from "@schema";
+import { defineMiddleware } from "void";
+import type { CloudContext } from "void";
+
+import { APP_PATH, SIGN_IN_PATH } from "@/lib/brand";
+import { safePath } from "@/lib/safe-path";
 /**
  * Access rules. middleware/01.clerk.ts only identifies the user; each handler decides access:
  * - API routes:   export const GET = defineHandler(requireUser, (c) => …)
@@ -5,10 +11,7 @@
  * Inside a guarded handler, signedInUser(c) returns the row.
  */
 import { screenUrl } from "@/server/screen-url";
-import type { User } from "@schema";
-import { defineMiddleware, type CloudContext } from "void";
-import { APP_PATH, SIGN_IN_PATH } from "@/lib/brand";
-import { safePath } from "@/lib/safe-path";
+
 import "./context";
 import { apiError } from "./errors";
 
@@ -23,7 +26,9 @@ export const requireUser = defineMiddleware(async (c, next) => {
  * is sent by the browser itself, so without this another site could post as the signed-in user (CSRF).
  */
 export const requireSameOriginJson = defineMiddleware(async (c, next) => {
-  if (c.req.header("origin") !== new URL(c.req.url).origin) return c.json(apiError("bad_origin", "Request not allowed from this origin"), 403);
+  if (c.req.header("origin") !== new URL(c.req.url).origin) {
+    return c.json(apiError("bad_origin", "Request not allowed from this origin"), 403);
+  }
   if (!c.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
     return c.json(apiError("unsupported_media_type", "Send JSON"), 415);
   }
@@ -48,6 +53,8 @@ export const requirePageUser = defineMiddleware(async (c, next) => {
 /** The user of a guarded handler (throws if the guard is missing). */
 export function signedInUser(c: CloudContext): User {
   const user = c.get("currentUser");
-  if (!user) throw new Error("signedInUser() needs requireUser or requirePageUser before the handler");
+  if (!user) {
+    throw new Error("signedInUser() needs requireUser or requirePageUser before the handler");
+  }
   return user;
 }

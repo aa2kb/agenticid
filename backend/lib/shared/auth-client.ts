@@ -4,11 +4,20 @@
  */
 import { useAuth, useClerk, useUser } from "@clerk/react";
 import { useEffect, useState } from "react";
+
 import { clerk } from "./clerk";
 import * as signIn from "./clerk-sign-in";
 
-export type SessionUser = { id: string; email: string; firstName?: string | null; lastName?: string | null };
-export type SessionState = { data: { user: SessionUser; session: { id: string } } | null; isPending: boolean };
+export type SessionUser = {
+  id: string;
+  email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+};
+export type SessionState = {
+  data: { user: SessionUser; session: { id: string } } | null;
+  isPending: boolean;
+};
 
 /** Signed in, and first and last name are known. */
 export function hasProfile(user: SessionUser | null | undefined): boolean {
@@ -21,7 +30,12 @@ function useSession(): SessionState {
   const { user } = useUser();
   if (!isLoaded) return { data: null, isPending: true };
   if (!isSignedIn || !user || !sessionId) return { data: null, isPending: false };
-  const sessionUser = { id: user.id, email: user.primaryEmailAddress?.emailAddress ?? "", firstName: user.firstName, lastName: user.lastName };
+  const sessionUser = {
+    id: user.id,
+    email: user.primaryEmailAddress?.emailAddress ?? "",
+    firstName: user.firstName,
+    lastName: user.lastName,
+  };
   return { data: { user: sessionUser, session: { id: sessionId } }, isPending: false };
 }
 
@@ -29,7 +43,7 @@ function useSession(): SessionState {
 export type SignInStatus = "loading" | "ready" | "unavailable";
 
 /** clerk-js gives up after 15 seconds; say so sooner. A late load still switches back to "ready". */
-const LOAD_LIMIT_MS = 6_000;
+const LOAD_LIMIT_MS = 6000;
 
 function useStatus(): SignInStatus {
   const instance = useClerk();
@@ -61,7 +75,12 @@ export const authClient = {
   useSession,
   useAccount,
   useStatus,
-  signIn: { sendCode: signIn.sendCode, resendCode: signIn.resendCode, verifyCode: signIn.verifyCode, saveName: signIn.saveName },
+  signIn: {
+    sendCode: signIn.sendCode,
+    resendCode: signIn.resendCode,
+    verifyCode: signIn.verifyCode,
+    saveName: signIn.saveName,
+  },
   /** The empty callback stops Clerk's own redirect: the page load that follows is ours (shared/hooks/use-sign-out.ts). */
   signOut: async () => (await clerk()).signOut(() => undefined),
   /**

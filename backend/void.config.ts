@@ -27,10 +27,20 @@ export default defineConfig({
     name: "agenticid-local",
     workers_dev: false,
     preview_urls: false,
-    ...(process.env.HYPERDRIVE_ID ? { hyperdrive: [{ binding: "HYPERDRIVE", id: process.env.HYPERDRIVE_ID }] } : {}),
-    r2_buckets: [{binding:"STORAGE", bucket_name:"local-mail"}],
-    send_email: [{name:"SEND_EMAIL"}],
-    ...(process.env.AI_SEARCH_NAMESPACE ? {ai_search_namespaces:[{binding:"AI_SEARCH",namespace:process.env.AI_SEARCH_NAMESPACE}]} : {}),
-    ...(process.env.ARTIFACTS_NAMESPACE ? {artifacts:[{binding:"ARTIFACTS",namespace:process.env.ARTIFACTS_NAMESPACE}]} : {}),
+    ...(process.env.HYPERDRIVE_ID
+      ? { hyperdrive: [{ binding: "HYPERDRIVE", id: process.env.HYPERDRIVE_ID }] }
+      : {}),
+    r2_buckets: [{ binding: "STORAGE", bucket_name: "local-mail" }],
+    send_email: [{ name: "SEND_EMAIL" }],
+    ...(process.env.AI_SEARCH_NAMESPACE
+      ? {
+          ai_search_namespaces: [
+            { binding: "AI_SEARCH", namespace: process.env.AI_SEARCH_NAMESPACE },
+          ],
+        }
+      : {}),
+    ...(process.env.ARTIFACTS_NAMESPACE
+      ? { artifacts: [{ binding: "ARTIFACTS", namespace: process.env.ARTIFACTS_NAMESPACE }] }
+      : {}),
   },
 });

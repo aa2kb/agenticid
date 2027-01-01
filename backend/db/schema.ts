@@ -6,7 +6,19 @@
  * so a row can never point into another workspace.
  */
 import { sql } from "drizzle-orm";
-import { jsonb, bigint, boolean, customType, foreignKey, index, integer, primaryKey, pgTable, text, uniqueIndex } from "drizzle-orm/pg-core";
+import {
+  jsonb,
+  bigint,
+  boolean,
+  customType,
+  foreignKey,
+  index,
+  integer,
+  primaryKey,
+  pgTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
 
 /** Keep the public millisecond contract, including cursors and search source timestamps. */
 const epoch = customType<{ data: Date; driverData: string }>({
@@ -16,20 +28,28 @@ const epoch = customType<{ data: Date; driverData: string }>({
 });
 
 /** People who signed in with Clerk (linked by clerk_user_id, kept in step with the session claims). */
-export const users = pgTable("users", {
-  id: text("id").primaryKey(), // us_…
-  clerkUserId: text("clerk_user_id").unique(),
-  email: text("email").notNull(), // lower-case
-  banned: boolean("banned").notNull().default(false),
-  locked: boolean("locked").notNull().default(false),
-  clerkUpdatedAt: epoch("clerk_updated_at"),
-  deletedAt: epoch("deleted_at"),
-  invalidBefore: epoch("invalid_before"),
-  firstName: text("first_name").notNull().default(""),
-  lastName: text("last_name").notNull().default(""),
-  createdAt: epoch("created_at").notNull(),
-  updatedAt: epoch("updated_at").notNull(),
-}, t => [uniqueIndex("users_email_live").on(t.email).where(sql`${t.deletedAt} is null`)]);
+export const users = pgTable(
+  "users",
+  {
+    id: text("id").primaryKey(), // us_…
+    clerkUserId: text("clerk_user_id").unique(),
+    email: text("email").notNull(), // lower-case
+    banned: boolean("banned").notNull().default(false),
+    locked: boolean("locked").notNull().default(false),
+    clerkUpdatedAt: epoch("clerk_updated_at"),
+    deletedAt: epoch("deleted_at"),
+    invalidBefore: epoch("invalid_before"),
+    firstName: text("first_name").notNull().default(""),
+    lastName: text("last_name").notNull().default(""),
+    createdAt: epoch("created_at").notNull(),
+    updatedAt: epoch("updated_at").notNull(),
+  },
+  (t) => [
+    uniqueIndex("users_email_live")
+      .on(t.email)
+      .where(sql`${t.deletedAt} is null`),
+  ],
+);
 
 // Organization and membership events can precede either the workspace transaction or a first login.
 // Keep the provider IDs independent of our workspace slugs and historical grants.
@@ -39,17 +59,21 @@ export const clerkOrganizations = pgTable("clerk_organizations", {
   clerkUpdatedAt: epoch("clerk_updated_at").notNull(),
   deletedAt: epoch("deleted_at"),
 });
-export const clerkMemberships = pgTable("clerk_memberships", {
-  id: text("id").primaryKey(),
-  orgId: text("org_id").notNull(),
-  clerkUserId: text("clerk_user_id").notNull(),
-  role: text("role").notNull(),
-  clerkUpdatedAt: epoch("clerk_updated_at").notNull(),
-  deletedAt: epoch("deleted_at"),
-}, t => [
-  index("members_by_org").on(t.orgId, t.clerkUserId),
-  index("members_by_user").on(t.clerkUserId, t.orgId),
-]);
+export const clerkMemberships = pgTable(
+  "clerk_memberships",
+  {
+    id: text("id").primaryKey(),
+    orgId: text("org_id").notNull(),
+    clerkUserId: text("clerk_user_id").notNull(),
+    role: text("role").notNull(),
+    clerkUpdatedAt: epoch("clerk_updated_at").notNull(),
+    deletedAt: epoch("deleted_at"),
+  },
+  (t) => [
+    index("members_by_org").on(t.orgId, t.clerkUserId),
+    index("members_by_user").on(t.clerkUserId, t.orgId),
+  ],
+);
 export const clerkDirectory = pgTable("clerk_directory", {
   instanceId: text("instance_id").primaryKey(),
   receivedAt: epoch("received_at"),
@@ -67,7 +91,9 @@ export const workspaces = pgTable(
     name: text("name").notNull(),
     clerkOrgId: text("clerk_org_id").unique(), // org_…: whose members see this workspace in the console
     mailDomain: text("mail_domain").notNull(), // Shared mail domain, lower-case (custom domains in M5)
-    status: text("status", { enum: ["active", "suspended"] }).notNull().default("active"),
+    status: text("status", { enum: ["active", "suspended"] })
+      .notNull()
+      .default("active"),
     /**
      * The workspace team UUID of Drive storage: server-owned, never shown, never changed (a trigger refuses it).
      * Null only until the first Drive use (or the migration) fills it; slug, name and URLs can change freely.
@@ -85,17 +111,25 @@ export const agents = pgTable(
   "agents",
   {
     id: text("id").primaryKey(), // ag_…
-    workspaceId: text("workspace_id").notNull().references(() => workspaces.id),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     slug: text("slug").notNull(),
     displayName: text("display_name").notNull(),
     title: text("title").notNull().default(""),
     team: text("team").notNull().default(""),
     /** An agent of the same workspace, or null. Enforced by triggers (a foreign key would rebuild the table). */
     managerId: text("manager_id"),
-    status: text("status", { enum: ["active", "suspended", "deactivated"] }).notNull().default("active"),
+    status: text("status", { enum: ["active", "suspended", "deactivated"] })
+      .notNull()
+      .default("active"),
     /** "" for a worker agent, "agents:write" for a manager agent. The API cannot grant it. */
-    role: text("role", { enum: ["agent", "admin"] }).notNull().default("agent"),
-    permissions: text("permissions", { enum: ["", "agents:write"] }).notNull().default(""),
+    role: text("role", { enum: ["agent", "admin"] })
+      .notNull()
+      .default("agent"),
+    permissions: text("permissions", { enum: ["", "agents:write"] })
+      .notNull()
+      .default(""),
     /** Whether the agent may create teams (a workspace admin switches it off per agent). */
     canCreateTeams: boolean("can_create_teams").notNull().default(true),
     /** The avatar: a shape, the animated eyes and a colour (backend/lib/shared/agent/avatar.ts). Always set; the migration filled the old agents. */
@@ -104,7 +138,10 @@ export const agents = pgTable(
     avatarColor: text("avatar_color").notNull().default("indigo"),
     createdAt: epoch("created_at").notNull(),
   },
-  (t) => [uniqueIndex("agents_workspace_id").on(t.workspaceId, t.id), uniqueIndex("agents_workspace_slug").on(t.workspaceId, t.slug)],
+  (t) => [
+    uniqueIndex("agents_workspace_id").on(t.workspaceId, t.id),
+    uniqueIndex("agents_workspace_slug").on(t.workspaceId, t.slug),
+  ],
 );
 
 /** The address lookup for inbound mail: address → workspace, agent. */
@@ -115,12 +152,17 @@ export const mailboxes = pgTable(
     workspaceId: text("workspace_id").notNull(),
     agentId: text("agent_id").notNull(),
     address: text("address").notNull().unique(), // lower-case
-    status: text("status", { enum: ["active", "disabled", "pending"] }).notNull().default("active"),
+    status: text("status", { enum: ["active", "disabled", "pending"] })
+      .notNull()
+      .default("active"),
     createdAt: epoch("created_at").notNull(),
   },
   (t) => [
     uniqueIndex("mailboxes_workspace_id").on(t.workspaceId, t.id),
-    foreignKey({ columns: [t.workspaceId, t.agentId], foreignColumns: [agents.workspaceId, agents.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.agentId],
+      foreignColumns: [agents.workspaceId, agents.id],
+    }),
   ],
 );
 
@@ -145,7 +187,9 @@ export const messages = pgTable(
     authResults: text("auth_results").notNull().default(""),
     attachmentCount: integer("attachment_count").notNull().default(0),
     // `in` is received mail; `out` is mail the agent sent through the API (received_at is then the send time).
-    direction: text("direction", { enum: ["in", "out"] }).notNull().default("in"),
+    direction: text("direction", { enum: ["in", "out"] })
+      .notNull()
+      .default("in"),
     threadId: text("thread_id").notNull().default(""), // the id of the first message of the conversation
     toJson: text("to_json").notNull().default("[]"), // [{ address, name }]
     ccJson: text("cc_json").notNull().default("[]"),
@@ -158,8 +202,14 @@ export const messages = pgTable(
     uniqueIndex("messages_workspace_id").on(t.workspaceId, t.id),
     index("messages_workspace_agent_received").on(t.workspaceId, t.agentId, t.receivedAt),
     index("messages_workspace_agent_thread").on(t.workspaceId, t.agentId, t.threadId),
-    foreignKey({ columns: [t.workspaceId, t.agentId], foreignColumns: [agents.workspaceId, agents.id] }),
-    foreignKey({ columns: [t.workspaceId, t.mailboxId], foreignColumns: [mailboxes.workspaceId, mailboxes.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.agentId],
+      foreignColumns: [agents.workspaceId, agents.id],
+    }),
+    foreignKey({
+      columns: [t.workspaceId, t.mailboxId],
+      foreignColumns: [mailboxes.workspaceId, mailboxes.id],
+    }),
   ],
 );
 
@@ -176,7 +226,10 @@ export const attachments = pgTable(
   },
   (t) => [
     index("attachments_workspace_message").on(t.workspaceId, t.messageId),
-    foreignKey({ columns: [t.workspaceId, t.messageId], foreignColumns: [messages.workspaceId, messages.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.messageId],
+      foreignColumns: [messages.workspaceId, messages.id],
+    }),
   ],
 );
 
@@ -197,7 +250,10 @@ export const apiKeys = pgTable(
   },
   (t) => [
     index("api_keys_workspace_agent").on(t.workspaceId, t.agentId),
-    foreignKey({ columns: [t.workspaceId, t.agentId], foreignColumns: [agents.workspaceId, agents.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.agentId],
+      foreignColumns: [agents.workspaceId, agents.id],
+    }),
   ],
 );
 
@@ -206,7 +262,9 @@ export const auditLog = pgTable(
   "audit_log",
   {
     id: text("id").primaryKey(), // au_…
-    workspaceId: text("workspace_id").notNull().references(() => workspaces.id),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     actorType: text("actor_type", { enum: ["system", "agent", "member"] }).notNull(),
     actorId: text("actor_id").notNull().default(""),
     action: text("action").notNull(), // e.g. message.received
@@ -236,7 +294,9 @@ export const drives = pgTable(
   "drives",
   {
     id: text("id").primaryKey(), // drv_…
-    workspaceId: text("workspace_id").notNull().references(() => workspaces.id),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     kind: text("kind", { enum: ["private", "shared"] }).notNull(),
     name: text("name").notNull(),
     ownerAgentId: text("owner_agent_id").notNull(),
@@ -245,9 +305,14 @@ export const drives = pgTable(
   },
   (t) => [
     uniqueIndex("drives_workspace_id").on(t.workspaceId, t.id),
-    uniqueIndex("drives_private_per_agent").on(t.workspaceId, t.ownerAgentId).where(sql`${t.kind} = 'private'`),
+    uniqueIndex("drives_private_per_agent")
+      .on(t.workspaceId, t.ownerAgentId)
+      .where(sql`${t.kind} = 'private'`),
     index("drives_workspace_owner").on(t.workspaceId, t.ownerAgentId),
-    foreignKey({ columns: [t.workspaceId, t.ownerAgentId], foreignColumns: [agents.workspaceId, agents.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.ownerAgentId],
+      foreignColumns: [agents.workspaceId, agents.id],
+    }),
   ],
 );
 
@@ -265,7 +330,9 @@ export const driveBuckets = pgTable(
     bucketUuid: text("bucket_uuid").notNull(),
     logicalKey: text("logical_key").notNull().unique(), // <team_uuid>_<bucket_uuid>
     physicalName: text("physical_name").notNull().unique(), // R2-compatible encoding of the same two ids
-    status: text("status", { enum: ["provisioning", "ready", "failed"] }).notNull().default("provisioning"),
+    status: text("status", { enum: ["provisioning", "ready", "failed"] })
+      .notNull()
+      .default("provisioning"),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error").notNull().default(""),
     createdAt: epoch("created_at").notNull(),
@@ -274,7 +341,10 @@ export const driveBuckets = pgTable(
   },
   (t) => [
     uniqueIndex("drive_buckets_ids").on(t.teamUuid, t.bucketUuid),
-    foreignKey({ columns: [t.workspaceId, t.driveId], foreignColumns: [drives.workspaceId, drives.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.driveId],
+      foreignColumns: [drives.workspaceId, drives.id],
+    }),
   ],
 );
 
@@ -299,7 +369,10 @@ export const driveNodes = pgTable(
   (t) => [
     uniqueIndex("drive_nodes_drive_id").on(t.driveId, t.id),
     uniqueIndex("drive_nodes_folder_name").on(t.driveId, t.parentId, t.nameKey),
-    foreignKey({ columns: [t.workspaceId, t.driveId], foreignColumns: [drives.workspaceId, drives.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.driveId],
+      foreignColumns: [drives.workspaceId, drives.id],
+    }),
   ],
 );
 
@@ -317,7 +390,10 @@ export const searchPdfs = pgTable(
   },
   (t) => [
     index("search_pdfs_drive").on(t.workspaceId, t.driveId),
-    foreignKey({ columns: [t.workspaceId, t.driveId], foreignColumns: [drives.workspaceId, drives.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.driveId],
+      foreignColumns: [drives.workspaceId, drives.id],
+    }),
   ],
 );
 
@@ -337,7 +413,10 @@ export const driveGrants = pgTable(
   (t) => [
     uniqueIndex("drive_grants_subject").on(t.driveId, t.subjectType, t.subjectId),
     index("drive_grants_workspace_subject").on(t.workspaceId, t.subjectType, t.subjectId),
-    foreignKey({ columns: [t.workspaceId, t.driveId], foreignColumns: [drives.workspaceId, drives.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.driveId],
+      foreignColumns: [drives.workspaceId, drives.id],
+    }),
   ],
 );
 
@@ -350,20 +429,30 @@ export const agentTeams = pgTable(
   "agent_teams",
   {
     id: text("id").primaryKey(), // tm_…
-    workspaceId: text("workspace_id").notNull().references(() => workspaces.id),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     name: text("name").notNull(),
     nameKey: text("name_key").notNull().default(""), // lower-case name: unique within the workspace, archived teams included
     description: text("description").notNull().default(""),
-    kind: text("kind", { enum: ["custom", "all_agents"] }).notNull().default("custom"),
-    status: text("status", { enum: ["active", "archived"] }).notNull().default("active"),
+    kind: text("kind", { enum: ["custom", "all_agents"] })
+      .notNull()
+      .default("custom"),
+    status: text("status", { enum: ["active", "archived"] })
+      .notNull()
+      .default("active"),
     createdAt: epoch("created_at").notNull(),
-    updatedAt: epoch("updated_at").notNull().default(sql`0`),
+    updatedAt: epoch("updated_at")
+      .notNull()
+      .default(sql`0`),
     archivedAt: epoch("archived_at"),
   },
   (t) => [
     uniqueIndex("agent_teams_workspace_id").on(t.workspaceId, t.id),
     uniqueIndex("agent_teams_name").on(t.workspaceId, t.nameKey),
-    uniqueIndex("agent_teams_one_all_agents").on(t.workspaceId).where(sql`${t.kind} = 'all_agents'`),
+    uniqueIndex("agent_teams_one_all_agents")
+      .on(t.workspaceId)
+      .where(sql`${t.kind} = 'all_agents'`),
   ],
 );
 
@@ -374,15 +463,25 @@ export const agentTeamMembers = pgTable(
     workspaceId: text("workspace_id").notNull(),
     teamId: text("team_id").notNull(),
     agentId: text("agent_id").notNull(),
-    role: text("role", { enum: ["owner", "manager", "member"] }).notNull().default("member"),
+    role: text("role", { enum: ["owner", "manager", "member"] })
+      .notNull()
+      .default("member"),
     createdAt: epoch("created_at").notNull(),
   },
   (t) => [
     primaryKey({ columns: [t.teamId, t.agentId] }),
     index("agent_team_members_agent").on(t.workspaceId, t.agentId),
-    uniqueIndex("agent_team_members_one_owner").on(t.teamId).where(sql`${t.role} = 'owner'`),
-    foreignKey({ columns: [t.workspaceId, t.teamId], foreignColumns: [agentTeams.workspaceId, agentTeams.id] }),
-    foreignKey({ columns: [t.workspaceId, t.agentId], foreignColumns: [agents.workspaceId, agents.id] }),
+    uniqueIndex("agent_team_members_one_owner")
+      .on(t.teamId)
+      .where(sql`${t.role} = 'owner'`),
+    foreignKey({
+      columns: [t.workspaceId, t.teamId],
+      foreignColumns: [agentTeams.workspaceId, agentTeams.id],
+    }),
+    foreignKey({
+      columns: [t.workspaceId, t.agentId],
+      foreignColumns: [agents.workspaceId, agents.id],
+    }),
   ],
 );
 
@@ -397,18 +496,28 @@ export const agentTeamInvitations = pgTable(
     invitedByType: text("invited_by_type", { enum: ["agent", "member"] }).notNull(),
     invitedById: text("invited_by_id").notNull(),
     message: text("message").notNull().default(""),
-    status: text("status", { enum: ["pending", "accepted", "declined", "revoked", "invalidated"] }).notNull().default("pending"),
+    status: text("status", { enum: ["pending", "accepted", "declined", "revoked", "invalidated"] })
+      .notNull()
+      .default("pending"),
     createdAt: epoch("created_at").notNull(),
     expiresAt: epoch("expires_at").notNull(),
     respondedAt: epoch("responded_at"),
   },
   (t) => [
     // A retry while one is pending creates nothing new.
-    uniqueIndex("agent_team_invitations_pending").on(t.teamId, t.agentId).where(sql`${t.status} = 'pending'`),
+    uniqueIndex("agent_team_invitations_pending")
+      .on(t.teamId, t.agentId)
+      .where(sql`${t.status} = 'pending'`),
     index("agent_team_invitations_agent").on(t.workspaceId, t.agentId, t.status),
     index("agent_team_invitations_team").on(t.workspaceId, t.teamId, t.createdAt),
-    foreignKey({ columns: [t.workspaceId, t.teamId], foreignColumns: [agentTeams.workspaceId, agentTeams.id] }),
-    foreignKey({ columns: [t.workspaceId, t.agentId], foreignColumns: [agents.workspaceId, agents.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.teamId],
+      foreignColumns: [agentTeams.workspaceId, agentTeams.id],
+    }),
+    foreignKey({
+      columns: [t.workspaceId, t.agentId],
+      foreignColumns: [agents.workspaceId, agents.id],
+    }),
   ],
 );
 
@@ -429,7 +538,10 @@ export const teamEvents = pgTable(
   (t) => [
     index("team_events_team").on(t.workspaceId, t.teamId, t.createdAt),
     index("team_events_subject").on(t.workspaceId, t.subjectAgentId, t.createdAt),
-    foreignKey({ columns: [t.workspaceId, t.teamId], foreignColumns: [agentTeams.workspaceId, agentTeams.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.teamId],
+      foreignColumns: [agentTeams.workspaceId, agentTeams.id],
+    }),
   ],
 );
 
@@ -450,14 +562,19 @@ export const calendarEvents = pgTable(
     allDay: boolean("all_day").notNull().default(false),
     startsAt: epoch("starts_at").notNull(),
     endsAt: epoch("ends_at").notNull(),
-    repeat: text("repeat", { enum: ["none", "daily", "weekly", "monthly"] }).notNull().default("none"),
+    repeat: text("repeat", { enum: ["none", "daily", "weekly", "monthly"] })
+      .notNull()
+      .default("none"),
     createdAt: epoch("created_at").notNull(),
     updatedAt: epoch("updated_at").notNull(),
   },
   (t) => [
     uniqueIndex("calendar_events_workspace_id").on(t.workspaceId, t.id),
     index("calendar_events_owner").on(t.workspaceId, t.ownerAgentId, t.startsAt),
-    foreignKey({ columns: [t.workspaceId, t.ownerAgentId], foreignColumns: [agents.workspaceId, agents.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.ownerAgentId],
+      foreignColumns: [agents.workspaceId, agents.id],
+    }),
   ],
 );
 
@@ -473,8 +590,12 @@ export const calendarGuests = pgTable(
     eventId: text("event_id").notNull(),
     email: text("email").notNull(), // lower-case
     agentId: text("agent_id"),
-    response: text("response", { enum: ["needs_response", "accepted", "tentative", "declined"] }).notNull().default("needs_response"),
-    delivery: text("delivery", { enum: ["agent", "emailed", "not_sent", "failed"] }).notNull().default("not_sent"),
+    response: text("response", { enum: ["needs_response", "accepted", "tentative", "declined"] })
+      .notNull()
+      .default("needs_response"),
+    delivery: text("delivery", { enum: ["agent", "emailed", "not_sent", "failed"] })
+      .notNull()
+      .default("not_sent"),
     /** The secret of this guest's answer link (outside addresses only). It opens this one event and nothing else. */
     rsvpToken: text("rsvp_token"),
     invitedAt: epoch("invited_at").notNull(),
@@ -484,7 +605,10 @@ export const calendarGuests = pgTable(
     uniqueIndex("calendar_guests_event_email").on(t.eventId, t.email),
     uniqueIndex("calendar_guests_rsvp_token").on(t.rsvpToken),
     index("calendar_guests_agent").on(t.workspaceId, t.agentId, t.response),
-    foreignKey({ columns: [t.workspaceId, t.eventId], foreignColumns: [calendarEvents.workspaceId, calendarEvents.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.eventId],
+      foreignColumns: [calendarEvents.workspaceId, calendarEvents.id],
+    }),
   ],
 );
 
@@ -503,11 +627,21 @@ export const taskLists = pgTable(
   },
   (t) => [
     uniqueIndex("task_lists_workspace_id").on(t.workspaceId, t.id),
-    uniqueIndex("task_lists_personal_name").on(t.workspaceId, t.ownerAgentId, t.nameKey).where(sql`${t.teamId} is null`),
-    uniqueIndex("task_lists_team_name").on(t.teamId, t.nameKey).where(sql`${t.teamId} is not null`),
+    uniqueIndex("task_lists_personal_name")
+      .on(t.workspaceId, t.ownerAgentId, t.nameKey)
+      .where(sql`${t.teamId} is null`),
+    uniqueIndex("task_lists_team_name")
+      .on(t.teamId, t.nameKey)
+      .where(sql`${t.teamId} is not null`),
     index("task_lists_team").on(t.workspaceId, t.teamId),
-    foreignKey({ columns: [t.workspaceId, t.ownerAgentId], foreignColumns: [agents.workspaceId, agents.id] }),
-    foreignKey({ columns: [t.workspaceId, t.teamId], foreignColumns: [agentTeams.workspaceId, agentTeams.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.ownerAgentId],
+      foreignColumns: [agents.workspaceId, agents.id],
+    }),
+    foreignKey({
+      columns: [t.workspaceId, t.teamId],
+      foreignColumns: [agentTeams.workspaceId, agentTeams.id],
+    }),
   ],
 );
 
@@ -522,8 +656,12 @@ export const tasks = pgTable(
     notes: text("notes").notNull().default(""),
     assigneeAgentId: text("assignee_agent_id"),
     dueDate: text("due_date"),
-    status: text("status", { enum: ["todo", "in_progress", "done"] }).notNull().default("todo"),
-    priority: text("priority", { enum: ["low", "normal", "high", "urgent"] }).notNull().default("normal"),
+    status: text("status", { enum: ["todo", "in_progress", "done"] })
+      .notNull()
+      .default("todo"),
+    priority: text("priority", { enum: ["low", "normal", "high", "urgent"] })
+      .notNull()
+      .default("normal"),
     createdByAgentId: text("created_by_agent_id").notNull(),
     createdAt: epoch("created_at").notNull(),
     updatedAt: epoch("updated_at").notNull(),
@@ -533,7 +671,10 @@ export const tasks = pgTable(
     uniqueIndex("tasks_workspace_id").on(t.workspaceId, t.id),
     index("tasks_list").on(t.workspaceId, t.listId, t.status),
     index("tasks_assignee_due").on(t.workspaceId, t.assigneeAgentId, t.dueDate),
-    foreignKey({ columns: [t.workspaceId, t.listId], foreignColumns: [taskLists.workspaceId, taskLists.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.listId],
+      foreignColumns: [taskLists.workspaceId, taskLists.id],
+    }),
   ],
 );
 
@@ -555,7 +696,10 @@ export const planningEvents = pgTable(
     recordId: text("record_id").notNull(), // ce_… or tk_…
     createdAt: epoch("created_at").notNull(),
   },
-  (t) => [index("planning_events_subject").on(t.workspaceId, t.subjectAgentId, t.createdAt), index("planning_events_record").on(t.workspaceId, t.recordId)],
+  (t) => [
+    index("planning_events_subject").on(t.workspaceId, t.subjectAgentId, t.createdAt),
+    index("planning_events_record").on(t.workspaceId, t.recordId),
+  ],
 );
 
 /**
@@ -568,23 +712,32 @@ export const databases = pgTable(
   "databases",
   {
     id: text("id").primaryKey(), // dbs_…
-    workspaceId: text("workspace_id").notNull().references(() => workspaces.id),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     teamId: text("team_id"),
     scopeKey: text("scope_key").notNull(),
     name: text("name").notNull(),
     nameKey: text("name_key").notNull(),
     description: text("description").notNull().default(""),
     creatorAgentId: text("creator_agent_id").notNull(),
-    status: text("status", { enum: ["active", "archived"] }).notNull().default("active"),
+    status: text("status", { enum: ["active", "archived"] })
+      .notNull()
+      .default("active"),
     createdAt: epoch("created_at").notNull(),
     updatedAt: epoch("updated_at").notNull(),
     archivedAt: epoch("archived_at"),
   },
   (t) => [
     uniqueIndex("databases_workspace_id").on(t.workspaceId, t.id),
-    uniqueIndex("databases_scope_name").on(t.workspaceId, t.scopeKey, t.nameKey).where(sql`${t.status} = 'active'`),
+    uniqueIndex("databases_scope_name")
+      .on(t.workspaceId, t.scopeKey, t.nameKey)
+      .where(sql`${t.status} = 'active'`),
     index("databases_workspace_status").on(t.workspaceId, t.status),
-    foreignKey({ columns: [t.workspaceId, t.creatorAgentId], foreignColumns: [agents.workspaceId, agents.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.creatorAgentId],
+      foreignColumns: [agents.workspaceId, agents.id],
+    }),
   ],
 );
 
@@ -605,7 +758,9 @@ export const databaseInstances = pgTable(
     logicalKey: text("logical_key").notNull().unique(),
     physicalName: text("physical_name").notNull().unique(),
     d1Uuid: text("d1_uuid"),
-    status: text("status", { enum: ["provisioning", "ready", "failed"] }).notNull().default("provisioning"),
+    status: text("status", { enum: ["provisioning", "ready", "failed"] })
+      .notNull()
+      .default("provisioning"),
     attempts: integer("attempts").notNull().default(0),
     lastError: text("last_error").notNull().default(""),
     sizeBytes: bigint("size_bytes", { mode: "number" }),
@@ -614,7 +769,13 @@ export const databaseInstances = pgTable(
     updatedAt: epoch("updated_at").notNull(),
     readyAt: epoch("ready_at"),
   },
-  (t) => [uniqueIndex("database_instances_ids").on(t.teamUuid, t.instanceUuid), foreignKey({ columns: [t.workspaceId, t.databaseId], foreignColumns: [databases.workspaceId, databases.id] })],
+  (t) => [
+    uniqueIndex("database_instances_ids").on(t.teamUuid, t.instanceUuid),
+    foreignKey({
+      columns: [t.workspaceId, t.databaseId],
+      foreignColumns: [databases.workspaceId, databases.id],
+    }),
+  ],
 );
 
 /** Access to a database for one agent, one agent team or (through All Agents) the whole workspace. Always at least one owner. */
@@ -634,7 +795,10 @@ export const databaseGrants = pgTable(
   (t) => [
     uniqueIndex("database_grants_subject").on(t.databaseId, t.subjectType, t.subjectId),
     index("database_grants_workspace_subject").on(t.workspaceId, t.subjectType, t.subjectId),
-    foreignKey({ columns: [t.workspaceId, t.databaseId], foreignColumns: [databases.workspaceId, databases.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.databaseId],
+      foreignColumns: [databases.workspaceId, databases.id],
+    }),
   ],
 );
 
@@ -657,7 +821,10 @@ export const databaseEvents = pgTable(
     detail: text("detail").notNull().default(""),
     createdAt: epoch("created_at").notNull(),
   },
-  (t) => [index("database_events_actor").on(t.workspaceId, t.actorId, t.createdAt), index("database_events_database").on(t.workspaceId, t.databaseId, t.createdAt)],
+  (t) => [
+    index("database_events_actor").on(t.workspaceId, t.actorId, t.createdAt),
+    index("database_events_database").on(t.workspaceId, t.databaseId, t.createdAt),
+  ],
 );
 
 /**
@@ -670,7 +837,9 @@ export const itemComments = pgTable(
   "item_comments",
   {
     id: text("id").primaryKey(), // ic_…
-    workspaceId: text("workspace_id").notNull().references(() => workspaces.id),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     itemKind: text("item_kind").notNull(),
     itemRef: text("item_ref").notNull(),
     /** The top-level comment a reply belongs to; null for a top-level comment. One level of replies. */
@@ -701,12 +870,16 @@ export const searchIndexes = pgTable(
   "search_indexes",
   {
     id: text("id").primaryKey(), // si_…
-    workspaceId: text("workspace_id").notNull().references(() => workspaces.id),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     kind: text("kind", { enum: ["drive", "records", "table"] }).notNull(),
     sourceId: text("source_id").notNull().default(""),
     instance: text("instance").notNull(),
     signature: text("signature").notNull().default(""),
-    status: text("status", { enum: ["pending", "building", "ready", "failed"] }).notNull().default("pending"),
+    status: text("status", { enum: ["pending", "building", "ready", "failed"] })
+      .notNull()
+      .default("pending"),
     lastError: text("last_error").notNull().default(""),
     createdAt: epoch("created_at").notNull(),
     updatedAt: epoch("updated_at").notNull(),
@@ -747,7 +920,10 @@ export const searchOutbox = pgTable(
     lastError: text("last_error").notNull().default(""),
     createdAt: bigint("created_at", { mode: "number" }).notNull(),
   },
-  (t) => [primaryKey({ columns: [t.workspaceId, t.source, t.itemKey] }), index("search_outbox_due").on(t.nextAttemptAt)],
+  (t) => [
+    primaryKey({ columns: [t.workspaceId, t.source, t.itemKey] }),
+    index("search_outbox_due").on(t.nextAttemptAt),
+  ],
 );
 
 /**
@@ -758,7 +934,9 @@ export const searchOutbox = pgTable(
 export const searchItems = pgTable(
   "search_items",
   {
-    indexId: text("index_id").notNull().references(() => searchIndexes.id, { onDelete: "cascade" }),
+    indexId: text("index_id")
+      .notNull()
+      .references(() => searchIndexes.id, { onDelete: "cascade" }),
     itemKey: text("item_key").notNull(),
     itemId: text("item_id").notNull(),
     hash: text("hash").notNull(),
@@ -776,7 +954,9 @@ export const searchEvents = pgTable(
   "search_events",
   {
     id: text("id").primaryKey(), // se_…
-    workspaceId: text("workspace_id").notNull().references(() => workspaces.id),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     actorType: text("actor_type", { enum: ["agent", "member"] }).notNull(),
     actorId: text("actor_id").notNull(),
     /** The agent the profile shows the search under (an agent key, or the agent a person searched as). Empty for a person. */
@@ -796,7 +976,9 @@ export const repos = pgTable(
   "repos",
   {
     id: text("id").primaryKey(), // rp_…
-    workspaceId: text("workspace_id").notNull().references(() => workspaces.id),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
     ownerType: text("owner_type", { enum: ["agent", "user"] }).notNull(),
     ownerId: text("owner_id").notNull(),
     name: text("name").notNull(),
@@ -828,7 +1010,10 @@ export const repoGrants = pgTable(
   (t) => [
     uniqueIndex("repo_grants_subject").on(t.repoId, t.subjectType, t.subjectId),
     index("repo_grants_workspace_subject").on(t.workspaceId, t.subjectType, t.subjectId),
-    foreignKey({ columns: [t.workspaceId, t.repoId], foreignColumns: [repos.workspaceId, repos.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.repoId],
+      foreignColumns: [repos.workspaceId, repos.id],
+    }),
   ],
 );
 
@@ -856,7 +1041,10 @@ export const repoTokens = pgTable(
     uniqueIndex("repo_tokens_hash").on(t.hash),
     index("repo_tokens_owner").on(t.repoId, t.ownerType, t.ownerId),
     index("repo_tokens_identity").on(t.workspaceId, t.ownerType, t.ownerId),
-    foreignKey({ columns: [t.workspaceId, t.repoId], foreignColumns: [repos.workspaceId, repos.id] }),
+    foreignKey({
+      columns: [t.workspaceId, t.repoId],
+      foreignColumns: [repos.workspaceId, repos.id],
+    }),
   ],
 );
 
@@ -876,16 +1064,25 @@ export const repoEvents = pgTable(
     detail: text("detail").notNull().default(""), // a role or a token scope
     createdAt: epoch("created_at").notNull(),
   },
-  (t) => [index("repo_events_repo").on(t.workspaceId, t.repoId, t.createdAt), index("repo_events_actor").on(t.workspaceId, t.actorId, t.createdAt)],
+  (t) => [
+    index("repo_events_repo").on(t.workspaceId, t.repoId, t.createdAt),
+    index("repo_events_actor").on(t.workspaceId, t.actorId, t.createdAt),
+  ],
 );
 
 /** Never recycle a former mail suffix. The change trigger serializes renames with address creation. */
-export const workspaceAddressChanges = pgTable("workspace_address_changes", {
-  previous: text("previous").primaryKey(),
-  workspaceId: text("workspace_id").notNull().references(() => workspaces.id),
-  slug: text("slug").notNull(),
-  changedAt: epoch("changed_at").notNull(),
-}, (t) => [index("workspace_changes_by_time").on(t.workspaceId, t.changedAt)]);
+export const workspaceAddressChanges = pgTable(
+  "workspace_address_changes",
+  {
+    previous: text("previous").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id),
+    slug: text("slug").notNull(),
+    changedAt: epoch("changed_at").notNull(),
+  },
+  (t) => [index("workspace_changes_by_time").on(t.workspaceId, t.changedAt)],
+);
 
 /** Append-only deployment reservations, including names already in DNS. */
 export const workspaceReservations = pgTable("workspace_reservations", {
@@ -894,7 +1091,9 @@ export const workspaceReservations = pgTable("workspace_reservations", {
 
 /** The logo payload stays out of settings reads. Its random URL changes on replacement. */
 export const workspaceBranding = pgTable("workspace_branding", {
-  workspaceId: text("workspace_id").primaryKey().references(() => workspaces.id),
+  workspaceId: text("workspace_id")
+    .primaryKey()
+    .references(() => workspaces.id),
   customColors: boolean("custom_colors").notNull().default(false),
   publicHeader: boolean("public_header").notNull().default(true),
   accent: text("accent").notNull().default("#2563eb"),

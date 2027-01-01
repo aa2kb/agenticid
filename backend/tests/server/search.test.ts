@@ -4,14 +4,18 @@
  * the lag between a change and the next sync: a revoked or deleted item must be gone on the next query even then.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { useStore as useDatabases } from "@/server/databases/store";
 import { memoryStore, useStore as useDrive } from "@/server/drive/store";
 import { useBackend } from "@/server/search/backend";
 import { collectLocal } from "@/server/search/collect";
-import { localBackend, type LocalBackend } from "@/server/search/local";
-import { memoryD1 } from "../support/memory-d1";
-import { api, seedWorld, type Person, type World } from "../support/teams-world";
+import { localBackend } from "@/server/search/local";
+import type { LocalBackend } from "@/server/search/local";
+
 import { request } from "../support/app";
+import { memoryD1 } from "../support/memory-d1";
+import { api, seedWorld } from "../support/teams-world";
+import type { Person, World } from "../support/teams-world";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/storage", async () => (await import("../support/storage")).voidStorageMock());
@@ -26,26 +30,50 @@ beforeEach(() => {
   useBackend(backend);
 });
 
-const find = (who: Person, query: string, extra = "") => api(who, "GET", `/v1/search?query=${encodeURIComponent(query)}${extra}`);
+const find = (who: Person, query: string, extra = "") =>
+  api(who, "GET", `/v1/search?query=${encodeURIComponent(query)}${extra}`);
 const refs = (out: { data: { results: { ref: string }[] } }) => out.data.results.map((r) => r.ref);
-const titles = (out: { data: { results: { title: string }[] } }) => out.data.results.map((r) => r.title);
-const upload = async (who: Person, driveId: string, name: string, text: string, parent?: string) => {
-  const r = await request(`/v1/drives/${driveId}/files?name=${encodeURIComponent(name)}${parent ? `&parent=${parent}` : ""}`, { bearer: who.key, method: "POST", body: text, headers: { "content-type": "text/plain" } });
+const titles = (out: { data: { results: { title: string }[] } }) =>
+  out.data.results.map((r) => r.title);
+const upload = async (
+  who: Person,
+  driveId: string,
+  name: string,
+  text: string,
+  parent?: string,
+) => {
+  const r = await request(
+    `/v1/drives/${driveId}/files?name=${encodeURIComponent(name)}${parent ? `&parent=${parent}` : ""}`,
+    { bearer: who.key, method: "POST", body: text, headers: { "content-type": "text/plain" } },
+  );
   return ((await r.json()) as { node: { id: string } }).node.id;
 };
-const privateDrive = async (who: Person) => ((await api(who, "GET", "/v1/drives")).data.drives as { id: string; kind: string }[]).find((d) => d.kind === "private")!.id;
-const sharedDrive = async (who: Person, name: string) => (await api(who, "POST", "/v1/drives", { name })).data.drive.id as string;
-const database = async (who: Person, name: string, fields: { name: string; type: string }[] = [{ name: "title", type: "short_text" }]) => {
+const privateDrive = async (who: Person) =>
+  ((await api(who, "GET", "/v1/drives")).data.drives as { id: string; kind: string }[]).find(
+    (d) => d.kind === "private",
+  )!.id;
+const sharedDrive = async (who: Person, name: string) =>
+  (await api(who, "POST", "/v1/drives", { name })).data.drive.id as string;
+const database = async (
+  who: Person,
+  name: string,
+  fields: { name: string; type: string }[] = [{ name: "title", type: "short_text" }],
+) => {
   const id = (await api(who, "POST", "/v1/databases", { name })).data.database.id as string;
   await api(who, "POST", `/v1/databases/${id}/tables`, { key: "requests", fields });
   return id;
 };
-const addRow = async (who: Person, id: string, data: Record<string, unknown>) => (await api(who, "POST", `/v1/databases/${id}/tables/requests/rows`, { data })).data.row.id as string;
+const addRow = async (who: Person, id: string, data: Record<string, unknown>) =>
+  (await api(who, "POST", `/v1/databases/${id}/tables/requests/rows`, { data })).data.row
+    .id as string;
 
 async function world() {
   const w = await seedWorld();
-  const list = (await api(w.ann, "POST", "/v1/tasks/lists", { name: "Launch" })).data.list.id as string;
-  const task = (await api(w.ann, "POST", "/v1/tasks", { list, title: "Prepare the quarterly invoice summary" })).data.task.id as string;
+  const list = (await api(w.ann, "POST", "/v1/tasks/lists", { name: "Launch" })).data.list
+    .id as string;
+  const task = (
+    await api(w.ann, "POST", "/v1/tasks", { list, title: "Prepare the quarterly invoice summary" })
+  ).data.task.id as string;
   return { w, list, task };
 }
 
@@ -53,26 +81,53 @@ describe("what search finds", () => {
   it("finds a task, a file, a row and an event with a permanent link, a safe snippet, the parent path and the type", async () => {
     const { w, task } = await world();
     const drive = await privateDrive(w.ann);
-    const folder = (await api(w.ann, "POST", `/v1/drives/${drive}/folders`, { name: "Finance" })).data.node.id as string;
-    const file = await upload(w.ann, drive, "march-invoice.txt", "The March invoice was paid late by the supplier", folder);
+    const folder = (await api(w.ann, "POST", `/v1/drives/${drive}/folders`, { name: "Finance" }))
+      .data.node.id as string;
+    const file = await upload(
+      w.ann,
+      drive,
+      "march-invoice.txt",
+      "The March invoice was paid late by the supplier",
+      folder,
+    );
     const db = await database(w.ann, "Orders");
     const row = await addRow(w.ann, db, { title__text: "Invoice dispute with the supplier" });
-    await api(w.ann, "POST", "/v1/calendar/events", { title: "Invoice review", start: "2026-12-14T09:00:00+04:00", end: "2026-12-14T09:30:00+04:00" });
+    await api(w.ann, "POST", "/v1/calendar/events", {
+      title: "Invoice review",
+      start: "2026-12-14T09:00:00+04:00",
+      end: "2026-12-14T09:30:00+04:00",
+    });
 
     const out = await find(w.ann, "invoice");
     expect(out.status).toBe(200);
-    expect(out.data).toMatchObject({ query: "invoice", scope: { value: "all", label: "All sources" }, next: null });
-    expect(refs(out)).toEqual(expect.arrayContaining([`task/${task}`, `file/${file}`, `row/${db}/requests/${row}`]));
-    expect(out.data.results.map((r: { kind: string }) => r.kind)).toEqual(expect.arrayContaining(["task", "file", "row", "event"]));
+    expect(out.data).toMatchObject({
+      query: "invoice",
+      scope: { value: "all", label: "All sources" },
+      next: null,
+    });
+    expect(refs(out)).toEqual(
+      expect.arrayContaining([`task/${task}`, `file/${file}`, `row/${db}/requests/${row}`]),
+    );
+    expect(out.data.results.map((r: { kind: string }) => r.kind)).toEqual(
+      expect.arrayContaining(["task", "file", "row", "event"]),
+    );
 
     const hit = out.data.results.find((r: { ref: string }) => r.ref === `file/${file}`);
-    expect(hit).toMatchObject({ kind: "file", title: "march-invoice.txt", url: `https://app.agenticid.cloud/items/file/${file}` });
+    expect(hit).toMatchObject({
+      kind: "file",
+      title: "march-invoice.txt",
+      url: `https://app.agenticid.cloud/items/file/${file}`,
+    });
     expect(hit.snippet.toLowerCase()).toContain("invoice");
     expect(hit.snippet.length).toBeLessThanOrEqual(220);
     expect(hit.path.map((p: { label: string }) => p.label)).toContain("Finance");
     expect(typeof hit.typeLabel).toBe("string");
     // Every link opens the item for the same asker.
-    for (const r of out.data.results) expect((await api(w.ann, "GET", `/v1/items/resolve?ref=${encodeURIComponent(r.url)}`)).status).toBe(200);
+    for (const r of out.data.results) {
+      expect(
+        (await api(w.ann, "GET", `/v1/items/resolve?ref=${encodeURIComponent(r.url)}`)).status,
+      ).toBe(200);
+    }
   });
 
   it("matches by meaning as well as by keyword", async () => {
@@ -100,10 +155,15 @@ describe("who it finds things for", () => {
   it("shows two agents only their own private files, tasks and databases", async () => {
     const { w, task } = await world();
     const mine = await privateDrive(w.ann);
-    const file = await upload(w.ann, mine, "salary-plan.txt", "Salary changes for the next quarter");
+    const file = await upload(
+      w.ann,
+      mine,
+      "salary-plan.txt",
+      "Salary changes for the next quarter",
+    );
     const db = await database(w.ann, "People");
     await addRow(w.ann, db, { title__text: "Salary review for the team" });
-    expect(refs(await find(w.ann, "salary")).length).toBe(2);
+    expect(refs(await find(w.ann, "salary"))).toHaveLength(2);
     const cy = await find(w.cy, "salary");
     expect(cy.data.results).toEqual([]);
     expect(JSON.stringify(cy.data)).not.toMatch(/salary-plan|People/i);
@@ -115,15 +175,30 @@ describe("who it finds things for", () => {
   it("follows grants: a shared drive and a database reach exactly the agents they are shared with", async () => {
     const { w } = await world();
     const drive = await sharedDrive(w.ann, "Legal");
-    const file = await upload(w.ann, drive, "contract.txt", "Contract renewal terms for the supplier");
+    const file = await upload(
+      w.ann,
+      drive,
+      "contract.txt",
+      "Contract renewal terms for the supplier",
+    );
     const db = await database(w.ann, "Contracts");
     const row = await addRow(w.ann, db, { title__text: "Contract with the supplier" });
     expect(refs(await find(w.bob, "contract"))).toEqual([]);
 
-    await api(w.ann, "PUT", `/v1/drives/${drive}/grants`, { subjectType: "agent", subjectId: w.bob.id, role: "viewer" });
-    await api(w.ann, "POST", `/v1/databases/${db}/grants`, { subjectType: "agent", subjectId: w.bob.id, role: "viewer" });
+    await api(w.ann, "PUT", `/v1/drives/${drive}/grants`, {
+      subjectType: "agent",
+      subjectId: w.bob.id,
+      role: "viewer",
+    });
+    await api(w.ann, "POST", `/v1/databases/${db}/grants`, {
+      subjectType: "agent",
+      subjectId: w.bob.id,
+      role: "viewer",
+    });
     const bob = await find(w.bob, "contract");
-    expect(refs(bob)).toEqual(expect.arrayContaining([`file/${file}`, `row/${db}/requests/${row}`]));
+    expect(refs(bob)).toEqual(
+      expect.arrayContaining([`file/${file}`, `row/${db}/requests/${row}`]),
+    );
     expect(refs(await find(w.cy, "contract"))).toEqual([]);
   });
 
@@ -133,24 +208,43 @@ describe("who it finds things for", () => {
     await upload(w.ann, drive, "contract.txt", "Contract renewal terms");
     const db = await database(w.ann, "Contracts");
     await addRow(w.ann, db, { title__text: "Contract with the supplier" });
-    const dg = (await api(w.ann, "PUT", `/v1/drives/${drive}/grants`, { subjectType: "agent", subjectId: w.bob.id, role: "viewer" })).data.grant.id as string;
-    const bg = (await api(w.ann, "POST", `/v1/databases/${db}/grants`, { subjectType: "agent", subjectId: w.bob.id, role: "viewer" })).data.grant.id as string;
-    expect(refs(await find(w.bob, "contract", "&scope=drive")).length + refs(await find(w.bob, "contract", `&scope=table/${db}/requests`)).length).toBe(2);
+    const dg = (
+      await api(w.ann, "PUT", `/v1/drives/${drive}/grants`, {
+        subjectType: "agent",
+        subjectId: w.bob.id,
+        role: "viewer",
+      })
+    ).data.grant.id as string;
+    const bg = (
+      await api(w.ann, "POST", `/v1/databases/${db}/grants`, {
+        subjectType: "agent",
+        subjectId: w.bob.id,
+        role: "viewer",
+      })
+    ).data.grant.id as string;
+    expect(
+      refs(await find(w.bob, "contract", "&scope=drive")).length +
+        refs(await find(w.bob, "contract", `&scope=table/${db}/requests`)).length,
+    ).toBe(2);
 
     backend.pause(); // the reindex has not happened yet: the index still lists both
-    expect((await api(w.ann, "DELETE", `/v1/drives/${drive}/grants/${dg}`)).status).toBeLessThan(300);
+    expect((await api(w.ann, "DELETE", `/v1/drives/${drive}/grants/${dg}`)).status).toBeLessThan(
+      300,
+    );
     expect(refs(await find(w.bob, "contract", "&scope=drive"))).toEqual([]);
-    expect((await api(w.ann, "DELETE", `/v1/databases/${db}/grants/${bg}`)).status).toBeLessThan(300);
+    expect((await api(w.ann, "DELETE", `/v1/databases/${db}/grants/${bg}`)).status).toBeLessThan(
+      300,
+    );
     const after = await find(w.bob, "contract");
     expect(after.data.results).toEqual([]);
-    expect(refs(await find(w.ann, "contract")).length).toBe(2); // the owner is unaffected
+    expect(refs(await find(w.ann, "contract"))).toHaveLength(2); // the owner is unaffected
   });
 
   it("drops a deleted or archived item on the next query during sync lag", async () => {
     const { w, task } = await world();
     const db = await database(w.ann, "Orders");
     const row = await addRow(w.ann, db, { title__text: "Invoice dispute" });
-    expect(refs(await find(w.ann, "invoice")).length).toBe(2);
+    expect(refs(await find(w.ann, "invoice"))).toHaveLength(2);
     backend.pause();
     await api(w.ann, "POST", `/v1/databases/${db}/tables/requests/rows/${row}/archive`);
     expect(refs(await find(w.ann, "invoice"))).toEqual([`task/${task}`]);
@@ -179,10 +273,18 @@ describe("table fields", () => {
       { name: "budget", type: "integer" },
       { name: "notes", type: "long_text" },
     ]);
-    const row = await addRow(w.ann, db, { title__text: "Hiring plan", budget__integer: 987654, notes__longtext: "rhubarb strategy" });
+    const row = await addRow(w.ann, db, {
+      title__text: "Hiring plan",
+      budget__integer: 987_654,
+      notes__longtext: "rhubarb strategy",
+    });
     expect(refs(await find(w.ann, "rhubarb"))).toEqual([`row/${db}/requests/${row}`]);
     expect(refs(await find(w.ann, "987654"))).toEqual([]);
-    const archived = await api(w.ann, "POST", `/v1/databases/${db}/tables/requests/fields/notes__longtext/archive`);
+    const archived = await api(
+      w.ann,
+      "POST",
+      `/v1/databases/${db}/tables/requests/fields/notes__longtext/archive`,
+    );
     expect(archived.status).toBeLessThan(300);
     const after = await find(w.ann, "rhubarb");
     expect(after.data.results).toEqual([]);
@@ -201,12 +303,23 @@ describe("scopes", () => {
 
     expect(refs(await find(w.ann, "invoice", "&scope=tasks"))).toEqual([`task/${task}`]);
     expect(refs(await find(w.ann, "invoice", "&scope=drive"))).toEqual([`file/${file}`]);
-    expect(refs(await find(w.ann, "invoice", "&scope=databases")).every((r) => r.startsWith("row/"))).toBe(true);
-    expect((await find(w.ann, "invoice", "&scope=tasks")).data.scope).toEqual({ value: "tasks", label: "Tasks" });
+    expect(
+      refs(await find(w.ann, "invoice", "&scope=databases")).every((r) => r.startsWith("row/")),
+    ).toBe(true);
+    expect((await find(w.ann, "invoice", "&scope=tasks")).data.scope).toEqual({
+      value: "tasks",
+      label: "Tasks",
+    });
     expect(refs(await find(w.ann, "invoice in:tasks"))).toEqual([`task/${task}`]);
-    expect(refs(await find(w.ann, "invoice", `&scope=${encodeURIComponent(`list/${list}`)}`))).toEqual([`task/${task}`]);
-    expect(refs(await find(w.ann, "invoice", `&scope=${encodeURIComponent(`drive/${drive}`)}`))).toEqual([`file/${file}`]);
-    expect(refs(await find(w.ann, "invoice", `&scope=${encodeURIComponent(`table/${db}/requests`)}`)).length).toBe(1);
+    expect(
+      refs(await find(w.ann, "invoice", `&scope=${encodeURIComponent(`list/${list}`)}`)),
+    ).toEqual([`task/${task}`]);
+    expect(
+      refs(await find(w.ann, "invoice", `&scope=${encodeURIComponent(`drive/${drive}`)}`)),
+    ).toEqual([`file/${file}`]);
+    expect(
+      refs(await find(w.ann, "invoice", `&scope=${encodeURIComponent(`table/${db}/requests`)}`)),
+    ).toHaveLength(1);
     // The scope parameter wins over a typed one.
     expect(refs(await find(w.ann, "invoice in:drive", "&scope=tasks"))).toEqual([`task/${task}`]);
   });
@@ -215,12 +328,18 @@ describe("scopes", () => {
     const { w } = await world();
     const mine = await privateDrive(w.ann);
     const hidden = await find(w.cy, "invoice", `&scope=${encodeURIComponent(`drive/${mine}`)}`);
-    const missing = await find(w.cy, "invoice", `&scope=${encodeURIComponent("drive/nd_doesnotexist")}`);
+    const missing = await find(
+      w.cy,
+      "invoice",
+      `&scope=${encodeURIComponent("drive/nd_doesnotexist")}`,
+    );
     expect(hidden.status).toBe(404);
     expect(hidden.data).toEqual(missing.data);
     expect(hidden.code).toBe("scope_not_found");
     expect((await find(w.ann, "x", "&scope=nonsense")).code).toBe("invalid_scope");
-    expect((await find(w.ann, "x", `&scope=${encodeURIComponent("task/tk_abc")}`)).code).toBe("invalid_scope");
+    expect((await find(w.ann, "x", `&scope=${encodeURIComponent("task/tk_abc")}`)).code).toBe(
+      "invalid_scope",
+    );
   });
 });
 
@@ -255,7 +374,11 @@ describe("many sources and pages", () => {
     const seen = [...refs(first)];
     let next = first.data.next as string | null;
     while (next) {
-      const page = await find(w.ann, "report number", `&limit=5&cursor=${encodeURIComponent(next)}`);
+      const page = await find(
+        w.ann,
+        "report number",
+        `&limit=5&cursor=${encodeURIComponent(next)}`,
+      );
       expect(page.status).toBe(200);
       seen.push(...refs(page));
       next = page.data.next;
@@ -264,9 +387,15 @@ describe("many sources and pages", () => {
     expect(new Set(seen).size).toBe(12);
     expect(seen).toEqual(refs(await find(w.ann, "report number", "&limit=50")));
 
-    const bad = await find(w.ann, "report number", `&limit=5&cursor=${encodeURIComponent(first.data.next)}&scope=tasks`);
+    const bad = await find(
+      w.ann,
+      "report number",
+      `&limit=5&cursor=${encodeURIComponent(first.data.next)}&scope=tasks`,
+    );
     expect(bad.code).toBe("invalid_cursor");
-    expect((await find(w.bob, "report number", `&cursor=${encodeURIComponent(first.data.next)}`)).code).toBe("invalid_cursor");
+    expect(
+      (await find(w.bob, "report number", `&cursor=${encodeURIComponent(first.data.next)}`)).code,
+    ).toBe("invalid_cursor");
     expect((await find(w.ann, "report number", "&cursor=garbage")).code).toBe("invalid_cursor");
   });
 
@@ -274,7 +403,13 @@ describe("many sources and pages", () => {
     const { w } = await world();
     const drive = await sharedDrive(w.ann, "Shared");
     for (let i = 0; i < 6; i++) await upload(w.ann, drive, `memo-${i}.txt`, "memo text");
-    const grant = (await api(w.ann, "PUT", `/v1/drives/${drive}/grants`, { subjectType: "agent", subjectId: w.bob.id, role: "viewer" })).data.grant.id as string;
+    const grant = (
+      await api(w.ann, "PUT", `/v1/drives/${drive}/grants`, {
+        subjectType: "agent",
+        subjectId: w.bob.id,
+        role: "viewer",
+      })
+    ).data.grant.id as string;
     const mine = await privateDrive(w.bob);
     await upload(w.bob, mine, "memo-own.txt", "memo text");
     expect((await find(w.bob, "memo", "&limit=3")).data.results).toHaveLength(3);
@@ -290,19 +425,28 @@ describe("activity", () => {
   it("records that a search happened, never what was searched for or found, and shows it only to the agent and operators", async () => {
     const { w } = await world();
     await find(w.ann, "secretive merger plans", "&scope=drive");
-    await find(w.ann, "secretive merger plans", "&scope=drive&cursor=" + encodeURIComponent("x")); // a bad cursor is not a search
+    await find(w.ann, "secretive merger plans", `&scope=drive&cursor=${encodeURIComponent("x")}`); // a bad cursor is not a search
     const own = await api(w.ann, "GET", `/v1/agents/${w.ann.id}/activity?type=search`);
     expect(own.status).toBe(200);
     expect(own.data.events).toHaveLength(1);
-    expect(own.data.events[0]).toMatchObject({ type: "search", action: "searched", title: "Searched Drive", detail: { scope: "Drive", via: "api" } });
+    expect(own.data.events[0]).toMatchObject({
+      type: "search",
+      action: "searched",
+      title: "Searched Drive",
+      detail: { scope: "Drive", via: "api" },
+    });
     expect(JSON.stringify(own.data)).not.toMatch(/secretive|merger/i);
-    expect((await api(w.ann, "GET", `/v1/agents/${w.ann.id}/profile`)).data.counts.searches).toBe(1);
+    expect((await api(w.ann, "GET", `/v1/agents/${w.ann.id}/profile`)).data.counts.searches).toBe(
+      1,
+    );
     const all = await api(w.ann, "GET", `/v1/agents/${w.ann.id}/activity`);
     expect(all.data.events.some((e: { type: string }) => e.type === "search")).toBe(true);
     // Another agent sees nothing of it.
     const other = await api(w.bob, "GET", `/v1/agents/${w.ann.id}/activity?type=search`);
     expect(other.data.events ?? []).toHaveLength(0);
-    expect((await api(w.bob, "GET", `/v1/agents/${w.ann.id}/profile`)).data.counts.searches).toBe(0);
+    expect((await api(w.bob, "GET", `/v1/agents/${w.ann.id}/profile`)).data.counts.searches).toBe(
+      0,
+    );
   });
 
   it("records one event per search, not one per page", async () => {
@@ -311,6 +455,8 @@ describe("activity", () => {
     for (let i = 0; i < 4; i++) await upload(w.ann, drive, `note-${i}.txt`, "note text");
     const first = await find(w.ann, "note", "&limit=2");
     await find(w.ann, "note", `&limit=2&cursor=${encodeURIComponent(first.data.next)}`);
-    expect((await api(w.ann, "GET", `/v1/agents/${w.ann.id}/profile`)).data.counts.searches).toBe(1);
+    expect((await api(w.ann, "GET", `/v1/agents/${w.ann.id}/profile`)).data.counts.searches).toBe(
+      1,
+    );
   });
 });

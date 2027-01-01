@@ -1,14 +1,19 @@
 /** Adding an agent from the console: admins only, in the session's own workspace, with the member on the audit log. */
 import { agents, auditLog, mailboxes, users, workspaces } from "@schema";
-import { db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { db, eq } from "void/db";
+
 import { AGENT_LIMIT } from "@/lib/agent/rules";
+
 import { request, TEST_ORIGIN } from "../support/app";
-import { sessionToken, signIn, testEnv, type TestUser } from "../support/clerk";
+import { sessionToken, signIn, testEnv } from "../support/clerk";
+import type { TestUser } from "../support/clerk";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
-vi.mock("@clerk/backend", async (original) => (await import("../support/clerk-backend")).clerkBackendMock(await original()));
+vi.mock("@clerk/backend", async (original) =>
+  (await import("../support/clerk-backend")).clerkBackendMock(await original()),
+);
 
 const JSON_HEADERS = { origin: TEST_ORIGIN, "content-type": "application/json" };
 
@@ -17,18 +22,44 @@ let n = 0;
 async function owner() {
   const who: TestUser = signIn(`owner${++n}@example.com`, "Ada", "Lovelace");
   const slug = `orchard-team-${n}`;
-  const res = await request("/api/workspaces", { cookie: who.token, method: "POST", body: JSON.stringify({ name: `Team ${n}`, slug }), headers: JSON_HEADERS });
+  const res = await request("/api/workspaces", {
+    cookie: who.token,
+    method: "POST",
+    body: JSON.stringify({ name: `Team ${n}`, slug }),
+    headers: JSON_HEADERS,
+  });
   const { workspace } = (await res.json()) as { workspace: { id: string; orgId: string } };
   const token = (rol?: string) =>
-    sessionToken({ sub: who.clerkUserId, email: who.email, first_name: "Ada", last_name: "Lovelace", o: { id: workspace.orgId, ...(rol ? { rol } : {}) } });
-  return { who, slug, id: workspace.id, admin: token("admin"), member: token("member"), noRole: token() };
+    sessionToken({
+      sub: who.clerkUserId,
+      email: who.email,
+      first_name: "Ada",
+      last_name: "Lovelace",
+      o: { id: workspace.orgId, ...(rol ? { rol } : {}) },
+    });
+  return {
+    who,
+    slug,
+    id: workspace.id,
+    admin: token("admin"),
+    member: token("member"),
+    noRole: token(),
+  };
 }
 
-const add = (cookie: string | undefined, input: unknown, headers: Record<string, string> = JSON_HEADERS) =>
-  request("/api/agents", { cookie, method: "POST", body: JSON.stringify(input), headers });
+const add = (
+  cookie: string | undefined,
+  input: unknown,
+  headers: Record<string, string> = JSON_HEADERS,
+) => request("/api/agents", { cookie, method: "POST", body: JSON.stringify(input), headers });
 
-const agentsPage = async (token: string) => (await (await request("/agents", { cookie: token, document: true })).json()) as Record<string, any>;
-const agentsOf = (workspaceId: string) => db.select().from(agents).where(eq(agents.workspaceId, workspaceId));
+const agentsPage = async (token: string) =>
+  (await (await request("/agents", { cookie: token, document: true })).json()) as Record<
+    string,
+    any
+  >;
+const agentsOf = (workspaceId: string) =>
+  db.select().from(agents).where(eq(agents.workspaceId, workspaceId));
 const bot = { firstName: " Billing ", lastName: "Bot", slug: "billing-bot" };
 
 beforeEach(() => {
@@ -41,14 +72,27 @@ describe("POST /api/agents", () => {
     const res = await add(team.admin, bot);
     expect(res.status).toBe(201);
     const address = `billing-bot.${team.slug}@mail.agenticid.cloud`;
-    expect(await res.json()).toEqual({ agent: { slug: "billing-bot", name: "Billing Bot", address } });
+    expect(await res.json()).toEqual({
+      agent: { slug: "billing-bot", name: "Billing Bot", address },
+    });
 
     const [agent] = await agentsOf(team.id);
-    expect(agent).toMatchObject({ slug: "billing-bot", displayName: "Billing Bot", title: "", team: "", managerId: null, status: "active" });
-    expect(await db.select().from(mailboxes).where(eq(mailboxes.workspaceId, team.id))).toMatchObject([{ agentId: agent?.id, address }]);
+    expect(agent).toMatchObject({
+      slug: "billing-bot",
+      displayName: "Billing Bot",
+      title: "",
+      team: "",
+      managerId: null,
+      status: "active",
+    });
+    expect(
+      await db.select().from(mailboxes).where(eq(mailboxes.workspaceId, team.id)),
+    ).toMatchObject([{ agentId: agent?.id, address }]);
     const [me] = await db.select().from(users).where(eq(users.email, team.who.email));
     const log = await db.select().from(auditLog).where(eq(auditLog.workspaceId, team.id));
-    expect(log.filter((e) => e.action === "agent.created")).toMatchObject([{ actorType: "member", actorId: me?.id, targetId: agent?.id }]);
+    expect(log.filter((e) => e.action === "agent.created")).toMatchObject([
+      { actorType: "member", actorId: me?.id, targetId: agent?.id },
+    ]);
 
     const page = await agentsPage(team.admin);
     expect(page.creation).toEqual({ allowed: true, suffix: `.${team.slug}@mail.agenticid.cloud` });
@@ -94,7 +138,9 @@ describe("POST /api/agents", () => {
     expect((await add(team.admin, bot, { "content-type": "application/json" })).status).toBe(403);
     const foreign = await add(team.admin, bot, { ...JSON_HEADERS, origin: "https://evil.example" });
     expect(await foreign.json()).toMatchObject({ error: { code: "bad_origin" } });
-    expect((await add(team.admin, bot, { origin: TEST_ORIGIN, "content-type": "text/plain" })).status).toBe(415);
+    expect(
+      (await add(team.admin, bot, { origin: TEST_ORIGIN, "content-type": "text/plain" })).status,
+    ).toBe(415);
     expect(await agentsOf(team.id)).toHaveLength(0);
   });
 
@@ -117,27 +163,40 @@ describe("POST /api/agents", () => {
     expect(await agentsOf(team.id)).toHaveLength(0);
   });
 
-  it.each(["support", "billing", "help", "test", "admin"])("accepts %s: the workspace is part of the address", async (slug) => {
-    const team = await owner();
-    expect((await add(team.admin, { ...bot, slug })).status).toBe(201);
-  });
+  it.each(["support", "billing", "help", "test", "admin"])(
+    "accepts %s: the workspace is part of the address",
+    async (slug) => {
+      const team = await owner();
+      expect((await add(team.admin, { ...bot, slug })).status).toBe(201);
+    },
+  );
 
   it("says when the address is taken", async () => {
     const team = await owner();
     expect((await add(team.admin, bot)).status).toBe(201);
     const res = await add(team.admin, { firstName: "Other", slug: "Billing-Bot" });
     expect(res.status).toBe(409);
-    expect(await res.json()).toEqual({ error: { code: "slug_taken", message: "That address is taken" } });
+    expect(await res.json()).toEqual({
+      error: { code: "slug_taken", message: "That address is taken" },
+    });
   });
 
   it(`stops at ${AGENT_LIMIT} agents`, async () => {
     const team = await owner();
     for (let i = 0; i < AGENT_LIMIT; i++) {
-      await db.insert(agents).values({ id: `ag_limit_${i}`, workspaceId: team.id, slug: `a${i}`, displayName: `A ${i}`, createdAt: new Date() });
+      await db.insert(agents).values({
+        id: `ag_limit_${i}`,
+        workspaceId: team.id,
+        slug: `a${i}`,
+        displayName: `A ${i}`,
+        createdAt: new Date(),
+      });
     }
     const res = await add(team.admin, bot);
     expect(res.status).toBe(409);
-    expect(await res.json()).toMatchObject({ error: { code: "agent_limit", message: "A team can have at most 50 agents" } });
+    expect(await res.json()).toMatchObject({
+      error: { code: "agent_limit", message: "A team can have at most 50 agents" },
+    });
     expect(await agentsOf(team.id)).toHaveLength(AGENT_LIMIT);
   });
 });

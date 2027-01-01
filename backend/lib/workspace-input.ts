@@ -1,4 +1,5 @@
 import { z } from "zod";
+
 import { nameError, slugError } from "@/lib/workspace/rules";
 
 const checked = (text: z.ZodString, error: (value: string) => string | null) =>

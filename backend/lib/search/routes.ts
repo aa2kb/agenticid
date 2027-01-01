@@ -5,16 +5,36 @@
  */
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
+
 import { invalidRequest } from "../api/invalid";
-import { json, routeWith, type ApiEnv } from "../api/route";
+import { json, routeWith } from "../api/route";
+import type { ApiEnv } from "../api/route";
 import { contextOf } from "../items/routes";
 import { runSearch } from "./engine";
 
 export const searchQuery = z.object({
-  query: z.string().min(1).max(400).openapi({ description: "What to look for: words or a short question. Matches by keyword and by meaning. A typed `in:<scope>` works as well as `scope`", example: "invoice from March" }),
-  scope: z.string().max(600).optional().openapi({ description: "Where to look: `all` (default, every source you may open now), an area (`drive`, `inbox`, `databases`, `tasks`, `calendar`, `agents`) or the reference or permanent link of a drive, folder, database, table, task list, calendar or inbox. A location you may not open and one that does not exist give the same 404", example: "drive" }),
-  limit: z.coerce.number().int().min(1).max(50).optional().openapi({ description: "At most 50; default 20" }),
-  cursor: z.string().max(300).optional().openapi({ description: "`next` from the previous page of the same search" }),
+  query: z.string().min(1).max(400).openapi({
+    description:
+      "What to look for: words or a short question. Matches by keyword and by meaning. A typed `in:<scope>` works as well as `scope`",
+    example: "invoice from March",
+  }),
+  scope: z.string().max(600).optional().openapi({
+    description:
+      "Where to look: `all` (default, every source you may open now), an area (`drive`, `inbox`, `databases`, `tasks`, `calendar`, `agents`) or the reference or permanent link of a drive, folder, database, table, task list, calendar or inbox. A location you may not open and one that does not exist give the same 404",
+    example: "drive",
+  }),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(50)
+    .optional()
+    .openapi({ description: "At most 50; default 20" }),
+  cursor: z
+    .string()
+    .max(300)
+    .optional()
+    .openapi({ description: "`next` from the previous page of the same search" }),
 });
 
 const pathPart = z.object({ label: z.string(), ref: z.string().nullable(), path: z.string() });
@@ -25,8 +45,12 @@ export const resultSchema = z
     kind: z.string(),
     typeLabel: z.string(),
     title: z.string(),
-    snippet: z.string().openapi({ description: "A short text from the item, read again at query time and safe to show" }),
-    path: z.array(pathPart).openapi({ description: "Where it lives now (only places you may open), outermost first" }),
+    snippet: z.string().openapi({
+      description: "A short text from the item, read again at query time and safe to show",
+    }),
+    path: z
+      .array(pathPart)
+      .openapi({ description: "Where it lives now (only places you may open), outermost first" }),
     date: z.string().nullable().openapi({ description: "When the item last changed, when known" }),
     url: z.string().openapi({ description: "The permanent link" }),
     link: z.string().openapi({ description: "The console path of the permanent link" }),
@@ -37,13 +61,24 @@ export const searchPageSchema = z
   .object({
     query: z.string(),
     scope: z.object({ value: z.string(), label: z.string() }),
-    results: z.array(resultSchema).openapi({ description: "Best match first. A match you may no longer open is never listed" }),
-    next: z.string().nullable().openapi({ description: "Pass as `cursor` for the next page; null on the last page" }),
+    results: z
+      .array(resultSchema)
+      .openapi({ description: "Best match first. A match you may no longer open is never listed" }),
+    next: z
+      .string()
+      .nullable()
+      .openapi({ description: "Pass as `cursor` for the next page; null on the last page" }),
   })
   .openapi("SearchPage");
 
-export function searchRoutes(prefix: string, identify: MiddlewareHandler<ApiEnv>, documented: boolean, via: "console" | "api") {
-  const route = <const R extends Parameters<typeof routeWith>[2]>(r: R) => routeWith(identify, documented, r);
+export function searchRoutes(
+  prefix: string,
+  identify: MiddlewareHandler<ApiEnv>,
+  documented: boolean,
+  via: "console" | "api",
+) {
+  const route = <const R extends Parameters<typeof routeWith>[2]>(r: R) =>
+    routeWith(identify, documented, r);
   return new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest }).openapi(
     route({
       method: "get",
@@ -57,7 +92,16 @@ export function searchRoutes(prefix: string, identify: MiddlewareHandler<ApiEnv>
     }),
     async (c) => {
       const q = c.req.valid("query");
-      return c.json(await runSearch(contextOf(c), { query: q.query, scope: q.scope, limit: q.limit, cursor: q.cursor, via: via === "console" ? "console" : "api" }), 200);
+      return c.json(
+        await runSearch(contextOf(c), {
+          query: q.query,
+          scope: q.scope,
+          limit: q.limit,
+          cursor: q.cursor,
+          via: via === "console" ? "console" : "api",
+        }),
+        200,
+      );
     },
   );
 }

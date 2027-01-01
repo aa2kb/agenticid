@@ -32,9 +32,9 @@ const isBlank = (line: string) => line.trim() === "" || line.trim().startsWith("
 /** Labels in a `runs-on` value: a single label, a flow list or a quoted label. */
 function runnerLabels(value: string): string[] {
   return value
-    .replace(/^\[|\]$/g, "")
+    .replaceAll(/^\[|\]$/g, "")
     .split(",")
-    .map((label) => label.trim().replace(/^["']|["']$/g, ""))
+    .map((label) => label.trim().replaceAll(/^["']|["']$/g, ""))
     .filter(Boolean);
 }
 
@@ -67,9 +67,14 @@ export function checkWorkflow(text: string): Problem[] {
   const problems: Problem[] = [];
   const headers = body.filter((line) => !isBlank(line.text) && indentOf(line.text) === jobIndent);
   for (const [n, header] of headers.entries()) {
-    const job = header.text.trim().replace(/:.*$/, "").replace(/^["']|["']$/g, "");
+    const job = header.text
+      .trim()
+      .replace(/:.*$/, "")
+      .replaceAll(/^["']|["']$/g, "");
     const next = headers[n + 1]?.number ?? end + 1;
-    const inner = body.filter((line) => line.number > header.number && line.number < next && !isBlank(line.text));
+    const inner = body.filter(
+      (line) => line.number > header.number && line.number < next && !isBlank(line.text),
+    );
     if (inner.length === 0) continue;
     const propIndent = Math.min(...inner.map((line) => indentOf(line.text)));
     const props = new Map<string, { value: string; number: number }>();
@@ -87,7 +92,11 @@ export function checkWorkflow(text: string): Problem[] {
 
     const timeout = props.get("timeout-minutes");
     if (!timeout) {
-      problems.push({ job, line: header.number, message: `add \`timeout-minutes: ${MAX_MINUTES}\`` });
+      problems.push({
+        job,
+        line: header.number,
+        message: `add \`timeout-minutes: ${MAX_MINUTES}\``,
+      });
       continue;
     }
     const minutes = Number(timeout.value);
@@ -103,16 +112,24 @@ export function checkWorkflow(text: string): Problem[] {
 }
 
 /** Checks every workflow file under `<root>/.github/workflows`. */
-export function checkRepo(root: string): { files: number; problems: (Problem & { file: string })[] } {
+export function checkRepo(root: string): {
+  files: number;
+  problems: (Problem & { file: string })[];
+} {
   const dir = join(root, ".github", "workflows");
   let names: string[];
   try {
-    names = readdirSync(dir).filter((name) => /\.ya?ml$/.test(name)).sort();
+    names = readdirSync(dir)
+      .filter((name) => /\.ya?ml$/.test(name))
+      .sort();
   } catch {
     return { files: 0, problems: [] };
   }
   const problems = names.flatMap((name) =>
-    checkWorkflow(readFileSync(join(dir, name), "utf8")).map((problem) => ({ ...problem, file: join(dir, name) })),
+    checkWorkflow(readFileSync(join(dir, name), "utf8")).map((problem) => ({
+      ...problem,
+      file: join(dir, name),
+    })),
   );
   return { files: names.length, problems };
 }
@@ -122,13 +139,17 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const publicTree = roots.length === 0;
   const flag = roots.find((arg) => arg.startsWith("-"));
   if (flag) {
-    console.error(`check-workflows: unknown option ${flag}; usage: node scripts/check-workflows.ts [repo-root ...]`);
+    console.error(
+      `check-workflows: unknown option ${flag}; usage: node scripts/check-workflows.ts [repo-root ...]`,
+    );
     process.exit(1);
   }
   let failed = false;
   for (const root of roots.length > 0 ? roots : ["."]) {
     const { files, problems } = checkRepo(root);
-    for (const problem of problems) console.error(`${problem.file}:${problem.line} job "${problem.job}": ${problem.message}`);
+    for (const problem of problems) {
+      console.error(`${problem.file}:${problem.line} job "${problem.job}": ${problem.message}`);
+    }
     if (publicTree) {
       if (files !== 0) {
         console.error("The source repository must not contain Actions workflows");
@@ -139,10 +160,16 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
     }
     if (files === 0) console.error(`check-workflows: ${root}: no workflow files found`);
     if (problems.length > 0 || files === 0) failed = true;
-    else console.log(`check-workflows: ${root}: ${files} workflow files, every job stops within ${MAX_MINUTES} minutes on a GitHub-hosted runner`);
+    else {
+      console.log(
+        `check-workflows: ${root}: ${files} workflow files, every job stops within ${MAX_MINUTES} minutes on a GitHub-hosted runner`,
+      );
+    }
   }
   if (failed) {
-    console.error(`Every job with runs-on sets timeout-minutes of at most ${MAX_MINUTES} and a GitHub-hosted runner (see scripts/check-workflows.ts).`);
+    console.error(
+      `Every job with runs-on sets timeout-minutes of at most ${MAX_MINUTES} and a GitHub-hosted runner (see scripts/check-workflows.ts).`,
+    );
     process.exit(1);
   }
 }

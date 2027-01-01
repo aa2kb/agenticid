@@ -1,4 +1,5 @@
 import { defineHandler } from "void";
+
 import { apiDocument } from "@/server/api/app";
 
 /**
@@ -6,4 +7,9 @@ import { apiDocument } from "@/server/api/app";
  * /v1/openapi.json). The API reference site loads it from here, so it is same-origin on agenticid.cloud/docs/api-reference
  * (backend/lib/shared/hosts.ts).
  */
-export const GET = defineHandler((c) => c.json(apiDocument(), 200, { "cache-control": "public, max-age=300", "access-control-allow-origin": "*" }));
+export const GET = defineHandler((c) =>
+  c.json(apiDocument(), 200, {
+    "cache-control": "public, max-age=300",
+    "access-control-allow-origin": "*",
+  }),
+);

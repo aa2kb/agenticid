@@ -1,3 +1,7 @@
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
 /**
  * Writes the command-line reference of the docs site (docs/content/docs/cli/) from the real CLI registry, the
  * `commands` array of cli/src/commands.ts, so a command added there appears in the docs at the next build. The generated
@@ -5,18 +9,23 @@
  * (backend/lib/api/cli-samples.ts). Run by `pnpm run build:docs` (docs `pnpm run build`). Docs:.
  */
 import { build } from "esbuild";
-import { mkdir, rm, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const OUT = join(root, "docs", "content", "docs", "cli");
 
 /** Loads TypeScript sources of the CLI and the samples through esbuild, so their extensionless imports work. */
 async function load(entry) {
-  const result = await build({ entryPoints: [join(root, entry)], bundle: true, write: false, platform: "node", format: "esm", target: "node24", logLevel: "warning",
+  const result = await build({
+    entryPoints: [join(root, entry)],
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "esm",
+    target: "node24",
+    logLevel: "warning",
     // yaml's Node build is CommonJS and calls require(), which an ESM data: import lacks; its ESM build works the same.
-    alias: { yaml: join(root, "cli/node_modules/yaml/browser/index.js") } });
+    alias: { yaml: join(root, "cli/node_modules/yaml/browser/index.js") },
+  });
   const code = result.outputFiles[0].text;
   return import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
 }
@@ -30,12 +39,21 @@ const { CLI_SAMPLES } = await load("backend/lib/api/cli-samples.ts");
 const esc = (text) =>
   text
     .split(/(`[^`]*`)/g)
-    .map((part, i) => (i % 2 ? part : part.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\{/g, "&#123;").replace(/\}/g, "&#125;")))
+    .map((part, i) =>
+      i % 2
+        ? part
+        : part
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll("{", "&#123;")
+            .replaceAll("}", "&#125;"),
+    )
     .join("");
-const cell = (text) => esc(text).replace(/\|/g, "\\|");
+const cell = (text) => esc(text).replaceAll("|", String.raw`\|`);
 const yamlString = (text) => JSON.stringify(text);
 
-const flagUsage = (f) => `--${f.name}${f.type === "boolean" ? "" : f.type === "list" ? " <a,b>" : f.type === "repeat" ? " <text>…" : f.type === "number" ? " <n>" : " <text>"}`;
+const flagUsage = (f) =>
+  `--${f.name}${f.type === "boolean" ? "" : f.type === "list" ? " <a,b>" : f.type === "repeat" ? " <text>…" : f.type === "number" ? " <n>" : " <text>"}`;
 const commandName = (cmd) => `agenticid ${cmd.path.join(" ")}`;
 
 /** The operations (`METHOD /v1/path`) that name this command in their CLI sample. */
@@ -48,24 +66,48 @@ function operationsFor(cmd) {
 
 function commandSection(cmd) {
   const args = cmd.positionals.map((p) => (p.required ? `<${p.name}>` : `[${p.name}]`)).join(" ");
-  const parts = [`## \`${commandName(cmd)}\``, "", esc(cmd.summary) + ".", "", "```bash", `${commandName(cmd)}${args ? ` ${args}` : ""} [flags]`, "```", ""];
-  parts.push(cmd.auth ? "Needs a signed-in key (`agenticid login` or `AGENTICID_API_KEY`)." : "Needs no key.", "");
-  if (cmd.positionals.length) {
+  const parts = [
+    `## \`${commandName(cmd)}\``,
+    "",
+    `${esc(cmd.summary)}.`,
+    "",
+    "```bash",
+    `${commandName(cmd)}${args ? ` ${args}` : ""} [flags]`,
+    "```",
+    "",
+  ];
+  parts.push(
+    cmd.auth
+      ? "Needs a signed-in key (`agenticid login` or `AGENTICID_API_KEY`)."
+      : "Needs no key.",
+    "",
+  );
+  if (cmd.positionals.length > 0) {
     parts.push("**Arguments**", "", "| Argument | Required | Description |", "| --- | --- | --- |");
-    for (const p of cmd.positionals) parts.push(`| \`${p.name}\` | ${p.required ? "yes" : "no"} | ${cell(p.description)} |`);
+    for (const p of cmd.positionals) {
+      parts.push(`| \`${p.name}\` | ${p.required ? "yes" : "no"} | ${cell(p.description)} |`);
+    }
     parts.push("");
   }
-  if (cmd.flags.length) {
+  if (cmd.flags.length > 0) {
     parts.push("**Flags**", "", "| Flag | Type | Description |", "| --- | --- | --- |");
-    for (const f of cmd.flags) parts.push(`| \`${flagUsage(f)}\` | ${f.type} | ${cell(f.description)} |`);
+    for (const f of cmd.flags) {
+      parts.push(`| \`${flagUsage(f)}\` | ${f.type} | ${cell(f.description)} |`);
+    }
     parts.push("", "Every command also takes the [global flags](/cli#global-flags).", "");
   } else {
-    parts.push("No flags of its own; every command takes the [global flags](/cli#global-flags).", "");
+    parts.push(
+      "No flags of its own; every command takes the [global flags](/cli#global-flags).",
+      "",
+    );
   }
   parts.push("**Example**", "", "```bash", cmd.example, "```", "");
   const operations = operationsFor(cmd);
-  if (operations.length) {
-    parts.push(`**API equivalent**: ${operations.map((o) => `\`${o}\``).join(", ")}, described in the [API reference](/docs/api-reference).`, "");
+  if (operations.length > 0) {
+    parts.push(
+      `**API equivalent**: ${operations.map((o) => `\`${o}\``).join(", ")}, described in the [API reference](/docs/api-reference).`,
+      "",
+    );
   }
   return parts.join("\n");
 }
@@ -73,7 +115,8 @@ function commandSection(cmd) {
 /** `mail list` belongs to the group `mail`; a command that stands alone (`login`, `whoami`, `commands`) goes to "general". */
 const counts = new Map();
 for (const cmd of commands) counts.set(cmd.path[0], (counts.get(cmd.path[0]) ?? 0) + 1);
-const groupOf = (cmd) => (cmd.path.length > 1 || counts.get(cmd.path[0]) > 1 ? cmd.path[0] : "general");
+const groupOf = (cmd) =>
+  cmd.path.length > 1 || counts.get(cmd.path[0]) > 1 ? cmd.path[0] : "general";
 
 const groups = new Map();
 for (const cmd of commands) {
@@ -81,7 +124,9 @@ for (const cmd of commands) {
   groups.set(group, [...(groups.get(group) ?? []), cmd]);
 }
 // "general" first, then groups in registry order.
-const order = ["general", ...[...groups.keys()].filter((g) => g !== "general")].filter((g) => groups.has(g));
+const order = ["general", ...[...groups.keys()].filter((g) => g !== "general")].filter((g) =>
+  groups.has(g),
+);
 const titles = { general: "Account and general commands", repos: "Repository commands" };
 const titleOf = (group) => titles[group] ?? `${group[0].toUpperCase()}${group.slice(1)} commands`;
 
@@ -102,7 +147,15 @@ New to the CLI? Start with [Install the CLI](/setup/install-cli) and [Sign in an
 
 | Command | What it does |
 | --- | --- |
-${commands.map((cmd) => `| [\`${commandName(cmd)}\`](/cli/${groupOf(cmd)}#${commandName(cmd).replace(/[^a-z0-9]+/gi, "-").toLowerCase().replace(/^-|-$/g, "")}) | ${cell(cmd.summary)} |`).join("\n")}
+${commands
+  .map(
+    (cmd) =>
+      `| [\`${commandName(cmd)}\`](/cli/${groupOf(cmd)}#${commandName(cmd)
+        .replaceAll(/[^a-z0-9]+/gi, "-")
+        .toLowerCase()
+        .replaceAll(/^-|-$/g, "")}) | ${cell(cmd.summary)} |`,
+  )
+  .join("\n")}
 
 \`agenticid help <command>\` (or \`<command> --help\`) prints the same synopsis, flags and example in the terminal.
 \`agenticid commands\` prints the whole tree as JSON, for tools.
@@ -160,5 +213,10 @@ ${members.map(commandSection).join("\n")}`;
   await writeFile(join(OUT, `${group}.mdx`), body);
 }
 
-await writeFile(join(OUT, "meta.json"), `${JSON.stringify({ title: "CLI reference", pages: ["index", ...order] }, null, 2)}\n`);
-console.log(`cli reference: ${commands.length} commands in ${order.length} pages (${order.join(", ")})`);
+await writeFile(
+  join(OUT, "meta.json"),
+  `${JSON.stringify({ title: "CLI reference", pages: ["index", ...order] }, null, 2)}\n`,
+);
+console.log(
+  `cli reference: ${commands.length} commands in ${order.length} pages (${order.join(", ")})`,
+);

@@ -1,5 +1,10 @@
 /** What the console screens show. Live pages fill it from D1 and R2, sample pages from backend/lib/shared/demo/data.ts. */
-export type AgentRef = { avatar?: import("../agent/avatar").Avatar; slug: string; name: string; address: string };
+export type AgentRef = {
+  avatar?: import("../agent/avatar").Avatar;
+  slug: string;
+  name: string;
+  address: string;
+};
 
 /** `slug` is null when the manager cannot be shown (its record is incomplete). */
 export type ManagerRef = { slug: string | null; name: string };
@@ -33,7 +38,12 @@ export type InboxMessage = {
 };
 
 /** `href` is null when there is nothing to download (sample data). */
-export type MessageFile = { id: string; filename: string; sizeBytes: number; href: `/api/messages/${string}/attachments/${string}` | null };
+export type MessageFile = {
+  id: string;
+  filename: string;
+  sizeBytes: number;
+  href: `/api/messages/${string}/attachments/${string}` | null;
+};
 
 export type MessageDetail = InboxMessage & {
   /** Everyone the message was addressed to. */
@@ -77,7 +87,12 @@ export type InboxData = MessagePage & {
  * `unchecked`: the memberships could not be read, so nothing is offered until they can.
  */
 /** `atLimit`: this person may create workspaces but has created as many as allowed. */
-export type WorkspaceSetup = { open: { orgId: string; name: string }[]; canCreate: boolean; atLimit?: boolean; unchecked?: true };
+export type WorkspaceSetup = {
+  open: { orgId: string; name: string }[];
+  canCreate: boolean;
+  atLimit?: boolean;
+  unchecked?: true;
+};
 
 export type Console = {
   /** A guarded shell with section reads enabled. */
@@ -118,7 +133,12 @@ export type HomeData = HomeStats & {
 
 export type Member = { name: string; email: string; role: "Owner" | "Admin" | "Viewer" };
 
-export type ApiKeyEntry = { name: string; prefix: string; scope: string; lastUsedAt: number | null };
+export type ApiKeyEntry = {
+  name: string;
+  prefix: string;
+  scope: string;
+  lastUsedAt: number | null;
+};
 
 export type AuditEntry = { id: string; at: number; action: string; actor: string; target: string };
 
@@ -131,4 +151,12 @@ export type SettingsData = {
 };
 
 /** A key of an agent as the console lists it: never the key itself, which is shown once when it is issued. */
-export type AgentKey = { id: string; name?: string; prefix: string; scopes: string[]; createdAt: string; lastUsedAt: string | null; revokedAt: string | null };
+export type AgentKey = {
+  id: string;
+  name?: string;
+  prefix: string;
+  scopes: string[];
+  createdAt: string;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+};

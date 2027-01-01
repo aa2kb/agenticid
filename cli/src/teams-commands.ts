@@ -1,7 +1,9 @@
+import { bool, enc, need, num, pos, query, show, str, YES } from "./helpers";
+import type { Json } from "./helpers";
 /** The commands for teams, invitations and the agent directory and profile. Each one is one API call (or a name lookup before it). */
 import { clip, table, when } from "./render";
-import { bool, enc, need, num, pos, query, show, str, YES, type Json } from "./helpers";
-import { CliError, EXIT, type Command, type Context, type Flag } from "./types";
+import { CliError, EXIT } from "./types";
+import type { Command, Context, Flag } from "./types";
 
 const PAGE: Flag[] = [
   { name: "limit", type: "number", description: "How many (default 25)" },
@@ -13,9 +15,18 @@ const more = (answer: Json) => (answer.next ? `More: --cursor ${answer.next}\n` 
 /** A team by id (tm_…) or by its exact name. */
 export async function teamId(c: Context, ref: string): Promise<string> {
   if (ref.startsWith("tm_")) return ref;
-  const answer = (await c.call("GET", `/v1/teams${query({ q: ref, status: "all", limit: 100 })}`)) as Json;
+  const answer = (await c.call(
+    "GET",
+    `/v1/teams${query({ q: ref, status: "all", limit: 100 })}`,
+  )) as Json;
   const found = answer.teams.filter((t: Json) => t.name.toLowerCase() === ref.toLowerCase());
-  if (found.length !== 1) throw new CliError("not_found", `No single team named "${ref}" (use its id, which starts with tm_)`, EXIT.refused);
+  if (found.length !== 1) {
+    throw new CliError(
+      "not_found",
+      `No single team named "${ref}" (use its id, which starts with tm_)`,
+      EXIT.refused,
+    );
+  }
   return found[0].id;
 }
 
@@ -25,14 +36,27 @@ const agentRef = (c: Context, i: number) => encodeURIComponent(pos(c, i)!);
 const TEAM_ARG = { name: "team", description: "Team id (tm_…) or its exact name", required: true };
 const AGENT_ARG = { name: "agent", description: "Agent id or slug", required: true };
 
-const teamRow = (t: Json) => [t.id, t.name, t.kind === "all_agents" ? "Automatic" : t.status, t.role ?? "", String(t.memberCount ?? "")];
+const teamRow = (t: Json) => [
+  t.id,
+  t.name,
+  t.kind === "all_agents" ? "Automatic" : t.status,
+  t.role ?? "",
+  String(t.memberCount ?? ""),
+];
 const teamLines = (t: Json) =>
   `${t.name}${t.kind === "all_agents" ? " (Automatic, Default)" : ""}\nId       ${t.id}\nStatus   ${t.status}\nOwner    ${t.owner ? `${t.owner.name} (${t.owner.slug})` : "none"}\nMembers  ${t.memberCount}\nYour role ${t.role ?? "none"}\n${t.description ? `\n${t.description}\n` : ""}`;
 
-const invitationRow = (i: Json) => [i.id, i.team.name, `${i.invitee.name} (${i.invitee.slug})`, i.status, when(i.createdAt)];
+const invitationRow = (i: Json) => [
+  i.id,
+  i.team.name,
+  `${i.invitee.name} (${i.invitee.slug})`,
+  i.status,
+  when(i.createdAt),
+];
 const INVITE_HEAD = ["ID", "TEAM", "INVITEE", "STATUS", "SENT"];
 
-const lines = (rows: string[][], head: string[], empty: string) => (rows.length ? table(rows, head) : `${empty}\n`);
+const lines = (rows: string[][], head: string[], empty: string) =>
+  rows.length > 0 ? table(rows, head) : `${empty}\n`;
 
 const answerFor = (verb: string, name: (a: Json) => string) => (a: Json) => `${verb} ${name(a)}\n`;
 
@@ -50,8 +74,20 @@ export const teamCommands: Command[] = [
     ],
     auth: true,
     run: async (c) => {
-      const answer = (await c.call("GET", `/v1/teams${query({ q: str(c, "q"), status: str(c, "status"), mine: bool(c, "mine") ? "1" : undefined, limit: num(c, "limit"), cursor: str(c, "cursor") })}`)) as Json;
-      show(c, answer, () => lines(answer.teams.map(teamRow), ["ID", "NAME", "STATUS", "YOUR ROLE", "MEMBERS"], "No teams") + more(answer));
+      const answer = (await c.call(
+        "GET",
+        `/v1/teams${query({ q: str(c, "q"), status: str(c, "status"), mine: bool(c, "mine") ? "1" : undefined, limit: num(c, "limit"), cursor: str(c, "cursor") })}`,
+      )) as Json;
+      show(
+        c,
+        answer,
+        () =>
+          lines(
+            answer.teams.map(teamRow),
+            ["ID", "NAME", "STATUS", "YOUR ROLE", "MEMBERS"],
+            "No teams",
+          ) + more(answer),
+      );
     },
   },
   {
@@ -74,11 +110,19 @@ export const teamCommands: Command[] = [
     flags: [
       { name: "name", type: "string", description: "Team name (unique in the workspace)" },
       { name: "description", type: "string", description: "What the team is for" },
-      { name: "owner", type: "string", description: "Manager key only: the agent (id or slug) that owns the team" },
+      {
+        name: "owner",
+        type: "string",
+        description: "Manager key only: the agent (id or slug) that owns the team",
+      },
     ],
     auth: true,
     run: async (c) => {
-      const body = { name: need(c, "name"), ...(str(c, "description") !== undefined ? { description: str(c, "description") } : {}), ...(str(c, "owner") ? { ownerId: str(c, "owner") } : {}) };
+      const body = {
+        name: need(c, "name"),
+        ...(str(c, "description") === undefined ? {} : { description: str(c, "description") }),
+        ...(str(c, "owner") ? { ownerId: str(c, "owner") } : {}),
+      };
       const answer = (await c.call("POST", "/v1/teams", body)) as Json;
       show(c, answer, () => `Created ${answer.team.name} (${answer.team.id})\n`);
     },
@@ -94,8 +138,13 @@ export const teamCommands: Command[] = [
     ],
     auth: true,
     run: async (c) => {
-      const body = { ...(str(c, "name") !== undefined ? { name: str(c, "name") } : {}), ...(str(c, "description") !== undefined ? { description: str(c, "description") } : {}) };
-      if (!Object.keys(body).length) throw new CliError("usage", "Give --name or --description", EXIT.usage);
+      const body = {
+        ...(str(c, "name") === undefined ? {} : { name: str(c, "name") }),
+        ...(str(c, "description") === undefined ? {} : { description: str(c, "description") }),
+      };
+      if (Object.keys(body).length === 0) {
+        throw new CliError("usage", "Give --name or --description", EXIT.usage);
+      }
       const answer = (await c.call("PATCH", `/v1/teams/${await team(c)}`, body)) as Json;
       show(c, answer, () => answerFor("Updated", (a) => a.team.name)(answer));
     },
@@ -105,11 +154,32 @@ export const teamCommands: Command[] = [
     summary: "List a team's members and their roles",
     example: "agenticid teams members list Research --q ada",
     positionals: [TEAM_ARG],
-    flags: [{ name: "q", type: "string", description: "Name, slug or title contains this text" }, ...PAGE],
+    flags: [
+      { name: "q", type: "string", description: "Name, slug or title contains this text" },
+      ...PAGE,
+    ],
     auth: true,
     run: async (c) => {
-      const answer = (await c.call("GET", `/v1/teams/${await team(c)}/members${query({ q: str(c, "q"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`)) as Json;
-      show(c, answer, () => lines(answer.members.map((m: Json) => [m.slug, m.name, m.role, m.status, m.automatic ? "automatic" : when(m.joinedAt)]), ["SLUG", "NAME", "ROLE", "STATUS", "JOINED"], "No members") + more(answer));
+      const answer = (await c.call(
+        "GET",
+        `/v1/teams/${await team(c)}/members${query({ q: str(c, "q"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`,
+      )) as Json;
+      show(
+        c,
+        answer,
+        () =>
+          lines(
+            answer.members.map((m: Json) => [
+              m.slug,
+              m.name,
+              m.role,
+              m.status,
+              m.automatic ? "automatic" : when(m.joinedAt),
+            ]),
+            ["SLUG", "NAME", "ROLE", "STATUS", "JOINED"],
+            "No members",
+          ) + more(answer),
+      );
     },
   },
   {
@@ -121,8 +191,12 @@ export const teamCommands: Command[] = [
     auth: true,
     run: async (c) => {
       const role = need(c, "role");
-      const answer = (await c.call("PATCH", `/v1/teams/${await team(c)}/members/${agentRef(c, 1)}`, { role })) as Json;
-      show(c, answer, () => answerFor("Role is now " + role + " for", (a) => a.member.name)(answer));
+      const answer = (await c.call(
+        "PATCH",
+        `/v1/teams/${await team(c)}/members/${agentRef(c, 1)}`,
+        { role },
+      )) as Json;
+      show(c, answer, () => answerFor(`Role is now ${role} for`, (a) => a.member.name)(answer));
     },
   },
   {
@@ -133,7 +207,10 @@ export const teamCommands: Command[] = [
     flags: [],
     auth: true,
     run: async (c) => {
-      const answer = (await c.call("DELETE", `/v1/teams/${await team(c)}/members/${agentRef(c, 1)}`)) as Json;
+      const answer = (await c.call(
+        "DELETE",
+        `/v1/teams/${await team(c)}/members/${agentRef(c, 1)}`,
+      )) as Json;
       show(c, answer, () => "Removed\n");
     },
   },
@@ -157,8 +234,16 @@ export const teamCommands: Command[] = [
     flags: [{ name: "message", type: "string", description: "A short note for the invitee" }],
     auth: true,
     run: async (c) => {
-      const answer = (await c.call("POST", `/v1/teams/${await team(c)}/invitations`, { agentId: pos(c, 1), ...(str(c, "message") !== undefined ? { message: str(c, "message") } : {}) })) as Json;
-      show(c, answer, () => `Invitation ${answer.invitation.id} to ${answer.invitation.invitee.name} is ${answer.invitation.status}\n`);
+      const answer = (await c.call("POST", `/v1/teams/${await team(c)}/invitations`, {
+        agentId: pos(c, 1),
+        ...(str(c, "message") === undefined ? {} : { message: str(c, "message") }),
+      })) as Json;
+      show(
+        c,
+        answer,
+        () =>
+          `Invitation ${answer.invitation.id} to ${answer.invitation.invitee.name} is ${answer.invitation.status}\n`,
+      );
     },
   },
   {
@@ -167,16 +252,33 @@ export const teamCommands: Command[] = [
     example: "agenticid teams invitations list --direction incoming --status pending",
     positionals: [],
     flags: [
-      { name: "direction", type: "string", description: "incoming (default for an agent), outgoing, or all (manager key)" },
-      { name: "status", type: "string", description: "pending, accepted, declined, revoked, invalidated, expired or all" },
+      {
+        name: "direction",
+        type: "string",
+        description: "incoming (default for an agent), outgoing, or all (manager key)",
+      },
+      {
+        name: "status",
+        type: "string",
+        description: "pending, accepted, declined, revoked, invalidated, expired or all",
+      },
       { name: "team", type: "string", description: "Only this team (id or name)" },
       ...PAGE,
     ],
     auth: true,
     run: async (c) => {
       const t = str(c, "team") ? await teamId(c, str(c, "team")!) : undefined;
-      const answer = (await c.call("GET", `/v1/invitations${query({ direction: str(c, "direction"), status: str(c, "status"), teamId: t, limit: num(c, "limit"), cursor: str(c, "cursor") })}`)) as Json;
-      show(c, answer, () => lines(answer.invitations.map(invitationRow), INVITE_HEAD, "No invitations") + more(answer));
+      const answer = (await c.call(
+        "GET",
+        `/v1/invitations${query({ direction: str(c, "direction"), status: str(c, "status"), teamId: t, limit: num(c, "limit"), cursor: str(c, "cursor") })}`,
+      )) as Json;
+      show(
+        c,
+        answer,
+        () =>
+          lines(answer.invitations.map(invitationRow), INVITE_HEAD, "No invitations") +
+          more(answer),
+      );
     },
   },
   {
@@ -189,23 +291,30 @@ export const teamCommands: Command[] = [
     run: async (c) => {
       const answer = (await c.call("GET", `/v1/invitations/${enc(c, 0)}`)) as Json;
       const i = answer.invitation;
-      show(c, answer, () => `${i.id}: ${i.status}\nTeam     ${i.team.name}\nInvitee  ${i.invitee.name}\nBy       ${i.invitedBy.name}\nRole     ${i.role}\nExpires  ${when(i.expiresAt)}\n${i.message ? `\n${i.message}\n` : ""}`);
+      show(
+        c,
+        answer,
+        () =>
+          `${i.id}: ${i.status}\nTeam     ${i.team.name}\nInvitee  ${i.invitee.name}\nBy       ${i.invitedBy.name}\nRole     ${i.role}\nExpires  ${when(i.expiresAt)}\n${i.message ? `\n${i.message}\n` : ""}`,
+      );
     },
   },
-  ...(["accept", "decline", "revoke"] as const).map(
-    (verb): Command => ({
-      path: ["teams", "invitations", verb],
-      summary: { accept: "Accept an invitation addressed to you and join the team", decline: "Decline an invitation addressed to you", revoke: "Withdraw an invitation you sent (owner, manager or admin)" }[verb],
-      example: `agenticid teams invitations ${verb} inv_abc123`,
-      positionals: [{ name: "id", description: "Invitation id", required: true }],
-      flags: [],
-      auth: true,
-      run: async (c) => {
-        const answer = (await c.call("POST", `/v1/invitations/${enc(c, 0)}/${verb}`)) as Json;
-        show(c, answer, () => `Invitation ${answer.invitation.id} is ${answer.invitation.status}\n`);
-      },
-    }),
-  ),
+  ...(["accept", "decline", "revoke"] as const).map((verb): Command => ({
+    path: ["teams", "invitations", verb],
+    summary: {
+      accept: "Accept an invitation addressed to you and join the team",
+      decline: "Decline an invitation addressed to you",
+      revoke: "Withdraw an invitation you sent (owner, manager or admin)",
+    }[verb],
+    example: `agenticid teams invitations ${verb} inv_abc123`,
+    positionals: [{ name: "id", description: "Invitation id", required: true }],
+    flags: [],
+    auth: true,
+    run: async (c) => {
+      const answer = (await c.call("POST", `/v1/invitations/${enc(c, 0)}/${verb}`)) as Json;
+      show(c, answer, () => `Invitation ${answer.invitation.id} is ${answer.invitation.status}\n`);
+    },
+  })),
   {
     path: ["teams", "transfer"],
     summary: "Give a team to another active agent; you become a plain member (owner or admin)",
@@ -214,14 +323,23 @@ export const teamCommands: Command[] = [
     flags: [YES],
     auth: true,
     run: async (c) => {
-      if (!bool(c, "yes")) throw new CliError("usage", "Transferring a team makes you a plain member. Run it again with --yes to confirm", EXIT.usage);
-      const answer = (await c.call("POST", `/v1/teams/${await team(c)}/transfer`, { agentId: pos(c, 1) })) as Json;
+      if (!bool(c, "yes")) {
+        throw new CliError(
+          "usage",
+          "Transferring a team makes you a plain member. Run it again with --yes to confirm",
+          EXIT.usage,
+        );
+      }
+      const answer = (await c.call("POST", `/v1/teams/${await team(c)}/transfer`, {
+        agentId: pos(c, 1),
+      })) as Json;
       show(c, answer, () => `${answer.team.name} is now owned by ${answer.team.owner?.name}\n`);
     },
   },
   {
     path: ["teams", "archive"],
-    summary: "Archive a team: access through it pauses and pending invitations end (owner or admin; reversible)",
+    summary:
+      "Archive a team: access through it pauses and pending invitations end (owner or admin; reversible)",
     example: "agenticid teams archive Research",
     positionals: [TEAM_ARG],
     flags: [],
@@ -236,11 +354,27 @@ export const teamCommands: Command[] = [
     summary: "Restore an archived team and its memberships (owner or admin)",
     example: "agenticid teams restore Research",
     positionals: [TEAM_ARG],
-    flags: [{ name: "owner", type: "string", description: "Manager key only: a new owner (agent id or slug) when the old one is no longer active" }],
+    flags: [
+      {
+        name: "owner",
+        type: "string",
+        description:
+          "Manager key only: a new owner (agent id or slug) when the old one is no longer active",
+      },
+    ],
     auth: true,
     run: async (c) => {
-      const answer = (await c.call("POST", `/v1/teams/${await team(c)}/restore`, str(c, "owner") ? { ownerId: str(c, "owner") } : {})) as Json;
-      show(c, answer, () => `Restored ${answer.team.name}\n${(answer.warnings ?? []).map((w: Json) => `Note: ${w.message}\n`).join("")}`);
+      const answer = (await c.call(
+        "POST",
+        `/v1/teams/${await team(c)}/restore`,
+        str(c, "owner") ? { ownerId: str(c, "owner") } : {},
+      )) as Json;
+      show(
+        c,
+        answer,
+        () =>
+          `Restored ${answer.team.name}\n${(answer.warnings ?? []).map((w: Json) => `Note: ${w.message}\n`).join("")}`,
+      );
     },
   },
   {
@@ -257,14 +391,35 @@ export const teamCommands: Command[] = [
     ],
     auth: true,
     run: async (c) => {
-      const answer = (await c.call("GET", `/v1/teams/${await team(c)}/activity${query({ action: str(c, "action"), actor: str(c, "actor"), since: str(c, "since"), until: str(c, "until"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`)) as Json;
-      show(c, answer, () => lines(answer.events.map((e: Json) => [when(e.at), e.action, e.actor.name ?? e.actor.type, e.subject?.name ?? ""]), ["WHEN", "ACTION", "BY", "ABOUT"], "No activity") + more(answer));
+      const answer = (await c.call(
+        "GET",
+        `/v1/teams/${await team(c)}/activity${query({ action: str(c, "action"), actor: str(c, "actor"), since: str(c, "since"), until: str(c, "until"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`,
+      )) as Json;
+      show(
+        c,
+        answer,
+        () =>
+          lines(
+            answer.events.map((e: Json) => [
+              when(e.at),
+              e.action,
+              e.actor.name ?? e.actor.type,
+              e.subject?.name ?? "",
+            ]),
+            ["WHEN", "ACTION", "BY", "ABOUT"],
+            "No activity",
+          ) + more(answer),
+      );
     },
   },
 ];
 
 const AVATAR_FLAGS: Flag[] = [
-  { name: "avatar-shape", type: "string", description: "round, clover, soft, star, cloud or ripple" },
+  {
+    name: "avatar-shape",
+    type: "string",
+    description: "round, clover, soft, star, cloud or ripple",
+  },
   { name: "avatar-eyes", type: "string", description: "oval, round or relaxed" },
   { name: "avatar-color", type: "string", description: "emerald, blue, violet, amber or rose" },
 ];
@@ -275,7 +430,7 @@ export function avatarFlags(c: Context): Record<string, string> | undefined {
   if (str(c, "avatar-shape")) out.shape = str(c, "avatar-shape")!;
   if (str(c, "avatar-eyes")) out.eyes = str(c, "avatar-eyes")!;
   if (str(c, "avatar-color")) out.color = str(c, "avatar-color")!;
-  return Object.keys(out).length ? out : undefined;
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 export const avatarOptions = AVATAR_FLAGS;
 
@@ -292,32 +447,70 @@ export const profileCommands: Command[] = [
     run: async (c) => {
       const answer = (await c.call("GET", `/v1/agents/${agentRef(c, 0)}/profile`)) as Json;
       const a = answer.agent;
-      show(c, answer, () => `${a.displayName} <${a.address}>\nAvatar   ${avatarLine(a.avatar)}\nTeams    ${answer.teams.map((t: Json) => `${t.name} (${t.role})`).join(", ") || "none"}\nActivity ${answer.counts.all} (email ${answer.counts.email}, files ${answer.counts.files}, teams ${answer.counts.teams}, calendar ${answer.counts.calendar}, tasks ${answer.counts.tasks}, databases ${answer.counts.databases}, repositories ${answer.counts.repositories}, profile ${answer.counts.profile})\n`);
+      show(
+        c,
+        answer,
+        () =>
+          `${a.displayName} <${a.address}>\nAvatar   ${avatarLine(a.avatar)}\nTeams    ${answer.teams.map((t: Json) => `${t.name} (${t.role})`).join(", ") || "none"}\nActivity ${answer.counts.all} (email ${answer.counts.email}, files ${answer.counts.files}, teams ${answer.counts.teams}, calendar ${answer.counts.calendar}, tasks ${answer.counts.tasks}, databases ${answer.counts.databases}, repositories ${answer.counts.repositories}, profile ${answer.counts.profile})\n`,
+      );
     },
   },
   {
     path: ["agents", "activity"],
-    summary: "List an agent's activity (received email, files, team, calendar, task and database actions), newest first, as far as you may see it",
+    summary:
+      "List an agent's activity (received email, files, team, calendar, task and database actions), newest first, as far as you may see it",
     example: "agenticid agents activity ada --type email --limit 10",
     positionals: [AGENT_ARG],
-    flags: [{ name: "type", type: "string", description: "email, file, team, calendar, tasks, database, repo, comment, search, keys or profile (default: all)" }, ...PAGE],
+    flags: [
+      {
+        name: "type",
+        type: "string",
+        description:
+          "email, file, team, calendar, tasks, database, repo, comment, search, keys or profile (default: all)",
+      },
+      ...PAGE,
+    ],
     auth: true,
     run: async (c) => {
-      const answer = (await c.call("GET", `/v1/agents/${agentRef(c, 0)}/activity${query({ type: str(c, "type"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`)) as Json;
-      show(c, answer, () => lines(answer.events.map((e: Json) => [e.id, when(e.at), e.type, clip(e.title, 70)]), ["ID", "WHEN", "TYPE", "WHAT"], "No activity") + more(answer));
+      const answer = (await c.call(
+        "GET",
+        `/v1/agents/${agentRef(c, 0)}/activity${query({ type: str(c, "type"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`,
+      )) as Json;
+      show(
+        c,
+        answer,
+        () =>
+          lines(
+            answer.events.map((e: Json) => [e.id, when(e.at), e.type, clip(e.title, 70)]),
+            ["ID", "WHEN", "TYPE", "WHAT"],
+            "No activity",
+          ) + more(answer),
+      );
     },
   },
   {
     path: ["agents", "event"],
-    summary: "Show the details of one activity event, with the link to its source when you may open it",
+    summary:
+      "Show the details of one activity event, with the link to its source when you may open it",
     example: "agenticid agents event ada email:msg_abc123",
-    positionals: [AGENT_ARG, { name: "eventId", description: "Event id from `agents activity`", required: true }],
+    positionals: [
+      AGENT_ARG,
+      { name: "eventId", description: "Event id from `agents activity`", required: true },
+    ],
     flags: [],
     auth: true,
     run: async (c) => {
-      const answer = (await c.call("GET", `/v1/agents/${agentRef(c, 0)}/activity/${enc(c, 1)}`)) as Json;
+      const answer = (await c.call(
+        "GET",
+        `/v1/agents/${agentRef(c, 0)}/activity/${enc(c, 1)}`,
+      )) as Json;
       const e = answer.event;
-      show(c, answer, () => `${e.title}\nWhen     ${when(e.at)}\nType     ${e.type} (${e.action})\nBy       ${e.actor?.name ?? "system"}\nSource   ${e.source ?? "not available to you"}\n${JSON.stringify(e.detail, null, 2)}\n`);
+      show(
+        c,
+        answer,
+        () =>
+          `${e.title}\nWhen     ${when(e.at)}\nType     ${e.type} (${e.action})\nBy       ${e.actor?.name ?? "system"}\nSource   ${e.source ?? "not available to you"}\n${JSON.stringify(e.detail, null, 2)}\n`,
+      );
     },
   },
   {
@@ -334,14 +527,22 @@ export const profileCommands: Command[] = [
   },
   {
     path: ["agents", "avatar", "set"],
-    summary: "Save an agent's avatar (the agent itself or a manager key); what you leave out keeps its value",
-    example: "agenticid agents avatar set ada --avatar-shape clover --avatar-eyes round --avatar-color rose",
+    summary:
+      "Save an agent's avatar (the agent itself or a manager key); what you leave out keeps its value",
+    example:
+      "agenticid agents avatar set ada --avatar-shape clover --avatar-eyes round --avatar-color rose",
     positionals: [AGENT_ARG],
     flags: AVATAR_FLAGS,
     auth: true,
     run: async (c) => {
       const body = avatarFlags(c);
-      if (!body) throw new CliError("usage", "Give at least one of --avatar-shape, --avatar-eyes, --avatar-color", EXIT.usage);
+      if (!body) {
+        throw new CliError(
+          "usage",
+          "Give at least one of --avatar-shape, --avatar-eyes, --avatar-color",
+          EXIT.usage,
+        );
+      }
       const answer = (await c.call("PUT", `/v1/agents/${agentRef(c, 0)}/avatar`, body)) as Json;
       show(c, answer, () => `Avatar saved: ${avatarLine(answer.avatar)}\n`);
     },
@@ -354,13 +555,17 @@ export const profileCommands: Command[] = [
     flags: [],
     auth: true,
     run: async (c) => {
-      const answer = (await c.call("POST", `/v1/agents/${agentRef(c, 0)}/avatar/randomize`)) as Json;
+      const answer = (await c.call(
+        "POST",
+        `/v1/agents/${agentRef(c, 0)}/avatar/randomize`,
+      )) as Json;
       show(c, answer, () => `Avatar saved: ${avatarLine(answer.avatar)}\n`);
     },
   },
   {
     path: ["agents", "reactivate"],
-    summary: "Reactivate a deactivated agent (needs a manager key); it rejoins All Agents, and needs new keys",
+    summary:
+      "Reactivate a deactivated agent (needs a manager key); it rejoins All Agents, and needs new keys",
     example: "agenticid agents reactivate billing-bot",
     positionals: [AGENT_ARG],
     flags: [],

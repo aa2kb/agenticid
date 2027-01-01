@@ -1,7 +1,8 @@
 import { defineHandler } from "void";
+
+import { ApiProblem } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireUser, signedInUser } from "@/server/guards";
-import { ApiProblem } from "@/server/api/problem";
 import { consolePerson, consoleRepos } from "@/server/repos/console";
 
 /**
@@ -10,7 +11,10 @@ import { consolePerson, consoleRepos } from "@/server/repos/console";
  */
 const handle = defineHandler(requireUser, async (c) => {
   const request = c.req.raw;
-  if (!["GET", "HEAD"].includes(request.method) && request.headers.get("origin") !== new URL(request.url).origin) {
+  if (
+    !["GET", "HEAD"].includes(request.method) &&
+    request.headers.get("origin") !== new URL(request.url).origin
+  ) {
     return c.json(apiError("bad_origin", "Request not allowed from this origin"), 403);
   }
   try {
@@ -20,7 +24,9 @@ const handle = defineHandler(requireUser, async (c) => {
     response.headers.set("cache-control", "private, no-store");
     return response;
   } catch (error) {
-    if (error instanceof ApiProblem) return c.json(apiError(error.code, error.message), error.status);
+    if (error instanceof ApiProblem) {
+      return c.json(apiError(error.code, error.message), error.status);
+    }
     throw error;
   }
 });

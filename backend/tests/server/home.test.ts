@@ -1,7 +1,8 @@
 /** Home's numbers: real counts by UTC day, and only ever the workspace's own rows. */
 import { agents, attachments, auditLog, mailboxes, messages, workspaces } from "@schema";
-import { db, eq } from "void/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { db, eq } from "void/db";
+
 import { DAY_MS } from "@/lib/console/stats";
 import { homeStats, NO_STATS } from "@/server/home";
 
@@ -14,10 +15,29 @@ const createdAt = daysAgo(60);
 
 async function team(slug: string, names: string[]) {
   const workspaceId = `ws_${slug}`;
-  await db.insert(workspaces).values({ id: workspaceId, slug, name: slug, clerkOrgId: `org_${slug}`, mailDomain: "mail.agenticid.cloud", createdAt });
+  await db.insert(workspaces).values({
+    id: workspaceId,
+    slug,
+    name: slug,
+    clerkOrgId: `org_${slug}`,
+    mailDomain: "mail.agenticid.cloud",
+    createdAt,
+  });
   for (const name of names) {
-    await db.insert(agents).values({ id: `ag_${slug}_${name}`, workspaceId, slug: name, displayName: name.toUpperCase(), createdAt });
-    await db.insert(mailboxes).values({ id: `mb_${slug}_${name}`, workspaceId, agentId: `ag_${slug}_${name}`, address: `${name}.${slug}@mail.agenticid.cloud`, createdAt });
+    await db.insert(agents).values({
+      id: `ag_${slug}_${name}`,
+      workspaceId,
+      slug: name,
+      displayName: name.toUpperCase(),
+      createdAt,
+    });
+    await db.insert(mailboxes).values({
+      id: `mb_${slug}_${name}`,
+      workspaceId,
+      agentId: `ag_${slug}_${name}`,
+      address: `${name}.${slug}@mail.agenticid.cloud`,
+      createdAt,
+    });
   }
   return workspaceId;
 }
@@ -46,9 +66,16 @@ const names = ["ada", "bo", "cy", "dee", "eve", "fin"];
 beforeAll(async () => {
   await team("alpha", names);
   await team("beta", ["ada"]);
-  await db.insert(agents).values({ id: "ag_gone", workspaceId: "ws_alpha", slug: "gone", displayName: "Gone", status: "deactivated", createdAt });
+  await db.insert(agents).values({
+    id: "ag_gone",
+    workspaceId: "ws_alpha",
+    slug: "gone",
+    displayName: "Gone",
+    status: "deactivated",
+    createdAt,
+  });
 
-  const first = await mail("alpha", "bo", daysAgo(0, 3600_000), 1000);
+  const first = await mail("alpha", "bo", daysAgo(0, 3_600_000), 1000);
   await mail("alpha", "bo", daysAgo(6)); // first moment of this week
   await mail("alpha", "ada", daysAgo(6, -1)); // last moment of the week before
   await mail("alpha", "ada", daysAgo(13)); // first moment on the chart
@@ -56,18 +83,47 @@ beforeAll(async () => {
   for (const name of ["dee", "eve", "fin"]) await mail("alpha", name, daysAgo(20));
   await mail("alpha", "ada", daysAgo(29, -1)); // too old for "busiest"
   await mail("beta", "ada", daysAgo(0), 5000);
-  await db.insert(attachments).values({ id: "att_1", workspaceId: "ws_alpha", messageId: first, filename: "a.pdf", contentType: "application/pdf", sizeBytes: 50, r2Key: "att/1" });
+  await db.insert(attachments).values({
+    id: "att_1",
+    workspaceId: "ws_alpha",
+    messageId: first,
+    filename: "a.pdf",
+    contentType: "application/pdf",
+    sizeBytes: 50,
+    r2Key: "att/1",
+  });
 
   for (let i = 0; i < 7; i++) {
-    await db.insert(auditLog).values({ id: `au_${i}`, workspaceId: "ws_alpha", actorType: "system", action: "agent.created", targetType: "agent", targetId: `t${i}`, createdAt: daysAgo(7 - i) });
+    await db.insert(auditLog).values({
+      id: `au_${i}`,
+      workspaceId: "ws_alpha",
+      actorType: "system",
+      action: "agent.created",
+      targetType: "agent",
+      targetId: `t${i}`,
+      createdAt: daysAgo(7 - i),
+    });
   }
-  await db.insert(auditLog).values({ id: "au_beta", workspaceId: "ws_beta", actorType: "system", action: "agent.created", targetType: "agent", targetId: "beta", createdAt: daysAgo(0) });
+  await db.insert(auditLog).values({
+    id: "au_beta",
+    workspaceId: "ws_beta",
+    actorType: "system",
+    action: "agent.created",
+    targetType: "agent",
+    targetId: "beta",
+    createdAt: daysAgo(0),
+  });
 });
 
 describe("homeStats", () => {
   it("counts agents, messages and bytes of one workspace", async () => {
     const stats = await homeStats("ws_alpha", NOW);
-    expect(stats).toMatchObject({ activeAgents: 6, deactivatedAgents: 1, messageCount: 9, storedBytes: 1000 + 8 * 100 + 50 });
+    expect(stats).toMatchObject({
+      activeAgents: 6,
+      deactivatedAgents: 1,
+      messageCount: 9,
+      storedBytes: 1000 + 8 * 100 + 50,
+    });
   });
 
   it("puts each message on its UTC day, 14 days ending today", async () => {
@@ -87,11 +143,33 @@ describe("homeStats", () => {
   });
 
   it("lists the eight latest audit entries, never another workspace's", async () => {
-    await db.insert(auditLog).values({ id: "au_extra", workspaceId: "ws_alpha", actorType: "system", action: "agent.created", targetType: "agent", targetId: "extra", createdAt: daysAgo(30) });
+    await db.insert(auditLog).values({
+      id: "au_extra",
+      workspaceId: "ws_alpha",
+      actorType: "system",
+      action: "agent.created",
+      targetType: "agent",
+      targetId: "extra",
+      createdAt: daysAgo(30),
+    });
     const { activity } = await homeStats("ws_alpha", NOW);
-    expect(activity.map((a) => a.id)).toEqual(["au_6", "au_5", "au_4", "au_3", "au_2", "au_1", "au_0", "au_extra"]);
+    expect(activity.map((a) => a.id)).toEqual([
+      "au_6",
+      "au_5",
+      "au_4",
+      "au_3",
+      "au_2",
+      "au_1",
+      "au_0",
+      "au_extra",
+    ]);
     await db.delete(auditLog).where(eq(auditLog.id, "au_extra"));
-    expect(await homeStats("ws_beta", NOW)).toMatchObject({ activeAgents: 1, messageCount: 1, storedBytes: 5000, activity: [{ id: "au_beta" }] });
+    expect(await homeStats("ws_beta", NOW)).toMatchObject({
+      activeAgents: 1,
+      messageCount: 1,
+      storedBytes: 5000,
+      activity: [{ id: "au_beta" }],
+    });
   });
 
   it("counts sent mail with received mail, per day, in the total and per agent", async () => {

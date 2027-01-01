@@ -1,13 +1,23 @@
 import { defineHandler } from "void";
+
 import { ApiProblem } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireSameOriginJson } from "@/server/guards";
 import { rsvpAnswer, rsvpView } from "@/server/planning/rsvp";
 
-const NO_STORE = { "cache-control": "no-store", "x-robots-tag": "noindex", "referrer-policy": "no-referrer" };
+const NO_STORE = {
+  "cache-control": "no-store",
+  "x-robots-tag": "noindex",
+  "referrer-policy": "no-referrer",
+};
 
-const failed = (c: { json: (body: unknown, status: number, headers: Record<string, string>) => Response }, error: unknown) => {
-  if (error instanceof ApiProblem) return c.json(apiError(error.code, error.message), error.status, NO_STORE);
+const failed = (
+  c: { json: (body: unknown, status: number, headers: Record<string, string>) => Response },
+  error: unknown,
+) => {
+  if (error instanceof ApiProblem) {
+    return c.json(apiError(error.code, error.message), error.status, NO_STORE);
+  }
   throw error;
 };
 
@@ -16,7 +26,7 @@ export const GET = defineHandler(async (c) => {
   try {
     return c.json(await rsvpView(c.req.param("token") ?? ""), 200, NO_STORE);
   } catch (error) {
-    return failed(c as never, error);
+    return failed(c, error);
   }
 });
 
@@ -26,6 +36,6 @@ export const POST = defineHandler(requireSameOriginJson, async (c) => {
     const body = (await c.req.json().catch(() => null)) as { response?: unknown } | null;
     return c.json(await rsvpAnswer(c.req.param("token") ?? "", body?.response), 200, NO_STORE);
   } catch (error) {
-    return failed(c as never, error);
+    return failed(c, error);
   }
 });

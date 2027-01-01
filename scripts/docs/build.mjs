@@ -10,6 +10,7 @@ import { spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
 import { headerBlock, HEADER_CSS } from "../../docs/shared/site-header.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -21,7 +22,11 @@ const DOCS_PATH = "/docs";
 const API_REFERENCE_PATH = "/docs/api-reference";
 
 function run(args, cwd) {
-  const r = spawnSync(args[0], args.slice(1), { cwd, stdio: "inherit", env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" } });
+  const r = spawnSync(args[0], args.slice(1), {
+    cwd,
+    stdio: "inherit",
+    env: { ...process.env, NEXT_TELEMETRY_DISABLED: "1" },
+  });
   if (r.status !== 0) {
     console.error(`docs build: "${args.join(" ")}" failed`);
     process.exit(r.status ?? 1);
@@ -45,7 +50,8 @@ const api = join(out, "api-reference");
 mkdirSync(join(api, "assets"), { recursive: true });
 cpSync(scalar, join(api, "assets/scalar.js"));
 
-const API_DESCRIPTION = "The AgenticID HTTP API: every operation with its request, response and the matching agenticid command.";
+const API_DESCRIPTION =
+  "The AgenticID HTTP API: every operation with its request, response and the matching agenticid command.";
 const OG_IMAGE = `${PRODUCT}/og/agenticid.png`;
 
 // Search and sharing tags of the API reference page : canonical address, Open Graph, Twitter card
@@ -55,10 +61,30 @@ const apiSeo = (title) => {
   const ld = JSON.stringify({
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "TechArticle", headline: "AgenticID API reference", description: API_DESCRIPTION, url, mainEntityOfPage: url, inLanguage: "en", publisher: { "@type": "Organization", name: "AgenticID", url: PRODUCT, logo: `${PRODUCT}/icon-512.png` } },
-      { "@type": "BreadcrumbList", itemListElement: [{ name: "AgenticID", item: PRODUCT }, { name: "Docs", item: `${PRODUCT}${DOCS_PATH}` }, { name: "API reference", item: url }].map((c, i) => ({ "@type": "ListItem", position: i + 1, ...c })) },
+      {
+        "@type": "TechArticle",
+        headline: "AgenticID API reference",
+        description: API_DESCRIPTION,
+        url,
+        mainEntityOfPage: url,
+        inLanguage: "en",
+        publisher: {
+          "@type": "Organization",
+          name: "AgenticID",
+          url: PRODUCT,
+          logo: `${PRODUCT}/icon-512.png`,
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { name: "AgenticID", item: PRODUCT },
+          { name: "Docs", item: `${PRODUCT}${DOCS_PATH}` },
+          { name: "API reference", item: url },
+        ].map((c, i) => ({ "@type": "ListItem", position: i + 1, ...c })),
+      },
     ],
-  }).replace(/</g, "\\u003c");
+  }).replaceAll("<", String.raw`\u003c`);
   return `  <meta name="robots" content="index, follow, max-image-preview:large">
   <link rel="canonical" href="${url}">
   <meta property="og:type" content="website">
@@ -178,7 +204,10 @@ html body [data-scalar-scroll-header] header > button.scalar-icon-button > .sr-o
 // The landing pages themselves are the landing repo's (served by its own Worker); their addresses stay listed here.
 const today = new Date().toISOString().slice(0, 10);
 function lastChange(...paths) {
-  const r = spawnSync("git", ["log", "-1", "--format=%cs", "--", ...paths], { cwd: root, encoding: "utf8" });
+  const r = spawnSync("git", ["log", "-1", "--format=%cs", "--", ...paths], {
+    cwd: root,
+    encoding: "utf8",
+  });
   const day = r.status === 0 ? r.stdout.trim() : "";
   return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : today;
 }
@@ -191,16 +220,36 @@ const pages = [
   ...articles.map((article) => ({ path: `/notes/${article.slug}`, lastmod: notesChanged })),
 ];
 const cliChanged = lastChange("docs/content/docs", "cli");
-const htmlFiles = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "_next" ? [] : htmlFiles(join(dir, e.name))) : e.name.endsWith(".html") ? [join(dir, e.name)] : []));
+const htmlFiles = (dir) =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory()
+      ? e.name === "_next"
+        ? []
+        : htmlFiles(join(dir, e.name))
+      : e.name.endsWith(".html")
+        ? [join(dir, e.name)]
+        : [],
+  );
 const docsPaths = htmlFiles(join(out, "docs"))
-  .map((file) => relative(join(out, "docs"), file).replace(/\.html$/, "").replace(/(^|\/)index$/, ""))
+  .map((file) =>
+    relative(join(out, "docs"), file)
+      .replace(/\.html$/, "")
+      .replace(/(^|\/)index$/, ""),
+  )
   .filter((path) => path !== "404" && path !== "_not-found")
   .sort();
 for (const path of docsPaths) {
-  const source = path ? [`docs/content/docs/${path}.mdx`, `docs/content/docs/${path}/index.mdx`] : ["docs/content/docs/index.mdx"];
-  pages.push({ path: path ? `${DOCS_PATH}/${path}` : DOCS_PATH, lastmod: path.startsWith("cli") ? cliChanged : lastChange(...source) });
+  const source = path
+    ? [`docs/content/docs/${path}.mdx`, `docs/content/docs/${path}/index.mdx`]
+    : ["docs/content/docs/index.mdx"];
+  pages.push({
+    path: path ? `${DOCS_PATH}/${path}` : DOCS_PATH,
+    lastmod: path.startsWith("cli") ? cliChanged : lastChange(...source),
+  });
 }
 pages.push({ path: API_REFERENCE_PATH, lastmod: lastChange("backend/lib/api") });
 writeFileSync(join(out, "pages.json"), `${JSON.stringify(pages, null, 2)}\n`);
 
-console.log(`developer docs built into backend/public/_sites (docs, api-reference); ${pages.length} pages listed for the sitemap`);
+console.log(
+  `developer docs built into backend/public/_sites (docs, api-reference); ${pages.length} pages listed for the sitemap`,
+);

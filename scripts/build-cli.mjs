@@ -1,9 +1,10 @@
-/** Bundles the CLI into one file that Node 24 runs: backend/public/agenticid.mjs, plus its SHA-256 for the installer. */
-import { build } from "esbuild";
 import { createHash } from "node:crypto";
 import { chmod, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
+/** Bundles the CLI into one file that Node 24 runs: backend/public/agenticid.mjs, plus its SHA-256 for the installer. */
+import { build } from "esbuild";
 
 // The repo root, whatever folder the script runs from: module comments in the bundle name paths from here.
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");

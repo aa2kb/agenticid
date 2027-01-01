@@ -1,4 +1,6 @@
-import { defineHandler, type InferProps } from "void";
+import { defineHandler } from "void";
+import type { InferProps } from "void";
+
 import { PREVIEW_CONSOLE } from "@/lib/demo/preview";
 
 export type Props = InferProps<typeof loader>;

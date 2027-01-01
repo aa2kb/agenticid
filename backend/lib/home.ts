@@ -1,9 +1,11 @@
 /** Home's numbers: counts of one workspace's own rows (mail received and sent), by UTC day. */
 import { agents, attachments, messages } from "@schema";
-import { db } from "@/server/database";
 import { and, asc, count, desc, eq, gte, sql, sum } from "void/db";
+
 import { BUSIEST_LIMIT, CHART_DAYS, DAY_MS, dailySeries, dayOf } from "@/lib/console/stats";
 import type { HomeStats } from "@/lib/console/types";
+import { db } from "@/server/database";
+
 import { listAudit } from "./audit";
 
 export const BUSIEST_DAYS = 30;
@@ -23,9 +25,18 @@ export const NO_STATS: HomeStats = {
 const since = (today: number, days: number) => new Date((today - days + 1) * DAY_MS);
 
 export async function agentCounts(workspaceId: string, includeTotal = false) {
-  const rows = await db.select({ status: agents.status, count: count() }).from(agents).where(eq(agents.workspaceId, workspaceId)).groupBy(agents.status);
-  const of = (status: "active" | "deactivated") => rows.find((r) => r.status === status)?.count ?? 0;
-  return { ...(includeTotal ? { agentCount: rows.reduce((total, row) => total + row.count, 0) } : {}), activeAgents: of("active"), deactivatedAgents: of("deactivated") };
+  const rows = await db
+    .select({ status: agents.status, count: count() })
+    .from(agents)
+    .where(eq(agents.workspaceId, workspaceId))
+    .groupBy(agents.status);
+  const of = (status: "active" | "deactivated") =>
+    rows.find((r) => r.status === status)?.count ?? 0;
+  return {
+    ...(includeTotal ? { agentCount: rows.reduce((total, row) => total + row.count, 0) } : {}),
+    activeAgents: of("active"),
+    deactivatedAgents: of("deactivated"),
+  };
 }
 
 export async function messagesPerDay(workspaceId: string, today: number) {
@@ -34,7 +45,12 @@ export async function messagesPerDay(workspaceId: string, today: number) {
   const rows = await db
     .select({ day, count: count() })
     .from(messages)
-    .where(and(eq(messages.workspaceId, workspaceId), gte(messages.receivedAt, since(today, CHART_DAYS))))
+    .where(
+      and(
+        eq(messages.workspaceId, workspaceId),
+        gte(messages.receivedAt, since(today, CHART_DAYS)),
+      ),
+    )
     .groupBy(day);
   return dailySeries(rows, today);
 }
@@ -42,10 +58,19 @@ export async function messagesPerDay(workspaceId: string, today: number) {
 /** All messages ever, received and sent, and what they take up: the raw mails plus the attachments stored beside them. */
 async function storedMail(workspaceId: string) {
   const [[mail], [files]] = await Promise.all([
-    db.select({ count: count(), bytes: sum(messages.sizeBytes) }).from(messages).where(eq(messages.workspaceId, workspaceId)),
-    db.select({ bytes: sum(attachments.sizeBytes) }).from(attachments).where(eq(attachments.workspaceId, workspaceId)),
+    db
+      .select({ count: count(), bytes: sum(messages.sizeBytes) })
+      .from(messages)
+      .where(eq(messages.workspaceId, workspaceId)),
+    db
+      .select({ bytes: sum(attachments.sizeBytes) })
+      .from(attachments)
+      .where(eq(attachments.workspaceId, workspaceId)),
   ]);
-  return { messageCount: mail?.count ?? 0, storedBytes: Number(mail?.bytes ?? 0) + Number(files?.bytes ?? 0) };
+  return {
+    messageCount: mail?.count ?? 0,
+    storedBytes: Number(mail?.bytes ?? 0) + Number(files?.bytes ?? 0),
+  };
 }
 
 export async function busiestAgents(workspaceId: string, today: number) {
@@ -53,8 +78,16 @@ export async function busiestAgents(workspaceId: string, today: number) {
   return db
     .select({ slug: agents.slug, name: agents.displayName, count: received })
     .from(messages)
-    .innerJoin(agents, and(eq(agents.id, messages.agentId), eq(agents.workspaceId, messages.workspaceId)))
-    .where(and(eq(messages.workspaceId, workspaceId), gte(messages.receivedAt, since(today, BUSIEST_DAYS))))
+    .innerJoin(
+      agents,
+      and(eq(agents.id, messages.agentId), eq(agents.workspaceId, messages.workspaceId)),
+    )
+    .where(
+      and(
+        eq(messages.workspaceId, workspaceId),
+        gte(messages.receivedAt, since(today, BUSIEST_DAYS)),
+      ),
+    )
     .groupBy(agents.id)
     .orderBy(desc(received), asc(agents.slug))
     .limit(BUSIEST_LIMIT);

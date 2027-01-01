@@ -1,7 +1,8 @@
 import { defineHandler } from "void";
+
+import { ApiProblem } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireUser, signedInUser } from "@/server/guards";
-import { ApiProblem } from "@/server/api/problem";
 import { consoleAsker, consoleItems } from "@/server/items/console";
 
 /**
@@ -10,16 +11,26 @@ import { consoleAsker, consoleItems } from "@/server/items/console";
  */
 const handle = defineHandler(requireUser, async (c) => {
   const request = c.req.raw;
-  if (!["GET", "HEAD"].includes(request.method) && request.headers.get("origin") !== new URL(request.url).origin) {
+  if (
+    !["GET", "HEAD"].includes(request.method) &&
+    request.headers.get("origin") !== new URL(request.url).origin
+  ) {
     return c.json(apiError("bad_origin", "Request not allowed from this origin"), 403);
   }
   try {
-    const asker = await consoleAsker({ userId: signedInUser(c).id, orgId: c.get("orgId"), orgRole: c.get("orgRole") }, new URL(request.url).searchParams.get("agent") ?? undefined);
+    const asker = await consoleAsker(
+      { userId: signedInUser(c).id, orgId: c.get("orgId"), orgRole: c.get("orgRole") },
+      new URL(request.url).searchParams.get("agent") ?? undefined,
+    );
     const response = await consoleItems(request, asker);
-    if (!response.headers.has("cache-control")) response.headers.set("cache-control", "private, no-store");
+    if (!response.headers.has("cache-control")) {
+      response.headers.set("cache-control", "private, no-store");
+    }
     return response;
   } catch (error) {
-    if (error instanceof ApiProblem) return c.json(apiError(error.code, error.message), error.status);
+    if (error instanceof ApiProblem) {
+      return c.json(apiError(error.code, error.message), error.status);
+    }
     throw error;
   }
 });

@@ -4,6 +4,7 @@
  */
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
+
 import { apiNotFound, onApiError } from "../api/app";
 import { ApiProblem } from "../api/problem";
 import type { ApiEnv } from "../api/route";
@@ -26,6 +27,14 @@ app.onError(onApiError);
 export async function consolePerson(orgId: string | null, userId: string): Promise<Actor> {
   const workspace = await workspaceForOrg(orgId);
   if (!workspace) throw new ApiProblem(403, "forbidden", "This team is not available");
-  return { workspaceId: workspace.id, workspaceSlug: workspace.slug, mailDomain: workspace.mailDomain, agentId: "", keyId: "", scopes: [], userId };
+  return {
+    workspaceId: workspace.id,
+    workspaceSlug: workspace.slug,
+    mailDomain: workspace.mailDomain,
+    agentId: "",
+    keyId: "",
+    scopes: [],
+    userId,
+  };
 }
 export const consoleRepos = (request: Request, actor: Actor) => app.fetch(request, { actor });

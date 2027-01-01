@@ -6,7 +6,13 @@ import { NOTES_PUBLISHED } from "@/lib/seo/pages";
 
 export type SitemapEntry = { path: string; lastmod: string };
 
-const escapeXml = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+const escapeXml = (value: string) =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&apos;");
 const entry = (path: string) => `${SITE_URL}${path === "/" ? "" : path}`;
 
 /**
@@ -22,7 +28,13 @@ export function sitemapEntries(built: SitemapEntry[] | null, posts: BlogPost[]):
     ...articles.map((article) => ({ path: `/notes/${article.slug}`, lastmod: NOTES_PUBLISHED })),
   ];
   const blog: SitemapEntry[] = [
-    { path: "/blog", lastmod: posts.reduce((latest, post) => (post.updated > latest ? post.updated : latest), NOTES_PUBLISHED) },
+    {
+      path: "/blog",
+      lastmod: posts.reduce(
+        (latest, post) => (post.updated > latest ? post.updated : latest),
+        NOTES_PUBLISHED,
+      ),
+    },
     ...posts.map((post) => ({ path: `/blog/${post.slug}`, lastmod: post.updated })),
   ];
   const all = [...(built ?? fallback), ...blog];
@@ -31,9 +43,14 @@ export function sitemapEntries(built: SitemapEntry[] | null, posts: BlogPost[]):
 
 export const sitemapXml = (entries: SitemapEntry[]): string =>
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries
-    .map((item) => `  <url>\n    <loc>${escapeXml(entry(item.path))}</loc>\n    <lastmod>${item.lastmod}</lastmod>\n  </url>`)
+    .map(
+      (item) =>
+        `  <url>\n    <loc>${escapeXml(entry(item.path))}</loc>\n    <lastmod>${item.lastmod}</lastmod>\n  </url>`,
+    )
     .join("\n")}\n</urlset>\n`;
 
 /** The landing site welcomes crawlers and names the sitemap. The app is never indexed: its pages carry noindex (X-Robots-Tag and a meta tag), which crawlers can only read when robots.txt lets them in. */
 export const robotsTxt = (host: "site" | "app"): string =>
-  host === "site" ? `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n` : "User-agent: *\nAllow: /\n";
+  host === "site"
+    ? `User-agent: *\nAllow: /\n\nSitemap: ${SITE_URL}/sitemap.xml\n`
+    : "User-agent: *\nAllow: /\n";

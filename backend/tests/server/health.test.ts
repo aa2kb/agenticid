@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+
 import { toHealthResponse } from "@/server/health";
+
 import { request } from "../support/app";
 
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());

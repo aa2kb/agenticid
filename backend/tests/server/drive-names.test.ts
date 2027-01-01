@@ -1,6 +1,17 @@
 /** The physical bucket name: lossless, R2-compatible, derived only from the two immutable ids. */
 import { describe, expect, it } from "vitest";
-import { base32, bytesUuid, cleanName, contentTypeFor, idsFromPhysicalName, logicalKey, physicalBucketName, unbase32, uuidBytes } from "@/server/drive/names";
+
+import {
+  base32,
+  bytesUuid,
+  cleanName,
+  contentTypeFor,
+  idsFromPhysicalName,
+  logicalKey,
+  physicalBucketName,
+  unbase32,
+  uuidBytes,
+} from "@/server/drive/names";
 
 const TEAM = "0b1c2d3e-4f50-4162-8374-95a6b7c8d9e0";
 const BUCKET = "f0e1d2c3-b4a5-4968-9788-796a5b4c3d2e";
@@ -15,7 +26,10 @@ describe("bucket names", () => {
   });
 
   it("is lossless: both UUIDs come back from the name", () => {
-    expect(idsFromPhysicalName(physicalBucketName(TEAM, BUCKET))).toEqual({ teamUuid: TEAM, bucketUuid: BUCKET });
+    expect(idsFromPhysicalName(physicalBucketName(TEAM, BUCKET))).toEqual({
+      teamUuid: TEAM,
+      bucketUuid: BUCKET,
+    });
     for (let i = 0; i < 200; i++) {
       const [t, b] = [crypto.randomUUID(), crypto.randomUUID()];
       expect(idsFromPhysicalName(physicalBucketName(t, b))).toEqual({ teamUuid: t, bucketUuid: b });
@@ -23,7 +37,11 @@ describe("bucket names", () => {
   });
 
   it("is different for different ids and stays inside R2's rules (3 to 63 characters, no edge hyphen)", () => {
-    const names = new Set(Array.from({ length: 500 }, () => physicalBucketName(crypto.randomUUID(), crypto.randomUUID())));
+    const names = new Set(
+      Array.from({ length: 500 }, () =>
+        physicalBucketName(crypto.randomUUID(), crypto.randomUUID()),
+      ),
+    );
     expect(names.size).toBe(500);
     for (const name of names) expect(name).toMatch(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/);
   });
@@ -41,7 +59,9 @@ describe("names and types", () => {
   });
 
   it("refuses slashes, control characters, dots, blanks and long names", () => {
-    for (const bad of ["a/b", "a\\b", "x\u0000y", ".", "..", "   ", "x".repeat(256)]) expect(cleanName(bad).ok).toBe(false);
+    for (const bad of ["a/b", String.raw`a\b`, "x\u0000y", ".", "..", "   ", "x".repeat(256)]) {
+      expect(cleanName(bad).ok).toBe(false);
+    }
   });
 
   it("decides the served type from the extension", () => {

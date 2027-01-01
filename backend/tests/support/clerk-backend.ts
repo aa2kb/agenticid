@@ -20,7 +20,9 @@ export const clerkApi = {
     orgs.delete(id);
   }),
   getOrganizationMembershipList: vi.fn(async ({ userId }: { userId: string }) => ({
-    data: [...orgs].filter(([, org]) => org.members.includes(userId)).map(([id]) => ({ organization: { id } })),
+    data: [...orgs]
+      .filter(([, org]) => org.members.includes(userId))
+      .map(([id]) => ({ organization: { id } })),
   })),
 };
 
@@ -31,7 +33,10 @@ export function clerkBackendMock(actual: typeof import("@clerk/backend")) {
       const real = actual.createClerkClient(options);
       return {
         authenticateRequest: real.authenticateRequest.bind(real),
-        organizations: { createOrganization: clerkApi.createOrganization, deleteOrganization: clerkApi.deleteOrganization },
+        organizations: {
+          createOrganization: clerkApi.createOrganization,
+          deleteOrganization: clerkApi.deleteOrganization,
+        },
         users: { getOrganizationMembershipList: clerkApi.getOrganizationMembershipList },
       };
     },

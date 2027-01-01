@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { authNavAction, emailFromSearch, redirectFromSearch, signInWithEmailPath } from "./auth-links";
+
+import {
+  authNavAction,
+  emailFromSearch,
+  redirectFromSearch,
+  signInWithEmailPath,
+} from "./auth-links";
 
 describe("auth links", () => {
   it("shows Log in to visitors and Open app to signed-in users", () => {
@@ -26,6 +32,8 @@ describe("auth links", () => {
     expect(redirectFromSearch("?redirect=%2Fapp")).toBe("/");
     expect(redirectFromSearch("?redirect=%2Fapp%2Finbox%3Fview%3Dall")).toBe("/");
     expect(redirectFromSearch("?redirect=%2Fapplications")).toBe("/applications");
-    expect(redirectFromSearch("?redirect=%2Frepositories%3Ftab%3Dall")).toBe("/repositories?tab=all");
+    expect(redirectFromSearch("?redirect=%2Frepositories%3Ftab%3Dall")).toBe(
+      "/repositories?tab=all",
+    );
   });
 });

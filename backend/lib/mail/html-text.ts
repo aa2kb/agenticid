@@ -5,7 +5,17 @@
 import { decodeHTML } from "entities";
 
 /** Elements whose content is not part of the message. */
-const HIDDEN = new Set(["head", "iframe", "noembed", "noframes", "noscript", "script", "style", "template", "title"]);
+const HIDDEN = new Set([
+  "head",
+  "iframe",
+  "noembed",
+  "noframes",
+  "noscript",
+  "script",
+  "style",
+  "template",
+  "title",
+]);
 const BLOCKS = new Set(["div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "p", "tr"]);
 const CELLS = new Set(["td", "th"]);
 /** Marks a wanted line break, so the source's own line breaks can be folded into spaces. */
@@ -34,11 +44,14 @@ export async function htmlToText(html: string): Promise<string> {
         },
       })
       .transform(new Response(html.slice(0, MAX_HTML_CHARS).replaceAll(BREAK, "")));
-    const source = (await stripped.text()).replace(/^\s*<!doctype[^>]*>/i, "").replace(/\s+/g, " ").replaceAll(BREAK, "\n");
+    const source = (await stripped.text())
+      .replace(/^\s*<!doctype[^>]*>/i, "")
+      .replaceAll(/\s+/g, " ")
+      .replaceAll(BREAK, "\n");
     return decodeHTML(source)
-      .replace(/[^\S\n]+/g, " ")
-      .replace(/ ?\n ?/g, "\n")
-      .replace(/\n{3,}/g, "\n\n")
+      .replaceAll(/[^\S\n]+/g, " ")
+      .replaceAll(/ ?\n ?/g, "\n")
+      .replaceAll(/\n{3,}/g, "\n\n")
       .trim();
   } catch {
     return "";

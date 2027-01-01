@@ -3,8 +3,9 @@
  * mailbox, its agent and its workspace are all active.
  */
 import { agents, mailboxes, workspaces } from "@schema";
-import { db } from "@/server/database";
 import { and, eq } from "void/db";
+
+import { db } from "@/server/database";
 
 export interface Recipient {
   workspaceId: string;
@@ -14,11 +15,25 @@ export interface Recipient {
 
 export async function findRecipient(address: string): Promise<Recipient | undefined> {
   const rows = await db
-    .select({ workspaceId: mailboxes.workspaceId, agentId: mailboxes.agentId, mailboxId: mailboxes.id })
+    .select({
+      workspaceId: mailboxes.workspaceId,
+      agentId: mailboxes.agentId,
+      mailboxId: mailboxes.id,
+    })
     .from(mailboxes)
-    .innerJoin(agents, and(eq(agents.workspaceId, mailboxes.workspaceId), eq(agents.id, mailboxes.agentId)))
+    .innerJoin(
+      agents,
+      and(eq(agents.workspaceId, mailboxes.workspaceId), eq(agents.id, mailboxes.agentId)),
+    )
     .innerJoin(workspaces, eq(workspaces.id, mailboxes.workspaceId))
-    .where(and(eq(mailboxes.address, address.trim().toLowerCase()), eq(mailboxes.status, "active"), eq(agents.status, "active"), eq(workspaces.status, "active")))
+    .where(
+      and(
+        eq(mailboxes.address, address.trim().toLowerCase()),
+        eq(mailboxes.status, "active"),
+        eq(agents.status, "active"),
+        eq(workspaces.status, "active"),
+      ),
+    )
     .limit(1);
   return rows[0];
 }

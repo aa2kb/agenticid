@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+
 import { expect, it } from "vitest";
 
 it("explains the attachment handoff between Files and the Drive limitations", () => {

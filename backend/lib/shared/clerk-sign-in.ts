@@ -8,8 +8,10 @@ import { clerk, clerkErrorCode, clerkErrorMessage } from "./clerk";
 export type SignInMode = "sign-in" | "sign-up";
 export const NO_ACCOUNT = "No account for this email yet. Request access to join the waiting list.";
 /** Clerk lost the sign-in it was verifying (cleared cookies, or another tab of this browser signed in or out meanwhile). */
-export const LOST_ATTEMPT = "This sign-in expired, or was changed in another tab. Send a new code, or use a different email.";
-const isLostAttempt = (error: unknown) => /No sign[ -]?(in|up) attempt was found/i.test(clerkErrorMessage(error));
+export const LOST_ATTEMPT =
+  "This sign-in expired, or was changed in another tab. Send a new code, or use a different email.";
+const isLostAttempt = (error: unknown) =>
+  /No sign[ -]?(in|up) attempt was found/i.test(clerkErrorMessage(error));
 
 /** After the code: signed in, or a new account that still needs a name. */
 export type VerifyResult = "signed-in" | "needs-name";
@@ -17,8 +19,13 @@ export type VerifyResult = "signed-in" | "needs-name";
 async function startSignIn(email: string): Promise<void> {
   const signIn = await (await clerk()).client.signIn.create({ identifier: email });
   const factor = signIn.supportedFirstFactors?.find((f) => f.strategy === "email_code");
-  if (!factor || !("emailAddressId" in factor)) throw new Error("Email codes are not available for this account.");
-  await signIn.prepareFirstFactor({ strategy: "email_code", emailAddressId: factor.emailAddressId });
+  if (!factor || !("emailAddressId" in factor)) {
+    throw new Error("Email codes are not available for this account.");
+  }
+  await signIn.prepareFirstFactor({
+    strategy: "email_code",
+    emailAddressId: factor.emailAddressId,
+  });
 }
 
 async function startSignUp(email: string): Promise<void> {
@@ -33,8 +40,8 @@ export async function sendCode(email: string): Promise<SignInMode> {
     return "sign-in";
   } catch (error) {
     if (clerkErrorCode(error) !== "form_identifier_not_found") throw error;
-    await startSignUp(email).catch((refused) => {
-      throw clerkErrorCode(refused) === "sign_up_mode_restricted" ? new Error(NO_ACCOUNT) : refused;
+    await startSignUp(email).catch((error_) => {
+      throw clerkErrorCode(error_) === "sign_up_mode_restricted" ? new Error(NO_ACCOUNT) : error_;
     });
     return "sign-up";
   }
@@ -47,7 +54,12 @@ export async function resendCode(mode: SignInMode): Promise<void> {
     return;
   }
   const factor = signIn.supportedFirstFactors?.find((f) => f.strategy === "email_code");
-  if (factor && "emailAddressId" in factor) await signIn.prepareFirstFactor({ strategy: "email_code", emailAddressId: factor.emailAddressId });
+  if (factor && "emailAddressId" in factor) {
+    await signIn.prepareFirstFactor({
+      strategy: "email_code",
+      emailAddressId: factor.emailAddressId,
+    });
+  }
 }
 
 async function activate(sessionId: string | null): Promise<VerifyResult> {

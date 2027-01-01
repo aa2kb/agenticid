@@ -1,6 +1,6 @@
-@import 'tailwindcss';
-@import 'fumadocs-ui/css/neutral.css';
-@import 'fumadocs-ui/css/preset.css';
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
 
 html {
   scrollbar-gutter: stable;
@@ -35,8 +35,8 @@ html > body[data-scroll-locked] {
  * Phone touch targets (issue 354): Fumadocs' search and sidebar buttons in the mobile docs bar, and the sidebar button in
  * the open drawer, are 34px squares; each gets a 44px hit area around the same icon. Labels and behaviour are unchanged.
  */
-#nd-subnav button:is([aria-label='Open Search'], [aria-label='Open Sidebar']),
-button[aria-label='Open Sidebar'] {
+#nd-subnav button:is([aria-label="Open Search"], [aria-label="Open Sidebar"]),
+button[aria-label="Open Sidebar"] {
   min-width: 44px;
   min-height: 44px;
 }
@@ -52,18 +52,18 @@ button[aria-label='Open Sidebar'] {
   top: var(--agid-h, 56px);
 }
 
-#nd-sidebar-mobile button[aria-label='Close Sidebar'] {
+#nd-sidebar-mobile button[aria-label="Close Sidebar"] {
   min-width: 44px;
   min-height: 44px;
 }
 
-#nd-sidebar-mobile button[aria-label='Toggle Theme'] {
+#nd-sidebar-mobile button[aria-label="Toggle Theme"] {
   position: relative;
   overflow: visible;
 }
 
-#nd-sidebar-mobile button[aria-label='Toggle Theme']::before {
-  content: '';
+#nd-sidebar-mobile button[aria-label="Toggle Theme"]::before {
+  content: "";
   position: absolute;
   left: 0;
   right: 0;

@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { cleanSettings, checkBareName, fullName, nameFromLabel, parseFullName, parseValue, showValue, SUFFIX, FIELD_TYPES, type FieldType } from "./fields";
+
+import {
+  cleanSettings,
+  checkBareName,
+  fullName,
+  nameFromLabel,
+  parseFullName,
+  parseValue,
+  showValue,
+  SUFFIX,
+  FIELD_TYPES,
+} from "./fields";
+import type { FieldType } from "./fields";
 
 const rules = (type: FieldType, settings: Record<string, unknown> = {}, required = false) => {
   const cleaned = cleanSettings(type, settings);
@@ -39,10 +51,20 @@ describe("values", () => {
     expect(parseValue(rules("integer"), 12)).toEqual({ ok: true, stored: 12 });
     expect(parseValue(rules("integer"), 1.5)).toMatchObject({ ok: false });
     expect(parseValue(rules("integer", { min: 1 }), 0)).toMatchObject({ ok: false });
-    expect(parseValue(rules("decimal", { precision: 10, scale: 2 }), "12.5")).toEqual({ ok: true, stored: 1250 });
-    expect(parseValue(rules("decimal", { precision: 10, scale: 2 }), "12.555")).toMatchObject({ ok: false });
-    expect(parseValue(rules("decimal", { precision: 10, scale: 2 }), 12.5)).toMatchObject({ ok: false });
-    expect(parseValue(rules("email"), " A@Example.com ")).toEqual({ ok: true, stored: "a@example.com" });
+    expect(parseValue(rules("decimal", { precision: 10, scale: 2 }), "12.5")).toEqual({
+      ok: true,
+      stored: 1250,
+    });
+    expect(parseValue(rules("decimal", { precision: 10, scale: 2 }), "12.555")).toMatchObject({
+      ok: false,
+    });
+    expect(parseValue(rules("decimal", { precision: 10, scale: 2 }), 12.5)).toMatchObject({
+      ok: false,
+    });
+    expect(parseValue(rules("email"), " A@Example.com ")).toEqual({
+      ok: true,
+      stored: "a@example.com",
+    });
     expect(parseValue(rules("email"), "nope")).toMatchObject({ ok: false });
     expect(parseValue(rules("date"), "2026-02-30")).toMatchObject({ ok: false });
     expect(parseValue(rules("date"), "2026-12-12")).toEqual({ ok: true, stored: "2026-12-12" });

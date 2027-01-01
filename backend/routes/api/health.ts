@@ -1,4 +1,5 @@
 import { defineHandler } from "void";
+
 import { pingDb, toHealthResponse } from "@/server/health";
 
 /** Public health check: GET /api/health (503 when the database is down). */

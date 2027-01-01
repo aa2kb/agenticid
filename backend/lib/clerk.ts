@@ -6,7 +6,9 @@
  * a redirect to the Frontend API that refreshes the cookie and comes straight back.
  */
 import { createClerkClient } from "@clerk/backend";
-import { toSessionClaims, type SessionClaims } from "./session-claims";
+
+import { toSessionClaims } from "./session-claims";
+import type { SessionClaims } from "./session-claims";
 
 export type ClerkKeys = {
   secretKey: string;
@@ -26,13 +28,22 @@ export type ClerkResult =
 /** Authenticates a request with Clerk (cookie or Bearer). Never throws: failures count as signed out. */
 export async function authenticate(request: Request, keys: ClerkKeys): Promise<ClerkResult> {
   try {
-    const clerk = createClerkClient({ secretKey: keys.secretKey, publishableKey: keys.publishableKey, jwtKey: keys.jwtKey });
-    const state = await clerk.authenticateRequest(request, { authorizedParties: keys.authorizedParties, acceptsToken: "session_token" });
+    const clerk = createClerkClient({
+      secretKey: keys.secretKey,
+      publishableKey: keys.publishableKey,
+      jwtKey: keys.jwtKey,
+    });
+    const state = await clerk.authenticateRequest(request, {
+      authorizedParties: keys.authorizedParties,
+      acceptsToken: "session_token",
+    });
     if (state.status === "handshake") return { kind: "handshake", headers: state.headers };
     if (!state.isAuthenticated) return { kind: "signed-out" };
     const payload = state.toAuth().sessionClaims;
     const claims = toSessionClaims(payload);
-    return claims ? { kind: "signed-in", claims, issued: Number(payload.iat) * 1000 } : { kind: "signed-out" };
+    return claims
+      ? { kind: "signed-in", claims, issued: Number(payload.iat) * 1000 }
+      : { kind: "signed-out" };
   } catch {
     return { kind: "signed-out" };
   }

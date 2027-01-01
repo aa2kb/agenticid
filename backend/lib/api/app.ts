@@ -6,17 +6,20 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import type { ErrorHandler, NotFoundHandler } from "hono";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
+
+import { SITE_URL } from "@/lib/brand";
+
 import { databaseRoutes, keyDatabaseIdentity } from "../databases/routes";
 import { driveRoutes, keyDriveIdentity } from "../drive/routes";
-import { keyRepoIdentity, repoRoutes } from "../repos/routes";
 import { apiError } from "../errors";
-import { dataPath } from "../keys/subject";
 import { itemRoutes } from "../items/routes";
-import { searchRoutes } from "../search/routes";
+import { dataPath } from "../keys/subject";
 import { planningRoutes } from "../planning/routes";
-import { workspaceRoutes, logoRoute } from "../workspace/routes";
 import { rsvpRoutes } from "../planning/rsvp-routes";
+import { keyRepoIdentity, repoRoutes } from "../repos/routes";
+import { searchRoutes } from "../search/routes";
 import { keyTeamIdentity, teamRoutes } from "../teams/routes";
+import { workspaceRoutes, logoRoute } from "../workspace/routes";
 import { agentRoutes } from "./agent-routes";
 import { withCliSamples } from "./cli-samples";
 import { keyRoutes } from "./key-routes";
@@ -24,7 +27,6 @@ import { llmsText } from "./llms";
 import { mailRoutes } from "./mail-routes";
 import { ApiProblem } from "./problem";
 import type { ApiEnv } from "./route";
-import { SITE_URL } from "@/lib/brand";
 
 const DOCUMENT = {
   openapi: "3.1.0",
@@ -43,7 +45,10 @@ export const onApiError: ErrorHandler = (error, c) => {
   if (error instanceof ApiProblem) return c.json(apiError(error.code, error.message), error.status);
   // Thrown while reading the request: broken JSON (400) or another content type (415).
   if (error instanceof HTTPException && error.status < 500) {
-    return c.json(apiError("invalid_request", "Send a JSON body with content-type application/json"), error.status);
+    return c.json(
+      apiError("invalid_request", "Send a JSON body with content-type application/json"),
+      error.status,
+    );
   }
   console.error(error);
   return c.json(apiError("internal", "Something went wrong"), 500);
@@ -53,12 +58,23 @@ export const api = new OpenAPIHono<ApiEnv>();
 
 // The API reference (https://agenticid.cloud/docs/api-reference) can send "Try it" requests from the browser. Keys travel in
 // the Authorization header, never in cookies, so only that one origin is allowed.
-api.use("/v1/*", cors({ origin: SITE_URL, allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE"], allowHeaders: ["authorization", "content-type"], maxAge: 86400 }));
+api.use(
+  "/v1/*",
+  cors({
+    origin: SITE_URL,
+    allowMethods: ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    allowHeaders: ["authorization", "content-type"],
+    maxAge: 86_400,
+  }),
+);
 api.use("*", async (c, next) => {
   await next();
   if (!c.res.headers.has("cache-control")) c.header("cache-control", "no-store");
 });
-api.openAPIRegistry.registerComponent("securitySchemes", "agentKey", { type: "http", scheme: "bearer" });
+api.openAPIRegistry.registerComponent("securitySchemes", "agentKey", {
+  type: "http",
+  scheme: "bearer",
+});
 api.route("/", agentRoutes);
 api.route("/", keyRoutes);
 api.route("/", mailRoutes);
@@ -78,16 +94,42 @@ export const apiDocument = () => {
   const doc = api.getOpenAPI31Document(DOCUMENT);
   for (const [path, item] of Object.entries(doc.paths ?? {})) {
     if (item?.get && dataPath(path)) {
-      (item.get.parameters ??= []).push({ in: "query", name: "agent", schema: { type: "string" }, description: "Read data for this agent id or slug. Another agent requires Admin in the same workspace." });
+      (item.get.parameters ??= []).push({
+        in: "query",
+        name: "agent",
+        schema: { type: "string" },
+        description:
+          "Read data for this agent id or slug. Another agent requires Admin in the same workspace.",
+      });
     }
   }
-  Object.assign(doc.paths!, { "/api/webhooks/clerk": { post: {
-    operationId: "receiveClerkEvent", summary: "Receive a signed Clerk directory event", security: [], "x-cli": false,
-    description: "Clerk only. The server verifies the raw body, timestamp, signature and configured instance before synchronizing people, organizations and memberships. No CLI action.",
-    parameters: ["svix-id", "svix-timestamp", "svix-signature"].map(name => ({ in: "header", required: true, name, schema: { type: "string" } })),
-    requestBody: { required: true, content: { "application/json": { schema: { type: "object" } } } },
-    responses: { 200: { description: "Applied or already current" }, 400: { description: "Invalid delivery" }, 503: { description: "Retry delivery" } },
-  } } });
+  Object.assign(doc.paths!, {
+    "/api/webhooks/clerk": {
+      post: {
+        operationId: "receiveClerkEvent",
+        summary: "Receive a signed Clerk directory event",
+        security: [],
+        "x-cli": false,
+        description:
+          "Clerk only. The server verifies the raw body, timestamp, signature and configured instance before synchronizing people, organizations and memberships. No CLI action.",
+        parameters: ["svix-id", "svix-timestamp", "svix-signature"].map((name) => ({
+          in: "header",
+          required: true,
+          name,
+          schema: { type: "string" },
+        })),
+        requestBody: {
+          required: true,
+          content: { "application/json": { schema: { type: "object" } } },
+        },
+        responses: {
+          200: { description: "Applied or already current" },
+          400: { description: "Invalid delivery" },
+          503: { description: "Retry delivery" },
+        },
+      },
+    },
+  });
   return withCliSamples(doc);
 };
 export const apiLlmsText = () => llmsText(apiDocument());

@@ -1,7 +1,16 @@
-import { defineHandler, type InferProps } from "void";
+import { defineHandler } from "void";
+import type { InferProps } from "void";
+
 import { planningPage } from "@/server/console";
 import { requirePageUser, signedInUser } from "@/server/guards";
 
 export type Props = InferProps<typeof loader>;
 
-export const loader = defineHandler(requirePageUser, (c) => planningPage(signedInUser(c), c.get("orgId"), c.get("orgRole"), { agent: c.req.query("agent"), tasks: c.req.query("tasks"), list: c.req.query("list"), task: c.req.query("task") }));
+export const loader = defineHandler(requirePageUser, (c) =>
+  planningPage(signedInUser(c), c.get("orgId"), c.get("orgRole"), {
+    agent: c.req.query("agent"),
+    tasks: c.req.query("tasks"),
+    list: c.req.query("list"),
+    task: c.req.query("task"),
+  }),
+);

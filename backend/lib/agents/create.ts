@@ -3,31 +3,42 @@
  * write through here, so the agent limit holds for both.
  */
 import { agents, agentTeamMembers, agentTeams, mailboxes, workspaces } from "@schema";
-import { db } from "@/server/database";
 import { and, count, eq, inArray, sql } from "void/db";
+
 import { randomAvatar } from "@/lib/agent/avatar";
 import { AGENT_LIMIT } from "@/lib/agent/rules";
+import { db } from "@/server/database";
+
 import { ApiProblem } from "../api/problem";
 import type { AgentInput } from "../api/schemas";
-import { routing } from "../mail/routing";
 import { newId } from "../ids";
 import type { Actor } from "../keys/actor";
-import { auditEntry, type Author } from "./audit-entry";
-import { assertManager } from "./manager-check";
-import { getAgent, type ApiAgent } from "./read";
+import { routing } from "../mail/routing";
 import { ensureAllAgents, recordTeam, runBatch } from "../teams/model";
+import { auditEntry } from "./audit-entry";
+import type { Author } from "./audit-entry";
+import { assertManager } from "./manager-check";
+import { getAgent } from "./read";
+import type { ApiAgent } from "./read";
 
 /** Where a new agent goes, and who is recorded as adding it: an agent with a key, or a member in the console. */
 export type Creator = Author & { workspaceSlug: string; mailDomain: string };
 
 async function slugTaken(workspaceId: string, slug: string): Promise<boolean> {
-  const rows = await db.select({ id: agents.id }).from(agents).where(and(eq(agents.workspaceId, workspaceId), eq(agents.slug, slug))).limit(1);
+  const rows = await db
+    .select({ id: agents.id })
+    .from(agents)
+    .where(and(eq(agents.workspaceId, workspaceId), eq(agents.slug, slug)))
+    .limit(1);
   return rows.length > 0;
 }
 
 /** Every agent counts, deactivated included: it still holds its address and mailbox. */
 async function atAgentLimit(workspaceId: string): Promise<boolean> {
-  const [row] = await db.select({ total: count() }).from(agents).where(eq(agents.workspaceId, workspaceId));
+  const [row] = await db
+    .select({ total: count() })
+    .from(agents)
+    .where(eq(agents.workspaceId, workspaceId));
   return (row?.total ?? 0) >= AGENT_LIMIT;
 }
 
@@ -36,31 +47,58 @@ const taken = () => new ApiProblem(409, "slug_taken", "slug is already used in t
 /** The teams a new agent joins: active custom teams of this workspace (All Agents needs no entry). */
 async function joinableTeams(workspaceId: string, teamIds: string[]): Promise<string[]> {
   const wanted = [...new Set(teamIds)];
-  if (!wanted.length) return [];
-  const rows = await db.select({ id: agentTeams.id, kind: agentTeams.kind, status: agentTeams.status }).from(agentTeams).where(and(eq(agentTeams.workspaceId, workspaceId), inArray(agentTeams.id, wanted)));
+  if (wanted.length === 0) return [];
+  const rows = await db
+    .select({ id: agentTeams.id, kind: agentTeams.kind, status: agentTeams.status })
+    .from(agentTeams)
+    .where(and(eq(agentTeams.workspaceId, workspaceId), inArray(agentTeams.id, wanted)));
   const byId = new Map(rows.map((r) => [r.id, r]));
   for (const id of wanted) {
     const row = byId.get(id);
-    if (!row) throw new ApiProblem(422, "invalid_team", `teamIds: ${id} is not a team of this workspace`);
-    if (row.status === "archived") throw new ApiProblem(422, "team_archived", `teamIds: ${id} is archived; restore it first`);
+    if (!row) {
+      throw new ApiProblem(422, "invalid_team", `teamIds: ${id} is not a team of this workspace`);
+    }
+    if (row.status === "archived") {
+      throw new ApiProblem(422, "team_archived", `teamIds: ${id} is archived; restore it first`);
+    }
   }
   return wanted.filter((id) => byId.get(id)?.kind === "custom");
 }
 
-export async function writeAgent(creator: Creator, { slug, displayName, title, team, managerId, teamIds = [], avatar, canCreateTeams = true }: AgentInput): Promise<{ id: string; address: string }> {
+export async function writeAgent(
+  creator: Creator,
+  {
+    slug,
+    displayName,
+    title,
+    team,
+    managerId,
+    teamIds = [],
+    avatar,
+    canCreateTeams = true,
+  }: AgentInput,
+): Promise<{ id: string; address: string }> {
   const { workspaceId } = creator;
   // A soft cap: requests at the same moment can pass it by one or two.
-  if (await atAgentLimit(workspaceId)) throw new ApiProblem(409, "agent_limit", `A workspace can have ${AGENT_LIMIT} agents`);
+  if (await atAgentLimit(workspaceId)) {
+    throw new ApiProblem(409, "agent_limit", `A workspace can have ${AGENT_LIMIT} agents`);
+  }
   if (await slugTaken(workspaceId, slug)) throw taken();
   if (managerId) await assertManager(workspaceId, managerId);
   const joining = await joinableTeams(workspaceId, teamIds);
   await ensureAllAgents(workspaceId);
-  const picked = { ...randomAvatar(Math.random), ...Object.fromEntries(Object.entries(avatar ?? {}).filter(([, v]) => v)) };
+  const picked = {
+    ...randomAvatar(Math.random),
+    ...Object.fromEntries(Object.entries(avatar ?? {}).filter(([, v]) => v)),
+  };
   const id = newId("ag");
   const mailboxId = newId("mb");
   const routes = routing();
   if (routes) {
-    const box = { id: mailboxId, address: slug + "." + creator.workspaceSlug + "@" + creator.mailDomain };
+    const box = {
+      id: mailboxId,
+      address: `${slug}.${creator.workspaceSlug}@${creator.mailDomain}`,
+    };
     await routes.ensure(box, await routes.list());
   }
   // Resolve the current suffix inside the insert, serialized with any concurrent rename.
@@ -68,12 +106,32 @@ export async function writeAgent(creator: Creator, { slug, displayName, title, t
   const createdAt = new Date();
   try {
     await runBatch([
-      db.insert(agents).values({ id, workspaceId, slug, displayName, title, team, managerId, canCreateTeams, avatarShape: picked.shape, avatarEyes: picked.eyes, avatarColor: picked.color, createdAt }),
+      db.insert(agents).values({
+        id,
+        workspaceId,
+        slug,
+        displayName,
+        title,
+        team,
+        managerId,
+        canCreateTeams,
+        avatarShape: picked.shape,
+        avatarEyes: picked.eyes,
+        avatarColor: picked.color,
+        createdAt,
+      }),
       db.insert(mailboxes).values({ id: mailboxId, workspaceId, agentId: id, address, createdAt }),
       auditEntry(creator, "agent.created", "agent", id, createdAt),
       ...joining.flatMap((teamId) => [
-        db.insert(agentTeamMembers).values({ workspaceId, teamId, agentId: id, role: "member", createdAt }),
-        ...recordTeam({ ...creator, agentId: null, admin: false, readAll: false }, teamId, "member_added", { subjectAgentId: id, detail: { via: "agent_created" }, at: createdAt }),
+        db
+          .insert(agentTeamMembers)
+          .values({ workspaceId, teamId, agentId: id, role: "member", createdAt }),
+        ...recordTeam(
+          { ...creator, agentId: null, admin: false, readAll: false },
+          teamId,
+          "member_added",
+          { subjectAgentId: id, detail: { via: "agent_created" }, at: createdAt },
+        ),
       ]),
     ]);
   } catch (error) {
@@ -81,12 +139,19 @@ export async function writeAgent(creator: Creator, { slug, displayName, title, t
     if (await slugTaken(workspaceId, slug)) throw taken();
     throw error;
   }
-  const [mailbox] = await db.select({ address: mailboxes.address }).from(mailboxes).where(and(eq(mailboxes.workspaceId, workspaceId), eq(mailboxes.agentId, id))).limit(1);
+  const [mailbox] = await db
+    .select({ address: mailboxes.address })
+    .from(mailboxes)
+    .where(and(eq(mailboxes.workspaceId, workspaceId), eq(mailboxes.agentId, id)))
+    .limit(1);
   return { id, address: mailbox!.address };
 }
 
 export async function createAgent(actor: Actor, input: AgentInput): Promise<ApiAgent> {
   const { workspaceId, workspaceSlug, mailDomain, agentId } = actor;
-  const { id } = await writeAgent({ workspaceId, workspaceSlug, mailDomain, actorType: "agent", actorId: agentId }, input);
+  const { id } = await writeAgent(
+    { workspaceId, workspaceSlug, mailDomain, actorType: "agent", actorId: agentId },
+    input,
+  );
   return getAgent(actor, id);
 }

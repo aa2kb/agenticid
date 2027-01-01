@@ -1,4 +1,5 @@
 import { defineConfig, mergeConfig } from "vitest/config";
+
 import viteConfig from "./vite.config.ts";
 
 // Placeholder Clerk values so Void's env check stays quiet; tests mock "void/env" (tests/support/clerk.ts).
@@ -18,14 +19,25 @@ export default mergeConfig(
       projects: [
         {
           extends: true,
-          test: { name: "server", environment: "node", include: ["lib/**/*.test.ts", "tests/server/**/*.test.ts"], exclude: ["lib/shared/**", "node_modules/**"], setupFiles: ["./tests/support/html-rewriter.ts"] },
+          test: {
+            name: "server",
+            environment: "node",
+            include: ["lib/**/*.test.ts", "tests/server/**/*.test.ts"],
+            exclude: ["lib/shared/**", "node_modules/**"],
+            setupFiles: ["./tests/support/html-rewriter.ts"],
+          },
         },
         {
           extends: true,
           test: {
             name: "web",
             environment: "jsdom",
-            include: ["lib/shared/**/*.test.ts", "src/{lib,hooks,components}/**/*.test.{ts,tsx}", "tests/pages/**/*.test.tsx", "scripts/**/*.test.ts"],
+            include: [
+              "lib/shared/**/*.test.ts",
+              "src/{lib,hooks,components}/**/*.test.{ts,tsx}",
+              "tests/pages/**/*.test.tsx",
+              "scripts/**/*.test.ts",
+            ],
             setupFiles: ["./tests/support/dom-setup.ts"],
           },
         },

@@ -3,6 +3,7 @@
  * the files are read at build time, so the pages, the sitemap and the RSS feed all come from the same list.
  */
 import { parse } from "yaml";
+
 import { faqFromSections, splitPost } from "./sections";
 
 export type BlogFaq = { question: string; answer: string };
@@ -48,19 +49,29 @@ function text(file: string, data: Record<string, unknown>, key: string, required
 
 function day(file: string, data: Record<string, unknown>, key: string, required: boolean): string {
   const raw = data[key];
-  const value = raw instanceof Date ? raw.toISOString().slice(0, 10) : text(file, data, key, required);
-  if (value && (!DAY.test(value) || Number.isNaN(Date.parse(value)))) throw new Error(`${file}: front matter "${key}" must be a date like 2026-12-15`);
+  const value =
+    raw instanceof Date ? raw.toISOString().slice(0, 10) : text(file, data, key, required);
+  if (value && (!DAY.test(value) || Number.isNaN(Date.parse(value)))) {
+    throw new Error(`${file}: front matter "${key}" must be a date like 2026-12-15`);
+  }
   return value;
 }
 
 /** Reads one post from its file name and content. Throws an error naming the file when the front matter is not valid. */
 export function parsePost(file: string, raw: string): BlogPost {
   const match = FRONT_MATTER.exec(raw);
-  if (!match) throw new Error(`${file}: the file must start with a front matter block between --- lines`);
+  if (!match) {
+    throw new Error(`${file}: the file must start with a front matter block between --- lines`);
+  }
   const data = (parse(match[1]!) ?? {}) as Record<string, unknown>;
-  const fromName = file.replace(/^.*\//, "").replace(/\.md$/, "").replace(/^\d{4}-\d{2}-\d{2}-/, "");
+  const fromName = file
+    .replace(/^.*\//, "")
+    .replace(/\.md$/, "")
+    .replace(/^\d{4}-\d{2}-\d{2}-/, "");
   const slug = text(file, data, "slug", false) || fromName;
-  if (!SLUG.test(slug)) throw new Error(`${file}: the slug "${slug}" must be lower-case words joined by dashes`);
+  if (!SLUG.test(slug)) {
+    throw new Error(`${file}: the slug "${slug}" must be lower-case words joined by dashes`);
+  }
   const title = text(file, data, "title");
   const date = day(file, data, "date", true);
   const updated = day(file, data, "updated", false) || date;
@@ -70,10 +81,23 @@ export function parsePost(file: string, raw: string): BlogPost {
   if (first && first[1]!.trim() === title) body = body.slice(first[0].length).trim();
   if (!body) throw new Error(`${file}: the post has no text`);
   const keywordData = data.keywords ?? data.keyword;
-  const keywords = Array.isArray(keywordData) ? keywordData.map(String) : String(keywordData ?? "").split(",").map((k) => k.trim());
+  const keywords = Array.isArray(keywordData)
+    ? keywordData.map(String)
+    : String(keywordData ?? "")
+        .split(",")
+        .map((k) => k.trim());
   const image = data.image
     ? {
-        src: text(file, { image: typeof data.image === "string" ? data.image : (data.image as Record<string, unknown>).src }, "image"),
+        src: text(
+          file,
+          {
+            image:
+              typeof data.image === "string"
+                ? data.image
+                : (data.image as Record<string, unknown>).src,
+          },
+          "image",
+        ),
         alt: text(file, data, "imageAlt"),
         credit: text(file, data, "imageCredit", false) || undefined,
         creditUrl: text(file, data, "imageCreditUrl", false) || undefined,
@@ -83,7 +107,9 @@ export function parsePost(file: string, raw: string): BlogPost {
     const entry = item as Record<string, unknown>;
     const question = text(file, { q: entry.question ?? entry.q }, "q");
     const answer = text(file, { a: entry.answer ?? entry.a }, "a");
-    if (!question || !answer) throw new Error(`${file}: faq entry ${index + 1} needs a question and an answer`);
+    if (!question || !answer) {
+      throw new Error(`${file}: faq entry ${index + 1} needs a question and an answer`);
+    }
     return { question, answer };
   });
   const bodyFaq = faqFromSections(splitPost(body).sections);
@@ -100,7 +126,7 @@ export function parsePost(file: string, raw: string): BlogPost {
     image,
     readMinutes: Math.max(1, Math.round(body.split(/\s+/).length / 220)),
     body,
-    faq: faq.length ? faq : bodyFaq,
+    faq: faq.length > 0 ? faq : bodyFaq,
     faqInBody: faq.length === 0 && bodyFaq.length > 0,
     draft: data.draft === true,
   };
@@ -114,11 +140,18 @@ export function parsePosts(files: Record<string, string>): BlogPost[] {
     if (seen.has(post.slug)) throw new Error(`Two blog posts have the slug "${post.slug}"`);
     seen.add(post.slug);
   }
-  return posts.filter((post) => !post.draft).sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
+  return posts
+    .filter((post) => !post.draft)
+    .sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug));
 }
 
-const files = import.meta.glob("./posts/*.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+const files = import.meta.glob("./posts/*.md", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+}) as Record<string, string>;
 
 export const posts: BlogPost[] = parsePosts(files);
 
-export const findPost = (slug: string): BlogPost | undefined => posts.find((post) => post.slug === slug);
+export const findPost = (slug: string): BlogPost | undefined =>
+  posts.find((post) => post.slug === slug);

@@ -16,7 +16,10 @@ const sections = [
   { id: "api", label: "API Reference", href: API_REFERENCE_PATH },
 ];
 
-const links = (cls) => sections.map((s) => `<a class="${cls}" data-section="${s.id}" href="${s.href}">${s.label}</a>`).join("");
+const links = (cls) =>
+  sections
+    .map((s) => `<a class="${cls}" data-section="${s.id}" href="${s.href}">${s.label}</a>`)
+    .join("");
 
 export const HEADER_HTML = `<header class="agid-header" id="agid-header">
   <div class="agid-bar">

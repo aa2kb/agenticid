@@ -6,7 +6,21 @@
  * are `<name>__<suffix>` (`contact_email__email`). `__` is reserved for that join: a bare name never contains it.
  */
 
-export const FIELD_TYPES = ["short_text", "long_text", "integer", "decimal", "email", "phone", "url", "date", "timestamp", "checkbox", "single_select", "person", "relation"] as const;
+export const FIELD_TYPES = [
+  "short_text",
+  "long_text",
+  "integer",
+  "decimal",
+  "email",
+  "phone",
+  "url",
+  "date",
+  "timestamp",
+  "checkbox",
+  "single_select",
+  "person",
+  "relation",
+] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
 
 /** The fixed, documented suffix of each type. */
@@ -59,7 +73,9 @@ export const SQL_TYPE: Record<FieldType, "TEXT" | "INTEGER"> = {
   relation: "TEXT",
 };
 
-const SUFFIX_TO_TYPE = new Map(Object.entries(SUFFIX).map(([type, suffix]) => [suffix, type as FieldType]));
+const SUFFIX_TO_TYPE = new Map(
+  Object.entries(SUFFIX).map(([type, suffix]) => [suffix, type as FieldType]),
+);
 
 /** Platform and product limits. */
 export const LIMITS = {
@@ -93,10 +109,20 @@ export type NameCheck = { ok: true; name: string } | { ok: false; message: strin
 export function checkBareName(raw: unknown, what = "name"): NameCheck {
   if (typeof raw !== "string" || !raw) return { ok: false, message: `Give the ${what}` };
   if (raw.includes("__")) {
-    return { ok: false, message: `The ${what} "${raw}" contains "__", which is reserved. Give the bare ${what} and the type separately; the column becomes ${what === "name" ? "<name>__<type>" : "that name"}` };
+    return {
+      ok: false,
+      message: `The ${what} "${raw}" contains "__", which is reserved. Give the bare ${what} and the type separately; the column becomes ${what === "name" ? "<name>__<type>" : "that name"}`,
+    };
   }
-  if (raw.length > LIMITS.nameMax) return { ok: false, message: `The ${what} can have up to ${LIMITS.nameMax} characters` };
-  if (!BARE.test(raw)) return { ok: false, message: `The ${what} "${raw}" must use lower case letters, digits and single underscores, and start with a letter` };
+  if (raw.length > LIMITS.nameMax) {
+    return { ok: false, message: `The ${what} can have up to ${LIMITS.nameMax} characters` };
+  }
+  if (!BARE.test(raw)) {
+    return {
+      ok: false,
+      message: `The ${what} "${raw}" must use lower case letters, digits and single underscores, and start with a letter`,
+    };
+  }
   return { ok: true, name: raw };
 }
 
@@ -120,11 +146,11 @@ export const labelFromName = (name: string) => {
 export const nameFromLabel = (label: string) =>
   label
     .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
+    .replaceAll(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
+    .replaceAll(/[^a-z0-9]+/g, "_")
     .replace(/^[^a-z]+/, "")
-    .replace(/_+$/g, "")
+    .replaceAll(/_+$/g, "")
     .slice(0, LIMITS.nameMax);
 
 // --- Settings --------------------------------------------------------------------------------------------------------
@@ -147,7 +173,10 @@ const bad = (message: string): Problem => ({ ok: false, message });
 const OPTION_KEY = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 
 /** Validates and completes the settings of a type; rejects settings the type does not have. */
-export function cleanSettings(type: FieldType, raw: unknown): { ok: true; settings: Settings } | Problem {
+export function cleanSettings(
+  type: FieldType,
+  raw: unknown,
+): { ok: true; settings: Settings } | Problem {
   const input = (raw ?? {}) as Record<string, unknown>;
   if (typeof input !== "object" || Array.isArray(input)) return bad("settings must be an object");
   const allowed: Record<FieldType, string[]> = {
@@ -165,11 +194,16 @@ export function cleanSettings(type: FieldType, raw: unknown): { ok: true; settin
     person: [],
     relation: ["table"],
   };
-  for (const key of Object.keys(input)) if (!allowed[type].includes(key)) return bad(`${key} is not a setting of ${TYPE_LABELS[type]} fields`);
+  for (const key of Object.keys(input)) {
+    if (!allowed[type].includes(key))
+      return bad(`${key} is not a setting of ${TYPE_LABELS[type]} fields`);
+  }
   const int = (key: string, low: number, high: number) => {
     const value = input[key];
     if (value === undefined || value === null) return undefined;
-    if (typeof value !== "number" || !Number.isSafeInteger(value) || value < low || value > high) return bad(`${key} must be a whole number from ${low} to ${high}`);
+    if (typeof value !== "number" || !Number.isSafeInteger(value) || value < low || value > high) {
+      return bad(`${key} must be a whole number from ${low} to ${high}`);
+    }
     return value;
   };
   const settings: Settings = {};
@@ -199,25 +233,42 @@ export function cleanSettings(type: FieldType, raw: unknown): { ok: true; settin
     for (const key of ["min", "max"] as const) {
       const value = input[key];
       if (value === undefined || value === null) continue;
-      if (typeof value !== "string") return bad(`${key} must be a decimal written as text, like "0.00"`);
+      if (typeof value !== "string") {
+        return bad(`${key} must be a decimal written as text, like "0.00"`);
+      }
       const parsed = parseDecimal(value, settings.precision, settings.scale);
       if ("message" in parsed) return bad(`${key}: ${parsed.message}`);
       settings[key] = Number(parsed.stored);
     }
-    if (settings.min !== undefined && settings.max !== undefined && settings.min > settings.max) return bad("min cannot be above max");
+    if (settings.min !== undefined && settings.max !== undefined && settings.min > settings.max) {
+      return bad("min cannot be above max");
+    }
   }
   if (type === "single_select") {
     const options = input.options;
-    if (!Array.isArray(options) || !options.length) return bad("options needs at least one option");
-    if (options.length > LIMITS.optionsMax) return bad(`A select can have up to ${LIMITS.optionsMax} options`);
+    if (!Array.isArray(options) || options.length === 0)
+      return bad("options needs at least one option");
+    if (options.length > LIMITS.optionsMax) {
+      return bad(`A select can have up to ${LIMITS.optionsMax} options`);
+    }
     const seen = new Set<string>();
     const cleaned: SelectOption[] = [];
     for (const option of options) {
-      const o = (typeof option === "string" ? { key: nameFromLabel(option).replaceAll("_", "-"), label: option } : option) as Record<string, unknown>;
+      const o = (
+        typeof option === "string"
+          ? { key: nameFromLabel(option).replaceAll("_", "-"), label: option }
+          : option
+      ) as Record<string, unknown>;
       const key = typeof o?.key === "string" ? o.key : "";
       const label = typeof o?.label === "string" && o.label.trim() ? o.label.trim() : key;
-      if (!OPTION_KEY.test(key)) return bad(`Option key "${key}" must use lower case letters, digits, "-" and "_" (up to 40 characters)`);
-      if (label.length > LIMITS.labelMax) return bad(`Option labels can have up to ${LIMITS.labelMax} characters`);
+      if (!OPTION_KEY.test(key)) {
+        return bad(
+          `Option key "${key}" must use lower case letters, digits, "-" and "_" (up to 40 characters)`,
+        );
+      }
+      if (label.length > LIMITS.labelMax) {
+        return bad(`Option labels can have up to ${LIMITS.labelMax} characters`);
+      }
       if (seen.has(key)) return bad(`Option key "${key}" is used twice`);
       seen.add(key);
       cleaned.push({ key, label });
@@ -243,13 +294,19 @@ type Parsed = { ok: true; stored: Stored } | Problem;
 
 export type Rules = { type: FieldType; settings: Settings; required: boolean };
 
-export function parseDecimal(text: string, precision: number, scale: number): { stored: number } | { message: string } {
+export function parseDecimal(
+  text: string,
+  precision: number,
+  scale: number,
+): { stored: number } | { message: string } {
   const match = /^(-)?(\d+)(?:\.(\d+))?$/.exec(text.trim());
-  if (!match) return { message: "must be a decimal written as text, like \"12.50\"" };
+  if (!match) return { message: 'must be a decimal written as text, like "12.50"' };
   const whole = match[2]!.replace(/^0+(?=\d)/, "");
   const fraction = match[3] ?? "";
   if (fraction.length > scale) return { message: `has more than ${scale} decimal places` };
-  if (whole.replace(/^0+$/, "").length > precision - scale) return { message: `has more than ${precision - scale} digits before the decimal point` };
+  if (whole.replace(/^0+$/, "").length > precision - scale) {
+    return { message: `has more than ${precision - scale} digits before the decimal point` };
+  }
   const digits = whole + fraction.padEnd(scale, "0");
   const stored = Number(digits) * (match[1] && Number(digits) !== 0 ? -1 : 1);
   if (!Number.isSafeInteger(stored)) return { message: "is too large" };
@@ -266,7 +323,8 @@ export function showDecimal(stored: number, scale: number): string {
 
 const EMAIL = /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/;
 const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-const ISO_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
+const ISO_TIME =
+  /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:?\d{2})$/i;
 
 /** Validates one value against a field's rules. `null` means empty. `undefined` is handled by the caller. */
 export function parseValue(rules: Rules, value: unknown): Parsed {
@@ -278,47 +336,73 @@ export function parseValue(rules: Rules, value: unknown): Parsed {
       if (typeof value !== "string") return bad("must be text");
       const text = value.normalize("NFC");
       if (rules.required && !text.trim()) return bad("is required and cannot be blank");
-      if (text.length > (settings.maxLength ?? 0)) return bad(`can have up to ${settings.maxLength} characters`);
-      if (type === "short_text" && /[\r\n]/.test(text)) return bad("must be one line; use a long text field for several lines");
+      if (text.length > (settings.maxLength ?? 0)) {
+        return bad(`can have up to ${settings.maxLength} characters`);
+      }
+      if (type === "short_text" && /[\r\n]/.test(text)) {
+        return bad("must be one line; use a long text field for several lines");
+      }
       return { ok: true, stored: text };
     }
     case "integer": {
-      if (typeof value !== "number" || !Number.isSafeInteger(value)) return bad("must be a whole number");
-      if (settings.min !== undefined && value < settings.min) return bad(`must be at least ${settings.min}`);
-      if (settings.max !== undefined && value > settings.max) return bad(`must be at most ${settings.max}`);
+      if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+        return bad("must be a whole number");
+      }
+      if (settings.min !== undefined && value < settings.min) {
+        return bad(`must be at least ${settings.min}`);
+      }
+      if (settings.max !== undefined && value > settings.max) {
+        return bad(`must be at most ${settings.max}`);
+      }
       return { ok: true, stored: value };
     }
     case "decimal": {
-      if (typeof value !== "string") return bad("must be a decimal written as text, like \"12.50\"");
+      if (typeof value !== "string") return bad('must be a decimal written as text, like "12.50"');
       const parsed = parseDecimal(value, settings.precision ?? 18, settings.scale ?? 2);
       if ("message" in parsed) return bad(parsed.message);
-      if (settings.min !== undefined && parsed.stored < settings.min) return bad(`must be at least ${showDecimal(settings.min, settings.scale ?? 2)}`);
-      if (settings.max !== undefined && parsed.stored > settings.max) return bad(`must be at most ${showDecimal(settings.max, settings.scale ?? 2)}`);
+      if (settings.min !== undefined && parsed.stored < settings.min) {
+        return bad(`must be at least ${showDecimal(settings.min, settings.scale ?? 2)}`);
+      }
+      if (settings.max !== undefined && parsed.stored > settings.max) {
+        return bad(`must be at most ${showDecimal(settings.max, settings.scale ?? 2)}`);
+      }
       return { ok: true, stored: parsed.stored };
     }
     case "email": {
       if (typeof value !== "string") return bad("must be an email address");
       const email = value.trim().toLowerCase();
-      if (email.length > 254 || !EMAIL.test(email)) return bad("must be an email address like name@example.com");
+      if (email.length > 254 || !EMAIL.test(email)) {
+        return bad("must be an email address like name@example.com");
+      }
       return { ok: true, stored: email };
     }
     case "phone": {
-      if (typeof value !== "string") return bad("must be an international phone number like +14155550123");
+      if (typeof value !== "string") {
+        return bad("must be an international phone number like +14155550123");
+      }
       const text = value.trim();
-      if (!text.startsWith("+") || !/^\+[\d\s().-]+$/.test(text)) return bad("must be an international phone number starting with +, like +14155550123");
-      const digits = text.slice(1).replace(/\D/g, "");
-      if (digits.length < 8 || digits.length > 15 || digits.startsWith("0")) return bad("must be an international phone number with 8 to 15 digits");
+      if (!text.startsWith("+") || !/^\+[\d\s().-]+$/.test(text)) {
+        return bad("must be an international phone number starting with +, like +14155550123");
+      }
+      const digits = text.slice(1).replaceAll(/\D/g, "");
+      if (digits.length < 8 || digits.length > 15 || digits.startsWith("0")) {
+        return bad("must be an international phone number with 8 to 15 digits");
+      }
       return { ok: true, stored: `+${digits}` };
     }
     case "url": {
-      if (typeof value !== "string") return bad("must be a web address starting with http:// or https://");
+      if (typeof value !== "string") {
+        return bad("must be a web address starting with http:// or https://");
+      }
       let url: URL;
       try {
         url = new URL(value.trim());
       } catch {
         return bad("must be a web address starting with http:// or https://");
       }
-      if (url.protocol !== "http:" && url.protocol !== "https:") return bad("must start with http:// or https://");
+      if (url.protocol !== "http:" && url.protocol !== "https:") {
+        return bad("must start with http:// or https://");
+      }
       if (url.href.length > 2000) return bad("can have up to 2000 characters");
       return { ok: true, stored: url.href };
     }
@@ -327,11 +411,19 @@ export function parseValue(rules: Rules, value: unknown): Parsed {
       if (!match) return bad("must be a date like 2026-12-31");
       const [y, m, d] = [Number(match[1]), Number(match[2]), Number(match[3])];
       const check = new Date(Date.UTC(y, m - 1, d));
-      if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return bad("is not a real date");
+      if (
+        check.getUTCFullYear() !== y ||
+        check.getUTCMonth() !== m - 1 ||
+        check.getUTCDate() !== d
+      ) {
+        return bad("is not a real date");
+      }
       return { ok: true, stored: value as string };
     }
     case "timestamp": {
-      if (typeof value !== "string" || !ISO_TIME.test(value.trim())) return bad("must be a date and time with a time zone, like 2026-12-31T09:30:00Z");
+      if (typeof value !== "string" || !ISO_TIME.test(value.trim())) {
+        return bad("must be a date and time with a time zone, like 2026-12-31T09:30:00Z");
+      }
       const ms = Date.parse(value.trim().replace(" ", "T"));
       if (Number.isNaN(ms)) return bad("is not a real date and time");
       return { ok: true, stored: ms };
@@ -341,7 +433,9 @@ export function parseValue(rules: Rules, value: unknown): Parsed {
       return { ok: true, stored: value ? 1 : 0 };
     }
     case "single_select": {
-      if (typeof value !== "string" || !settings.options?.some((o) => o.key === value)) return bad(`must be one of: ${(settings.options ?? []).map((o) => o.key).join(", ")}`);
+      if (typeof value !== "string" || !settings.options?.some((o) => o.key === value)) {
+        return bad(`must be one of: ${(settings.options ?? []).map((o) => o.key).join(", ")}`);
+      }
       return { ok: true, stored: value };
     }
     case "person": {
@@ -349,7 +443,9 @@ export function parseValue(rules: Rules, value: unknown): Parsed {
       return { ok: true, stored: value };
     }
     case "relation": {
-      if (typeof value !== "string" || !value) return bad(`must be the id of a row in ${settings.table}`);
+      if (typeof value !== "string" || !value) {
+        return bad(`must be the id of a row in ${settings.table}`);
+      }
       return { ok: true, stored: value };
     }
   }
@@ -359,16 +455,21 @@ export function parseValue(rules: Rules, value: unknown): Parsed {
 export function showValue(rules: Pick<Rules, "type" | "settings">, stored: unknown): Shown {
   if (stored === null || stored === undefined) return null;
   switch (rules.type) {
-    case "integer":
+    case "integer": {
       return Number(stored);
-    case "decimal":
+    }
+    case "decimal": {
       return showDecimal(Number(stored), rules.settings.scale ?? 2);
-    case "timestamp":
+    }
+    case "timestamp": {
       return new Date(Number(stored)).toISOString();
-    case "checkbox":
+    }
+    case "checkbox": {
       return Number(stored) === 1;
-    default:
+    }
+    default: {
       return String(stored);
+    }
   }
 }
 
@@ -376,7 +477,9 @@ export function showValue(rules: Pick<Rules, "type" | "settings">, stored: unkno
 export function displayValue(rules: Pick<Rules, "type" | "settings">, shown: Shown): string {
   if (shown === null) return "";
   if (rules.type === "checkbox") return shown ? "Yes" : "No";
-  if (rules.type === "single_select") return rules.settings.options?.find((o) => o.key === shown)?.label ?? String(shown);
+  if (rules.type === "single_select") {
+    return rules.settings.options?.find((o) => o.key === shown)?.label ?? String(shown);
+  }
   if (rules.type === "timestamp") return new Date(String(shown)).toLocaleString();
   return String(shown);
 }

@@ -1,4 +1,5 @@
 import { defineHandler } from "void";
+
 import { requestAccess } from "@/server/access-requests";
 import { requireSameOriginJson } from "@/server/guards";
 

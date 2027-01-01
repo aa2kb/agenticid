@@ -1,6 +1,7 @@
 /** The developer docs (apex /docs and /docs/api-reference) are served from static assets by middleware/00.hosts.ts. */
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
+
 vi.mock("void/env", () => ({ env: {} }));
 import hosts from "../middleware/00.hosts";
 
@@ -17,7 +18,8 @@ const files: Record<string, { body: string; type: string }> = {
 
 /** Static assets answer a "$" file name with a redirect to its "%24" spelling, and a folder without its slash with a redirect. */
 const moves: Record<string, string> = {
-  "/_sites/docs/cli/__next.$oc$slug.__PAGE__.txt": "/_sites/docs/cli/__next.%24oc%24slug.__PAGE__.txt",
+  "/_sites/docs/cli/__next.$oc$slug.__PAGE__.txt":
+    "/_sites/docs/cli/__next.%24oc%24slug.__PAGE__.txt",
   "/_sites/docs/guides": "/_sites/docs/guides/",
 };
 
@@ -26,7 +28,9 @@ const asset = {
     const path = new URL(request.url).pathname;
     if (moves[path]) return new Response(null, { status: 307, headers: { location: moves[path] } });
     const file = files[path];
-    return file ? new Response(file.body, { headers: { "content-type": file.type } }) : new Response("nope", { status: 404 });
+    return file
+      ? new Response(file.body, { headers: { "content-type": file.type } })
+      : new Response("nope", { status: 404 });
   },
 };
 
@@ -40,14 +44,22 @@ const get = (url: string, init?: RequestInit) => app.request(url, init, { ASSETS
 describe("developer docs on the apex", () => {
   it("serves the docs site and the API reference from their static files", async () => {
     expect(await (await get("https://agenticid.cloud/docs")).text()).toBe("<html>docs home</html>");
-    expect(await (await get("https://agenticid.cloud/docs/")).text()).toBe("<html>docs home</html>");
+    expect(await (await get("https://agenticid.cloud/docs/")).text()).toBe(
+      "<html>docs home</html>",
+    );
     expect(await (await get("https://agenticid.cloud/docs/cli/")).text()).toBe("<html>cli</html>");
-    expect(await (await get("https://agenticid.cloud/docs/api-reference")).text()).toBe("<html>reference</html>");
-    expect(await (await get("https://agenticid.cloud/docs/api-reference/assets/scalar.js")).text()).toBe("scalar");
+    expect(await (await get("https://agenticid.cloud/docs/api-reference")).text()).toBe(
+      "<html>reference</html>",
+    );
+    expect(
+      await (await get("https://agenticid.cloud/docs/api-reference/assets/scalar.js")).text(),
+    ).toBe("scalar");
   });
 
   it("caches hashed build files for good and answers a missing page with the site's 404", async () => {
-    expect((await get("https://agenticid.cloud/docs/_next/static/a.js")).headers.get("cache-control")).toContain("immutable");
+    expect(
+      (await get("https://agenticid.cloud/docs/_next/static/a.js")).headers.get("cache-control"),
+    ).toContain("immutable");
     const missing = await get("https://agenticid.cloud/docs/nothing");
     expect(missing.status).toBe(404);
     expect(await missing.text()).toBe("<html>docs missing</html>");
@@ -57,7 +69,9 @@ describe("developer docs on the apex", () => {
   });
 
   it("serves a docs prefetch file named with $ directly instead of redirecting to its %24 spelling", async () => {
-    const response = await get("https://agenticid.cloud/docs/cli/__next.$oc$slug.__PAGE__.txt", { redirect: "manual" });
+    const response = await get("https://agenticid.cloud/docs/cli/__next.$oc$slug.__PAGE__.txt", {
+      redirect: "manual",
+    });
     expect(response.status).toBe(200);
     expect(await response.text()).toBe("prefetch");
     const moved = await get("https://agenticid.cloud/docs/guides", { redirect: "manual" });

@@ -1,4 +1,5 @@
 import { defineHandler } from "void";
+
 import { createWorkspace } from "@/server/create-workspace";
 import { requireSameOriginJson, requireUser, signedInUser } from "@/server/guards";
 import { workspaceSetup } from "@/server/workspace-setup";

@@ -1,7 +1,11 @@
-import { defineHandler, type InferProps } from "void";
+import { defineHandler } from "void";
+import type { InferProps } from "void";
+
 import { webhooksPage } from "@/server/console";
 import { requirePageUser, signedInUser } from "@/server/guards";
 
 export type Props = InferProps<typeof loader>;
 
-export const loader = defineHandler(requirePageUser, (c) => webhooksPage(signedInUser(c), c.get("orgId")));
+export const loader = defineHandler(requirePageUser, (c) =>
+  webhooksPage(signedInUser(c), c.get("orgId")),
+);

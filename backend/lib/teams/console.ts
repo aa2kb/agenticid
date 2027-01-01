@@ -5,11 +5,12 @@
  */
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
+
 import { apiNotFound, onApiError } from "../api/app";
 import { ApiProblem } from "../api/problem";
 import type { ApiEnv } from "../api/route";
-import type { Caller } from "./caller";
 import { workspaceRoutes } from "../workspace/routes";
+import type { Caller } from "./caller";
 import { teamRoutes } from "./routes";
 
 const identify: MiddlewareHandler<ApiEnv> = async (c, next) => {

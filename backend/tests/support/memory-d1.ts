@@ -1,6 +1,8 @@
 /** An in-memory D1 per database for tests: node:sqlite files in memory, one transaction per batch, like D1's batch. */
 import { DatabaseSync } from "node:sqlite";
-import { D1Error, type DatabaseStore, type Row, type Statement } from "../../lib/databases/store";
+
+import { D1Error } from "../../lib/databases/store";
+import type { DatabaseStore, Row, Statement } from "../../lib/databases/store";
 
 export type MemoryD1 = DatabaseStore & {
   databases: Map<string, { name: string; sqlite: DatabaseSync }>;
@@ -52,8 +54,9 @@ export function memoryD1(): MemoryD1 {
         for (const s of statements) {
           const prepared = sqlite.prepare(s.sql);
           const params = (s.params ?? []) as never[];
-          if (/^\s*(select|with|pragma)/i.test(s.sql) || /\breturning\b/i.test(s.sql)) results.push(prepared.all(...params) as Row[]);
-          else {
+          if (/^\s*(select|with|pragma)/i.test(s.sql) || /\breturning\b/i.test(s.sql)) {
+            results.push(prepared.all(...params) as Row[]);
+          } else {
             prepared.run(...params);
             results.push([]);
           }
@@ -66,8 +69,20 @@ export function memoryD1(): MemoryD1 {
       }
     },
     async size(uuid) {
-      if (store.failSize) throw new D1Error("Cloudflare D1 refused the size request (500)", "platform");
-      return sizes.get(uuid) ?? 4096 * (1 + [...databases.get(uuid)!.sqlite.prepare("SELECT count(*) AS n FROM sqlite_master").all()].length);
+      if (store.failSize) {
+        throw new D1Error("Cloudflare D1 refused the size request (500)", "platform");
+      }
+      return (
+        sizes.get(uuid) ??
+        4096 *
+          (1 +
+            [
+              ...databases
+                .get(uuid)!
+                .sqlite.prepare("SELECT count(*) AS n FROM sqlite_master")
+                .all(),
+            ].length)
+      );
     },
   };
   return store;

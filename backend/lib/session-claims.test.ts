@@ -1,9 +1,19 @@
 import { describe, expect, it } from "vitest";
+
 import { toSessionClaims } from "./session-claims";
 
 describe("toSessionClaims", () => {
   it("normalises email and names", () => {
-    expect(toSessionClaims({ sub: "user_1", email: " Ana@Example.com ", first_name: null })).toEqual({ clerkUserId: "user_1", email: "ana@example.com", firstName: "", lastName: "", orgId: null, orgRole: null });
+    expect(
+      toSessionClaims({ sub: "user_1", email: " Ana@Example.com ", first_name: null }),
+    ).toEqual({
+      clerkUserId: "user_1",
+      email: "ana@example.com",
+      firstName: "",
+      lastName: "",
+      orgId: null,
+      orgRole: null,
+    });
   });
 
   it("reads the active organization from session token v2 or v1", () => {
@@ -15,8 +25,12 @@ describe("toSessionClaims", () => {
 
   it("reads the role in that organization, and none without one", () => {
     const base = { sub: "user_1", email: "a@b.co" };
-    expect(toSessionClaims({ ...base, o: { id: "org_v2", rol: "admin" } })?.orgRole).toBe("org:admin");
-    expect(toSessionClaims({ ...base, org_id: "org_v1", org_role: "org:member" })?.orgRole).toBe("org:member");
+    expect(toSessionClaims({ ...base, o: { id: "org_v2", rol: "admin" } })?.orgRole).toBe(
+      "org:admin",
+    );
+    expect(toSessionClaims({ ...base, org_id: "org_v1", org_role: "org:member" })?.orgRole).toBe(
+      "org:member",
+    );
     expect(toSessionClaims({ ...base, o: { id: "org_v2" } })?.orgRole).toBeNull();
     expect(toSessionClaims({ ...base, org_role: "org:admin" })?.orgRole).toBeNull();
   });

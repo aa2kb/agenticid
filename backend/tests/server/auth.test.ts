@@ -1,27 +1,36 @@
 import { describe, expect, it, vi } from "vitest";
+
 import { request } from "../support/app";
 import { sessionToken, signIn } from "../support/clerk";
 
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
-vi.mock("@clerk/backend", async (original) => (await import("../support/clerk-backend")).clerkBackendMock(await original()));
+vi.mock("@clerk/backend", async (original) =>
+  (await import("../support/clerk-backend")).clerkBackendMock(await original()),
+);
 
 let n = 0;
 const email = (name: string) => `${name}${++n}@example.com`;
-const me = async (token: string) => ((await (await request("/api/me", { bearer: token })).json()) as { user: Record<string, string> }).user;
+const me = async (token: string) =>
+  ((await (await request("/api/me", { bearer: token })).json()) as { user: Record<string, string> })
+    .user;
 
 describe("GET /api/me", () => {
   it("rejects requests without a session", async () => {
     const res = await request("/api/me");
     expect(res.status).toBe(401);
-    expect(await res.json()).toEqual({ error: { code: "unauthorized", message: "Sign in required" } });
+    expect(await res.json()).toEqual({
+      error: { code: "unauthorized", message: "Sign in required" },
+    });
   });
 
   it("returns the signed-in user for a Bearer token and for the session cookie", async () => {
     const ana = signIn("me-route@example.com", "Ana", "Silva");
     const bearer = await request("/api/me", { bearer: ana.token });
     expect(bearer.status).toBe(200);
-    expect(await bearer.json()).toMatchObject({ user: { email: ana.email, firstName: "Ana", lastName: "Silva" } });
+    expect(await bearer.json()).toMatchObject({
+      user: { email: ana.email, firstName: "Ana", lastName: "Silva" },
+    });
     const cookie = await request("/api/me", { cookie: ana.token });
     expect(cookie.status).toBe(200);
   });
@@ -40,7 +49,12 @@ describe("Clerk session to users row", () => {
     const pia = signIn(email("pia"), "Pia", "Lang");
     const id = (await me(pia.token))?.id;
     const moved = signIn(email("pia.new"), " Pia ", "Lang-Berg", pia.clerkUserId);
-    expect(await me(moved.token)).toMatchObject({ id, email: moved.email, firstName: "Pia", lastName: "Lang-Berg" });
+    expect(await me(moved.token)).toMatchObject({
+      id,
+      email: moved.email,
+      firstName: "Pia",
+      lastName: "Lang-Berg",
+    });
   });
 
   it("keeps the old email when another user already has the new one", async () => {
@@ -48,7 +62,10 @@ describe("Clerk session to users row", () => {
     await me(taken.token);
     const ola = signIn(email("ola"));
     const id = (await me(ola.token))?.id;
-    expect(await me(signIn(taken.email, "Test", "User", ola.clerkUserId).token)).toMatchObject({ id, email: ola.email });
+    expect(await me(signIn(taken.email, "Test", "User", ola.clerkUserId).token)).toMatchObject({
+      id,
+      email: ola.email,
+    });
   });
 
   it("refuses invalid, expired, pending and incomplete tokens", async () => {
@@ -72,19 +89,32 @@ describe("pages", () => {
   it("opens the console home and inbox for the signed-in user", async () => {
     const cookie = signIn(email("page"), "Page", "User").token;
     const res = await request("/", { cookie, document: true });
-    expect(await res.json()).toMatchObject({ console: { mode: "live" }, home: { agentCount: 0, messageCount: 0 } });
+    expect(await res.json()).toMatchObject({
+      console: { mode: "live" },
+      home: { agentCount: 0, messageCount: 0 },
+    });
     const inbox = await request("/inbox", { cookie, document: true });
-    expect(await inbox.json()).toMatchObject({ console: { mode: "live", workspaceName: null, account: { name: "Page User" } } });
+    expect(await inbox.json()).toMatchObject({
+      console: { mode: "live", workspaceName: null, account: { name: "Page User" } },
+    });
   });
 
   it("refreshes an expired session cookie through Clerk's handshake", async () => {
-    const res = await request("/", { cookie: sessionToken({ sub: "user_old", email: email("old") }, -120), document: true });
+    const res = await request("/", {
+      cookie: sessionToken({ sub: "user_old", email: email("old") }, -120),
+      document: true,
+    });
     expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toMatch(/^https:\/\/clerk\.example\.com\/v1\/client\/handshake\?/);
+    expect(res.headers.get("location")).toMatch(
+      /^https:\/\/clerk\.example\.com\/v1\/client\/handshake\?/,
+    );
   });
 
   it("skips the sign-in page for signed-in users with a name", async () => {
-    const res = await request("/sign-in?redirect=%2Fsettings", { cookie: signIn(email("back")).token, document: true });
+    const res = await request("/sign-in?redirect=%2Fsettings", {
+      cookie: signIn(email("back")).token,
+      document: true,
+    });
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/settings");
   });

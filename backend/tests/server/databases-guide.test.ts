@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+
 import { expect, it } from "vitest";
 
 it("shows how to check who changed a row between the row history notes and Sharing (issue 323)", () => {
@@ -18,8 +19,12 @@ it("shows how to check who changed a row between the row history notes and Shari
   ]);
   expect(section).toContain(`<Callout type="info">\n**Check the last page.**`);
   // Short continuation lines keep both row IDs and the filter visible on a 390 px phone, clear of Copy (issue 346).
-  expect(section).toContain("agenticid databases rows get \\\n  dbs_abc123 orders rec_abc123\nagenticid databases timeline \\\n  dbs_abc123 orders rec_abc123 \\\n  --filter activity\n```");
+  expect(section).toContain(
+    "agenticid databases rows get \\\n  dbs_abc123 orders rec_abc123\nagenticid databases timeline \\\n  dbs_abc123 orders rec_abc123 \\\n  --filter activity\n```",
+  );
   expect(section).toContain("[Find a row ID](/cli/databases#agenticid-databases-rows-list)");
-  expect(section).toContain("[Timeline filters and paging](/cli/databases#agenticid-databases-timeline)");
+  expect(section).toContain(
+    "[Timeline filters and paging](/cli/databases#agenticid-databases-timeline)",
+  );
   expect(section).toContain("(https://agenticid.cloud/blog/ai-agent-race-conditions)");
 });

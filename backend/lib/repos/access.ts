@@ -5,9 +5,11 @@
  * the same safe 404 as what does not exist.
  */
 import { agents, agentTeamMembers, agentTeams, repoGrants, repos, users } from "@schema";
-import { db } from "@/server/database";
 import { and, isNull, eq, inArray, or } from "void/db";
+
 import { allAgentsId } from "@/lib/teams/rules";
+import { db } from "@/server/database";
+
 import { ApiProblem, notFound } from "../api/problem";
 
 /** The identity acting: an agent (its key or Git token) or a signed-in person (the console or their Git token). */
@@ -23,15 +25,28 @@ const RANK: Record<Role, number> = { read: 1, write: 2, owner: 3 };
 export const atLeast = (role: Role, needed: Role) => RANK[role] >= RANK[needed];
 const higher = (a: Role | undefined, b: Role): Role => (a && RANK[a] >= RANK[b] ? a : b);
 
-export const isOwner = (who: Who, repo: RepoRow) => repo.ownerType === who.type && repo.ownerId === who.id;
+export const isOwner = (who: Who, repo: RepoRow) =>
+  repo.ownerType === who.type && repo.ownerId === who.id;
 
 /** Active custom teams this agent belongs to; an archived team confers nothing. */
 const teamsOf = (who: Who) =>
   db
     .select({ id: agentTeamMembers.teamId })
     .from(agentTeamMembers)
-    .innerJoin(agentTeams, and(eq(agentTeams.workspaceId, agentTeamMembers.workspaceId), eq(agentTeams.id, agentTeamMembers.teamId)))
-    .where(and(eq(agentTeamMembers.workspaceId, who.workspaceId), eq(agentTeamMembers.agentId, who.id), eq(agentTeams.status, "active")));
+    .innerJoin(
+      agentTeams,
+      and(
+        eq(agentTeams.workspaceId, agentTeamMembers.workspaceId),
+        eq(agentTeams.id, agentTeamMembers.teamId),
+      ),
+    )
+    .where(
+      and(
+        eq(agentTeamMembers.workspaceId, who.workspaceId),
+        eq(agentTeamMembers.agentId, who.id),
+        eq(agentTeams.status, "active"),
+      ),
+    );
 
 /** The grants that apply to this caller. Team grants reach agents only: people are not members of agent teams. */
 export const grantApplies = (who: Who) =>
@@ -39,12 +54,18 @@ export const grantApplies = (who: Who) =>
     ? and(eq(repoGrants.subjectType, "user"), eq(repoGrants.subjectId, who.id))
     : or(
         and(eq(repoGrants.subjectType, "agent"), eq(repoGrants.subjectId, who.id)),
-        and(eq(repoGrants.subjectType, "team"), or(inArray(repoGrants.subjectId, teamsOf(who)), eq(repoGrants.subjectId, allAgentsId(who.workspaceId)))),
+        and(
+          eq(repoGrants.subjectType, "team"),
+          or(
+            inArray(repoGrants.subjectId, teamsOf(who)),
+            eq(repoGrants.subjectId, allAgentsId(who.workspaceId)),
+          ),
+        ),
       );
 
 export async function rolesFor(who: Who, rows: RepoRow[]): Promise<Map<string, Role>> {
   const roles = new Map<string, Role>();
-  if (!rows.length) return roles;
+  if (rows.length === 0) return roles;
   const grants = await db
     .select({ repoId: repoGrants.repoId, role: repoGrants.role })
     .from(repoGrants)
@@ -57,7 +78,11 @@ export async function rolesFor(who: Who, rows: RepoRow[]): Promise<Map<string, R
 export type Opened = { repo: RepoRow; role: Role };
 
 export async function openRepo(who: Who, repoId: string): Promise<Opened> {
-  const [repo] = await db.select().from(repos).where(and(eq(repos.workspaceId, who.workspaceId), eq(repos.id, repoId))).limit(1);
+  const [repo] = await db
+    .select()
+    .from(repos)
+    .where(and(eq(repos.workspaceId, who.workspaceId), eq(repos.id, repoId)))
+    .limit(1);
   const role = repo && (await rolesFor(who, [repo])).get(repo.id);
   if (!repo || !role) throw notFound();
   return { repo, role };
@@ -71,17 +96,40 @@ export async function ownerOnly(who: Who, repoId: string): Promise<Opened> {
   return opened;
 }
 
-export const personName = (u: { email: string; first: string; last: string }) => [u.first, u.last].filter(Boolean).join(" ") || u.email;
+export const personName = (u: { email: string; first: string; last: string }) =>
+  [u.first, u.last].filter(Boolean).join(" ") || u.email;
 export const refKey = (ref: { type: string; id: string }) => `${ref.type}:${ref.id}`;
 
 /** Display names of agents, people and teams of one workspace, keyed by `type:id`. */
 export async function namesOf(workspaceId: string, refs: Subject[]): Promise<Map<string, string>> {
-  const ids = (type: Subject["type"]) => [...new Set(refs.filter((r) => r.type === type).map((r) => r.id))];
+  const ids = (type: Subject["type"]) => [
+    ...new Set(refs.filter((r) => r.type === type).map((r) => r.id)),
+  ];
   const [agentIds, userIds, teamIds] = [ids("agent"), ids("user"), ids("team")];
   const [agentRows, userRows, teamRows] = await Promise.all([
-    agentIds.length ? db.select({ id: agents.id, name: agents.displayName }).from(agents).where(and(eq(agents.workspaceId, workspaceId), inArray(agents.id, agentIds))) : [],
-    userIds.length ? db.select({ id: users.id, email: users.email, first: users.firstName, last: users.lastName }).from(users).where(and(isNull(users.deletedAt), inArray(users.id, userIds))) : [],
-    teamIds.length ? db.select({ id: agentTeams.id, name: agentTeams.name }).from(agentTeams).where(and(eq(agentTeams.workspaceId, workspaceId), inArray(agentTeams.id, teamIds))) : [],
+    agentIds.length > 0
+      ? db
+          .select({ id: agents.id, name: agents.displayName })
+          .from(agents)
+          .where(and(eq(agents.workspaceId, workspaceId), inArray(agents.id, agentIds)))
+      : [],
+    userIds.length > 0
+      ? db
+          .select({
+            id: users.id,
+            email: users.email,
+            first: users.firstName,
+            last: users.lastName,
+          })
+          .from(users)
+          .where(and(isNull(users.deletedAt), inArray(users.id, userIds)))
+      : [],
+    teamIds.length > 0
+      ? db
+          .select({ id: agentTeams.id, name: agentTeams.name })
+          .from(agentTeams)
+          .where(and(eq(agentTeams.workspaceId, workspaceId), inArray(agentTeams.id, teamIds)))
+      : [],
   ]);
   return new Map([
     ...agentRows.map((a) => [`agent:${a.id}`, a.name] as const),

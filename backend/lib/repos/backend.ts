@@ -5,7 +5,12 @@
  */
 import { ApiProblem } from "../api/problem";
 
-export type TreeEntry = { name: string; mode: string; hash: string; type: "tree" | "blob" | "symlink" | "gitlink" | "exec" };
+export type TreeEntry = {
+  name: string;
+  mode: string;
+  hash: string;
+  type: "tree" | "blob" | "symlink" | "gitlink" | "exec";
+};
 export type CommitMeta = {
   hash: string;
   treeHash: string;
@@ -25,7 +30,10 @@ export type RepoHandle = {
   readFile(args: { ref: string; path: string }): Promise<Blob | null>;
 };
 export type RepoStorage = {
-  create(name: string, opts?: { description?: string; setDefaultBranch?: string }): Promise<unknown>;
+  create(
+    name: string,
+    opts?: { description?: string; setDefaultBranch?: string },
+  ): Promise<unknown>;
   get(name: string): Promise<RepoHandle>;
 };
 
@@ -46,7 +54,13 @@ export async function repoStorage(): Promise<RepoStorage> {
       found = null;
     }
   }
-  if (!found) throw new ApiProblem(503, "repos_unavailable", "Git repositories are not set up on this deployment");
+  if (!found) {
+    throw new ApiProblem(
+      503,
+      "repos_unavailable",
+      "Git repositories are not set up on this deployment",
+    );
+  }
   return found;
 }
 
@@ -54,11 +68,18 @@ export async function repoStorage(): Promise<RepoStorage> {
 export const storageFailed = (error: unknown): ApiProblem => {
   if (error instanceof ApiProblem) return error;
   console.error("Git storage failed", error);
-  return new ApiProblem(503, "repo_storage_unavailable", "Git storage did not answer. Try again in a moment");
+  return new ApiProblem(
+    503,
+    "repo_storage_unavailable",
+    "Git storage did not answer. Try again in a moment",
+  );
 };
 
 /** Runs `work` on one repository and releases the handle. */
-export async function withRepo<T>(repoId: string, work: (repo: RepoHandle) => Promise<T>): Promise<T> {
+export async function withRepo<T>(
+  repoId: string,
+  work: (repo: RepoHandle) => Promise<T>,
+): Promise<T> {
   const storage = await repoStorage();
   let handle: RepoHandle | undefined;
   try {

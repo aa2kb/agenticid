@@ -1,26 +1,46 @@
 import type { User } from "@schema";
 import { env } from "void/env";
+
+import { currentProfile } from "./clerk-source";
 import { readOnly } from "./cutover";
 import { directoryWrite, findUser, putUser } from "./directory";
-import { currentProfile } from "./clerk-source";
 import type { SessionClaims } from "./session-claims";
 
 export async function userForSession(claims: SessionClaims): Promise<User | null> {
   const row = await findUser(claims.clerkUserId);
   if (row?.deletedAt || row?.banned) return null;
-  if (row && (row.clerkUpdatedAt || readOnly() ||
-    (row.email === claims.email && (!claims.firstName || row.firstName === claims.firstName) && (!claims.lastName || row.lastName === claims.lastName)))) return row;
+  if (
+    row &&
+    (row.clerkUpdatedAt ||
+      readOnly() ||
+      (row.email === claims.email &&
+        (!claims.firstName || row.firstName === claims.firstName) &&
+        (!claims.lastName || row.lastName === claims.lastName)))
+  ) {
+    return row;
+  }
   if (readOnly()) {
     if (env.CLERK_INSTANCE_ID) return null;
     const at = new Date();
-    return { id: "pending_" + claims.clerkUserId, clerkUserId: claims.clerkUserId, email: claims.email,
-      firstName: claims.firstName, lastName: claims.lastName, createdAt: at, updatedAt: at,
-      banned: false, locked: false, clerkUpdatedAt: null, deletedAt: null, invalidBefore: null };
+    return {
+      id: `pending_${claims.clerkUserId}`,
+      clerkUserId: claims.clerkUserId,
+      email: claims.email,
+      firstName: claims.firstName,
+      lastName: claims.lastName,
+      createdAt: at,
+      updatedAt: at,
+      banned: false,
+      locked: false,
+      clerkUpdatedAt: null,
+      deletedAt: null,
+      invalidBefore: null,
+    };
   }
   // First login can precede the webhook. An already removed account cannot sign in with an unexpired token.
   const input = !row && env.CLERK_INSTANCE_ID ? await currentProfile(claims.clerkUserId) : claims;
   if (!input) return null;
-  const user = await directoryWrite(tx => putUser(tx, input));
+  const user = await directoryWrite((tx) => putUser(tx, input));
   return user && !user.deletedAt && !user.banned ? user : null;
 }
 

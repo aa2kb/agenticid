@@ -4,21 +4,41 @@
  * API, the CLI and the console list agents the same way. All Agents membership is effective: every active agent.
  */
 import { agentTeamMembers, agentTeams } from "@schema";
-import { db } from "@/server/database";
 import { and, eq, inArray } from "void/db";
+
 import { allAgentsId } from "@/lib/teams/rules";
+import { db } from "@/server/database";
+
 import { isManager } from "../keys/access";
 import type { Actor } from "../keys/actor";
-import { callerForActor, type Caller } from "../teams/caller";
+import { callerForActor } from "../teams/caller";
+import type { Caller } from "../teams/caller";
 import { ensureAllAgents, openTeam, page } from "../teams/model";
-import { getAgent, listAgents, type ApiAgent } from "./read";
+import { getAgent, listAgents } from "./read";
+import type { ApiAgent } from "./read";
 
-export type AgentTeamRef = { id: string; name: string; kind: "custom" | "all_agents"; role: "owner" | "manager" | "member"; automatic: boolean; status: "active" | "archived" };
+export type AgentTeamRef = {
+  id: string;
+  name: string;
+  kind: "custom" | "all_agents";
+  role: "owner" | "manager" | "member";
+  automatic: boolean;
+  status: "active" | "archived";
+};
 export type AgentEntry = Omit<ApiAgent, "manager" | "canCreateTeams"> & { teams: AgentTeamRef[] };
 export type DirectoryAgent = ApiAgent & { teams: AgentTeamRef[] };
-export type DirectoryQuery = { q?: string; teamId?: string; status?: "active" | "suspended" | "deactivated" | "all"; cursor?: string; limit?: number };
+export type DirectoryQuery = {
+  q?: string;
+  teamId?: string;
+  status?: "active" | "suspended" | "deactivated" | "all";
+  cursor?: string;
+  limit?: number;
+};
 
-const forViewer = (actor: Actor, agent: ApiAgent & { teams: AgentTeamRef[] }): DirectoryAgent | AgentEntry => {
+const forViewer = (
+  actor: Actor,
+  agent: ApiAgent & { teams: AgentTeamRef[] },
+): DirectoryAgent | AgentEntry => {
   if (isManager(actor)) return agent;
   const { manager: _hidden, canCreateTeams: _also, ...entry } = agent;
   return entry;
@@ -28,21 +48,86 @@ const forViewer = (actor: Actor, agent: ApiAgent & { teams: AgentTeamRef[] }): D
 async function teamsFor(caller: Caller, list: ApiAgent[]): Promise<Map<string, AgentTeamRef[]>> {
   await ensureAllAgents(caller.workspaceId);
   const ids = list.map((a) => a.id);
-  const [all] = await db.select({ id: agentTeams.id, name: agentTeams.name, kind: agentTeams.kind, status: agentTeams.status }).from(agentTeams).where(and(eq(agentTeams.workspaceId, caller.workspaceId), eq(agentTeams.id, allAgentsId(caller.workspaceId)))).limit(1);
-  const rows = ids.length
-    ? await db
-        .select({ agentId: agentTeamMembers.agentId, teamId: agentTeams.id, name: agentTeams.name, kind: agentTeams.kind, status: agentTeams.status, role: agentTeamMembers.role })
-        .from(agentTeamMembers)
-        .innerJoin(agentTeams, and(eq(agentTeams.workspaceId, agentTeamMembers.workspaceId), eq(agentTeams.id, agentTeamMembers.teamId)))
-        .where(and(eq(agentTeamMembers.workspaceId, caller.workspaceId), inArray(agentTeamMembers.agentId, ids)))
-    : [];
-  const mine = new Set(caller.agentId ? (await db.select({ id: agentTeamMembers.teamId }).from(agentTeamMembers).where(and(eq(agentTeamMembers.workspaceId, caller.workspaceId), eq(agentTeamMembers.agentId, caller.agentId)))).map((m) => m.id) : []);
+  const [all] = await db
+    .select({
+      id: agentTeams.id,
+      name: agentTeams.name,
+      kind: agentTeams.kind,
+      status: agentTeams.status,
+    })
+    .from(agentTeams)
+    .where(
+      and(
+        eq(agentTeams.workspaceId, caller.workspaceId),
+        eq(agentTeams.id, allAgentsId(caller.workspaceId)),
+      ),
+    )
+    .limit(1);
+  const rows =
+    ids.length > 0
+      ? await db
+          .select({
+            agentId: agentTeamMembers.agentId,
+            teamId: agentTeams.id,
+            name: agentTeams.name,
+            kind: agentTeams.kind,
+            status: agentTeams.status,
+            role: agentTeamMembers.role,
+          })
+          .from(agentTeamMembers)
+          .innerJoin(
+            agentTeams,
+            and(
+              eq(agentTeams.workspaceId, agentTeamMembers.workspaceId),
+              eq(agentTeams.id, agentTeamMembers.teamId),
+            ),
+          )
+          .where(
+            and(
+              eq(agentTeamMembers.workspaceId, caller.workspaceId),
+              inArray(agentTeamMembers.agentId, ids),
+            ),
+          )
+      : [];
+  const mine = new Set(
+    caller.agentId
+      ? (
+          await db
+            .select({ id: agentTeamMembers.teamId })
+            .from(agentTeamMembers)
+            .where(
+              and(
+                eq(agentTeamMembers.workspaceId, caller.workspaceId),
+                eq(agentTeamMembers.agentId, caller.agentId),
+              ),
+            )
+        ).map((m) => m.id)
+      : [],
+  );
   const out = new Map<string, AgentTeamRef[]>();
   for (const agent of list) {
     const teams: AgentTeamRef[] = [];
-    if (all && agent.status === "active") teams.push({ id: all.id, name: all.name, kind: all.kind, role: "member", automatic: true, status: all.status });
+    if (all && agent.status === "active") {
+      teams.push({
+        id: all.id,
+        name: all.name,
+        kind: all.kind,
+        role: "member",
+        automatic: true,
+        status: all.status,
+      });
+    }
     for (const r of rows.filter((x) => x.agentId === agent.id)) {
-      if (caller.admin || caller.readAll || mine.has(r.teamId)) teams.push({ id: r.teamId, name: r.name, kind: r.kind, role: r.role, automatic: false, status: r.status });
+      if (caller.admin || caller.readAll || mine.has(r.teamId)) {
+        teams.push({
+          id: r.teamId,
+          name: r.name,
+          kind: r.kind,
+          role: r.role,
+          automatic: false,
+          status: r.status,
+        });
+      }
     }
     out.set(agent.id, teams);
   }
@@ -57,16 +142,36 @@ export async function listDirectory(actor: Actor, query: DirectoryQuery = {}) {
     const { team } = await openTeam(caller, query.teamId);
     if (team.kind === "all_agents") list = list.filter((a) => a.status === "active");
     else {
-      const members = await db.select({ id: agentTeamMembers.agentId }).from(agentTeamMembers).where(and(eq(agentTeamMembers.workspaceId, actor.workspaceId), eq(agentTeamMembers.teamId, team.id)));
+      const members = await db
+        .select({ id: agentTeamMembers.agentId })
+        .from(agentTeamMembers)
+        .where(
+          and(
+            eq(agentTeamMembers.workspaceId, actor.workspaceId),
+            eq(agentTeamMembers.teamId, team.id),
+          ),
+        );
       const ids = new Set(members.map((m) => m.id));
       list = list.filter((a) => ids.has(a.id));
     }
   }
   const q = query.q?.trim().toLowerCase();
-  if (q) list = list.filter((a) => a.displayName.toLowerCase().includes(q) || a.slug.includes(q) || a.title.toLowerCase().includes(q) || a.team.toLowerCase().includes(q));
+  if (q) {
+    list = list.filter(
+      (a) =>
+        a.displayName.toLowerCase().includes(q) ||
+        a.slug.includes(q) ||
+        a.title.toLowerCase().includes(q) ||
+        a.team.toLowerCase().includes(q),
+    );
+  }
   const { items, next } = page(list, query.cursor, query.limit, 100);
   const teams = await teamsFor(caller, items);
-  return { agents: items.map((a) => forViewer(actor, { ...a, teams: teams.get(a.id) ?? [] })), next, total: list.length };
+  return {
+    agents: items.map((a) => forViewer(actor, { ...a, teams: teams.get(a.id) ?? [] })),
+    next,
+    total: list.length,
+  };
 }
 
 export async function getDirectoryAgent(actor: Actor, agentId: string) {

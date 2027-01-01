@@ -1,4 +1,3 @@
-import { readOnly } from "@/server/cutover";
 /**
  * Workspace search , the one function every interface calls.
  *
@@ -13,29 +12,52 @@ import { readOnly } from "@/server/cutover";
  *    while an index is still catching up. Titles, snippets, parents and links come only from that fresh read.
  */
 import { agents, databaseInstances, databases, driveNodes, drives, searchEvents } from "@schema";
-import { db } from "@/server/database";
 import { and, desc, eq, inArray, ilike } from "void/db";
-import { itemRef, parseRef, refString, type ItemKind, type ItemRef } from "@/lib/items/refs";
+
+import { itemRef, parseRef, refString } from "@/lib/items/refs";
+import type { ItemKind, ItemRef } from "@/lib/items/refs";
+import { readOnly } from "@/server/cutover";
+import { db } from "@/server/database";
+
 import { ApiProblem } from "../api/problem";
-import { newId } from "../ids";
-import { rolesFor as databaseRoles, type Opened } from "../databases/access";
+import { rolesFor as databaseRoles } from "../databases/access";
+import type { Opened } from "../databases/access";
 import { rolesFor as driveRoles } from "../drive/drives";
+import { newId } from "../ids";
 import type { ItemContext } from "../items/context";
 import { isMissing } from "../items/context";
 import { resolveGroup, resolveWithText } from "../items/resolve";
 import { localInstance, searchBackend } from "./backend";
-import { currentText, type LiveText } from "./current";
-import { CONNECTED, RECORDS, recordRevision, ensureDriveIndex, ensureRecordsIndex, ensureTableIndexes, registryFor, unindexedDrives, type IndexRow } from "./indexes";
+import { currentText } from "./current";
+import type { LiveText } from "./current";
+import {
+  CONNECTED,
+  RECORDS,
+  recordRevision,
+  ensureDriveIndex,
+  ensureRecordsIndex,
+  ensureTableIndexes,
+  registryFor,
+  unindexedDrives,
+} from "./indexes";
+import type { IndexRow } from "./indexes";
 import { pagePassage, sectionNode, verifiedSections } from "./pdf-hits";
 import type { PdfRange } from "./pdf-sections";
 import { excerpt, overlaps, plain } from "./text";
-import { MAX_INSTANCES_PER_REQUEST, MAX_RESULTS_PER_REQUEST, MAX_WINDOW, type IndexSpec, type RawHit, type SearchBackend } from "./types";
+import { MAX_INSTANCES_PER_REQUEST, MAX_RESULTS_PER_REQUEST, MAX_WINDOW } from "./types";
+import type { IndexSpec, RawHit, SearchBackend } from "./types";
 
 export const DEFAULT_LIMIT = 20;
 export const MAX_LIMIT = 50;
 export const QUERY_MAX = 200;
 
-export type SearchRequest = { query: string; scope?: string; limit?: number; cursor?: string; via: "console" | "api" | "mcp" };
+export type SearchRequest = {
+  query: string;
+  scope?: string;
+  limit?: number;
+  cursor?: string;
+  via: "console" | "api" | "mcp";
+};
 
 export type SearchResult = {
   ref: string;
@@ -52,7 +74,12 @@ export type SearchResult = {
   link: string;
 };
 
-export type SearchPage = { query: string; scope: { value: string; label: string }; results: SearchResult[]; next: string | null };
+export type SearchPage = {
+  query: string;
+  scope: { value: string; label: string };
+  results: SearchResult[];
+  next: string | null;
+};
 
 // --- Scopes ------------------------------------------------------------------------------------------------------------------
 
@@ -68,7 +95,14 @@ type AreaKey = keyof typeof AREAS;
 const isArea = (v: string): v is AreaKey => Object.hasOwn(AREAS, v);
 
 /** The record kinds each area reads from the workspace index. */
-const RECORD_KINDS: Record<AreaKey, string[]> = { drive: [], inbox: ["message"], databases: ["database"], tasks: ["task", "list"], calendar: ["event"], agents: ["agent"] };
+const RECORD_KINDS: Record<AreaKey, string[]> = {
+  drive: [],
+  inbox: ["message"],
+  databases: ["database"],
+  tasks: ["task", "list"],
+  calendar: ["event"],
+  agents: ["agent"],
+};
 
 type Scope = {
   value: string;
@@ -88,19 +122,59 @@ type Scope = {
   tableKey?: string;
 };
 
-const LOCATION_KINDS = new Set<ItemKind>(["drive", "folder", "database", "table", "list", "calendar", "inbox"]);
+const LOCATION_KINDS = new Set<ItemKind>([
+  "drive",
+  "folder",
+  "database",
+  "table",
+  "list",
+  "calendar",
+  "inbox",
+]);
 const scopeNotFound = () => new ApiProblem(404, "scope_not_found", "That location was not found");
 
 async function resolveScope(ctx: ItemContext, raw: string): Promise<Scope> {
   const value = raw.trim().toLowerCase() === "all" || !raw.trim() ? "all" : raw.trim();
-  if (value === "all") return { value, label: "All sources", drive: true, records: true, tables: true, inside: null, kinds: null, recordKinds: null };
+  if (value === "all") {
+    return {
+      value,
+      label: "All sources",
+      drive: true,
+      records: true,
+      tables: true,
+      inside: null,
+      kinds: null,
+      recordKinds: null,
+    };
+  }
   const area = value.toLowerCase();
   if (isArea(area)) {
-    return { value: area, label: AREAS[area].label, drive: area === "drive", records: RECORD_KINDS[area].length > 0, tables: area === "databases", inside: null, kinds: new Set(AREAS[area].kinds), recordKinds: RECORD_KINDS[area].length ? RECORD_KINDS[area] : null };
+    return {
+      value: area,
+      label: AREAS[area].label,
+      drive: area === "drive",
+      records: RECORD_KINDS[area].length > 0,
+      tables: area === "databases",
+      inside: null,
+      kinds: new Set(AREAS[area].kinds),
+      recordKinds: RECORD_KINDS[area].length > 0 ? RECORD_KINDS[area] : null,
+    };
   }
   const ref = parseRef(value);
-  if (!ref) throw new ApiProblem(400, "invalid_scope", "The scope is all, an area (drive, inbox, databases, tasks, calendar, agents) or the link of a drive, folder, database, table, task list, calendar or inbox");
-  if (!LOCATION_KINDS.has(ref.kind)) throw new ApiProblem(400, "invalid_scope", "Search inside a drive, folder, database, table, task list, calendar or inbox");
+  if (!ref) {
+    throw new ApiProblem(
+      400,
+      "invalid_scope",
+      "The scope is all, an area (drive, inbox, databases, tasks, calendar, agents) or the link of a drive, folder, database, table, task list, calendar or inbox",
+    );
+  }
+  if (!LOCATION_KINDS.has(ref.kind)) {
+    throw new ApiProblem(
+      400,
+      "invalid_scope",
+      "Search inside a drive, folder, database, table, task list, calendar or inbox",
+    );
+  }
   let found;
   try {
     found = (await resolveWithText(ctx, ref)).item;
@@ -108,17 +182,33 @@ async function resolveScope(ctx: ItemContext, raw: string): Promise<Scope> {
     if (isMissing(error)) throw scopeNotFound();
     throw error;
   }
-  const scope: Scope = { value: found.ref, label: found.title, drive: false, records: false, tables: false, inside: found.ref, kinds: null, recordKinds: null };
+  const scope: Scope = {
+    value: found.ref,
+    label: found.title,
+    drive: false,
+    records: false,
+    tables: false,
+    inside: found.ref,
+    kinds: null,
+    recordKinds: null,
+  };
   if (found.kind === "drive" || found.kind === "folder") {
     scope.drive = true;
-    scope.driveId = found.kind === "drive" ? found.id : found.breadcrumbs.find((c) => c.ref?.startsWith("drive/"))?.ref?.slice(6);
+    scope.driveId =
+      found.kind === "drive"
+        ? found.id
+        : found.breadcrumbs.find((c) => c.ref?.startsWith("drive/"))?.ref?.slice(6);
   } else if (found.kind === "database" || found.kind === "table") {
     scope.tables = true;
-    scope.databaseId = found.kind === "database" ? found.id : found.breadcrumbs.find((c) => c.ref?.startsWith("database/"))?.ref?.slice(9);
+    scope.databaseId =
+      found.kind === "database"
+        ? found.id
+        : found.breadcrumbs.find((c) => c.ref?.startsWith("database/"))?.ref?.slice(9);
     if (found.kind === "table") scope.tableKey = found.id;
   } else {
     scope.records = true;
-    scope.recordKinds = found.kind === "list" ? ["task"] : found.kind === "calendar" ? ["event"] : ["message"];
+    scope.recordKinds =
+      found.kind === "list" ? ["task"] : found.kind === "calendar" ? ["event"] : ["message"];
   }
   return scope;
 }
@@ -126,7 +216,10 @@ async function resolveScope(ctx: ItemContext, raw: string): Promise<Scope> {
 /** `in:tasks foo` or `foo in:drive/dr_1`: the typed scope, and the query without it. */
 export function splitQuery(text: string): { query: string; typed: string | null } {
   const typed = /(?:^|\s)in:(\S+)/i.exec(text);
-  const query = text.replace(/(?:^|\s)in:\S+/gi, " ").replace(/\s+/g, " ").trim();
+  const query = text
+    .replaceAll(/(?:^|\s)in:\S+/gi, " ")
+    .replaceAll(/\s+/g, " ")
+    .trim();
   return { query, typed: typed ? typed[1]! : null };
 }
 
@@ -135,14 +228,21 @@ export function splitQuery(text: string): { query: string; typed: string | null 
 type Eligible = { row: IndexRow };
 
 async function whos(ctx: ItemContext) {
-  return (await ctx.candidates()).map((agentId) => ({ workspaceId: ctx.workspaceId, agentId, ...(ctx.userId ? { userId: ctx.userId } : {}) }));
+  return (await ctx.candidates()).map((agentId) => ({
+    workspaceId: ctx.workspaceId,
+    agentId,
+    ...(ctx.userId ? { userId: ctx.userId } : {}),
+  }));
 }
 
 /** The drives the asker may open now: their own private drive and every shared drive they have a role on. */
 async function openableDrives(ctx: ItemContext, ids: string[]): Promise<Set<string>> {
   const out = new Set<string>();
-  if (!ids.length) return out;
-  const rows = await db.select().from(drives).where(and(eq(drives.workspaceId, ctx.workspaceId), inArray(drives.id, ids)));
+  if (ids.length === 0) return out;
+  const rows = await db
+    .select()
+    .from(drives)
+    .where(and(eq(drives.workspaceId, ctx.workspaceId), inArray(drives.id, ids)));
   const candidates = await whos(ctx);
   const mine = new Set(candidates.map((w) => w.agentId));
   let pending = rows.filter((d) => {
@@ -153,7 +253,7 @@ async function openableDrives(ctx: ItemContext, ids: string[]): Promise<Set<stri
     return true;
   });
   for (const who of candidates) {
-    if (!pending.length) break;
+    if (pending.length === 0) break;
     const roles = await driveRoles(who, pending);
     for (const d of pending) if (roles.has(d.id)) out.add(d.id);
     pending = pending.filter((d) => !out.has(d.id));
@@ -163,21 +263,38 @@ async function openableDrives(ctx: ItemContext, ids: string[]): Promise<Set<stri
 
 /** The databases the asker may open now (with their opened form, for the table indexes). */
 async function openableDatabases(ctx: ItemContext, only?: string) {
-  const rows = await db.select({ database: databases, instance: databaseInstances }).from(databases)
-    .innerJoin(databaseInstances, and(eq(databaseInstances.workspaceId, databases.workspaceId), eq(databaseInstances.databaseId, databases.id)))
-    .where(and(eq(databases.workspaceId, ctx.workspaceId), eq(databases.status, "active"), only ? eq(databases.id, only) : undefined));
+  const rows = await db
+    .select({ database: databases, instance: databaseInstances })
+    .from(databases)
+    .innerJoin(
+      databaseInstances,
+      and(
+        eq(databaseInstances.workspaceId, databases.workspaceId),
+        eq(databaseInstances.databaseId, databases.id),
+      ),
+    )
+    .where(
+      and(
+        eq(databases.workspaceId, ctx.workspaceId),
+        eq(databases.status, "active"),
+        only ? eq(databases.id, only) : undefined,
+      ),
+    );
   const out = new Map<string, Opened>();
-  if (!rows.length) return out;
+  if (rows.length === 0) return out;
   // Evaluate each agent against all remaining databases in one query, in the same order as viaAgents.
   let pending = rows;
   for (const who of await whos(ctx)) {
-    const roles = await databaseRoles(who, pending.map(row => row.database));
+    const roles = await databaseRoles(
+      who,
+      pending.map((row) => row.database),
+    );
     for (const row of pending) {
       const role = roles.get(row.database.id);
       if (role) out.set(row.database.id, { ...row, role });
     }
-    pending = pending.filter(row => !out.has(row.database.id));
-    if (!pending.length) break;
+    pending = pending.filter((row) => !out.has(row.database.id));
+    if (pending.length === 0) break;
   }
   return out;
 }
@@ -187,7 +304,15 @@ async function prepareTables(ctx: ItemContext, only?: string) {
   // Customer catalogs are independent network reads. Leave capacity for the other sources.
   const values = [...opened.values()];
   for (let i = 0; i < values.length; i += 4) {
-    await Promise.all(values.slice(i, i + 4).map(o => ensureTableIndexes(o).catch(error => console.error("Search could not prepare a database's indexes", error))));
+    await Promise.all(
+      values
+        .slice(i, i + 4)
+        .map((o) =>
+          ensureTableIndexes(o).catch((error) =>
+            console.error("Search could not prepare a database's indexes", error),
+          ),
+        ),
+    );
   }
   return opened;
 }
@@ -204,25 +329,58 @@ async function eligible(ctx: ItemContext, scope: Scope): Promise<Eligible[]> {
   let registry = await registryFor(ctx.workspaceId);
   // A local backend forgets its instances on a restart, and an index made for the other matcher (a workspace that joined or left
   // connected search) is made again: bring the drive indexes back before they are read.
-  const stale = (row: (typeof registry)[number]) => (backend.has && !backend.has(row.instance)) || (row.status !== "ready" && !localInstance().has!(row.instance)) || (backend.connected !== undefined && !row.signature.startsWith(CONNECTED));
-  const driveRows = registry.filter((r) => r.kind === "drive" && (!scope.driveId || r.sourceId === scope.driveId));
+  const stale = (row: (typeof registry)[number]) =>
+    (backend.has && !backend.has(row.instance)) ||
+    (row.status !== "ready" && !localInstance().has!(row.instance)) ||
+    (backend.connected !== undefined && !row.signature.startsWith(CONNECTED));
+  const driveRows = registry.filter(
+    (r) => r.kind === "drive" && (!scope.driveId || r.sourceId === scope.driveId),
+  );
   // A drive can hold files and have no index: they were stored before search existed, or preparing the index failed at upload.
   const unindexed = missing.filter((id) => !scope.driveId || id === scope.driveId);
-  const drivesOk = scope.drive ? await openableDrives(before, [...driveRows.map((r) => r.sourceId), ...unindexed]) : new Set<string>();
-  const remade = [...driveRows.filter(stale).map((r) => r.sourceId), ...unindexed].filter((id) => drivesOk.has(id));
-  if (remade.length) {
-    for (const driveId of remade) await ensureDriveIndex(ctx.workspaceId, driveId).catch((error) => console.error("Search index for a drive was not prepared", error));
+  const drivesOk = scope.drive
+    ? await openableDrives(before, [...driveRows.map((r) => r.sourceId), ...unindexed])
+    : new Set<string>();
+  const remade = [...driveRows.filter(stale).map((r) => r.sourceId), ...unindexed].filter((id) =>
+    drivesOk.has(id),
+  );
+  if (remade.length > 0) {
+    for (const driveId of remade) {
+      await ensureDriveIndex(ctx.workspaceId, driveId).catch((error) =>
+        console.error("Search index for a drive was not prepared", error),
+      );
+    }
     registry = await registryFor(ctx.workspaceId);
   }
   const out: Eligible[] = [];
-  if (readOnly() && temporary && !registry.some(r => r.kind === "records")) out.push({ row: temporary });
+  if (readOnly() && temporary && !registry.some((r) => r.kind === "records")) {
+    out.push({ row: temporary });
+  }
   for (const row of registry) {
-    if (backend.connected && !(row.kind === "records" && backend.records) && !row.signature.startsWith(CONNECTED)) continue;
+    if (
+      backend.connected &&
+      !(row.kind === "records" && backend.records) &&
+      !row.signature.startsWith(CONNECTED)
+    ) {
+      continue;
+    }
     if (row.kind === "records" && scope.records) out.push({ row });
-    else if (row.kind === "drive" && scope.drive && drivesOk.has(row.sourceId) && (!scope.driveId || row.sourceId === scope.driveId)) out.push({ row });
-    else if (row.kind === "table" && scope.tables) {
+    else if (
+      row.kind === "drive" &&
+      scope.drive &&
+      drivesOk.has(row.sourceId) &&
+      (!scope.driveId || row.sourceId === scope.driveId)
+    ) {
+      out.push({ row });
+    } else if (row.kind === "table" && scope.tables) {
       const [databaseId, tableKey] = row.sourceId.split("/") as [string, string];
-      if (opened.has(databaseId) && (!scope.databaseId || scope.databaseId === databaseId) && (!scope.tableKey || scope.tableKey === tableKey)) out.push({ row });
+      if (
+        opened.has(databaseId) &&
+        (!scope.databaseId || scope.databaseId === databaseId) &&
+        (!scope.tableKey || scope.tableKey === tableKey)
+      ) {
+        out.push({ row });
+      }
     }
   }
   return out;
@@ -247,36 +405,76 @@ function refOf(index: IndexRow, hit: RawHit): ItemRef | null {
   return /^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(id) ? itemRef("row", databaseId, tableKey, id) : null;
 }
 
-type Candidate = { revision?: string; ref: ItemRef; text: string; score: number; at: number | null; index: IndexRow; key: string; pages?: PdfRange };
+type Candidate = {
+  revision?: string;
+  ref: ItemRef;
+  text: string;
+  score: number;
+  at: number | null;
+  index: IndexRow;
+  key: string;
+  pages?: PdfRange;
+};
 
 /** Whether an index's matches come from the configured backend. Until Cloudflare's first sync of it has completed they come from the built-in matcher. */
-const served = (row: IndexRow, backend: SearchBackend) => row.status === "ready" && (row.kind === "records" && backend.records
-  ? row.signature === RECORDS : !backend.connected || row.signature.startsWith(CONNECTED));
+const served = (row: IndexRow, backend: SearchBackend) =>
+  row.status === "ready" &&
+  (row.kind === "records" && backend.records
+    ? row.signature === RECORDS
+    : !backend.connected || row.signature.startsWith(CONNECTED));
 
 /**
  * A bucket source indexes what is IN a file, not the name it has in the drive. So for the drive indexes Cloudflare answers, the
  * app matches the names itself: every word of the query must be in the name. Only drives already found openable are read.
  */
-async function nameMatches(ctx: ItemContext, rows: IndexRow[], query: string): Promise<{ id: string; name: string; at: number; index: IndexRow }[]> {
-  const words = query.split(/\s+/).map((w) => w.replace(/[%_]/g, "")).filter((w) => w.length > 1).slice(0, 8);
-  if (!rows.length || !words.length) return [];
+async function nameMatches(
+  ctx: ItemContext,
+  rows: IndexRow[],
+  query: string,
+): Promise<{ id: string; name: string; at: number; index: IndexRow }[]> {
+  const words = query
+    .split(/\s+/)
+    .map((w) => w.replaceAll(/[%_]/g, ""))
+    .filter((w) => w.length > 1)
+    .slice(0, 8);
+  if (rows.length === 0 || words.length === 0) return [];
   const byDrive = new Map(rows.map((r) => [r.sourceId, r]));
   const files = await db
     .select()
     .from(driveNodes)
-    .where(and(eq(driveNodes.workspaceId, ctx.workspaceId), inArray(driveNodes.driveId, [...byDrive.keys()].slice(0, 90)), eq(driveNodes.kind, "file"), ...words.map((w) => ilike(driveNodes.name, `%${w}%`))))
+    .where(
+      and(
+        eq(driveNodes.workspaceId, ctx.workspaceId),
+        inArray(driveNodes.driveId, [...byDrive.keys()].slice(0, 90)),
+        eq(driveNodes.kind, "file"),
+        ...words.map((w) => ilike(driveNodes.name, `%${w}%`)),
+      ),
+    )
     .orderBy(desc(driveNodes.updatedAt))
     .limit(MAX_RESULTS_PER_REQUEST);
-  return files.map((f) => ({ id: f.id, name: f.name, at: f.updatedAt.getTime(), index: byDrive.get(f.driveId)! }));
+  return files.map((f) => ({
+    id: f.id,
+    name: f.name,
+    at: f.updatedAt.getTime(),
+    index: byDrive.get(f.driveId)!,
+  }));
 }
 
 // The nearest vector to a tracking number or code can be entirely unrelated.
 // Keep natural-language questions (even ones containing numbers) semantic.
 function literalLookup(query: string): string | null {
-  return /\p{N}/u.test(query) && /^[\p{L}\p{M}\p{N}._-]+$/u.test(query) ? query.toLowerCase() : null;
+  return /\p{N}/u.test(query) && /^[\p{L}\p{M}\p{N}._-]+$/u.test(query)
+    ? query.toLowerCase()
+    : null;
 }
 
-async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: Eligible[], timing: { aiMs: number }): Promise<Candidate[]> {
+async function retrieve(
+  ctx: ItemContext,
+  scope: Scope,
+  query: string,
+  found: Eligible[],
+  timing: { aiMs: number },
+): Promise<Candidate[]> {
   const backend = await searchBackend(ctx.workspaceId);
   const byInstance = new Map(found.map((e) => [e.row.instance, e.row]));
   // A native record-kind filter only fits an instance that holds records, so those go in batches of their own.
@@ -285,22 +483,51 @@ async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: El
   const filling = found.filter((e) => !served(e.row, backend));
   const batches: { instances: string[]; kind?: string; on: SearchBackend }[] = [];
   const chunk = (list: string[], on: SearchBackend, kind?: string) => {
-    for (let i = 0; i < list.length; i += MAX_INSTANCES_PER_REQUEST) batches.push({ instances: list.slice(i, i + MAX_INSTANCES_PER_REQUEST), on, ...(kind ? { kind } : {}) });
+    for (let i = 0; i < list.length; i += MAX_INSTANCES_PER_REQUEST) {
+      batches.push({
+        instances: list.slice(i, i + MAX_INSTANCES_PER_REQUEST),
+        on,
+        ...(kind ? { kind } : {}),
+      });
+    }
   };
-  for (const [group, on] of [[filled, backend], [filling, localInstance()]] as const) {
-    chunk(group.filter((e) => e.row.kind === "records").map((e) => e.row.instance), on, nativeKind);
-    chunk(group.filter((e) => e.row.kind !== "records").map((e) => e.row.instance), on);
+  for (const [group, on] of [
+    [filled, backend],
+    [filling, localInstance()],
+  ] as const) {
+    chunk(
+      group.filter((e) => e.row.kind === "records").map((e) => e.row.instance),
+      on,
+      nativeKind,
+    );
+    chunk(
+      group.filter((e) => e.row.kind !== "records").map((e) => e.row.instance),
+      on,
+    );
   }
   const limit = Math.min(MAX_WINDOW, MAX_RESULTS_PER_REQUEST);
   const [lists, names] = await Promise.all([
-    Promise.all(batches.map(async b => {
-      const start = Date.now();
-      const hits = await b.on.search({ instances: b.instances, query, limit, ...(b.kind ? { kind: b.kind } : {}) });
-      // These calls overlap. Record the critical path, never the sum or any search content.
-      if (b.on.mode === "cloudflare") timing.aiMs = Math.max(timing.aiMs, Date.now() - start);
-      return hits;
-    })),
-    backend.connected ? nameMatches(ctx, filled.filter(e => e.row.kind === "drive").map(e => e.row), query) : [],
+    Promise.all(
+      batches.map(async (b) => {
+        const start = Date.now();
+        const hits = await b.on.search({
+          instances: b.instances,
+          query,
+          limit,
+          ...(b.kind ? { kind: b.kind } : {}),
+        });
+        // These calls overlap. Record the critical path, never the sum or any search content.
+        if (b.on.mode === "cloudflare") timing.aiMs = Math.max(timing.aiMs, Date.now() - start);
+        return hits;
+      }),
+    ),
+    backend.connected
+      ? nameMatches(
+          ctx,
+          filled.filter((e) => e.row.kind === "drive").map((e) => e.row),
+          query,
+        )
+      : [],
   ]);
   const best = new Map<string, Candidate>();
   const literal = literalLookup(query);
@@ -311,11 +538,19 @@ async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: El
     if (!index) continue; // an instance this search did not ask for is never used
     const node = sectionNode(hit.key);
     const section = sections.get(hit.key);
-    if (node && (!backend.connected || !served(index, backend) || index.kind !== "drive" || section?.driveId !== index.sourceId)) continue;
+    if (
+      node &&
+      (!backend.connected ||
+        !served(index, backend) ||
+        index.kind !== "drive" ||
+        section?.driveId !== index.sourceId)
+    ) {
+      continue;
+    }
     // Filter before deduplication so a higher-ranked, unrelated passage from
     // the same file cannot displace the matching one. Names are searched below.
     if (literal && index.kind === "drive") {
-      const passage = hit.text.replace(/<!--\s*page \d+\s*-->|\[\[page \d+\]\]/gi, " ");
+      const passage = hit.text.replaceAll(/<!--\s*page \d+\s*-->|\[\[page \d+\]\]/gi, " ");
       if (!passage.toLowerCase().includes(literal)) continue;
     }
     const ref = node ? itemRef("file", node) : refOf(index, hit);
@@ -323,7 +558,18 @@ async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: El
     const key = refString(ref);
     const at = Number(hit.metadata.updated) || hit.at;
     const have = best.get(key);
-    if (!have || hit.score > have.score || (section && !have.pages && hit.score === have.score)) best.set(key, { ref, pages: section?.range, text: hit.text, score: hit.score, at, index, revision: hit.metadata.revision, key: hit.key.replace(/\.md$/, "") });
+    if (!have || hit.score > have.score || (section && !have.pages && hit.score === have.score)) {
+      best.set(key, {
+        ref,
+        pages: section?.range,
+        text: hit.text,
+        score: hit.score,
+        at,
+        index,
+        revision: hit.metadata.revision,
+        key: hit.key.replace(/\.md$/, ""),
+      });
+    }
   }
   for (const file of names) {
     if (literal && !file.name.toLowerCase().includes(literal)) continue;
@@ -331,20 +577,38 @@ async function retrieve(ctx: ItemContext, scope: Scope, query: string, found: El
     const key = refString(ref);
     const have = best.get(key);
     // A name that holds every word ranks first; a chunk of the file's content, when there is one, stays the excerpt.
-    best.set(key, have ? { ...have, score: 1 } : { ref, text: file.name, score: 1, at: file.at, index: file.index, key: file.id });
+    best.set(
+      key,
+      have
+        ? { ...have, score: 1 }
+        : { ref, text: file.name, score: 1, at: file.at, index: file.index, key: file.id },
+    );
   }
-  return [...best.entries()].sort((a, b) => b[1].score - a[1].score || a[0].localeCompare(b[0])).slice(0, MAX_WINDOW).map(([, c]) => c);
+  return [...best.entries()]
+    .sort((a, b) => b[1].score - a[1].score || a[0].localeCompare(b[0]))
+    .slice(0, MAX_WINDOW)
+    .map(([, c]) => c);
 }
 
 // --- Cursor ------------------------------------------------------------------------------------------------------------------
 
 async function fingerprint(ctx: ItemContext, scope: Scope, query: string): Promise<string> {
-  const text = [ctx.workspaceId, ctx.me.type, ctx.me.id, ctx.agentId ?? "", scope.value, query.toLowerCase()].join("\u0000");
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+  const text = [
+    ctx.workspaceId,
+    ctx.me.type,
+    ctx.me.id,
+    ctx.agentId ?? "",
+    scope.value,
+    query.toLowerCase(),
+  ].join("\u0000");
+  const bytes = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
+  );
   return Array.from(bytes.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const b64 = (text: string) => btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+const b64 = (text: string) =>
+  btoa(text).replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 const unb64 = (text: string) => atob(text.replaceAll("-", "+").replaceAll("_", "/"));
 
 async function offsetOf(cursor: string | undefined, expected: string): Promise<number> {
@@ -355,7 +619,11 @@ async function offsetOf(cursor: string | undefined, expected: string): Promise<n
   } catch {
     // falls through
   }
-  throw new ApiProblem(400, "invalid_cursor", "The cursor is not valid for this search. Start from the first page");
+  throw new ApiProblem(
+    400,
+    "invalid_cursor",
+    "The cursor is not valid for this search. Start from the first page",
+  );
 }
 
 // --- Search ------------------------------------------------------------------------------------------------------------------
@@ -364,21 +632,36 @@ const GROUP = 8;
 
 /** Read connected records again. Table hits get their current text and timestamp together
  * from the authorized row resolver, so no customer store is queried on the strength of a hit. */
-async function currentTexts(group: Candidate[], backend: SearchBackend): Promise<Map<Candidate, LiveText | undefined>> {
+async function currentTexts(
+  group: Candidate[],
+  backend: SearchBackend,
+): Promise<Map<Candidate, LiveText | undefined>> {
   const out = new Map<Candidate, LiveText | undefined>();
   const byIndex = new Map<string, Candidate[]>();
-  for (const c of group) if (backend.connected && c.index.kind === "records" && served(c.index, backend)) byIndex.set(c.index.id, [...(byIndex.get(c.index.id) ?? []), c]);
+  for (const c of group) {
+    if (backend.connected && c.index.kind === "records" && served(c.index, backend))
+      byIndex.set(c.index.id, [...(byIndex.get(c.index.id) ?? []), c]);
+  }
   await Promise.all(
     [...byIndex.values()].map(async (list) => {
       const spec = JSON.parse(list[0]!.index.spec) as Extract<IndexSpec, { kind: "records" }>;
-      const texts = await currentText(spec, list.map((c) => c.key));
+      const texts = await currentText(
+        spec,
+        list.map((c) => c.key),
+      );
       for (const c of list) out.set(c, texts.get(c.key));
     }),
   );
   return out;
 }
 
-async function open(resolve: ReturnType<typeof resolveGroup>, scope: Scope, query: string, c: Candidate, now: Map<Candidate, LiveText | undefined>): Promise<SearchResult | null> {
+async function open(
+  resolve: ReturnType<typeof resolveGroup>,
+  scope: Scope,
+  query: string,
+  c: Candidate,
+  now: Map<Candidate, LiveText | undefined>,
+): Promise<SearchResult | null> {
   let found;
   try {
     found = await resolve(c.ref);
@@ -388,7 +671,13 @@ async function open(resolve: ReturnType<typeof resolveGroup>, scope: Scope, quer
   }
   const { item, text } = found;
   if (scope.kinds && !scope.kinds.has(item.kind)) return null;
-  if (scope.inside && item.ref !== scope.inside && !item.breadcrumbs.some((b) => b.ref === scope.inside)) return null;
+  if (
+    scope.inside &&
+    item.ref !== scope.inside &&
+    !item.breadcrumbs.some((b) => b.ref === scope.inside)
+  ) {
+    return null;
+  }
   if (item.kind === "row") {
     if (!text?.trim() || (c.at !== null && c.at !== found.rowUpdatedAt)) return null; // archived, changed or no searchable fields
     // The index may still hold a field that no longer counts (archived, or not a text field): a match that rests only on words
@@ -398,25 +687,40 @@ async function open(resolve: ReturnType<typeof resolveGroup>, scope: Scope, quer
   // A row's excerpt is rebuilt from its current text fields; any other item shows the chunk the index matched, or, for a record of
   // a connected index, its current text. The chunk starts with the item's title (the index reads "title, then content"); the title
   // is shown on its own, so it is not repeated.
-  let chunk = c.index.kind === "drive"
-    ? c.text.replace(/<!--\s*page \d+\s*-->/gi, " ").replace(/^#{1,6}\s+/gm, "").trim()
-    : plain(c.text);
+  let chunk =
+    c.index.kind === "drive"
+      ? c.text
+          .replaceAll(/<!--\s*page \d+\s*-->/gi, " ")
+          .replaceAll(/^#{1,6}\s+/gm, "")
+          .trim()
+      : plain(c.text);
   if (now.has(c)) {
     const live = now.get(c);
     // A semantic match may share no words with the question. Reject an old version even then.
     if (!live || (c.at !== null && c.at !== live.updated)) return null;
-    if (c.index.signature === RECORDS && c.revision !== await recordRevision(c.index.instance, c.key, live)) return null;
+    if (
+      c.index.signature === RECORDS &&
+      c.revision !== (await recordRevision(c.index.instance, c.key, live))
+    ) {
+      return null;
+    }
     const current = live.text;
-    if (item.kind !== "row" && overlaps(query, chunk) && !overlaps(query, plain(current))) return null;
+    if (item.kind !== "row" && overlaps(query, chunk) && !overlaps(query, plain(current))) {
+      return null;
+    }
     chunk = plain(current.includes("\n") ? current.slice(current.indexOf("\n") + 1) : "");
   }
   // Check the authorized, current text, never generated index IDs or metadata.
   const literal = literalLookup(query);
   if (literal && c.index.kind !== "drive") {
     const content = item.kind === "row" ? text : chunk;
-    if (!item.title.toLowerCase().includes(literal) && !content?.toLowerCase().includes(literal)) return null;
+    if (!item.title.toLowerCase().includes(literal) && !content?.toLowerCase().includes(literal)) {
+      return null;
+    }
   }
-  const body = chunk.toLowerCase().startsWith(item.title.toLowerCase()) ? chunk.slice(item.title.length).trim() : chunk;
+  const body = chunk.toLowerCase().startsWith(item.title.toLowerCase())
+    ? chunk.slice(item.title.length).trim()
+    : chunk;
   const snippet = item.kind === "row" ? excerpt(text ?? "", query) : excerpt(body, query);
   return {
     ref: item.ref,
@@ -436,17 +740,22 @@ export async function runSearch(ctx: ItemContext, request: SearchRequest): Promi
   const split = splitQuery(request.query);
   const query = split.query.slice(0, QUERY_MAX);
   if (!query) throw new ApiProblem(400, "invalid_request", "Type something to search for");
-  if (request.query.length > QUERY_MAX * 2) throw new ApiProblem(400, "invalid_request", `A search can be up to ${QUERY_MAX} characters`);
+  if (request.query.length > QUERY_MAX * 2) {
+    throw new ApiProblem(400, "invalid_request", `A search can be up to ${QUERY_MAX} characters`);
+  }
   const limit = Math.min(Math.max(Math.floor(request.limit ?? DEFAULT_LIMIT), 1), MAX_LIMIT);
 
-  const scope = await resolveScope(ctx, request.scope?.trim() ? request.scope : (split.typed ?? "all"));
+  const scope = await resolveScope(
+    ctx,
+    request.scope?.trim() ? request.scope : (split.typed ?? "all"),
+  );
   const print = await fingerprint(ctx, scope, query);
   const offset = await offsetOf(request.cursor, print);
 
   const found = await eligible(ctx, scope);
   const prepared = Date.now();
   const timing = { aiMs: 0 };
-  const candidates = found.length ? await retrieve(ctx, scope, query, found, timing) : [];
+  const candidates = found.length > 0 ? await retrieve(ctx, scope, query, found, timing) : [];
   const retrieved = Date.now();
 
   const backend = await searchBackend(ctx.workspaceId);
@@ -455,7 +764,10 @@ export async function runSearch(ctx: ItemContext, request: SearchRequest): Promi
   while (position < candidates.length && valid.length <= limit) {
     const group = candidates.slice(position, position + GROUP);
     const now = await currentTexts(group, backend);
-    const resolve = resolveGroup(ctx, group.map(c => c.ref));
+    const resolve = resolveGroup(
+      ctx,
+      group.map((c) => c.ref),
+    );
     const opened = await Promise.all(group.map((c) => open(resolve, scope, query, c, now)));
     opened.forEach((result, i) => {
       if (result) valid.push({ at: position + i, result });
@@ -466,7 +778,11 @@ export async function runSearch(ctx: ItemContext, request: SearchRequest): Promi
   const next = valid.length > limit ? b64(JSON.stringify({ o: valid[limit]!.at, f: print })) : null;
 
   const verified = Date.now();
-  if (!readOnly() && !request.cursor) await record(ctx, scope, request.via).catch((error) => console.error("Search activity was not recorded", error));
+  if (!readOnly() && !request.cursor) {
+    await record(ctx, scope, request.via).catch((error) =>
+      console.error("Search activity was not recorded", error),
+    );
+  }
   if (request.via === "console") {
     console.info({
       event: "search_timing",
@@ -484,8 +800,21 @@ export async function runSearch(ctx: ItemContext, request: SearchRequest): Promi
 async function record(ctx: ItemContext, scope: Scope, via: SearchRequest["via"]) {
   const agentId = ctx.agentId ?? "";
   if (agentId) {
-    const [known] = await db.select({ id: agents.id }).from(agents).where(and(eq(agents.workspaceId, ctx.workspaceId), eq(agents.id, agentId))).limit(1);
+    const [known] = await db
+      .select({ id: agents.id })
+      .from(agents)
+      .where(and(eq(agents.workspaceId, ctx.workspaceId), eq(agents.id, agentId)))
+      .limit(1);
     if (!known) return;
   }
-  await db.insert(searchEvents).values({ id: newId("se"), workspaceId: ctx.workspaceId, actorType: ctx.me.type, actorId: ctx.me.id, agentId, scope: scope.label.slice(0, 80), via, createdAt: new Date() });
+  await db.insert(searchEvents).values({
+    id: newId("se"),
+    workspaceId: ctx.workspaceId,
+    actorType: ctx.me.type,
+    actorId: ctx.me.id,
+    agentId,
+    scope: scope.label.slice(0, 80),
+    via,
+    createdAt: new Date(),
+  });
 }

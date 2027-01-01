@@ -16,12 +16,18 @@ export function dailySeries(rows: { day: number; count: number }[], today: numbe
 
 const total = (days: number[]) => days.reduce((sum, n) => sum + n, 0);
 
-export const weekTotals = (days: number[]) => ({ week: total(days.slice(-WEEK_DAYS)), previous: total(days.slice(0, -WEEK_DAYS)) });
+export const weekTotals = (days: number[]) => ({
+  week: total(days.slice(-WEEK_DAYS)),
+  previous: total(days.slice(0, -WEEK_DAYS)),
+});
 
 /** What the chart shows, in words: the chart itself is hidden from screen readers. */
 export function weekSummary(days: number[]): string {
   const { week, previous } = weekTotals(days);
   const change = week - previous;
-  const compared = change === 0 ? "same as last week" : `${Math.abs(change)} ${change > 0 ? "more" : "fewer"} than last week`;
+  const compared =
+    change === 0
+      ? "same as last week"
+      : `${Math.abs(change)} ${change > 0 ? "more" : "fewer"} than last week`;
   return `${week} this week, ${compared}`;
 }

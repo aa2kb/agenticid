@@ -25,9 +25,16 @@ export function sessionCookieNames(cookieHeader: string | null | undefined): str
  * as a host-only cookie, for this host's own domain and (in production) for the shared parent domain.
  */
 export function expiredCookies(names: string[], hostname: string): string[] {
-  const domains = [undefined, hostname, ...(hostname === APP_HOST || hostname === SITE_HOST ? [SITE_HOST] : [])];
+  const domains = [
+    undefined,
+    hostname,
+    ...(hostname === APP_HOST || hostname === SITE_HOST ? [SITE_HOST] : []),
+  ];
   const unique = [...new Set(domains)];
   return names.flatMap((name) =>
-    unique.map((domain) => `${name}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax${domain ? `; Domain=${domain}` : ""}`),
+    unique.map(
+      (domain) =>
+        `${name}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Secure; SameSite=Lax${domain ? `; Domain=${domain}` : ""}`,
+    ),
   );
 }

@@ -1,3 +1,4 @@
+import type { BlogFaq, BlogPost } from "@/lib/blog/posts";
 /**
  * What search engines and link previews read from each public page : a unique title and
  * description, the canonical address, Open Graph and Twitter tags, and structured data (JSON-LD). The pages' `head()`
@@ -5,10 +6,15 @@
  * docs/.
  */
 import { PRODUCT_NAME, SITE_URL } from "@/lib/brand";
-import type { BlogFaq, BlogPost } from "@/lib/blog/posts";
 
-export const SITE_DESCRIPTION = "Give every AI agent a work identity: an address, files, a calendar, tasks and databases, from the first email to the finished work.";
-export const OG_IMAGE = { url: `${SITE_URL}/og/agenticid.png`, width: 1200, height: 630, alt: "AgenticID: a work identity for every AI agent" };
+export const SITE_DESCRIPTION =
+  "Give every AI agent a work identity: an address, files, a calendar, tasks and databases, from the first email to the finished work.";
+export const OG_IMAGE = {
+  url: `${SITE_URL}/og/agenticid.png`,
+  width: 1200,
+  height: 630,
+  alt: "AgenticID: a work identity for every AI agent",
+};
 export const LOGO_URL = `${SITE_URL}/icon-512.png`;
 
 export type JsonLd = Record<string, unknown>;
@@ -35,12 +41,17 @@ export type PageSeo = {
   noindex?: boolean;
 };
 
-export const absolute = (path: string) => (/^https?:\/\//.test(path) ? path : `${SITE_URL}${path === "/" ? "" : path}`);
+export const absolute = (path: string) =>
+  /^https?:\/\//.test(path) ? path : `${SITE_URL}${path === "/" ? "" : path}`;
 
 /** JSON-LD for a script tag: `<` is escaped so no text inside can close the tag. */
 export const jsonLdScript = (data: JsonLd | JsonLd[]) => ({
   type: "application/ld+json",
-  innerHTML: JSON.stringify(Array.isArray(data) ? { "@context": "https://schema.org", "@graph": data } : { "@context": "https://schema.org", ...data }).replace(/</g, "\\u003c"),
+  innerHTML: JSON.stringify(
+    Array.isArray(data)
+      ? { "@context": "https://schema.org", "@graph": data }
+      : { "@context": "https://schema.org", ...data },
+  ).replaceAll("<", String.raw`\u003c`),
 });
 
 export function pageHead(page: PageSeo): Head {
@@ -48,7 +59,10 @@ export function pageHead(page: PageSeo): Head {
   const image: PageImage = page.image ?? OG_IMAGE;
   const meta: Head["meta"] = [
     { name: "description", content: page.description },
-    { name: "robots", content: page.noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large" },
+    {
+      name: "robots",
+      content: page.noindex ? "noindex, nofollow" : "index, follow, max-image-preview:large",
+    },
     { property: "og:type", content: page.type ?? "website" },
     { property: "og:site_name", content: PRODUCT_NAME },
     { property: "og:locale", content: "en_US" },
@@ -63,12 +77,33 @@ export function pageHead(page: PageSeo): Head {
     { name: "twitter:image", content: image.url },
     { name: "twitter:image:alt", content: image.alt },
   ];
-  if (image.width && image.height) meta.push({ property: "og:image:width", content: String(image.width) }, { property: "og:image:height", content: String(image.height) });
-  if (page.type === "article" && page.published) meta.push({ property: "article:published_time", content: page.published });
-  if (page.type === "article" && page.modified) meta.push({ property: "article:modified_time", content: page.modified });
+  if (image.width && image.height) {
+    meta.push(
+      { property: "og:image:width", content: String(image.width) },
+      { property: "og:image:height", content: String(image.height) },
+    );
+  }
+  if (page.type === "article" && page.published) {
+    meta.push({ property: "article:published_time", content: page.published });
+  }
+  if (page.type === "article" && page.modified) {
+    meta.push({ property: "article:modified_time", content: page.modified });
+  }
   const link: Head["link"] = [{ rel: "canonical", href: url }];
-  if (page.rss) link.push({ rel: "alternate", type: "application/rss+xml", title: `${PRODUCT_NAME} blog`, href: `${SITE_URL}/blog/rss.xml` });
-  return { title: page.title, meta, link, script: (page.jsonLd ?? []).length ? [jsonLdScript(page.jsonLd!)] : [] };
+  if (page.rss) {
+    link.push({
+      rel: "alternate",
+      type: "application/rss+xml",
+      title: `${PRODUCT_NAME} blog`,
+      href: `${SITE_URL}/blog/rss.xml`,
+    });
+  }
+  return {
+    title: page.title,
+    meta,
+    link,
+    script: (page.jsonLd ?? []).length > 0 ? [jsonLdScript(page.jsonLd!)] : [],
+  };
 }
 
 export const organizationLd = (): JsonLd => ({
@@ -81,9 +116,20 @@ export const organizationLd = (): JsonLd => ({
 });
 
 /** The publisher written in full, for pages whose structured data stands alone. */
-export const publisherLd = (): JsonLd => ({ "@type": "Organization", name: PRODUCT_NAME, url: SITE_URL, logo: { "@type": "ImageObject", url: LOGO_URL } });
+export const publisherLd = (): JsonLd => ({
+  "@type": "Organization",
+  name: PRODUCT_NAME,
+  url: SITE_URL,
+  logo: { "@type": "ImageObject", url: LOGO_URL },
+});
 
-export const websiteLd = (): JsonLd => ({ "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: PRODUCT_NAME, url: SITE_URL, publisher: { "@id": `${SITE_URL}/#organization` } });
+export const websiteLd = (): JsonLd => ({
+  "@type": "WebSite",
+  "@id": `${SITE_URL}/#website`,
+  name: PRODUCT_NAME,
+  url: SITE_URL,
+  publisher: { "@id": `${SITE_URL}/#organization` },
+});
 
 export const softwareApplicationLd = (): JsonLd => ({
   "@type": "SoftwareApplication",
@@ -100,12 +146,21 @@ export const softwareApplicationLd = (): JsonLd => ({
 /** A trail like Home > Blog > Post; the last item is the page itself. */
 export const breadcrumbLd = (trail: { name: string; path: string }[]): JsonLd => ({
   "@type": "BreadcrumbList",
-  itemListElement: trail.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, item: absolute(item.path) })),
+  itemListElement: trail.map((item, index) => ({
+    "@type": "ListItem",
+    position: index + 1,
+    name: item.name,
+    item: absolute(item.path),
+  })),
 });
 
 export const faqLd = (items: BlogFaq[]): JsonLd => ({
   "@type": "FAQPage",
-  mainEntity: items.map((item) => ({ "@type": "Question", name: item.question, acceptedAnswer: { "@type": "Answer", text: item.answer } })),
+  mainEntity: items.map((item) => ({
+    "@type": "Question",
+    name: item.question,
+    acceptedAnswer: { "@type": "Answer", text: item.answer },
+  })),
 });
 
 const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -128,7 +183,10 @@ export const blogPostingLd = (post: BlogPost): JsonLd => ({
 
 export const blogPostSeo = (post: BlogPost): PageSeo => {
   const suffix = ` | ${PRODUCT_NAME}`;
-  const title = post.seoTitle !== post.title || post.title.length + suffix.length > 60 ? post.seoTitle : `${post.title}${suffix}`;
+  const title =
+    post.seoTitle !== post.title || post.title.length + suffix.length > 60
+      ? post.seoTitle
+      : `${post.title}${suffix}`;
   return {
     title,
     description: post.description,
@@ -140,8 +198,12 @@ export const blogPostSeo = (post: BlogPost): PageSeo => {
     rss: true,
     jsonLd: [
       blogPostingLd(post),
-      breadcrumbLd([{ name: "Home", path: "/" }, { name: "Blog", path: "/blog" }, { name: post.title, path: `/blog/${post.slug}` }]),
-      ...(post.faq.length ? [faqLd(post.faq)] : []),
+      breadcrumbLd([
+        { name: "Home", path: "/" },
+        { name: "Blog", path: "/blog" },
+        { name: post.title, path: `/blog/${post.slug}` },
+      ]),
+      ...(post.faq.length > 0 ? [faqLd(post.faq)] : []),
     ],
   };
 };

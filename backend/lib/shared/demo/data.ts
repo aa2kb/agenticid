@@ -1,4 +1,5 @@
 import { MAIL_DOMAIN } from "@/lib/brand";
+import { BUSIEST_LIMIT, dailySeries, dayOf } from "@/lib/console/stats";
 /**
  * Sample data for the public /demo pages and the landing page. Invented, and labelled "Sample data" wherever it
  * shows; senders use the reserved example domains. Nothing here reads or writes a database.
@@ -13,9 +14,12 @@ import type {
   MessageDetail,
   SettingsData,
 } from "@/lib/console/types";
-import { BUSIEST_LIMIT, dailySeries, dayOf } from "@/lib/console/stats";
 
-const agent = (slug: string, name: string): AgentRef => ({ slug, name, address: `${slug}.sample@${MAIL_DOMAIN}` });
+const agent = (slug: string, name: string): AgentRef => ({
+  slug,
+  name,
+  address: `${slug}.sample@${MAIL_DOMAIN}`,
+});
 const billing = agent("billing", "Billing agent");
 const support = agent("support", "Support agent");
 const research = agent("research", "Research agent");
@@ -31,7 +35,17 @@ export const SAMPLE_CONSOLE: Console = {
 
 const at = (day: number, hour: number, minute: number) => Date.UTC(2026, 11, day, hour, minute);
 
-type Sample = Omit<MessageDetail, "attachmentCount" | "rawHref" | "direction" | "threadId" | "toName" | "toAddress" | "recipients" | "conversation">;
+type Sample = Omit<
+  MessageDetail,
+  | "attachmentCount"
+  | "rawHref"
+  | "direction"
+  | "threadId"
+  | "toName"
+  | "toAddress"
+  | "recipients"
+  | "conversation"
+>;
 
 const message = (m: Sample): MessageDetail => ({
   ...m,
@@ -88,7 +102,12 @@ export const SAMPLE_MESSAGES: MessageDetail[] = [
   }),
 ];
 
-const entry = (a: AgentRef, title: string, team: string, manager: ManagerRef | null): AgentEntry => ({
+const entry = (
+  a: AgentRef,
+  title: string,
+  team: string,
+  manager: ManagerRef | null,
+): AgentEntry => ({
   ...a,
   title,
   team,
@@ -105,18 +124,25 @@ export const SAMPLE_AGENTS: AgentEntry[] = [
 ];
 
 /** The sample inbox, filtered and selected the way the live one is. */
-export function sampleInbox(agentSlug: string | undefined, messageId: string | undefined, search?: string): InboxData {
+export function sampleInbox(
+  agentSlug: string | undefined,
+  messageId: string | undefined,
+  search?: string,
+): InboxData {
   const agents = SAMPLE_AGENTS.map(({ slug, name, address }) => ({ slug, name, address }));
   const agentFilter = agents.find((a) => a.slug === agentSlug)?.slug ?? null;
   const q = (search ?? "").trim().slice(0, 100);
-  const found = (m: MessageDetail) => [m.subject, m.fromName, m.fromAddress].some((v) => v.toLowerCase().includes(q.toLowerCase()));
+  const found = (m: MessageDetail) =>
+    [m.subject, m.fromName, m.fromAddress].some((v) => v.toLowerCase().includes(q.toLowerCase()));
   return {
     agents,
     agentFilter,
     q,
     deliveryOn: true,
     next: null,
-    messages: SAMPLE_MESSAGES.filter((m) => (!agentFilter || m.agent.slug === agentFilter) && (!q || found(m))),
+    messages: SAMPLE_MESSAGES.filter(
+      (m) => (!agentFilter || m.agent.slug === agentFilter) && (!q || found(m)),
+    ),
     selected: SAMPLE_MESSAGES.find((m) => m.id === messageId) ?? null,
   };
 }
@@ -126,7 +152,13 @@ export const SAMPLE_SETTINGS: SettingsData = {
   members: null,
   apiKeys: null,
   domain: { name: MAIL_DOMAIN, addressPattern: `<agent>.sample@${MAIL_DOMAIN}` },
-  audit: SAMPLE_MESSAGES.map((m) => ({ id: `au_${m.id}`, at: m.receivedAt, action: "message.received", actor: "system", target: `message ${m.id}` })),
+  audit: SAMPLE_MESSAGES.map((m) => ({
+    id: `au_${m.id}`,
+    at: m.receivedAt,
+    action: "message.received",
+    actor: "system",
+    target: `message ${m.id}`,
+  })),
 };
 
 /** Home's numbers, counted from the sample messages as of the newest one. */
@@ -137,9 +169,15 @@ const sampleStats = (): HomeData => {
     agentCount: SAMPLE_AGENTS.length,
     activeAgents: SAMPLE_AGENTS.length,
     deactivatedAgents: 0,
-    days: dailySeries([...new Set(perDay)].map((day) => ({ day, count: perDay.filter((d) => d === day).length })), today),
+    days: dailySeries(
+      [...new Set(perDay)].map((day) => ({ day, count: perDay.filter((d) => d === day).length })),
+      today,
+    ),
     messageCount: SAMPLE_MESSAGES.length,
-    storedBytes: SAMPLE_MESSAGES.reduce((total, m) => total + m.body.length + m.files.reduce((n, f) => n + f.sizeBytes, 0), 0),
+    storedBytes: SAMPLE_MESSAGES.reduce(
+      (total, m) => total + m.body.length + m.files.reduce((n, f) => n + f.sizeBytes, 0),
+      0,
+    ),
     busiest: SAMPLE_AGENTS.filter((a) => a.messageCount)
       .map(({ slug, name, messageCount }) => ({ slug, name, count: messageCount }))
       .sort((a, b) => b.count - a.count || a.slug.localeCompare(b.slug))

@@ -19,7 +19,7 @@ function random(seed: number): () => number {
     a = (a + 0x6d2b79f5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    return ((t ^ (t >>> 14)) >>> 0) / 4_294_967_296;
   };
 }
 
@@ -61,8 +61,8 @@ export const motionMs = (motion: Motion) => Math.round(poseOf(motion.seed)[motio
 
 /** A stable number from text (an agent's handle), to give each avatar its own start in the seeds. */
 export function seedFor(key: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+  let h = 2_166_136_261;
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16_777_619);
   return (h >>> 0) % MOTION_SEEDS;
 }
 

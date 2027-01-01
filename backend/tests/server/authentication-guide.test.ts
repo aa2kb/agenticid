@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+
 import { expect, it } from "vitest";
 
 it("explains the User-Agent a script needs to avoid Cloudflare error 1010 (issue 327)", () => {
@@ -15,14 +16,17 @@ it("explains the User-Agent a script needs to avoid Cloudflare error 1010 (issue
   expect(section).not.toContain("ia_live_");
 
   const troubleshooting = readFileSync("../docs/content/docs/troubleshooting.mdx", "utf8");
-  const keys = troubleshooting.slice(troubleshooting.indexOf("## Keys"), troubleshooting.indexOf("## Mail"));
+  const keys = troubleshooting.slice(
+    troubleshooting.indexOf("## Keys"),
+    troubleshooting.indexOf("## Mail"),
+  );
   expect(keys).toContain("**`error code: 1010` (403, plain text) from a script.**");
   expect(keys).toContain("(/setup/authentication#call-the-api-from-your-own-code)");
 });
 
 it("keeps the #permissions anchor that published posts link to (issue 336)", () => {
   const guide = readFileSync("../docs/content/docs/setup/authentication.mdx", "utf8");
-  const heading = guide.match(/^### .+ \[#permissions\]$/m);
+  const heading = /^### .+ \[#permissions\]$/m.exec(guide);
   expect(heading).not.toBeNull();
   const section = guide.slice(guide.indexOf(heading![0]), guide.indexOf("## Sign the CLI in"));
   expect(section).toContain("- **Agent** can see");

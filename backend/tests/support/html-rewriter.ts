@@ -1,9 +1,10 @@
 /** Node has no HTMLRewriter (the Worker does): the same parser, as WebAssembly, behind the same few methods. */
-import { HTMLRewriter as WasmRewriter, type DocumentHandlers, type ElementHandlers } from "html-rewriter-wasm";
+import { HTMLRewriter as WasmRewriter } from "html-rewriter-wasm";
+import type { DocumentHandlers, ElementHandlers } from "html-rewriter-wasm";
 
 class NodeHTMLRewriter {
-  #elements: [string, ElementHandlers][] = [];
-  #documents: DocumentHandlers[] = [];
+  readonly #elements: [string, ElementHandlers][] = [];
+  readonly #documents: DocumentHandlers[] = [];
 
   on(selector: string, handlers: ElementHandlers) {
     this.#elements.push([selector, handlers]);
@@ -20,7 +21,7 @@ class NodeHTMLRewriter {
       new ReadableStream<Uint8Array>({
         start: async (controller) => {
           const rewriter = new WasmRewriter((chunk) => {
-            if (chunk.length) controller.enqueue(chunk.slice());
+            if (chunk.length > 0) controller.enqueue(chunk.slice());
           });
           try {
             for (const [selector, handlers] of this.#elements) rewriter.on(selector, handlers);

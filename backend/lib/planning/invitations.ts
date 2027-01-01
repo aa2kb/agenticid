@@ -8,19 +8,22 @@
  * A change is mailed once: a guest already `emailed` hears again only when the event itself changed, and a `failed` guest is
  * tried again on the next edit of the event. An invitation is never sent twice for the same state.
  */
-import { calendarGuests, workspaces, type calendarEvents } from "@schema";
-import { db } from "@/server/database";
+import { calendarGuests, workspaces } from "@schema";
+import type { calendarEvents } from "@schema";
 import { eq, inArray } from "void/db";
+
 import { APP_URL, MAIL_DOMAIN } from "@/lib/brand";
 import { addDays, DAY_MS, dayOf, OFFSET_LABEL, TIME_ZONE } from "@/lib/planning/time";
-import { agentsById } from "../teams/model";
+import { db } from "@/server/database";
+
 import type { Actor } from "../keys/actor";
+import { MAIL_SELF } from "../keys/scopes";
 import { senderOf } from "../mail/own";
+import { sendMail } from "../mail/send";
+import type { Caller } from "../teams/caller";
+import { agentsById } from "../teams/model";
 import { publicBrand } from "../workspace/branding";
 import { invitationHtml } from "../workspace/invitation";
-import { sendMail } from "../mail/send";
-import { MAIL_SELF } from "../keys/scopes";
-import type { Caller } from "../teams/caller";
 
 type EventRow = typeof calendarEvents.$inferSelect;
 type GuestRow = typeof calendarGuests.$inferSelect;
@@ -29,23 +32,54 @@ export type InviteKind = "invite" | "update" | "cancel";
 /** A fresh answer link secret: 192 random bits, URL-safe. */
 export function newRsvpToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replace(/=+$/, "");
 }
 
 export const rsvpLink = (token: string) => `${APP_URL}/rsvp/${token}`;
 
-const dateText = (instant: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(instant);
-const timeText = (instant: Date) => new Intl.DateTimeFormat("en-GB", { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(instant);
-const dayText = (day: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${day}T12:00:00Z`));
+const dateText = (instant: Date) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: TIME_ZONE,
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(instant);
+const timeText = (instant: Date) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: TIME_ZONE,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(instant);
+const dayText = (day: string) =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(`${day}T12:00:00Z`));
 
 /** When the event happens, in words, in Dubai time. */
-export function whenText(event: Pick<EventRow, "allDay" | "startsAt" | "endsAt" | "repeat">): string {
+export function whenText(
+  event: Pick<EventRow, "allDay" | "startsAt" | "endsAt" | "repeat">,
+): string {
   let text: string;
   if (event.allDay) {
     const first = dayOf(event.startsAt);
     const last = dayOf(new Date(event.endsAt.getTime() - DAY_MS));
-    text = first === last ? `${dayText(first)} (all day)` : `${dayText(first)} to ${dayText(last)} (all day)`;
-  } else if (dayOf(event.startsAt) === dayOf(event.endsAt) || event.endsAt.getTime() - event.startsAt.getTime() <= 0) {
+    text =
+      first === last
+        ? `${dayText(first)} (all day)`
+        : `${dayText(first)} to ${dayText(last)} (all day)`;
+  } else if (
+    dayOf(event.startsAt) === dayOf(event.endsAt) ||
+    event.endsAt.getTime() - event.startsAt.getTime() <= 0
+  ) {
     text = `${dateText(event.startsAt)}, ${timeText(event.startsAt)} to ${timeText(event.endsAt)} (Dubai time, ${OFFSET_LABEL})`;
   } else {
     text = `${dateText(event.startsAt)}, ${timeText(event.startsAt)} to ${dateText(event.endsAt)}, ${timeText(event.endsAt)} (Dubai time, ${OFFSET_LABEL})`;
@@ -53,13 +87,18 @@ export function whenText(event: Pick<EventRow, "allDay" | "startsAt" | "endsAt" 
   return event.repeat === "none" ? text : `${text}. Repeats ${event.repeat}`;
 }
 
-const stamp = (instant: Date) => instant.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
-const compact = (day: string) => day.replace(/-/g, "");
+const stamp = (instant: Date) =>
+  instant
+    .toISOString()
+    .replaceAll(/[-:]/g, "")
+    .replace(/\.\d{3}Z$/, "Z");
+const compact = (day: string) => day.replaceAll("-", "");
 /** A text value (RFC 5545, 3.3.11): backslash, semicolon, comma and line break are escaped. */
-const escape = (text: string) => text.replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
+const escape = (text: string) =>
+  text.replaceAll(/[\\;,]/g, String.raw`\$&`).replaceAll(/\r?\n/g, String.raw`\n`);
 /** A parameter value (RFC 5545, 3.2) has no escapes: separators need quotes around it, and it cannot hold a quote or a line break. */
 const parameter = (text: string) => {
-  const value = text.replace(/"/g, "'").replace(/[\r\n]+/g, " ");
+  const value = text.replaceAll('"', "'").replaceAll(/[\r\n]+/g, " ");
   return /[:;,]/.test(value) ? `"${value}"` : value;
 };
 
@@ -83,7 +122,13 @@ function fold(line: string): string[] {
 }
 
 /** The .ics file of the event. `PUBLISH` adds or updates it in a calendar app; `CANCEL` removes it. Answers are given on the link, not by the app. */
-export function icsFor(event: EventRow, organizer: { name: string; address: string }, kind: InviteKind, guestEmail: string, link: string): string {
+export function icsFor(
+  event: EventRow,
+  organizer: { name: string; address: string },
+  kind: InviteKind,
+  guestEmail: string,
+  link: string,
+): string {
   const cancel = kind === "cancel";
   const lines = [
     "BEGIN:VCALENDAR",
@@ -96,8 +141,12 @@ export function icsFor(event: EventRow, organizer: { name: string; address: stri
     `DTSTAMP:${stamp(new Date())}`,
     `SEQUENCE:${Math.floor(event.updatedAt.getTime() / 1000)}`,
     `SUMMARY:${escape(event.title)}`,
-    event.allDay ? `DTSTART;VALUE=DATE:${compact(dayOf(event.startsAt))}` : `DTSTART:${stamp(event.startsAt)}`,
-    event.allDay ? `DTEND;VALUE=DATE:${compact(addDays(dayOf(new Date(event.endsAt.getTime() - DAY_MS)), 1))}` : `DTEND:${stamp(event.endsAt)}`,
+    event.allDay
+      ? `DTSTART;VALUE=DATE:${compact(dayOf(event.startsAt))}`
+      : `DTSTART:${stamp(event.startsAt)}`,
+    event.allDay
+      ? `DTEND;VALUE=DATE:${compact(addDays(dayOf(new Date(event.endsAt.getTime() - DAY_MS)), 1))}`
+      : `DTEND:${stamp(event.endsAt)}`,
     ...(event.repeat === "none" ? [] : [`RRULE:FREQ=${event.repeat.toUpperCase()}`]),
     ...(event.location ? [`LOCATION:${escape(event.location)}`] : []),
     `DESCRIPTION:${escape([event.notes, cancel ? "" : `Answer: ${link}`].filter(Boolean).join("\n\n"))}`,
@@ -117,16 +166,45 @@ function base64(text: string): string {
 }
 
 /** The subject and plain-text body of one message. */
-export function messageFor(event: EventRow, organizerName: string, kind: InviteKind, link: string): { subject: string; text: string } {
+export function messageFor(
+  event: EventRow,
+  organizerName: string,
+  kind: InviteKind,
+  link: string,
+): { subject: string; text: string } {
   const when = whenText(event);
-  const details = [`When: ${when}`, ...(event.location ? [`Where: ${event.location}`] : []), ...(event.notes ? ["", event.notes] : [])];
+  const details = [
+    `When: ${when}`,
+    ...(event.location ? [`Where: ${event.location}`] : []),
+    ...(event.notes ? ["", event.notes] : []),
+  ];
   if (kind === "cancel") {
-    return { subject: `Canceled: ${event.title}`, text: [`${organizerName} canceled "${event.title}".`, "", ...details, "", "The event no longer appears in the invitation link."].join("\n") };
+    return {
+      subject: `Canceled: ${event.title}`,
+      text: [
+        `${organizerName} canceled "${event.title}".`,
+        "",
+        ...details,
+        "",
+        "The event no longer appears in the invitation link.",
+      ].join("\n"),
+    };
   }
-  const lead = kind === "invite" ? `${organizerName} invited you to "${event.title}".` : `${organizerName} changed "${event.title}". Please answer again.`;
+  const lead =
+    kind === "invite"
+      ? `${organizerName} invited you to "${event.title}".`
+      : `${organizerName} changed "${event.title}". Please answer again.`;
   return {
     subject: `${kind === "invite" ? "Invitation" : "Updated invitation"}: ${event.title}`,
-    text: [lead, "", ...details, "", `Accept, tentatively accept or decline here: ${link}`, "", "The link is yours alone and opens only this event. The attached .ics file adds it to your calendar app."].join("\n"),
+    text: [
+      lead,
+      "",
+      ...details,
+      "",
+      `Accept, tentatively accept or decline here: ${link}`,
+      "",
+      "The link is yours alone and opens only this event. The attached .ics file adds it to your calendar app.",
+    ].join("\n"),
   };
 }
 
@@ -134,21 +212,55 @@ export function messageFor(event: EventRow, organizerName: string, kind: InviteK
  * Mails `kind` to each guest from the organizer's mailbox. Returns what happened per guest id; never throws.
  * Guests that are agents of the workspace are not mailed (they have the event in their own calendar).
  */
-export async function mailGuests(caller: Caller, event: EventRow, guests: GuestRow[], kind: InviteKind): Promise<Map<string, "emailed" | "failed">> {
+export async function mailGuests(
+  caller: Caller,
+  event: EventRow,
+  guests: GuestRow[],
+  kind: InviteKind,
+): Promise<Map<string, "emailed" | "failed">> {
   const result = new Map<string, "emailed" | "failed">();
   const outside = guests.filter((g) => !g.agentId);
-  if (!outside.length) return result;
-  const [workspace] = await db.select({ slug: workspaces.slug, mailDomain: workspaces.mailDomain }).from(workspaces).where(eq(workspaces.id, caller.workspaceId)).limit(1);
+  if (outside.length === 0) return result;
+  const [workspace] = await db
+    .select({ slug: workspaces.slug, mailDomain: workspaces.mailDomain })
+    .from(workspaces)
+    .where(eq(workspaces.id, caller.workspaceId))
+    .limit(1);
   const brand = await publicBrand(caller.workspaceId);
-  const organizer = (await agentsById(caller.workspaceId, [event.ownerAgentId])).get(event.ownerAgentId);
-  const actor: Actor = { workspaceId: caller.workspaceId, workspaceSlug: workspace?.slug ?? caller.workspaceSlug, mailDomain: workspace?.mailDomain ?? caller.mailDomain, agentId: event.ownerAgentId, keyId: "", scopes: [MAIL_SELF] };
+  const organizer = (await agentsById(caller.workspaceId, [event.ownerAgentId])).get(
+    event.ownerAgentId,
+  );
+  const actor: Actor = {
+    workspaceId: caller.workspaceId,
+    workspaceSlug: workspace?.slug ?? caller.workspaceSlug,
+    mailDomain: workspace?.mailDomain ?? caller.mailDomain,
+    agentId: event.ownerAgentId,
+    keyId: "",
+    scopes: [MAIL_SELF],
+  };
   for (const guest of outside) {
     try {
       const token = guest.rsvpToken ?? newRsvpToken();
-      if (!guest.rsvpToken) await db.update(calendarGuests).set({ rsvpToken: token }).where(eq(calendarGuests.id, guest.id));
+      if (!guest.rsvpToken) {
+        await db
+          .update(calendarGuests)
+          .set({ rsvpToken: token })
+          .where(eq(calendarGuests.id, guest.id));
+      }
       const link = rsvpLink(token);
-      const { subject, text } = messageFor(event, organizer?.displayName ?? "The organizer", kind, link);
-      const ics = icsFor(event, { name: organizer?.displayName ?? "", address: await organizerAddress(actor) }, kind, guest.email, link);
+      const { subject, text } = messageFor(
+        event,
+        organizer?.displayName ?? "The organizer",
+        kind,
+        link,
+      );
+      const ics = icsFor(
+        event,
+        { name: organizer?.displayName ?? "", address: await organizerAddress(actor) },
+        kind,
+        guest.email,
+        link,
+      );
       const sent = await sendMail(actor, {
         to: [guest.email],
         cc: [],
@@ -156,11 +268,21 @@ export async function mailGuests(caller: Caller, event: EventRow, guests: GuestR
         subject,
         text,
         html: invitationHtml(brand, text, link),
-        attachments: [{ filename: "invite.ics", contentType: `text/calendar; charset=utf-8; method=${kind === "cancel" ? "CANCEL" : "PUBLISH"}`, content: base64(ics) }],
+        attachments: [
+          {
+            filename: "invite.ics",
+            contentType: `text/calendar; charset=utf-8; method=${kind === "cancel" ? "CANCEL" : "PUBLISH"}`,
+            content: base64(ics),
+          },
+        ],
       });
-      result.set(guest.id, sent.rejected.length ? "failed" : "emailed");
+      result.set(guest.id, sent.rejected.length > 0 ? "failed" : "emailed");
     } catch (error) {
-      console.error("calendar invitation not sent", event.id, error instanceof Error ? error.message : error);
+      console.error(
+        "calendar invitation not sent",
+        event.id,
+        error instanceof Error ? error.message : error,
+      );
       result.set(guest.id, "failed");
     }
   }
@@ -175,6 +297,16 @@ async function organizerAddress(actor: Actor): Promise<string> {
 export async function recordDelivery(outcome: Map<string, "emailed" | "failed">): Promise<void> {
   const emailed = [...outcome].filter(([, v]) => v === "emailed").map(([id]) => id);
   const failed = [...outcome].filter(([, v]) => v === "failed").map(([id]) => id);
-  if (emailed.length) await db.update(calendarGuests).set({ delivery: "emailed" }).where(inArray(calendarGuests.id, emailed));
-  if (failed.length) await db.update(calendarGuests).set({ delivery: "failed" }).where(inArray(calendarGuests.id, failed));
+  if (emailed.length > 0) {
+    await db
+      .update(calendarGuests)
+      .set({ delivery: "emailed" })
+      .where(inArray(calendarGuests.id, emailed));
+  }
+  if (failed.length > 0) {
+    await db
+      .update(calendarGuests)
+      .set({ delivery: "failed" })
+      .where(inArray(calendarGuests.id, failed));
+  }
 }

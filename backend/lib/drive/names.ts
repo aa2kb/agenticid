@@ -28,7 +28,7 @@ export function unbase32(text: string): Uint8Array {
   let value = 0;
   for (const char of text) {
     const index = ALPHABET.indexOf(char);
-    if (index < 0) throw new Error("Not a Base32 string");
+    if (index === -1) throw new Error("Not a Base32 string");
     value = (value << 5) | index;
     bits += 5;
     if (bits >= 8) {
@@ -44,7 +44,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function uuidBytes(uuid: string): Uint8Array {
   if (!UUID.test(uuid)) throw new Error("Not a lower-case UUID");
   const hex = uuid.replaceAll("-", "");
-  return Uint8Array.from({ length: 16 }, (_, i) => Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16));
+  return Uint8Array.from({ length: 16 }, (_, i) =>
+    Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16),
+  );
 }
 
 export function bytesUuid(bytes: Uint8Array): string {
@@ -65,7 +67,7 @@ export function physicalBucketName(teamUuid: string, bucketUuid: string): string
 
 export function idsFromPhysicalName(name: string): { teamUuid: string; bucketUuid: string } {
   const [team, bucket, ...rest] = name.split("-");
-  if (!team || !bucket || rest.length) throw new Error("Not a Drive bucket name");
+  if (!team || !bucket || rest.length > 0) throw new Error("Not a Drive bucket name");
   return { teamUuid: bytesUuid(unbase32(team)), bucketUuid: bytesUuid(unbase32(bucket)) };
 }
 
@@ -73,12 +75,17 @@ export const NAME_MAX = 255;
 export const DRIVE_NAME_MAX = 80;
 
 /** A file or folder name, or why it is not allowed. */
-export function cleanName(raw: string, max = NAME_MAX): { ok: true; name: string; key: string } | { ok: false; message: string } {
+export function cleanName(
+  raw: string,
+  max = NAME_MAX,
+): { ok: true; name: string; key: string } | { ok: false; message: string } {
   const name = raw.normalize("NFC").trim();
   if (!name) return { ok: false, message: "Give it a name" };
   if (name.length > max) return { ok: false, message: `Names can have up to ${max} characters` };
   // oxlint-disable-next-line no-control-regex -- refusing control characters is the purpose of this check
-  if (/[\u0000-\u001f\u007f/\\]/u.test(name)) return { ok: false, message: "A name cannot contain slashes or control characters" };
+  if (/[\u0000-\u001F\u007F/\\]/u.test(name)) {
+    return { ok: false, message: "A name cannot contain slashes or control characters" };
+  }
   if (name === "." || name === "..") return { ok: false, message: "That name is not allowed" };
   return { ok: true, name, key: name.toLowerCase() };
 }

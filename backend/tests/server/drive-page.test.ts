@@ -1,12 +1,15 @@
 /** The Drive page loader: the session's agents only, and the agent in the address when it is one of them. */
 import { agents, mailboxes, workspaces } from "@schema";
-import { db } from "void/db";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import { db } from "void/db";
+
 import { request } from "../support/app";
 import { sessionToken } from "../support/clerk";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
-vi.mock("@clerk/backend", async (original) => (await import("../support/clerk-backend")).clerkBackendMock(await original()));
+vi.mock("@clerk/backend", async (original) =>
+  (await import("../support/clerk-backend")).clerkBackendMock(await original()),
+);
 vi.mock("void/storage", async () => (await import("../support/storage")).voidStorageMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 
@@ -14,15 +17,35 @@ const createdAt = new Date("2026-12-08T10:00:00Z");
 
 async function seed(slug: string, bots: string[]) {
   const workspaceId = `ws_${slug}`;
-  await db.insert(workspaces).values({ id: workspaceId, slug, name: `Name ${slug}`, clerkOrgId: `org_${slug}`, mailDomain: "mail.agenticid.cloud", createdAt });
+  await db.insert(workspaces).values({
+    id: workspaceId,
+    slug,
+    name: `Name ${slug}`,
+    clerkOrgId: `org_${slug}`,
+    mailDomain: "mail.agenticid.cloud",
+    createdAt,
+  });
   for (const bot of bots) {
-    await db.insert(agents).values({ id: `ag_${slug}_${bot}`, workspaceId, slug: bot, displayName: bot, createdAt });
-    await db.insert(mailboxes).values({ id: `mb_${slug}_${bot}`, workspaceId, agentId: `ag_${slug}_${bot}`, address: `${bot}.${slug}@mail.agenticid.cloud`, createdAt });
+    await db
+      .insert(agents)
+      .values({ id: `ag_${slug}_${bot}`, workspaceId, slug: bot, displayName: bot, createdAt });
+    await db.insert(mailboxes).values({
+      id: `mb_${slug}_${bot}`,
+      workspaceId,
+      agentId: `ag_${slug}_${bot}`,
+      address: `${bot}.${slug}@mail.agenticid.cloud`,
+      createdAt,
+    });
   }
 }
 
-const member = (org: string) => sessionToken({ sub: `user_${org}`, email: `member@${org}.example`, o: { id: `org_${org}` } });
-const page = async (path: string, org: string) => (await (await request(path, { cookie: member(org), document: true })).json()) as Record<string, any>;
+const member = (org: string) =>
+  sessionToken({ sub: `user_${org}`, email: `member@${org}.example`, o: { id: `org_${org}` } });
+const page = async (path: string, org: string) =>
+  (await (await request(path, { cookie: member(org), document: true })).json()) as Record<
+    string,
+    any
+  >;
 
 beforeAll(async () => {
   await seed("alpha", ["ada", "bob"]);
@@ -54,9 +77,21 @@ describe("drive page", () => {
 
 describe("calendar and tasks pages", () => {
   it("open on the first agent or the one in the address, and pass the overlay, list and task along", async () => {
-    expect(await page("/calendar", "alpha")).toMatchObject({ agent: "ada", deadlines: false, list: null, task: null });
-    expect(await page("/calendar?agent=bob&tasks=1", "alpha")).toMatchObject({ agent: "bob", deadlines: true });
-    expect(await page("/tasks?agent=bob&list=tl_1&task=tk_2", "alpha")).toMatchObject({ agent: "bob", list: "tl_1", task: "tk_2" });
+    expect(await page("/calendar", "alpha")).toMatchObject({
+      agent: "ada",
+      deadlines: false,
+      list: null,
+      task: null,
+    });
+    expect(await page("/calendar?agent=bob&tasks=1", "alpha")).toMatchObject({
+      agent: "bob",
+      deadlines: true,
+    });
+    expect(await page("/tasks?agent=bob&list=tl_1&task=tk_2", "alpha")).toMatchObject({
+      agent: "bob",
+      list: "tl_1",
+      task: "tk_2",
+    });
   });
 
   it("do not reveal agents of another workspace, and tell a member who cannot write", async () => {

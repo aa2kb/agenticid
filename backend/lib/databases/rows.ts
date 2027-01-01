@@ -3,14 +3,20 @@
  * that changes the row, keeps its place in `record_refs` and appends its entry to `record_timeline`.
  */
 import { agents } from "@schema";
-import { db } from "@/server/database";
 import { and, eq, inArray } from "void/db";
-import { LIMITS, parseFullName, parseValue, showValue, type FieldDef, type Shown } from "@/lib/databases/fields";
+
+import { LIMITS, parseFullName, parseValue, showValue } from "@/lib/databases/fields";
+import type { FieldDef, Shown } from "@/lib/databases/fields";
+import { db } from "@/server/database";
+
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
-import { need, openDatabase, rolesFor, type Who } from "./access";
-import { activeTable, invalid, loadCatalog, presentTable, run, type Catalog, type TableDef } from "./catalog";
-import { checkCapacity, ready, recordEvent, type Ready } from "./databases";
+import { need, openDatabase, rolesFor } from "./access";
+import type { Who } from "./access";
+import { activeTable, invalid, loadCatalog, presentTable, run } from "./catalog";
+import type { Catalog, TableDef } from "./catalog";
+import { checkCapacity, ready, recordEvent } from "./databases";
+import type { Ready } from "./databases";
 import { ident, likePattern } from "./sqlgen";
 import type { Row, Statement } from "./store";
 
@@ -29,8 +35,20 @@ const num = (v: unknown) => Number(v);
 
 const toApiRow = (table: TableDef, row: Row, only?: Set<string>): ApiRow => {
   const data: Record<string, Shown> = {};
-  for (const f of table.fields) if (!f.archived && (!only || only.has(f.key)) && f.key in row) data[f.key] = showValue(f, row[f.key]);
-  return { id: String(row.id), version: num(row.version), createdAt: num(row.created_at), updatedAt: num(row.updated_at), createdBy: String(row.created_by), updatedBy: String(row.updated_by), archivedAt: row.archived_at === null ? null : num(row.archived_at), data };
+  for (const f of table.fields) {
+    if (!f.archived && (!only || only.has(f.key)) && f.key in row)
+      data[f.key] = showValue(f, row[f.key]);
+  }
+  return {
+    id: String(row.id),
+    version: num(row.version),
+    createdAt: num(row.created_at),
+    updatedAt: num(row.updated_at),
+    createdBy: String(row.created_by),
+    updatedBy: String(row.updated_by),
+    archivedAt: row.archived_at === null ? null : num(row.archived_at),
+    data,
+  };
 };
 
 /** The field a key names, or the error that tells the caller which key to use. */
@@ -40,11 +58,24 @@ function resolveKey(table: TableDef, key: string): FieldDef {
   const parsed = parseFullName(key);
   if (!parsed) {
     const bare = table.fields.find((f) => f.name === key && !f.archived);
-    if (bare) throw invalid(`${key}: use the full key ${bare.key}. Row data is keyed by <name>__<type>`, "invalid_field_key");
-    throw invalid(`${key}: not a field of ${table.key}. Keys look like contact_email__email`, "invalid_field_key");
+    if (bare) {
+      throw invalid(
+        `${key}: use the full key ${bare.key}. Row data is keyed by <name>__<type>`,
+        "invalid_field_key",
+      );
+    }
+    throw invalid(
+      `${key}: not a field of ${table.key}. Keys look like contact_email__email`,
+      "invalid_field_key",
+    );
   }
   const sameName = table.fields.find((f) => f.name === parsed.name && !f.archived);
-  if (sameName) throw invalid(`${key}: the field ${parsed.name} is of type ${sameName.type}; its key is ${sameName.key}`, "invalid_field_key");
+  if (sameName) {
+    throw invalid(
+      `${key}: the field ${parsed.name} is of type ${sameName.type}; its key is ${sameName.key}`,
+      "invalid_field_key",
+    );
+  }
   throw invalid(`${key}: ${table.key} has no field "${parsed.name}"`, "invalid_field_key");
 }
 
@@ -64,49 +95,116 @@ function prepare(table: TableDef, data: Record<string, unknown>, creating: boole
   }
   if (creating) {
     for (const f of table.fields) {
-      if (!f.archived && f.required && f.default === null && !values.has(f.key)) throw invalid(`${f.key}: is required`, "invalid_value");
+      if (!f.archived && f.required && f.default === null && !values.has(f.key)) {
+        throw invalid(`${f.key}: is required`, "invalid_value");
+      }
     }
   }
   return { values, shown };
 }
 
 /** Checks the values that depend on other data: agents exist and have access, related rows exist. */
-async function checkReferences(who: Who, r: Ready, table: TableDef, prepared: Prepared): Promise<void> {
+async function checkReferences(
+  who: Who,
+  r: Ready,
+  table: TableDef,
+  prepared: Prepared,
+): Promise<void> {
   const people = new Map<string, string>();
   const relations = new Map<string, { table: string; id: string }>();
   for (const [key, value] of prepared.values) {
     if (value === null) continue;
     const field = table.fields.find((f) => f.key === key)!;
     if (field.type === "person") people.set(key, String(value));
-    if (field.type === "relation") relations.set(key, { table: field.settings.table!, id: String(value) });
+    if (field.type === "relation") {
+      relations.set(key, { table: field.settings.table!, id: String(value) });
+    }
   }
-  if (people.size) {
+  if (people.size > 0) {
     const ids = [...new Set(people.values())];
-    const found = await db.select({ id: agents.id }).from(agents).where(and(eq(agents.workspaceId, who.workspaceId), eq(agents.status, "active"), inArray(agents.id, ids)));
+    const found = await db
+      .select({ id: agents.id })
+      .from(agents)
+      .where(
+        and(
+          eq(agents.workspaceId, who.workspaceId),
+          eq(agents.status, "active"),
+          inArray(agents.id, ids),
+        ),
+      );
     const known = new Set(found.map((a) => a.id));
     for (const [key, id] of people) {
-      if (!known.has(id)) throw invalid(`${key}: ${id} is not an active agent of this workspace`, "invalid_value");
+      if (!known.has(id)) {
+        throw invalid(`${key}: ${id} is not an active agent of this workspace`, "invalid_value");
+      }
     }
     // Eligible means able to open this database: a role on it, as the person field's scope.
-    const roles = await Promise.all(ids.map(async (id) => [id, (await rolesFor({ workspaceId: who.workspaceId, agentId: id }, [r.opened.database])).get(r.opened.database.id)] as const));
+    const roles = await Promise.all(
+      ids.map(
+        async (id) =>
+          [
+            id,
+            (
+              await rolesFor({ workspaceId: who.workspaceId, agentId: id }, [r.opened.database])
+            ).get(r.opened.database.id),
+          ] as const,
+      ),
+    );
     const allowed = new Set(roles.filter(([, role]) => role).map(([id]) => id));
-    for (const [key, id] of people) if (!allowed.has(id)) throw invalid(`${key}: ${id} has no access to this database, so it cannot be named here. Share the database with it first`, "invalid_value");
+    for (const [key, id] of people) {
+      if (!allowed.has(id))
+        throw invalid(
+          `${key}: ${id} has no access to this database, so it cannot be named here. Share the database with it first`,
+          "invalid_value",
+        );
+    }
   }
   for (const [key, rel] of relations) {
-    const target = r.opened && (await run(r, [{ sql: `SELECT 1 AS ok FROM ${ident(rel.table)} WHERE "id" = ? AND "archived_at" IS NULL`, params: [rel.id] }]))[0]!;
-    if (!target.length) throw invalid(`${key}: no row ${rel.id} in ${rel.table}`, "invalid_value");
+    const target =
+      r.opened &&
+      (
+        await run(r, [
+          {
+            sql: `SELECT 1 AS ok FROM ${ident(rel.table)} WHERE "id" = ? AND "archived_at" IS NULL`,
+            params: [rel.id],
+          },
+        ])
+      )[0]!;
+    if (target.length === 0)
+      throw invalid(`${key}: no row ${rel.id} in ${rel.table}`, "invalid_value");
   }
 }
 
 const changesOf = (shown: Map<string, Shown>, before?: Row, table?: TableDef) =>
-  [...shown].map(([key, to]) => ({ key, from: before && table ? showValue(table.fields.find((f) => f.key === key)!, before[key]) : null, to }));
+  [...shown].map(([key, to]) => ({
+    key,
+    from:
+      before && table
+        ? showValue(
+            table.fields.find((f) => f.key === key)!,
+            before[key],
+          )
+        : null,
+    to,
+  }));
 
-const activityInsert = (recordRefId: string, action: string, who: Who, changes: unknown, at: number): Statement => ({
+const activityInsert = (
+  recordRefId: string,
+  action: string,
+  who: Who,
+  changes: unknown,
+  at: number,
+): Statement => ({
   sql: `INSERT INTO "record_timeline" ("id", "record_ref_id", "kind", "action", "actor_type", "actor_id", "body", "changes_json", "created_at") VALUES (?, ?, 'activity', ?, 'agent', ?, '', ?, ?)`,
   params: [newId("tl"), recordRefId, action, who.agentId, JSON.stringify(changes), at],
 });
 
-export async function addRow(who: Who, databaseId: string, tableKey: string, input: { data: Record<string, unknown> }): Promise<ApiRow> {
+export async function addRow(
+  who: Who,
+  databaseId: string,
+  tableKey: string,
+  input: { data: Record<string, unknown> },
+): Promise<ApiRow> {
   const opened = await openDatabase(who, databaseId);
   need(opened.role, "editor", "Adding rows");
   const r = await ready(opened);
@@ -117,11 +215,24 @@ export async function addRow(who: Who, databaseId: string, tableKey: string, inp
   const id = newId("rec");
   const refId = newId("rr");
   const at = Date.now();
-  const columns = ["id", "created_at", "updated_at", "created_by", "updated_by", ...prepared.values.keys()];
+  const columns = [
+    "id",
+    "created_at",
+    "updated_at",
+    "created_by",
+    "updated_by",
+    ...prepared.values.keys(),
+  ];
   const params = [id, at, at, who.agentId, who.agentId, ...prepared.values.values()];
   const results = await run(r, [
-    { sql: `INSERT INTO ${ident(tableKey)} (${columns.map(ident).join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`, params },
-    { sql: `INSERT INTO "record_refs" ("id", "table_key", "row_id", "created_at") VALUES (?, ?, ?, ?)`, params: [refId, tableKey, id, at] },
+    {
+      sql: `INSERT INTO ${ident(tableKey)} (${columns.map(ident).join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+      params,
+    },
+    {
+      sql: `INSERT INTO "record_refs" ("id", "table_key", "row_id", "created_at") VALUES (?, ?, ?, ?)`,
+      params: [refId, tableKey, id, at],
+    },
     activityInsert(refId, "row.created", who, changesOf(prepared.shown), at),
     { sql: `SELECT * FROM ${ident(tableKey)} WHERE "id" = ?`, params: [id] },
   ]);
@@ -130,7 +241,9 @@ export async function addRow(who: Who, databaseId: string, tableKey: string, inp
 }
 
 async function loadRow(r: Ready, table: TableDef, rowId: string): Promise<Row> {
-  const [row] = (await run(r, [{ sql: `SELECT * FROM ${ident(table.key)} WHERE "id" = ?`, params: [rowId] }]))[0]!;
+  const [row] = (
+    await run(r, [{ sql: `SELECT * FROM ${ident(table.key)} WHERE "id" = ?`, params: [rowId] }])
+  )[0]!;
   if (!row) throw notFound();
   return row;
 }
@@ -140,37 +253,66 @@ export async function rowsForItems(who: Who, databaseId: string, tableKey: strin
   const opened = await openDatabase(who, databaseId);
   const r = await ready(opened);
   const table = activeTable(await loadCatalog(r), tableKey);
-  const [rows] = await run(r, [{
-    sql: `SELECT * FROM ${ident(table.key)} WHERE "id" IN (${ids.map(() => "?").join(", ")})`,
-    params: ids,
-  }]);
+  const [rows] = await run(r, [
+    {
+      sql: `SELECT * FROM ${ident(table.key)} WHERE "id" IN (${ids.map(() => "?").join(", ")})`,
+      params: ids,
+    },
+  ]);
   return {
     d: { id: databaseId, name: opened.database.name, role: opened.role },
     t: presentTable(table),
-    rows: new Map(rows!.map(row => [String(row.id), toApiRow(table, row)])),
+    rows: new Map(rows!.map((row) => [String(row.id), toApiRow(table, row)])),
   };
 }
 
-export async function getRow(who: Who, databaseId: string, tableKey: string, rowId: string): Promise<ApiRow> {
+export async function getRow(
+  who: Who,
+  databaseId: string,
+  tableKey: string,
+  rowId: string,
+): Promise<ApiRow> {
   const r = await ready(await openDatabase(who, databaseId));
   const table = activeTable(await loadCatalog(r), tableKey);
   return toApiRow(table, await loadRow(r, table, rowId));
 }
 
-export async function updateRow(who: Who, databaseId: string, tableKey: string, rowId: string, input: { data: Record<string, unknown>; version?: number }): Promise<ApiRow> {
+export async function updateRow(
+  who: Who,
+  databaseId: string,
+  tableKey: string,
+  rowId: string,
+  input: { data: Record<string, unknown>; version?: number },
+): Promise<ApiRow> {
   const opened = await openDatabase(who, databaseId);
   need(opened.role, "editor", "Changing rows");
   const r = await ready(opened);
   await checkCapacity(opened.instance);
   const table = activeTable(await loadCatalog(r), tableKey);
   const prepared = prepare(table, input.data, false);
-  if (!prepared.values.size) throw invalid("data: send at least one field to change", "invalid_input");
+  if (prepared.values.size === 0) {
+    throw invalid("data: send at least one field to change", "invalid_input");
+  }
   const before = await loadRow(r, table, rowId);
-  if (before.archived_at !== null) throw new ApiProblem(409, "row_archived", "This row is archived");
+  if (before.archived_at !== null) {
+    throw new ApiProblem(409, "row_archived", "This row is archived");
+  }
   // Never an overwrite by default: the caller says which version it saw (the same rule for the console, API and CLI).
-  if (input.version === undefined) throw new ApiProblem(428, "version_required", `Send the row's version (read it first: it is ${num(before.version)} now), so this change never replaces a newer edit`);
+  if (input.version === undefined) {
+    throw new ApiProblem(
+      428,
+      "version_required",
+      `Send the row's version (read it first: it is ${num(before.version)} now), so this change never replaces a newer edit`,
+    );
+  }
   const expected = input.version;
-  if (num(before.version) !== expected) throw new ApiProblem(409, "version_conflict", `Someone changed this row (it is now at version ${num(before.version)}). Reload it and apply your change again`);
+  if (num(before.version) !== expected) {
+    throw new ApiProblem(
+      409,
+      "version_conflict",
+      `Someone changed this row (it is now at version ${num(before.version)}). Reload it and apply your change again`,
+    );
+  }
   // Only the values that differ are written and logged.
   for (const key of prepared.values.keys()) {
     if (before[key] === prepared.values.get(key)) {
@@ -178,37 +320,74 @@ export async function updateRow(who: Who, databaseId: string, tableKey: string, 
       prepared.shown.delete(key);
     }
   }
-  if (!prepared.values.size) return toApiRow(table, before);
+  if (prepared.values.size === 0) return toApiRow(table, before);
   await checkReferences(who, r, table, prepared);
-  const refs = await run(r, [{ sql: `SELECT "id" FROM "record_refs" WHERE "table_key" = ? AND "row_id" = ?`, params: [tableKey, rowId] }]);
+  const refs = await run(r, [
+    {
+      sql: `SELECT "id" FROM "record_refs" WHERE "table_key" = ? AND "row_id" = ?`,
+      params: [tableKey, rowId],
+    },
+  ]);
   const refId = String(refs[0]![0]!.id);
   const at = Date.now();
   const keys = [...prepared.values.keys()];
   const results = await run(r, [
-    { sql: `UPDATE ${ident(tableKey)} SET ${keys.map((k) => `${ident(k)} = ?`).join(", ")}, "updated_at" = ?, "updated_by" = ?, "version" = "version" + 1 WHERE "id" = ? AND "version" = ? AND "archived_at" IS NULL RETURNING "id"`, params: [...keys.map((k) => prepared.values.get(k)!), at, who.agentId, rowId, expected] },
+    {
+      sql: `UPDATE ${ident(tableKey)} SET ${keys.map((k) => `${ident(k)} = ?`).join(", ")}, "updated_at" = ?, "updated_by" = ?, "version" = "version" + 1 WHERE "id" = ? AND "version" = ? AND "archived_at" IS NULL RETURNING "id"`,
+      params: [...keys.map((k) => prepared.values.get(k)!), at, who.agentId, rowId, expected],
+    },
     {
       sql: `INSERT INTO "record_timeline" ("id", "record_ref_id", "kind", "action", "actor_type", "actor_id", "body", "changes_json", "created_at") SELECT ?, ?, 'activity', 'row.updated', 'agent', ?, '', ?, ? WHERE EXISTS (SELECT 1 FROM ${ident(tableKey)} WHERE "id" = ? AND "version" = ? AND "updated_at" = ? AND "updated_by" = ?)`,
-      params: [newId("tl"), refId, who.agentId, JSON.stringify(changesOf(prepared.shown, before, table)), at, rowId, expected + 1, at, who.agentId],
+      params: [
+        newId("tl"),
+        refId,
+        who.agentId,
+        JSON.stringify(changesOf(prepared.shown, before, table)),
+        at,
+        rowId,
+        expected + 1,
+        at,
+        who.agentId,
+      ],
     },
     { sql: `SELECT * FROM ${ident(tableKey)} WHERE "id" = ?`, params: [rowId] },
   ]);
-  if (!results[0]!.length) throw new ApiProblem(409, "version_conflict", "Someone changed this row at the same moment. Reload it and apply your change again");
+  if (results[0]!.length === 0) {
+    throw new ApiProblem(
+      409,
+      "version_conflict",
+      "Someone changed this row at the same moment. Reload it and apply your change again",
+    );
+  }
   await recordEvent(who, { databaseId, action: "row.updated", tableKey, recordId: rowId });
   return toApiRow(table, results[2]![0]!);
 }
 
 /** Archiving keeps the row, its references and its history; it only leaves the default list. */
-export async function archiveRow(who: Who, databaseId: string, tableKey: string, rowId: string): Promise<ApiRow> {
+export async function archiveRow(
+  who: Who,
+  databaseId: string,
+  tableKey: string,
+  rowId: string,
+): Promise<ApiRow> {
   const opened = await openDatabase(who, databaseId);
   need(opened.role, "editor", "Archiving rows");
   const r = await ready(opened);
   const table = activeTable(await loadCatalog(r), tableKey);
   const before = await loadRow(r, table, rowId);
   if (before.archived_at !== null) return toApiRow(table, before);
-  const refs = await run(r, [{ sql: `SELECT "id" FROM "record_refs" WHERE "table_key" = ? AND "row_id" = ?`, params: [tableKey, rowId] }]);
+  const refs = await run(r, [
+    {
+      sql: `SELECT "id" FROM "record_refs" WHERE "table_key" = ? AND "row_id" = ?`,
+      params: [tableKey, rowId],
+    },
+  ]);
   const at = Date.now();
   const results = await run(r, [
-    { sql: `UPDATE ${ident(tableKey)} SET "archived_at" = ?, "updated_at" = ?, "updated_by" = ?, "version" = "version" + 1 WHERE "id" = ? AND "archived_at" IS NULL`, params: [at, at, who.agentId, rowId] },
+    {
+      sql: `UPDATE ${ident(tableKey)} SET "archived_at" = ?, "updated_at" = ?, "updated_by" = ?, "version" = "version" + 1 WHERE "id" = ? AND "archived_at" IS NULL`,
+      params: [at, at, who.agentId, rowId],
+    },
     activityInsert(String(refs[0]![0]!.id), "row.archived", who, [], at),
     { sql: `SELECT * FROM ${ident(tableKey)} WHERE "id" = ?`, params: [rowId] },
   ]);
@@ -218,59 +397,121 @@ export async function archiveRow(who: Who, databaseId: string, tableKey: string,
 
 // --- Listing: search, filters, sorting, paging --------------------------------------------------------------------------
 
-export type RowQuery = { limit?: number; cursor?: string; q?: string; sort?: string; filter?: string[]; fields?: string[]; archived?: boolean; ids?: string[] };
-export type RowPage = { rows: ApiRow[]; next: string | null; total: number | null; labels: Record<string, Record<string, string>> };
+export type RowQuery = {
+  limit?: number;
+  cursor?: string;
+  q?: string;
+  sort?: string;
+  filter?: string[];
+  fields?: string[];
+  archived?: boolean;
+  ids?: string[];
+};
+export type RowPage = {
+  rows: ApiRow[];
+  next: string | null;
+  total: number | null;
+  labels: Record<string, Record<string, string>>;
+};
 
 const OPS = ["eq", "neq", "gt", "gte", "lt", "lte", "contains", "in", "empty", "notempty"] as const;
 type Op = (typeof OPS)[number];
-const SQL_OP: Record<string, string> = { eq: "=", neq: "<>", gt: ">", gte: ">=", lt: "<", lte: "<=" };
+const SQL_OP: Record<string, string> = {
+  eq: "=",
+  neq: "<>",
+  gt: ">",
+  gte: ">=",
+  lt: "<",
+  lte: "<=",
+};
 const SYSTEM_SORT = new Set(["created_at", "updated_at"]);
 
 /** A filter value typed as text (a query string) becomes the JSON value the field takes. */
 function filterValue(field: FieldDef, text: string): string | number | null {
-  const raw: unknown = field.type === "integer" ? Number(text) : field.type === "checkbox" ? text === "true" || (text === "false" ? false : text) : text;
+  const raw: unknown =
+    field.type === "integer"
+      ? Number(text)
+      : field.type === "checkbox"
+        ? text === "true" || (text === "false" ? false : text)
+        : text;
   const parsed = parseValue({ ...field, required: false }, raw);
   if (!parsed.ok) throw invalid(`filter ${field.key}: ${parsed.message}`, "invalid_filter");
   return parsed.stored;
 }
 
-function parseFilter(table: TableDef, text: string): { sql: string; params: (string | number | null)[] } {
+function parseFilter(
+  table: TableDef,
+  text: string,
+): { sql: string; params: (string | number | null)[] } {
   const first = text.indexOf(":");
-  if (first < 1) throw invalid(`filter "${text}": write it as <field>:<operator>[:<value>], like status__select:eq:open`, "invalid_filter");
+  if (first < 1) {
+    throw invalid(
+      `filter "${text}": write it as <field>:<operator>[:<value>], like status__select:eq:open`,
+      "invalid_filter",
+    );
+  }
   const key = text.slice(0, first);
   const rest = text.slice(first + 1);
   const second = rest.indexOf(":");
-  const op = (second < 0 ? rest : rest.slice(0, second)) as Op;
-  const value = second < 0 ? "" : rest.slice(second + 1);
-  if (!OPS.includes(op)) throw invalid(`filter "${text}": operator must be one of ${OPS.join(", ")}`, "invalid_filter");
+  const op = (second === -1 ? rest : rest.slice(0, second)) as Op;
+  const value = second === -1 ? "" : rest.slice(second + 1);
+  if (!OPS.includes(op)) {
+    throw invalid(`filter "${text}": operator must be one of ${OPS.join(", ")}`, "invalid_filter");
+  }
   const field = key === "id" ? null : resolveKey(table, key);
   const col = ident(field ? field.key : "id");
   if (op === "empty") return { sql: `${col} IS NULL`, params: [] };
   if (op === "notempty") return { sql: `${col} IS NOT NULL`, params: [] };
   if (!field) {
     if (op === "eq") return { sql: `${col} = ?`, params: [value] };
-    if (op === "in") return { sql: `${col} IN (${value.split(",").map(() => "?").join(", ")})`, params: value.split(",") };
+    if (op === "in") {
+      return {
+        sql: `${col} IN (${value
+          .split(",")
+          .map(() => "?")
+          .join(", ")})`,
+        params: value.split(","),
+      };
+    }
     throw invalid(`filter "${text}": id supports eq and in`, "invalid_filter");
   }
   if (op === "contains") {
-    if (!["short_text", "long_text", "email", "phone", "url"].includes(field.type)) throw invalid(`filter ${field.key}: contains works on text fields`, "invalid_filter");
+    if (!["short_text", "long_text", "email", "phone", "url"].includes(field.type)) {
+      throw invalid(`filter ${field.key}: contains works on text fields`, "invalid_filter");
+    }
     return { sql: `${col} LIKE ? ESCAPE '\\'`, params: [likePattern(value)] };
   }
   if (op === "in") {
     const parts = value.split(",").filter(Boolean);
-    if (!parts.length) throw invalid(`filter ${field.key}: in needs values separated by commas`, "invalid_filter");
-    return { sql: `${col} IN (${parts.map(() => "?").join(", ")})`, params: parts.map((p) => filterValue(field, p)) };
+    if (parts.length === 0) {
+      throw invalid(`filter ${field.key}: in needs values separated by commas`, "invalid_filter");
+    }
+    return {
+      sql: `${col} IN (${parts.map(() => "?").join(", ")})`,
+      params: parts.map((p) => filterValue(field, p)),
+    };
   }
-  if (["gt", "gte", "lt", "lte"].includes(op) && ["checkbox", "single_select", "person", "relation"].includes(field.type)) throw invalid(`filter ${field.key}: ${op} does not apply to ${field.type} fields`, "invalid_filter");
+  if (
+    ["gt", "gte", "lt", "lte"].includes(op) &&
+    ["checkbox", "single_select", "person", "relation"].includes(field.type)
+  ) {
+    throw invalid(
+      `filter ${field.key}: ${op} does not apply to ${field.type} fields`,
+      "invalid_filter",
+    );
+  }
   return { sql: `${col} ${SQL_OP[op]} ?`, params: [filterValue(field, value)] };
 }
 
 type Cursor = { s: string; d: "asc" | "desc"; v: string | number | null; id: string };
-const encodeCursor = (c: Cursor) => btoa(JSON.stringify(c)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+const encodeCursor = (c: Cursor) =>
+  btoa(JSON.stringify(c)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
 function decodeCursor(text: string): Cursor {
   try {
     const c = JSON.parse(atob(text.replaceAll("-", "+").replaceAll("_", "/"))) as Cursor;
-    if (typeof c.s === "string" && (c.d === "asc" || c.d === "desc") && typeof c.id === "string") return c;
+    if (typeof c.s === "string" && (c.d === "asc" || c.d === "desc") && typeof c.id === "string") {
+      return c;
+    }
   } catch {
     // falls through
   }
@@ -278,14 +519,22 @@ function decodeCursor(text: string): Cursor {
 }
 
 /** The label of a row when another table points at it: its first text field, else its id. */
-const labelField = (table: TableDef) => table.fields.find((f) => !f.archived && (f.type === "short_text" || f.type === "email"));
+const labelField = (table: TableDef) =>
+  table.fields.find((f) => !f.archived && (f.type === "short_text" || f.type === "email"));
 
-export async function listRows(who: Who, databaseId: string, tableKey: string, query: RowQuery): Promise<RowPage> {
+export async function listRows(
+  who: Who,
+  databaseId: string,
+  tableKey: string,
+  query: RowQuery,
+): Promise<RowPage> {
   const r = await ready(await openDatabase(who, databaseId));
   const catalog = await loadCatalog(r);
   const table = activeTable(catalog, tableKey);
   const limit = Math.min(Math.max(query.limit ?? LIMITS.pageDefault, 1), LIMITS.pageMax);
-  const only = query.fields?.length ? new Set(query.fields.map((k) => resolveKey(table, k).key)) : undefined;
+  const only = query.fields?.length
+    ? new Set(query.fields.map((k) => resolveKey(table, k).key))
+    : undefined;
 
   const where: string[] = [query.archived ? `"archived_at" IS NOT NULL` : `"archived_at" IS NULL`];
   const params: (string | number | null)[] = [];
@@ -300,8 +549,10 @@ export async function listRows(who: Who, databaseId: string, tableKey: string, q
   }
   const text = (query.q ?? "").trim().slice(0, 100);
   if (text) {
-    const searchable = table.fields.filter((f) => !f.archived && ["short_text", "long_text", "email", "phone", "url"].includes(f.type));
-    if (searchable.length) {
+    const searchable = table.fields.filter(
+      (f) => !f.archived && ["short_text", "long_text", "email", "phone", "url"].includes(f.type),
+    );
+    if (searchable.length > 0) {
       where.push(`(${searchable.map((f) => `${ident(f.key)} LIKE ? ESCAPE '\\'`).join(" OR ")})`);
       params.push(...searchable.map(() => likePattern(text)));
     }
@@ -320,17 +571,36 @@ export async function listRows(who: Who, databaseId: string, tableKey: string, q
   if (query.cursor) {
     first = false;
     const c = decodeCursor(query.cursor);
-    if (c.s !== sortColumn || c.d !== dir) throw new ApiProblem(400, "invalid_cursor", "The cursor belongs to a different sort. Start from the first page");
+    if (c.s !== sortColumn || c.d !== dir) {
+      throw new ApiProblem(
+        400,
+        "invalid_cursor",
+        "The cursor belongs to a different sort. Start from the first page",
+      );
+    }
     // Rows come as: values ascending (or descending), then rows without a value, each group ordered by id.
     if (c.v === null) {
       where.push(`${col} IS NULL AND "id" ${cmp} ?`);
       params.push(c.id);
     } else {
-      where.push(`((${col} IS NOT NULL AND (${col} ${cmp} ? OR (${col} = ? AND "id" ${cmp} ?))) OR ${col} IS NULL)`);
+      where.push(
+        `((${col} IS NOT NULL AND (${col} ${cmp} ? OR (${col} = ? AND "id" ${cmp} ?))) OR ${col} IS NULL)`,
+      );
       params.push(c.v, c.v, c.id);
     }
   }
-  const selected = only ? ["id", "created_at", "updated_at", "created_by", "updated_by", "archived_at", "version", ...only] : ["*"];
+  const selected = only
+    ? [
+        "id",
+        "created_at",
+        "updated_at",
+        "created_by",
+        "updated_by",
+        "archived_at",
+        "version",
+        ...only,
+      ]
+    : ["*"];
   if (only && !selected.includes(sortColumn)) selected.push(sortColumn);
   const select = `SELECT ${selected.map((s) => (s === "*" ? s : ident(s))).join(", ")} FROM ${ident(tableKey)} WHERE ${where.join(" AND ")} ORDER BY (${col} IS NULL) ASC, ${col} ${dir.toUpperCase()}, "id" ${dir.toUpperCase()} LIMIT ${limit + 1}`;
   const statements: Statement[] = [{ sql: select, params }];
@@ -339,30 +609,52 @@ export async function listRows(who: Who, databaseId: string, tableKey: string, q
   const rows = results[0]!;
   const page = rows.slice(0, limit);
   const last = page.at(-1);
-  const next = rows.length > limit && last ? encodeCursor({ s: sortColumn, d: dir, v: last[sortColumn] ?? null, id: String(last.id) }) : null;
+  const next =
+    rows.length > limit && last
+      ? encodeCursor({ s: sortColumn, d: dir, v: last[sortColumn] ?? null, id: String(last.id) })
+      : null;
   const apiRows = page.map((row) => toApiRow(table, row, only));
-  return { rows: apiRows, next, total: first ? num(results[1]![0]!.n) : null, labels: await relationLabels(r, catalog, table, apiRows) };
+  return {
+    rows: apiRows,
+    next,
+    total: first ? num(results[1]![0]!.n) : null,
+    labels: await relationLabels(r, catalog, table, apiRows),
+  };
 }
 
 /** For each relation field, the label of every row it points at on this page. */
-async function relationLabels(r: Ready, catalog: Catalog, table: TableDef, rows: ApiRow[]): Promise<RowPage["labels"]> {
+async function relationLabels(
+  r: Ready,
+  catalog: Catalog,
+  table: TableDef,
+  rows: ApiRow[],
+): Promise<RowPage["labels"]> {
   const out: RowPage["labels"] = {};
   const wanted = table.fields.filter((f) => !f.archived && f.type === "relation");
   const statements: Statement[] = [];
   const order: { key: string; label: FieldDef | undefined }[] = [];
   for (const f of wanted) {
-    const ids = [...new Set(rows.map((row) => row.data[f.key]).filter((v): v is string => typeof v === "string"))];
-    if (!ids.length) continue;
+    const ids = [
+      ...new Set(
+        rows.map((row) => row.data[f.key]).filter((v): v is string => typeof v === "string"),
+      ),
+    ];
+    if (ids.length === 0) continue;
     const target = catalog.tables.find((t) => t.key === f.settings.table);
     if (!target) continue;
     const label = labelField(target);
-    statements.push({ sql: `SELECT "id"${label ? `, ${ident(label.key)} AS "label"` : ""} FROM ${ident(target.key)} WHERE "id" IN (${ids.map(() => "?").join(", ")})`, params: ids });
+    statements.push({
+      sql: `SELECT "id"${label ? `, ${ident(label.key)} AS "label"` : ""} FROM ${ident(target.key)} WHERE "id" IN (${ids.map(() => "?").join(", ")})`,
+      params: ids,
+    });
     order.push({ key: f.key, label });
   }
-  if (!statements.length) return out;
+  if (statements.length === 0) return out;
   const results = await run(r, statements);
   results.forEach((found, i) => {
-    out[order[i]!.key] = Object.fromEntries(found.map((row) => [String(row.id), row.label ? String(row.label) : String(row.id)]));
+    out[order[i]!.key] = Object.fromEntries(
+      found.map((row) => [String(row.id), row.label ? String(row.label) : String(row.id)]),
+    );
   });
   return out;
 }

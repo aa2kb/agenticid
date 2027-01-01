@@ -1,5 +1,6 @@
-import type { BaseLayoutProps } from 'fumadocs-ui/layouts/shared';
-import { appName } from './shared';
+import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
+
+import { appName } from "./shared";
 
 export function baseOptions(): BaseLayoutProps {
   return {
@@ -7,7 +8,7 @@ export function baseOptions(): BaseLayoutProps {
     // above this layout (shared/site-header.mjs), so they are the same on the API reference page.
     nav: {
       title: appName,
-      url: '/',
+      url: "/",
     },
   };
 }

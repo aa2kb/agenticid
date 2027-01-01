@@ -5,7 +5,14 @@
  * (`docs.` and `api-reference.`) only redirect to the apex. Hostnames are compared exactly and the target host is fixed,
  * so previews are untouched and nothing redirects away.
  */
-import { API_REFERENCE_URL, APP_URL, DOCS_URL, LEGACY_API_REFERENCE_URL, LEGACY_DOCS_URL, SITE_URL } from "@/lib/brand";
+import {
+  API_REFERENCE_URL,
+  APP_URL,
+  DOCS_URL,
+  LEGACY_API_REFERENCE_URL,
+  LEGACY_DOCS_URL,
+  SITE_URL,
+} from "@/lib/brand";
 
 const SITE_HOST = new URL(SITE_URL).hostname;
 const APP_HOST = new URL(APP_URL).hostname;
@@ -23,10 +30,12 @@ export const isSiteHost = (url: URL) => url.hostname === SITE_HOST;
 export type DeveloperSite = "docs" | "api-reference";
 export const SITES_PREFIX = "/_sites";
 
-const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
+const under = (pathname: string, base: string) =>
+  pathname === base || pathname.startsWith(`${base}/`);
 
 /** The address a developer site is served under, on the apex. */
-export const siteBasePath = (site: DeveloperSite) => (site === "api-reference" ? API_REFERENCE_PATH : DOCS_PATH);
+export const siteBasePath = (site: DeveloperSite) =>
+  site === "api-reference" ? API_REFERENCE_PATH : DOCS_PATH;
 
 /** Which developer site an apex address belongs to: `/docs/api-reference...` is Scalar, the rest of `/docs...` is Fumadocs. */
 export function developerSite(url: URL): DeveloperSite | null {
@@ -52,7 +61,8 @@ export function siteAssetPath(site: DeveloperSite, pathname: string): string {
 const isDocsPath = (pathname: string) => under(pathname, DOCS_PATH);
 
 /** The landing site's own pages, served on the apex by the landing Worker (docs/domains.md); the app host sends them there. */
-const isLandingPage = (pathname: string) => under(pathname, "/about") || under(pathname, "/notes") || under(pathname, "/blog");
+const isLandingPage = (pathname: string) =>
+  under(pathname, "/about") || under(pathname, "/notes") || under(pathname, "/blog");
 
 /** The retired console prefix (lib/shared/safe-path.ts): a real 404 on every host, never a redirect (docs/domains.md). */
 export { isRetiredAppPath } from "@/lib/safe-path";
@@ -64,30 +74,71 @@ export { isRetiredAppPath } from "@/lib/safe-path";
  */
 export const APP_SECTIONS = [
   // The console's screens, at the root of the app host (pages/*.server.ts).
-  "agents", "calendar", "databases", "drive", "inbox", "items", "keys", "org-chart", "repositories", "search", "settings", "tasks", "webhooks",
-  "demo", "sign-in", "sign-up", "sign-out", "request-access", "rsvp", "preview", "pricing", "api", "v1", "mcp", "git"];
-const isAppPath = (pathname: string) => APP_SECTIONS.some((section) => under(pathname, `/${section}`));
+  "agents",
+  "calendar",
+  "databases",
+  "drive",
+  "inbox",
+  "items",
+  "keys",
+  "org-chart",
+  "repositories",
+  "search",
+  "settings",
+  "tasks",
+  "webhooks",
+  "demo",
+  "sign-in",
+  "sign-up",
+  "sign-out",
+  "request-access",
+  "rsvp",
+  "preview",
+  "pricing",
+  "api",
+  "v1",
+  "mcp",
+  "git",
+];
+const isAppPath = (pathname: string) =>
+  APP_SECTIONS.some((section) => under(pathname, `/${section}`));
 
-const isStaticFile = (pathname: string) => pathname.startsWith("/assets/") || /\/[^/]+\.[^/.]+$/.test(pathname);
+const isStaticFile = (pathname: string) =>
+  pathname.startsWith("/assets/") || /\/[^/]+\.[^/.]+$/.test(pathname);
 
 type Redirect = { location: string; status: 301 | 302 };
 
 export function hostRedirect(url: URL): Redirect | null {
   const tail = (path: string) => (path === "/" ? "" : path) + url.search;
   // The two old docs hosts are gone: every path keeps working on the apex (permanent, deep links included).
-  if (url.hostname === LEGACY_DOCS_HOST) return { location: DOCS_URL + tail(url.pathname), status: 301 };
+  if (url.hostname === LEGACY_DOCS_HOST) {
+    return { location: DOCS_URL + tail(url.pathname), status: 301 };
+  }
   if (url.hostname === LEGACY_API_REFERENCE_HOST) {
-    if (isOpenApiDocument(url)) return { location: SITE_URL + url.pathname + url.search, status: 301 };
+    if (isOpenApiDocument(url)) {
+      return { location: SITE_URL + url.pathname + url.search, status: 301 };
+    }
     return { location: API_REFERENCE_URL + tail(url.pathname), status: 301 };
   }
   const onSite = isSiteHost(url);
   // The docs and the landing site's pages live on the apex; an old app-host address of either goes there.
-  if (url.hostname === APP_HOST && (isDocsPath(url.pathname) || isLandingPage(url.pathname))) return { location: SITE_URL + url.pathname + url.search, status: 301 };
+  if (url.hostname === APP_HOST && (isDocsPath(url.pathname) || isLandingPage(url.pathname))) {
+    return { location: SITE_URL + url.pathname + url.search, status: 301 };
+  }
   if (onSite) {
     // Serve health, API clients, Git and MCP directly. A redirect can drop the method or Authorization header.
     if (["/api", "/v1", "/git", "/mcp"].some((path) => under(url.pathname, path))) return null;
-    if (url.pathname === "/" || isStaticFile(url.pathname) || isDocsPath(url.pathname) || isLandingPage(url.pathname)) return null;
-    return isAppPath(url.pathname) ? { location: APP_URL + url.pathname + url.search, status: 302 } : null;
+    if (
+      url.pathname === "/" ||
+      isStaticFile(url.pathname) ||
+      isDocsPath(url.pathname) ||
+      isLandingPage(url.pathname)
+    ) {
+      return null;
+    }
+    return isAppPath(url.pathname)
+      ? { location: APP_URL + url.pathname + url.search, status: 302 }
+      : null;
   }
   return null;
 }

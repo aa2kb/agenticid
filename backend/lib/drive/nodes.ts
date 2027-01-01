@@ -1,15 +1,19 @@
-import { atomic } from "@/server/transaction";
-/** Folders and files of a drive: listing, search, folders, upload and download. Names live in D1, bytes in the drive's bucket. */
-import { ensureDriveIndex } from "../search/indexes";
 import { agents, driveNodes } from "@schema";
-import { db } from "@/server/database";
 import { and, asc, eq, inArray, sql } from "void/db";
+
+import { db } from "@/server/database";
+import { atomic } from "@/server/transaction";
+
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
-import { can, openDrive, provision, type Who } from "./drives";
+/** Folders and files of a drive: listing, search, folders, upload and download. Names live in D1, bytes in the drive's bucket. */
+import { ensureDriveIndex } from "../search/indexes";
+import { can, openDrive, provision } from "./drives";
+import type { Who } from "./drives";
 import { cleanName, contentTypeFor, MAX_DEPTH, MAX_FILE_BYTES, OPAQUE } from "./names";
-import { bucketStore, parseRange, StorageError, type StoredObject } from "./store";
+import { bucketStore, parseRange, StorageError } from "./store";
+import type { StoredObject } from "./store";
 
 export type NodeRow = typeof driveNodes.$inferSelect;
 
@@ -42,14 +46,31 @@ const toInfo = (n: NodeRow, creators: Map<string, string>): NodeInfo => ({
 
 async function withCreators(workspaceId: string, rows: NodeRow[]): Promise<NodeInfo[]> {
   const ids = [...new Set(rows.map((r) => r.createdByAgentId))];
-  const named = ids.length ? await db.select({ id: agents.id, name: agents.displayName }).from(agents).where(and(eq(agents.workspaceId, workspaceId), inArray(agents.id, ids))) : [];
+  const named =
+    ids.length > 0
+      ? await db
+          .select({ id: agents.id, name: agents.displayName })
+          .from(agents)
+          .where(and(eq(agents.workspaceId, workspaceId), inArray(agents.id, ids)))
+      : [];
   const creators = new Map(named.map((a) => [a.id, a.name]));
   return rows.map((r) => toInfo(r, creators));
 }
 
 async function folderOf(who: Who, driveId: string, folderId: string): Promise<NodeRow | null> {
   if (!folderId) return null;
-  const [row] = await db.select().from(driveNodes).where(and(eq(driveNodes.workspaceId, who.workspaceId), eq(driveNodes.driveId, driveId), eq(driveNodes.id, folderId), eq(driveNodes.kind, "folder"))).limit(1);
+  const [row] = await db
+    .select()
+    .from(driveNodes)
+    .where(
+      and(
+        eq(driveNodes.workspaceId, who.workspaceId),
+        eq(driveNodes.driveId, driveId),
+        eq(driveNodes.id, folderId),
+        eq(driveNodes.kind, "folder"),
+      ),
+    )
+    .limit(1);
   if (!row) throw notFound();
   return row;
 }
@@ -65,19 +86,31 @@ async function trail(who: Who, driveId: string, folder: NodeRow | null): Promise
   return withCreators(who.workspaceId, chain);
 }
 
-const likeEscape = (text: string) => text.replace(/[\\%_]/g, (c) => `\\${c}`);
+const likeEscape = (text: string) => text.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
 
-export type Listing = { folder: NodeInfo | null; path: NodeInfo[]; items: NodeInfo[]; next: string | null };
+export type Listing = {
+  folder: NodeInfo | null;
+  path: NodeInfo[];
+  items: NodeInfo[];
+  next: string | null;
+};
 
 /**
  * The items of one folder (the root when `parentId` is empty): folders first, then by name. `q` keeps the names that
  * contain it, in this folder only. A Viewer, Editor or Owner may list; anyone else gets 404.
  */
-export async function listNodes(who: Who, driveId: string, opts: { parentId?: string; q?: string; cursor?: string; limit?: number }): Promise<Listing> {
+export async function listNodes(
+  who: Who,
+  driveId: string,
+  opts: { parentId?: string; q?: string; cursor?: string; limit?: number },
+): Promise<Listing> {
   const { role } = await openDrive(who, driveId);
   if (!can.read(role)) throw notFound();
   const folder = await folderOf(who, driveId, opts.parentId ?? "");
-  const limit = Math.min(Math.max(Math.trunc(opts.limit ?? PAGE_DEFAULT) || PAGE_DEFAULT, 1), PAGE_MAX);
+  const limit = Math.min(
+    Math.max(Math.trunc(opts.limit ?? PAGE_DEFAULT) || PAGE_DEFAULT, 1),
+    PAGE_MAX,
+  );
   const offset = Math.max(Number.parseInt(opts.cursor ?? "0", 10) || 0, 0);
   const q = opts.q?.normalize("NFC").trim().toLowerCase().slice(0, 100);
   const rows = await db
@@ -91,12 +124,24 @@ export async function listNodes(who: Who, driveId: string, opts: { parentId?: st
         q ? sql`${driveNodes.nameKey} LIKE ${`%${likeEscape(q)}%`} ESCAPE '\\'` : undefined,
       ),
     )
-    .orderBy(sql`CASE ${driveNodes.kind} WHEN 'folder' THEN 0 ELSE 1 END`, asc(driveNodes.nameKey), asc(driveNodes.id))
+    .orderBy(
+      sql`CASE ${driveNodes.kind} WHEN 'folder' THEN 0 ELSE 1 END`,
+      asc(driveNodes.nameKey),
+      asc(driveNodes.id),
+    )
     .limit(limit + 1)
     .offset(offset);
   const page = rows.slice(0, limit);
-  const [items, path] = await Promise.all([withCreators(who.workspaceId, page), trail(who, driveId, folder)]);
-  return { folder: path.at(-1) ?? null, path, items, next: rows.length > limit ? String(offset + limit) : null };
+  const [items, path] = await Promise.all([
+    withCreators(who.workspaceId, page),
+    trail(who, driveId, folder),
+  ]);
+  return {
+    folder: path.at(-1) ?? null,
+    path,
+    items,
+    next: rows.length > limit ? String(offset + limit) : null,
+  };
 }
 
 function nameOrThrow(raw: string) {
@@ -105,12 +150,30 @@ function nameOrThrow(raw: string) {
   return name;
 }
 
-async function taken(who: Who, driveId: string, parentId: string, nameKey: string): Promise<boolean> {
-  const [row] = await db.select({ id: driveNodes.id }).from(driveNodes).where(and(eq(driveNodes.driveId, driveId), eq(driveNodes.parentId, parentId), eq(driveNodes.nameKey, nameKey), eq(driveNodes.workspaceId, who.workspaceId))).limit(1);
+async function taken(
+  who: Who,
+  driveId: string,
+  parentId: string,
+  nameKey: string,
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: driveNodes.id })
+    .from(driveNodes)
+    .where(
+      and(
+        eq(driveNodes.driveId, driveId),
+        eq(driveNodes.parentId, parentId),
+        eq(driveNodes.nameKey, nameKey),
+        eq(driveNodes.workspaceId, who.workspaceId),
+      ),
+    )
+    .limit(1);
   return Boolean(row);
 }
 
-const isNameConflict = (error: unknown) => /UNIQUE constraint failed/i.test(String((error as Error)?.message ?? "")) || /UNIQUE constraint failed/i.test(String((error as { cause?: Error })?.cause?.message ?? ""));
+const isNameConflict = (error: unknown) =>
+  /UNIQUE constraint failed/i.test(String((error as Error)?.message ?? "")) ||
+  /UNIQUE constraint failed/i.test(String((error as { cause?: Error })?.cause?.message ?? ""));
 
 async function writableDrive(who: Who, driveId: string, parentId: string) {
   const opened = await openDrive(who, driveId);
@@ -121,37 +184,88 @@ async function writableDrive(who: Who, driveId: string, parentId: string) {
   const parent = await folderOf(who, driveId, parentId);
   if (parent) {
     const depth = (await trail(who, driveId, parent)).length;
-    if (depth >= MAX_DEPTH) throw new ApiProblem(409, "too_deep", `Folders can be nested ${MAX_DEPTH} levels deep`);
+    if (depth >= MAX_DEPTH) {
+      throw new ApiProblem(409, "too_deep", `Folders can be nested ${MAX_DEPTH} levels deep`);
+    }
   }
   return opened;
 }
 
-export async function createFolder(who: Who, driveId: string, input: { parentId?: string; name: string }): Promise<NodeInfo> {
+export async function createFolder(
+  who: Who,
+  driveId: string,
+  input: { parentId?: string; name: string },
+): Promise<NodeInfo> {
   const parentId = input.parentId ?? "";
   const { drive } = await writableDrive(who, driveId, parentId);
   const name = nameOrThrow(input.name);
-  if (await taken(who, driveId, parentId, name.key)) throw new ApiProblem(409, "name_taken", "Something in this folder already has that name");
+  if (await taken(who, driveId, parentId, name.key)) {
+    throw new ApiProblem(409, "name_taken", "Something in this folder already has that name");
+  }
   const now = new Date();
-  const row = { id: newId("nd"), workspaceId: who.workspaceId, driveId, parentId, kind: "folder" as const, name: name.name, nameKey: name.key, contentType: "", sizeBytes: 0, objectKey: "", createdByAgentId: who.agentId, createdAt: now, updatedAt: now };
+  const row = {
+    id: newId("nd"),
+    workspaceId: who.workspaceId,
+    driveId,
+    parentId,
+    kind: "folder" as const,
+    name: name.name,
+    nameKey: name.key,
+    contentType: "",
+    sizeBytes: 0,
+    objectKey: "",
+    createdByAgentId: who.agentId,
+    createdAt: now,
+    updatedAt: now,
+  };
   try {
-    await atomic([db.insert(driveNodes).values(row), auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "drive.folder_created", "drive", drive.id, now)]);
+    await atomic([
+      db.insert(driveNodes).values(row),
+      auditEntry(
+        { workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId },
+        "drive.folder_created",
+        "drive",
+        drive.id,
+        now,
+      ),
+    ]);
   } catch (error) {
-    if (isNameConflict(error)) throw new ApiProblem(409, "name_taken", "Something in this folder already has that name");
+    if (isNameConflict(error)) {
+      throw new ApiProblem(409, "name_taken", "Something in this folder already has that name");
+    }
     throw error;
   }
   return (await withCreators(who.workspaceId, [row]))[0]!;
 }
 
 /** Stores a file: the bytes first, then the row; if the row cannot be written the bytes are removed again. */
-export async function uploadFile(who: Who, driveId: string, input: { parentId?: string; name: string; bytes: ArrayBuffer }): Promise<NodeInfo> {
+export async function uploadFile(
+  who: Who,
+  driveId: string,
+  input: { parentId?: string; name: string; bytes: ArrayBuffer },
+): Promise<NodeInfo> {
   const parentId = input.parentId ?? "";
-  if (input.bytes.byteLength > MAX_FILE_BYTES) throw new ApiProblem(413, "file_too_large", `Files can be up to ${MAX_FILE_BYTES / 1024 / 1024} MiB`);
+  if (input.bytes.byteLength > MAX_FILE_BYTES) {
+    throw new ApiProblem(
+      413,
+      "file_too_large",
+      `Files can be up to ${MAX_FILE_BYTES / 1024 / 1024} MiB`,
+    );
+  }
   const { drive, bucket } = await writableDrive(who, driveId, parentId);
   const name = nameOrThrow(input.name);
-  if (await taken(who, driveId, parentId, name.key)) throw new ApiProblem(409, "name_taken", "Something in this folder already has that name");
+  if (await taken(who, driveId, parentId, name.key)) {
+    throw new ApiProblem(409, "name_taken", "Something in this folder already has that name");
+  }
   await provision(bucket);
   const store = bucketStore();
-  if (!store) throw new ApiProblem(503, "storage_unavailable", "Drive storage is not configured on this server");
+  if (!store) {
+    throw new ApiProblem(
+      503,
+      "storage_unavailable",
+      "Drive storage is not configured on this server",
+    );
+  }
   const id = newId("nd");
   const objectKey = `nodes/${id}`;
   const contentType = contentTypeFor(name.name);
@@ -162,16 +276,45 @@ export async function uploadFile(who: Who, driveId: string, input: { parentId?: 
     throw new ApiProblem(503, "drive_not_ready", "The file could not be stored. Try again");
   }
   const now = new Date();
-  const row = { id, workspaceId: who.workspaceId, driveId, parentId, kind: "file" as const, name: name.name, nameKey: name.key, contentType, sizeBytes: input.bytes.byteLength, objectKey, createdByAgentId: who.agentId, createdAt: now, updatedAt: now };
+  const row = {
+    id,
+    workspaceId: who.workspaceId,
+    driveId,
+    parentId,
+    kind: "file" as const,
+    name: name.name,
+    nameKey: name.key,
+    contentType,
+    sizeBytes: input.bytes.byteLength,
+    objectKey,
+    createdByAgentId: who.agentId,
+    createdAt: now,
+    updatedAt: now,
+  };
   try {
-    await atomic([db.insert(driveNodes).values(row), auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "drive.file_uploaded", "drive", drive.id, now)]);
+    await atomic([
+      db.insert(driveNodes).values(row),
+      auditEntry(
+        { workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId },
+        "drive.file_uploaded",
+        "drive",
+        drive.id,
+        now,
+      ),
+    ]);
   } catch (error) {
-    await store.remove(bucket.physicalName, objectKey).catch((e) => console.error("Could not remove an unreferenced drive object", e));
-    if (isNameConflict(error)) throw new ApiProblem(409, "name_taken", "Something in this folder already has that name");
+    await store
+      .remove(bucket.physicalName, objectKey)
+      .catch((error_) => console.error("Could not remove an unreferenced drive object", error_));
+    if (isNameConflict(error)) {
+      throw new ApiProblem(409, "name_taken", "Something in this folder already has that name");
+    }
     throw error;
   }
   // The drive's search index is made when its first file arrives and reused afterwards. Search must never break an upload.
-  await ensureDriveIndex(who.workspaceId, driveId).catch((error) => console.error("Search index for a drive was not prepared", error));
+  await ensureDriveIndex(who.workspaceId, driveId).catch((error) =>
+    console.error("Search index for a drive was not prepared", error),
+  );
   return (await withCreators(who.workspaceId, [row]))[0]!;
 }
 
@@ -183,25 +326,73 @@ export async function fileInfo(who: Who, driveId: string, nodeId: string): Promi
 export async function nodeWithDrive(who: Who, driveId: string, nodeId: string) {
   const { role, drive } = await openDrive(who, driveId);
   if (!can.read(role)) throw notFound();
-  const [row] = await db.select().from(driveNodes).where(and(eq(driveNodes.workspaceId, who.workspaceId), eq(driveNodes.driveId, driveId), eq(driveNodes.id, nodeId))).limit(1);
+  const [row] = await db
+    .select()
+    .from(driveNodes)
+    .where(
+      and(
+        eq(driveNodes.workspaceId, who.workspaceId),
+        eq(driveNodes.driveId, driveId),
+        eq(driveNodes.id, nodeId),
+      ),
+    )
+    .limit(1);
   if (!row) throw notFound();
-  return { n: (await withCreators(who.workspaceId, [row]))[0]!, d: { id: drive.id, name: drive.name, role } };
+  return {
+    n: (await withCreators(who.workspaceId, [row]))[0]!,
+    d: { id: drive.id, name: drive.name, role },
+  };
 }
 
-export type Delivery = { node: NodeRow; object: StoredObject; contentType: string; inline: boolean };
+export type Delivery = {
+  node: NodeRow;
+  object: StoredObject;
+  contentType: string;
+  inline: boolean;
+};
 
 /** Types shown in the browser without a download. Everything else is an attachment. */
-const INLINE = (type: string) => type === "image/png" || type === "image/jpeg" || type.startsWith("audio/") || type === "text/plain" || type === "text/csv" || type === "text/markdown";
+const INLINE = (type: string) =>
+  type === "image/png" ||
+  type === "image/jpeg" ||
+  type.startsWith("audio/") ||
+  type === "text/plain" ||
+  type === "text/csv" ||
+  type === "text/markdown";
 
 /** The file's bytes (or the requested range of them) for an agent that may read the drive. */
-export async function readFile(who: Who, driveId: string, nodeId: string, opts: { range?: string | null; download?: boolean }): Promise<Delivery | { unsatisfiable: number }> {
+export async function readFile(
+  who: Who,
+  driveId: string,
+  nodeId: string,
+  opts: { range?: string | null; download?: boolean },
+): Promise<Delivery | { unsatisfiable: number }> {
   const { bucket, role } = await openDrive(who, driveId);
   if (!can.read(role)) throw notFound();
-  const [node] = await db.select().from(driveNodes).where(and(eq(driveNodes.workspaceId, who.workspaceId), eq(driveNodes.driveId, driveId), eq(driveNodes.id, nodeId), eq(driveNodes.kind, "file"))).limit(1);
+  const [node] = await db
+    .select()
+    .from(driveNodes)
+    .where(
+      and(
+        eq(driveNodes.workspaceId, who.workspaceId),
+        eq(driveNodes.driveId, driveId),
+        eq(driveNodes.id, nodeId),
+        eq(driveNodes.kind, "file"),
+      ),
+    )
+    .limit(1);
   if (!node) throw notFound();
-  if (bucket.status !== "ready") throw new ApiProblem(503, "drive_not_ready", "The drive's storage is not ready yet. Try again");
+  if (bucket.status !== "ready") {
+    throw new ApiProblem(503, "drive_not_ready", "The drive's storage is not ready yet. Try again");
+  }
   const store = bucketStore();
-  if (!store) throw new ApiProblem(503, "storage_unavailable", "Drive storage is not configured on this server");
+  if (!store) {
+    throw new ApiProblem(
+      503,
+      "storage_unavailable",
+      "Drive storage is not configured on this server",
+    );
+  }
   const range = parseRange(opts.range, node.sizeBytes);
   if (range === "invalid") return { unsatisfiable: node.sizeBytes };
   let object: StoredObject | null;

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { itemPath, itemRef, itemUrl, parseRef, refString } from "./refs";
 
 describe("item refs", () => {
@@ -28,13 +29,12 @@ describe("item refs", () => {
 
   it("reads a full permanent link, with or without a query or a trailing slash", () => {
     expect(
-      parseRef(
-        "https://app.agenticid.cloud/app/items/row/db_1/orders/rw_9?agent=iris#c",
-      ),
+      parseRef("https://app.agenticid.cloud/app/items/row/db_1/orders/rw_9?agent=iris#c"),
     ).toEqual({ kind: "row", ids: ["db_1", "orders", "rw_9"] });
-    expect(
-      parseRef("http://mac-mini.ts.net:5197/items/file/nd_2/"),
-    ).toEqual({ kind: "file", ids: ["nd_2"] });
+    expect(parseRef("http://mac-mini.ts.net:5197/items/file/nd_2/")).toEqual({
+      kind: "file",
+      ids: ["nd_2"],
+    });
   });
 
   it("refuses what is not a ref", () => {
@@ -48,14 +48,13 @@ describe("item refs", () => {
       "agent/../x",
       "file/%E0%A4%A",
       "table/db_1/",
-    ])
+    ]) {
       expect(parseRef(text), text).toBeNull();
+    }
   });
 
   it("builds the link and the path", () => {
-    expect(itemUrl(itemRef("task", "tk_1"))).toBe(
-      "https://app.agenticid.cloud/items/task/tk_1",
-    );
+    expect(itemUrl(itemRef("task", "tk_1"))).toBe("https://app.agenticid.cloud/items/task/tk_1");
     expect(itemPath("task/tk_1")).toBe("/items/task/tk_1");
   });
 });

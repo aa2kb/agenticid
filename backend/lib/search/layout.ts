@@ -4,16 +4,30 @@
  * here: a connected source is read by Cloudflare's own sync jobs.
  */
 import { searchIndexes } from "@schema";
-import { db } from "@/server/database";
 import { and, eq, like } from "void/db";
+
+import { db } from "@/server/database";
+
 import { searchBackend } from "./backend";
 
 const LAYOUT_ACTIONS = /^(field|table)\./;
 
-export async function searchLayoutChanged(workspaceId: string, event: { databaseId: string; action: string }): Promise<void> {
+export async function searchLayoutChanged(
+  workspaceId: string,
+  event: { databaseId: string; action: string },
+): Promise<void> {
   try {
     if (!LAYOUT_ACTIONS.test(event.action) || !(await searchBackend(workspaceId)).connected) return;
-    await db.update(searchIndexes).set({ updatedAt: new Date(0) }).where(and(eq(searchIndexes.workspaceId, workspaceId), eq(searchIndexes.kind, "table"), like(searchIndexes.sourceId, `${event.databaseId}/%`)));
+    await db
+      .update(searchIndexes)
+      .set({ updatedAt: new Date(0) })
+      .where(
+        and(
+          eq(searchIndexes.workspaceId, workspaceId),
+          eq(searchIndexes.kind, "table"),
+          like(searchIndexes.sourceId, `${event.databaseId}/%`),
+        ),
+      );
   } catch (error) {
     console.error("Search could not note a change", error);
   }

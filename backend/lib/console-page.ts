@@ -1,7 +1,9 @@
-import { consoleShell } from "./console-shell";
+import { defineHandler } from "void";
+import type { CloudContext } from "void";
+
 import { consolePart } from "./console-parts";
+import { consoleShell } from "./console-shell";
 import { screenUrl } from "./screen-url";
-import { defineHandler, type CloudContext } from "void";
 import "./context";
 
 /** Read-only screen data. Use the same session, workspace checks and projection as the original page. */

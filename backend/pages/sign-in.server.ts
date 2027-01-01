@@ -1,4 +1,6 @@
-import { defineHandler, type InferProps } from "void";
+import { defineHandler } from "void";
+import type { InferProps } from "void";
+
 import { emailFromSearch, redirectFromSearch } from "@/lib/auth-links";
 import "@/server/context";
 

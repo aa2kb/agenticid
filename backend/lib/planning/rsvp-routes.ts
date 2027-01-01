@@ -4,6 +4,7 @@
  * The console page /rsvp/<token> uses the same service, so the page, this API and the CLI give the same outcomes.
  */
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
+
 import { invalidRequest } from "../api/invalid";
 import { body, json } from "../api/route";
 import { errorBody } from "../api/schemas";
@@ -15,7 +16,8 @@ const ERRORS = {
   404: json(errorBody, "The link is invalid, or the guest was removed, or the event was deleted"),
 };
 const NO_INDEX = { "x-robots-tag": "noindex", "referrer-policy": "no-referrer" };
-const description = "Authorized only by the guest's private token (no API key, no workspace membership). The token opens this one event for this one guest and nothing else; it stops working when the guest is removed or the event is deleted.";
+const description =
+  "Authorized only by the guest's private token (no API key, no workspace membership). The token opens this one event for this one guest and nothing else; it stops working when the guest is removed or the event is deleted.";
 
 export function rsvpRoutes() {
   return new OpenAPIHono({ defaultHook: invalidRequest })
@@ -37,12 +39,18 @@ export function rsvpRoutes() {
         method: "post",
         path: "/v1/calendar/rsvp/{token}",
         tags: ["Calendar"],
-        summary: "Guest: answer the invitation (accept, tentative, decline); you may change your answer",
+        summary:
+          "Guest: answer the invitation (accept, tentative, decline); you may change your answer",
         description,
         security: [],
         request: { params: rsvpParam, body: body(rsvpInput) },
         responses: { 200: json(rsvpSchema, "The event with your new answer"), ...ERRORS },
       }),
-      async (c) => c.json(await rsvpAnswer(c.req.valid("param").token, c.req.valid("json").response), 200, NO_INDEX),
+      async (c) =>
+        c.json(
+          await rsvpAnswer(c.req.valid("param").token, c.req.valid("json").response),
+          200,
+          NO_INDEX,
+        ),
     );
 }

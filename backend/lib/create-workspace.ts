@@ -1,26 +1,38 @@
-import { atomic } from "@/server/transaction";
 /**
  * Creates a workspace: first the Clerk Organization (the user becomes its admin), then the workspace row and its
  * audit entry together. If the rows cannot be written the organization is deleted again, so none is left behind.
  */
-import { auditLog, workspaces, type User } from "@schema";
-import { db } from "@/server/database";
+import { auditLog, workspaces } from "@schema";
+import type { User } from "@schema";
+
 import { MAIL_DOMAIN } from "@/lib/brand";
 import { WORKSPACE_LIMIT_MESSAGE } from "@/lib/workspace/rules";
+import { db } from "@/server/database";
+import { atomic } from "@/server/transaction";
+
 import { createOrganization, deleteOrganization } from "./clerk-orgs";
-import { apiError, type ApiError } from "./errors";
+import { apiError } from "./errors";
+import type { ApiError } from "./errors";
 import { newId } from "./ids";
 import { allAgentsInsert } from "./teams/model";
 import { mayCreateWorkspace } from "./workspace-creators";
-import { workspaceInput, type WorkspaceInput } from "./workspace-input";
+import { workspaceInput } from "./workspace-input";
+import type { WorkspaceInput } from "./workspace-input";
 import { availability } from "./workspace/address";
 import { reachedWorkspaceLimit, workspaceForOrg } from "./workspaces";
 
-export type CreatedWorkspace = { workspace: { id: string; slug: string; name: string; orgId: string } };
+export type CreatedWorkspace = {
+  workspace: { id: string; slug: string; name: string; orgId: string };
+};
 
-type Result = { status: 201; body: CreatedWorkspace } | { status: 400 | 403 | 409 | 502; body: ApiError };
+type Result =
+  | { status: 201; body: CreatedWorkspace }
+  | { status: 400 | 403 | 409 | 502; body: ApiError };
 
-const fail = (status: 400 | 403 | 409 | 502, code: string, message: string): Result => ({ status, body: apiError(code, message) });
+const fail = (status: 400 | 403 | 409 | 502, code: string, message: string): Result => ({
+  status,
+  body: apiError(code, message),
+});
 
 /**
  * Why this person or address cannot get a new workspace, or null. The database also keeps addresses unique; the
@@ -28,19 +40,43 @@ const fail = (status: 400 | 403 | 409 | 502, code: string, message: string): Res
  * creation opens to everyone (M5).
  */
 async function conflict(userId: string, slug: string): Promise<Result | null> {
-  if (await reachedWorkspaceLimit(userId)) return fail(409, "workspace_limit", WORKSPACE_LIMIT_MESSAGE);
+  if (await reachedWorkspaceLimit(userId)) {
+    return fail(409, "workspace_limit", WORKSPACE_LIMIT_MESSAGE);
+  }
   const { reason } = await availability(slug);
   if (reason) return fail(409, "slug_taken", reason);
   return null;
 }
 
 /** The workspace row, its audit entry and its All Agents team: all or none. */
-async function writeWorkspace(userId: string, orgId: string, { name, slug }: WorkspaceInput): Promise<string> {
+async function writeWorkspace(
+  userId: string,
+  orgId: string,
+  { name, slug }: WorkspaceInput,
+): Promise<string> {
   const id = newId("ws");
   const createdAt = new Date();
   await atomic([
-    db.insert(workspaces).values({ id, slug, name, clerkOrgId: orgId, mailDomain: MAIL_DOMAIN, teamUuid: crypto.randomUUID(), createdByUserId: userId, createdAt }),
-    db.insert(auditLog).values({ id: newId("au"), workspaceId: id, actorType: "member", actorId: userId, action: "workspace.created", targetType: "workspace", targetId: id, createdAt }),
+    db.insert(workspaces).values({
+      id,
+      slug,
+      name,
+      clerkOrgId: orgId,
+      mailDomain: MAIL_DOMAIN,
+      teamUuid: crypto.randomUUID(),
+      createdByUserId: userId,
+      createdAt,
+    }),
+    db.insert(auditLog).values({
+      id: newId("au"),
+      workspaceId: id,
+      actorType: "member",
+      actorId: userId,
+      action: "workspace.created",
+      targetType: "workspace",
+      targetId: id,
+      createdAt,
+    }),
     allAgentsInsert(id, createdAt),
   ]);
   return id;
@@ -48,13 +84,27 @@ async function writeWorkspace(userId: string, orgId: string, { name, slug }: Wor
 
 async function discardOrganization(orgId: string): Promise<void> {
   // The organization has no workspace, so it shows no data; log it for clean-up if Clerk is unreachable.
-  await deleteOrganization(orgId).catch((error) => console.error(`Could not delete the unused Clerk organization ${orgId}`, error));
+  await deleteOrganization(orgId).catch((error) =>
+    console.error(`Could not delete the unused Clerk organization ${orgId}`, error),
+  );
 }
 
-export async function createWorkspace(user: User, sessionEmail: string | null, body: unknown): Promise<Result> {
-  if (!mayCreateWorkspace(sessionEmail) || !user.clerkUserId) return fail(403, "not_allowed", "Creating a team is not open to this account yet");
+export async function createWorkspace(
+  user: User,
+  sessionEmail: string | null,
+  body: unknown,
+): Promise<Result> {
+  if (!mayCreateWorkspace(sessionEmail) || !user.clerkUserId) {
+    return fail(403, "not_allowed", "Creating a team is not open to this account yet");
+  }
   const input = workspaceInput.safeParse(body);
-  if (!input.success) return fail(400, "invalid_input", input.error.issues[0]?.message ?? "Check the name and address");
+  if (!input.success) {
+    return fail(
+      400,
+      "invalid_input",
+      input.error.issues[0]?.message ?? "Check the name and address",
+    );
+  }
   const taken = await conflict(user.id, input.data.slug);
   if (taken) return taken;
 
@@ -64,7 +114,10 @@ export async function createWorkspace(user: User, sessionEmail: string | null, b
   });
   if (!orgId) return fail(502, "sign_in_service", "Could not create the team. Try again");
 
-  const created = (id: string): Result => ({ status: 201, body: { workspace: { id, slug: input.data.slug, name: input.data.name, orgId } } });
+  const created = (id: string): Result => ({
+    status: 201,
+    body: { workspace: { id, slug: input.data.slug, name: input.data.name, orgId } },
+  });
   try {
     return created(await writeWorkspace(user.id, orgId, input.data));
   } catch (error) {

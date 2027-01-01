@@ -1,5 +1,6 @@
-import { db } from "@/server/database";
 import { sql } from "void/db";
+
+import { db } from "@/server/database";
 
 export type HealthResponse = { status: "ok" | "degraded"; database: boolean };
 

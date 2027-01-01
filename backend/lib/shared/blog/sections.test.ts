@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+
 import { faqFromSections, headingSlug, splitPost } from "./sections";
 
-const body = "Intro text.\n\n## One\n\nFirst [link](https://x.test).\n\n### Sub\n\nMore.\n\n```\n## not a heading\n```\n\n## Frequently asked questions\n\n### Does it work?\n\nYes, [really](https://x.test).\n\nExtra line.\n\n### Is it free?\n\nNo.\n\nReady to try it?";
+const body =
+  "Intro text.\n\n## One\n\nFirst [link](https://x.test).\n\n### Sub\n\nMore.\n\n```\n## not a heading\n```\n\n## Frequently asked questions\n\n### Does it work?\n\nYes, [really](https://x.test).\n\nExtra line.\n\n### Is it free?\n\nNo.\n\nReady to try it?";
 
 describe("splitPost", () => {
   it("splits at ## headings and keeps the intro", () => {
@@ -27,11 +29,13 @@ describe("faqFromSections", () => {
     ]);
   });
   it("keeps underscores in code and inside words, and drops emphasis", () => {
-    const faq = "## FAQ\n\n### What does `version_conflict` mean?\n\nThe write lost: send `version_required` again with **the new** _version_. Use `tk_abc123` or tk_abc123, and ``a `b` c``.";
+    const faq =
+      "## FAQ\n\n### What does `version_conflict` mean?\n\nThe write lost: send `version_required` again with **the new** _version_. Use `tk_abc123` or tk_abc123, and ``a `b` c``.";
     expect(faqFromSections(splitPost(faq).sections)).toEqual([
       {
         question: "What does version_conflict mean?",
-        answer: "The write lost: send version_required again with the new version. Use tk_abc123 or tk_abc123, and a `b` c.",
+        answer:
+          "The write lost: send version_required again with the new version. Use tk_abc123 or tk_abc123, and a `b` c.",
       },
     ]);
   });

@@ -37,5 +37,11 @@ export function toSessionClaims(payload: unknown): SessionClaims | null {
   // "pending" while the user still has a Clerk task to finish; only active sessions may call the API.
   if (p.sts !== undefined && p.sts !== "active") return null;
   if (!sub.startsWith("user_") || !EMAIL.test(email)) return null;
-  return { clerkUserId: sub, email, firstName: text(p.first_name), lastName: text(p.last_name), ...activeOrg(p) };
+  return {
+    clerkUserId: sub,
+    email,
+    firstName: text(p.first_name),
+    lastName: text(p.last_name),
+    ...activeOrg(p),
+  };
 }

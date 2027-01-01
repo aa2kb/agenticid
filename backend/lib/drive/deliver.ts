@@ -9,7 +9,7 @@ const withCharset = (type: string) => (type.startsWith("text/") ? `${type}; char
 
 export function fileResponse(file: Delivery): Response {
   const { node, object } = file;
-  const ascii = node.name.replace(/[^A-Za-z0-9._ -]/g, "_") || "download";
+  const ascii = node.name.replaceAll(/[^A-Za-z0-9._ -]/g, "_") || "download";
   const length = object.range ? object.range.end - object.range.start + 1 : object.size;
   const headers: Record<string, string> = {
     "content-type": file.inline ? withCharset(file.contentType) : "application/octet-stream",
@@ -21,8 +21,14 @@ export function fileResponse(file: Delivery): Response {
     "content-security-policy": "default-src 'none'; sandbox",
     "cross-origin-resource-policy": "same-origin",
   };
-  if (object.range) headers["content-range"] = `bytes ${object.range.start}-${object.range.end}/${object.size}`;
+  if (object.range) {
+    headers["content-range"] = `bytes ${object.range.start}-${object.range.end}/${object.size}`;
+  }
   return new Response(object.body, { status: object.range ? 206 : 200, headers });
 }
 
-export const unsatisfiable = (size: number) => new Response(null, { status: 416, headers: { "content-range": `bytes */${size}`, "cache-control": "private, no-store" } });
+export const unsatisfiable = (size: number) =>
+  new Response(null, {
+    status: 416,
+    headers: { "content-range": `bytes */${size}`, "cache-control": "private, no-store" },
+  });

@@ -1,5 +1,6 @@
 /** A workspace admin adds an agent from the console (backend/lib/agents/create-from-console.ts). */
 import { defineHandler } from "void";
+
 import { createConsoleAgent } from "@/server/agents/create-from-console";
 import { requireSameOriginJson, requireUser, signedInUser } from "@/server/guards";
 

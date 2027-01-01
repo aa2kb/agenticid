@@ -6,11 +6,18 @@ export const KEY_PREFIX = "ia_live_";
 const OLD_PREFIX = "ia_test_";
 const SHOWN = KEY_PREFIX.length + 6;
 
-export const hasKeyPrefix = (secret: string) => secret.startsWith(KEY_PREFIX) || secret.startsWith(OLD_PREFIX);
+export const hasKeyPrefix = (secret: string) =>
+  secret.startsWith(KEY_PREFIX) || secret.startsWith(OLD_PREFIX);
 
 export function newKeySecret(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return KEY_PREFIX + btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+  return (
+    KEY_PREFIX +
+    btoa(String.fromCharCode(...bytes))
+      .replaceAll("+", "-")
+      .replaceAll("/", "_")
+      .replaceAll("=", "")
+  );
 }
 
 export async function hashKey(secret: string): Promise<string> {

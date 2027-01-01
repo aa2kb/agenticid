@@ -25,11 +25,14 @@ export type ConnectedDouble = SearchBackend & {
 export function connectedBackend(): ConnectedDouble {
   const inner = localBackend(async (spec) => {
     const docs = await collectLocal(spec);
-    return spec.kind === "drive" ? docs.map((d) => ({ ...d, text: d.text.slice(d.text.indexOf("\n") + 1) })) : docs;
+    return spec.kind === "drive"
+      ? docs.map((d) => ({ ...d, text: d.text.slice(d.text.indexOf("\n") + 1) }))
+      : docs;
   }, Number.MAX_SAFE_INTEGER);
   const specs = new Map<string, IndexSpec>();
   const jobs = new Map<string, SyncJob>();
-  const start = (instance: string) => jobs.set(instance, { startedAt: double.now, endedAt: null, endReason: "", failedItems: 0 });
+  const start = (instance: string) =>
+    jobs.set(instance, { startedAt: double.now, endedAt: null, endReason: "", failedItems: 0 });
   const double: ConnectedDouble = {
     mode: "cloudflare",
     now: Date.now(),
@@ -65,7 +68,12 @@ export function connectedBackend(): ConnectedDouble {
           await inner.ensure(specs.get(instance)!);
           await inner.sync(instance);
         }
-        jobs.set(instance, { ...job, endedAt: double.now, endReason: options.endReason ?? "", failedItems: options.failedItems ?? 0 });
+        jobs.set(instance, {
+          ...job,
+          endedAt: double.now,
+          endReason: options.endReason ?? "",
+          failedItems: options.failedItems ?? 0,
+        });
       }
     },
     async scheduled() {

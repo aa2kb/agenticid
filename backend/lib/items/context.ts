@@ -5,11 +5,14 @@
  * and keeps the first that may open the item. A person can already switch to any of those agents, so this opens nothing new.
  */
 import { agents } from "@schema";
-import { db } from "@/server/database";
 import { and, asc, eq } from "void/db";
+
+import { db } from "@/server/database";
+
 import { ApiProblem } from "../api/problem";
 import type { Actor } from "../keys/actor";
-import { callerForActor, type Caller } from "../teams/caller";
+import { callerForActor } from "../teams/caller";
+import type { Caller } from "../teams/caller";
 
 export type ItemContext = {
   workspaceId: string;
@@ -85,14 +88,27 @@ export function viewerContext(caller: Caller, workspaceSlug = ""): ItemContext {
 }
 
 /** Whether a refusal means "the item is not there for this asker". */
-export const isMissing = (error: unknown): error is ApiProblem => error instanceof ApiProblem && (error.status === 404 || error.status === 403);
+export const isMissing = (error: unknown): error is ApiProblem =>
+  error instanceof ApiProblem && (error.status === 404 || error.status === 403);
 
 /** Runs `fn` as each candidate agent in turn and keeps the first that gets through. Any other failure stops at once. */
-export async function viaAgents<T>(ctx: ItemContext, fn: (who: { workspaceId: string; agentId: string; userId?: string }, agentId: string) => Promise<T>): Promise<{ value: T; agentId: string }> {
+export async function viaAgents<T>(
+  ctx: ItemContext,
+  fn: (
+    who: { workspaceId: string; agentId: string; userId?: string },
+    agentId: string,
+  ) => Promise<T>,
+): Promise<{ value: T; agentId: string }> {
   let refusal: ApiProblem | null = null;
   for (const agentId of await ctx.candidates()) {
     try {
-      return { value: await fn({ workspaceId: ctx.workspaceId, agentId, ...(ctx.userId ? { userId: ctx.userId } : {}) }, agentId), agentId };
+      return {
+        value: await fn(
+          { workspaceId: ctx.workspaceId, agentId, ...(ctx.userId ? { userId: ctx.userId } : {}) },
+          agentId,
+        ),
+        agentId,
+      };
     } catch (error) {
       if (!isMissing(error)) throw error;
       refusal ??= error;

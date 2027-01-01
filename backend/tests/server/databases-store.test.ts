@@ -1,6 +1,14 @@
 import { readFileSync } from "node:fs";
+
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { D1Error, D1_NAME_PREFIX, isCustomerInstance, physicalD1Name, restStore } from "../../lib/databases/customer-d1";
+
+import {
+  D1Error,
+  D1_NAME_PREFIX,
+  isCustomerInstance,
+  physicalD1Name,
+  restStore,
+} from "../../lib/databases/customer-d1";
 
 const OURS = "0b5f5e0e-1d5e-4a7e-9d0a-2f6a9d7d6f11";
 const OTHER = "9c1f6d7e-3a4b-4c8d-8e9f-0a1b2c3d4e5f";
@@ -10,8 +18,15 @@ function setup() {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit = {}) => {
-      calls.push({ url, method: init.method ?? "GET", body: (init.body as string | undefined) ?? null });
-      return Response.json({ success: true, result: url.includes("/query") ? [{ results: [], success: true }] : { file_size: 4096 } });
+      calls.push({
+        url,
+        method: init.method ?? "GET",
+        body: (init.body as string | undefined) ?? null,
+      });
+      return Response.json({
+        success: true,
+        result: url.includes("/query") ? [{ results: [], success: true }] : { file_size: 4096 },
+      });
     }),
   );
   const store = restStore("acct", "tok", async (uuid) => uuid === OURS);
@@ -40,7 +55,7 @@ describe("the D1 REST client guards", () => {
     vi.stubGlobal("fetch", vi.fn());
     const owns = vi.fn(async () => true);
     const store = restStore("acct", "tok", owns);
-    for (const uuid of ["", "invalid", OURS + "/query", "../" + OTHER]) {
+    for (const uuid of ["", "invalid", `${OURS}/query`, `../${OTHER}`]) {
       await expect(store.batch(uuid, [{ sql: "select 1" }])).rejects.toBeInstanceOf(D1Error);
       await expect(store.size(uuid)).rejects.toBeInstanceOf(D1Error);
     }
@@ -50,7 +65,9 @@ describe("the D1 REST client guards", () => {
 
   it("refuses a UUID that is not in the mapping table, without calling Cloudflare", async () => {
     const { store, calls } = setup();
-    await expect(store.batch(OTHER, [{ sql: "drop table x" }])).rejects.toThrow(/not a database created by this feature/);
+    await expect(store.batch(OTHER, [{ sql: "drop table x" }])).rejects.toThrow(
+      /not a database created by this feature/,
+    );
     await expect(store.size(OTHER)).rejects.toThrow(/not a database created by this feature/);
     expect(calls).toHaveLength(0);
   });
@@ -63,18 +80,28 @@ describe("the D1 REST client guards", () => {
 
   it("reuses the exact provisioned name on retry without creating another database", async () => {
     const name = physicalD1Name(OURS);
-    const send = vi.fn(async () => Response.json({ success: true, result: [{ uuid: OTHER, name: name + "x" }, { uuid: OURS, name }] }));
+    const send = vi.fn(async () =>
+      Response.json({
+        success: true,
+        result: [
+          { uuid: OTHER, name: `${name}x` },
+          { uuid: OURS, name },
+        ],
+      }),
+    );
     vi.stubGlobal("fetch", send);
     const store = restStore("acct", "tok", async () => false);
     await expect(store.create(name)).resolves.toEqual({ uuid: OURS, existed: true });
-    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledTimes(1);
     await expect(store.size(OURS)).rejects.toBeInstanceOf(D1Error);
-    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledTimes(1);
   });
 
   it("creates only databases with the fixed name prefix and a valid suffix", async () => {
     const { store, calls } = setup();
-    await expect(store.create(D1_NAME_PREFIX + "invalid")).rejects.toThrow(new RegExp(D1_NAME_PREFIX));
+    await expect(store.create(`${D1_NAME_PREFIX}invalid`)).rejects.toThrow(
+      new RegExp(D1_NAME_PREFIX),
+    );
     await expect(store.create("somebody-elses-db")).rejects.toThrow(new RegExp(D1_NAME_PREFIX));
     expect(calls).toHaveLength(0);
   });

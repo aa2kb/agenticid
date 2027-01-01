@@ -1,11 +1,14 @@
-/** Safe key metadata: never the key or its hash. */
-import { owners, type Principal } from "../workspace/sharing";
 import { apiKeys } from "@schema";
-import { db } from "@/server/database";
 import { and, desc, eq } from "void/db";
-import { requireAdmin } from "./access";
+
+import { db } from "@/server/database";
+
 import { getAgentByRef } from "../agents/read";
 import { notFound } from "../api/problem";
+/** Safe key metadata: never the key or its hash. */
+import { owners } from "../workspace/sharing";
+import type { Principal } from "../workspace/sharing";
+import { requireAdmin } from "./access";
 import type { Actor } from "./actor";
 
 export type ApiKeyInfo = {
@@ -32,25 +35,45 @@ export const toKeyInfo = (row: Row): ApiKeyInfo => ({
   revokedAt: row.revokedAt?.toISOString() ?? null,
 });
 
-export async function listKeys(actor: Actor, ref?: string): Promise<(ApiKeyInfo & { owner: Principal })[]> {
-  const agentId = ref ? (await getAgentByRef(actor, ref)).id : actor.role === "admin" ? undefined : actor.agentId;
+export async function listKeys(
+  actor: Actor,
+  ref?: string,
+): Promise<(ApiKeyInfo & { owner: Principal })[]> {
+  const agentId = ref
+    ? (await getAgentByRef(actor, ref)).id
+    : actor.role === "admin"
+      ? undefined
+      : actor.agentId;
   if (agentId !== actor.agentId) requireAdmin(actor);
   return inventory(actor.workspaceId, agentId);
 }
 
-export async function inventory(workspaceId: string, agentId?: string, offset?: number): Promise<(ApiKeyInfo & { owner: Principal })[]> {
+export async function inventory(
+  workspaceId: string,
+  agentId?: string,
+  offset?: number,
+): Promise<(ApiKeyInfo & { owner: Principal })[]> {
   const query = db
     .select()
     .from(apiKeys)
-    .where(and(eq(apiKeys.workspaceId, workspaceId), agentId ? eq(apiKeys.agentId, agentId) : undefined))
+    .where(
+      and(eq(apiKeys.workspaceId, workspaceId), agentId ? eq(apiKeys.agentId, agentId) : undefined),
+    )
     .orderBy(desc(apiKeys.createdAt), desc(apiKeys.id));
   const rows = await (offset === undefined ? query : query.limit(25).offset(offset));
-  const people = await owners(workspaceId, rows.map((k) => k.agentId));
+  const people = await owners(
+    workspaceId,
+    rows.map((k) => k.agentId),
+  );
   return rows.map((k) => ({ ...toKeyInfo(k), owner: people.get(k.agentId)! }));
 }
 
 export async function findKey(actor: Actor, keyId: string): Promise<Row> {
-  const [row] = await db.select().from(apiKeys).where(and(eq(apiKeys.workspaceId, actor.workspaceId), eq(apiKeys.id, keyId))).limit(1);
+  const [row] = await db
+    .select()
+    .from(apiKeys)
+    .where(and(eq(apiKeys.workspaceId, actor.workspaceId), eq(apiKeys.id, keyId)))
+    .limit(1);
   if (!row) throw notFound();
   return row;
 }

@@ -1,4 +1,6 @@
-import { defineHandler, type InferProps } from "void";
+import { defineHandler } from "void";
+import type { InferProps } from "void";
+
 import { drivePage } from "@/server/console";
 import { requirePageUser, signedInUser } from "@/server/guards";
 

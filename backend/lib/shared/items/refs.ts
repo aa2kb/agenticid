@@ -34,12 +34,10 @@ export const ITEM_PATH = "/items";
 
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$/;
 
-export const isItemKind = (value: string): value is ItemKind =>
-  Object.hasOwn(ITEM_KINDS, value);
+export const isItemKind = (value: string): value is ItemKind => Object.hasOwn(ITEM_KINDS, value);
 
 /** The canonical string of a ref: `row/db_1/orders/rw_9`. */
-export const refString = (ref: ItemRef): string =>
-  [ref.kind, ...ref.ids].join("/");
+export const refString = (ref: ItemRef): string => [ref.kind, ...ref.ids].join("/");
 
 export const itemRef = (kind: ItemKind, ...ids: string[]): ItemRef => ({
   kind,
@@ -47,10 +45,7 @@ export const itemRef = (kind: ItemKind, ...ids: string[]): ItemRef => ({
 });
 
 /** The permanent link of an item, on the app's own address. */
-export const itemUrl = (
-  ref: ItemRef | string,
-  origin: string = APP_URL,
-): string =>
+export const itemUrl = (ref: ItemRef | string, origin: string = APP_URL): string =>
   `${origin}${ITEM_PATH}/${typeof ref === "string" ? ref : refString(ref)}`;
 
 /** The in-app path (no origin) of an item's full page. */
@@ -65,7 +60,7 @@ export const itemPath = (ref: ItemRef | string): string =>
 export function parseRef(input: string): ItemRef | null {
   let text = input.trim();
   const at = text.indexOf(`${ITEM_PATH}/`);
-  if (at >= 0) text = text.slice(at + ITEM_PATH.length + 1);
+  if (at !== -1) text = text.slice(at + ITEM_PATH.length + 1);
   text = text.replace(/[?#].*$/, "").replace(/\/+$/, "");
   const parts = text.split("/").map((s) => {
     try {
@@ -76,8 +71,7 @@ export function parseRef(input: string): ItemRef | null {
   });
   const [kind, ...ids] = parts;
   if (!kind || !isItemKind(kind)) return null;
-  if (ids.length !== ITEM_KINDS[kind] || !ids.every((id) => SEGMENT.test(id)))
-    return null;
+  if (ids.length !== ITEM_KINDS[kind] || !ids.every((id) => SEGMENT.test(id))) return null;
   return { kind, ids };
 }
 

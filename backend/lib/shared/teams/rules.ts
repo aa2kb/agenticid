@@ -11,4 +11,5 @@ export type TeamRole = (typeof TEAM_ROLES)[number];
 export const ASSIGNABLE_ROLES = ["manager", "member"] as const;
 
 /** The stable id of a workspace's All Agents team. It derives from the workspace id, never from a name. */
-export const allAgentsId = (workspaceId: string): string => `tm_all_${workspaceId.replace(/^ws_/, "")}`;
+export const allAgentsId = (workspaceId: string): string =>
+  `tm_all_${workspaceId.replace(/^ws_/, "")}`;

@@ -44,11 +44,15 @@ export function unexpected(files: string[]): string[] {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean);
+  const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
+    .split("\0")
+    .filter(Boolean);
   const extra = unexpected(files);
   if (extra.length > 0) {
     console.error(`check-root: not allowed at the repo root: ${extra.join(", ")}`);
-    console.error("Move it into backend/, cli/, docs/, scripts/ or .github/, or set the tool's path option (see scripts/check-root.ts).");
+    console.error(
+      "Move it into backend/, cli/, docs/, scripts/ or .github/, or set the tool's path option (see scripts/check-root.ts).",
+    );
     process.exit(1);
   }
   console.log(`check-root: ${rootItems(files).length} root items, all allowed`);

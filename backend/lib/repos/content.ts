@@ -1,9 +1,11 @@
+import { ApiProblem, notFound } from "../api/problem";
+import { unsatisfiable } from "../drive/deliver";
 /** Reading a repository: branches, files, one file, commits. Read access is enough for all of it. */
 import { parseRange } from "../drive/store";
-import { unsatisfiable } from "../drive/deliver";
-import { ApiProblem, notFound } from "../api/problem";
-import { openRepo, type RepoRow, type Who } from "./access";
-import { storageFailed, withRepo, type CommitMeta, type RepoHandle, type TreeEntry } from "./backend";
+import { openRepo } from "./access";
+import type { RepoRow, Who } from "./access";
+import { storageFailed, withRepo } from "./backend";
+import type { CommitMeta, RepoHandle, TreeEntry } from "./backend";
 
 const SHA = /^[0-9a-f]{40}$/;
 /** A file larger than this is described but not returned: clone to read it. */
@@ -12,8 +14,26 @@ export const FILE_LIMIT = 1024 * 1024;
 const HISTORY_SCAN = 50;
 const COUNT_CAP = 1000;
 
-export type ApiCommit = { sha: string; message: string; author: { name: string; email: string }; committer: { name: string; email: string }; parents: string[]; tree: string; authoredAt: number; committedAt: number };
-const commitOf = (c: CommitMeta): ApiCommit => ({ sha: c.hash, message: c.message, author: { name: c.author.name, email: c.author.email }, committer: { name: c.committer.name, email: c.committer.email }, parents: c.parents, tree: c.treeHash, authoredAt: c.authoredAt * 1000, committedAt: c.committedAt * 1000 });
+export type ApiCommit = {
+  sha: string;
+  message: string;
+  author: { name: string; email: string };
+  committer: { name: string; email: string };
+  parents: string[];
+  tree: string;
+  authoredAt: number;
+  committedAt: number;
+};
+const commitOf = (c: CommitMeta): ApiCommit => ({
+  sha: c.hash,
+  message: c.message,
+  author: { name: c.author.name, email: c.author.email },
+  committer: { name: c.committer.name, email: c.committer.email },
+  parents: c.parents,
+  tree: c.treeHash,
+  authoredAt: c.authoredAt * 1000,
+  committedAt: c.committedAt * 1000,
+});
 
 export type Branch = { name: string; sha: string; default: boolean };
 
@@ -21,16 +41,21 @@ export type Branch = { name: string; sha: string; default: boolean };
 export function parseBranches(bytes: Uint8Array): { name: string; sha: string }[] {
   const text = new TextDecoder();
   const out: { name: string; sha: string }[] = [];
-  for (let at = 0; at + 4 <= bytes.length; ) {
+  for (let at = 0; at + 4 <= bytes.length;) {
     const length = Number.parseInt(text.decode(bytes.subarray(at, at + 4)), 16);
     if (!Number.isFinite(length)) break;
     if (length < 4) {
       at += 4;
       continue;
     }
-    const line = text.decode(bytes.subarray(at + 4, at + length)).split("\0")[0]!.trim();
+    const line = text
+      .decode(bytes.subarray(at + 4, at + length))
+      .split("\0")[0]!
+      .trim();
     const [sha, ref] = line.split(" ");
-    if (sha && SHA.test(sha) && ref?.startsWith("refs/heads/")) out.push({ name: ref.slice("refs/heads/".length), sha });
+    if (sha && SHA.test(sha) && ref?.startsWith("refs/heads/")) {
+      out.push({ name: ref.slice("refs/heads/".length), sha });
+    }
     at += length;
   }
   return out;
@@ -38,8 +63,13 @@ export function parseBranches(bytes: Uint8Array): { name: string; sha: string }[
 
 async function advertised(repoId: string): Promise<{ name: string; sha: string }[]> {
   return withRepo(repoId, async (handle) => {
-    const [{ remote }, { plaintext }] = await Promise.all([handle.info(), handle.createToken("read", 60)]);
-    const answer = await fetch(`${remote}/info/refs?service=git-upload-pack`, { headers: { authorization: `Bearer ${plaintext}` } });
+    const [{ remote }, { plaintext }] = await Promise.all([
+      handle.info(),
+      handle.createToken("read", 60),
+    ]);
+    const answer = await fetch(`${remote}/info/refs?service=git-upload-pack`, {
+      headers: { authorization: `Bearer ${plaintext}` },
+    });
     if (!answer.ok) throw storageFailed(new Error(`ref advertisement answered ${answer.status}`));
     return parseBranches(new Uint8Array(await answer.arrayBuffer()));
   });
@@ -48,21 +78,31 @@ async function advertised(repoId: string): Promise<{ name: string; sha: string }
 export async function branches(who: Who, repoId: string): Promise<Branch[]> {
   const { repo } = await openRepo(who, repoId);
   const found = await advertised(repo.id);
-  return found.map((b) => ({ ...b, default: b.name === repo.defaultBranch })).sort((a, b) => Number(b.default) - Number(a.default) || a.name.localeCompare(b.name));
+  return found
+    .map((b) => ({ ...b, default: b.name === repo.defaultBranch }))
+    .sort((a, b) => Number(b.default) - Number(a.default) || a.name.localeCompare(b.name));
 }
 
 const noSuchRef = () => new ApiProblem(404, "ref_not_found", "No such branch or commit");
 
 /** The commits from `ref`, newest first. An empty default branch is an empty list; any other unknown ref is a 404. */
-async function history(handle: RepoHandle, repo: RepoRow, ref: string | undefined, limit: number, offset = 0): Promise<CommitMeta[]> {
+async function history(
+  handle: RepoHandle,
+  repo: RepoRow,
+  ref: string | undefined,
+  limit: number,
+  offset = 0,
+): Promise<CommitMeta[]> {
   const found = await handle.log({ ref: ref || repo.defaultBranch, limit, offset });
-  if (!found.length && offset === 0 && ref && ref !== repo.defaultBranch) throw noSuchRef();
+  if (found.length === 0 && offset === 0 && ref && ref !== repo.defaultBranch) throw noSuchRef();
   return found;
 }
 
 const segments = (path: string | undefined) => {
   const parts = (path ?? "").split("/").filter(Boolean);
-  if (parts.some((p) => p === "." || p === "..")) throw new ApiProblem(422, "invalid_path", "The path cannot contain . or ..");
+  if (parts.some((p) => p === "." || p === "..")) {
+    throw new ApiProblem(422, "invalid_path", "The path cannot contain . or ..");
+  }
   return parts;
 };
 
@@ -74,7 +114,13 @@ export type FileEntry = {
   lastCommit: { sha: string; message: string; author: string; authoredAt: number } | null;
 };
 
-const KIND: Record<TreeEntry["type"], FileEntry["type"]> = { tree: "folder", blob: "file", exec: "file", symlink: "symlink", gitlink: "submodule" };
+const KIND: Record<TreeEntry["type"], FileEntry["type"]> = {
+  tree: "folder",
+  blob: "file",
+  exec: "file",
+  symlink: "symlink",
+  gitlink: "submodule",
+};
 
 export async function files(who: Who, repoId: string, query: { ref?: string; path?: string }) {
   const { repo } = await openRepo(who, repoId);
@@ -83,9 +129,15 @@ export async function files(who: Who, repoId: string, query: { ref?: string; pat
   const ref = query.ref || repo.defaultBranch;
   return withRepo(repo.id, async (handle) => {
     const commits = await history(handle, repo, query.ref, COUNT_CAP);
-    if (!commits.length) {
-      if (parts.length) throw notFound();
-      return { ref, path, commit: null as ApiCommit | null, commitCount: 0, entries: [] as FileEntry[] };
+    if (commits.length === 0) {
+      if (parts.length > 0) throw notFound();
+      return {
+        ref,
+        path,
+        commit: null as ApiCommit | null,
+        commitCount: 0,
+        entries: [] as FileEntry[],
+      };
     }
     const trees = new Map<string, Promise<TreeEntry[]>>();
     const tree = (hash: string) => {
@@ -108,14 +160,18 @@ export async function files(who: Who, repoId: string, query: { ref?: string; pat
     // The newest commit in which each entry differs from the commit before it.
     const last = new Map<string, CommitMeta>();
     let pending = [...top];
-    for (let i = 0; i < Math.min(commits.length, HISTORY_SCAN) && pending.length; i += 1) {
+    for (let i = 0; i < Math.min(commits.length, HISTORY_SCAN) && pending.length > 0; i += 1) {
       const commit = commits[i]!;
       const older = commits[i + 1];
       if (!older) {
-        if (!commit.parents.length) for (const e of pending) last.set(e.name, commit);
+        if (commit.parents.length === 0) for (const e of pending) last.set(e.name, commit);
         break;
       }
-      const before = new Map((older.treeHash === commit.treeHash ? await folder(commit) : await folder(older))?.map((e) => [e.name, `${e.mode} ${e.hash}`]));
+      const before = new Map(
+        (older.treeHash === commit.treeHash ? await folder(commit) : await folder(older))?.map(
+          (e) => [e.name, `${e.mode} ${e.hash}`],
+        ),
+      );
       pending = pending.filter((e) => {
         if (before.get(e.name) === `${e.mode} ${e.hash}`) return true;
         last.set(e.name, commit);
@@ -126,23 +182,44 @@ export async function files(who: Who, repoId: string, query: { ref?: string; pat
     const entries: FileEntry[] = top
       .map((e) => {
         const c = last.get(e.name);
-        return { name: e.name, path: path ? `${path}/${e.name}` : e.name, type: KIND[e.type], sha: e.hash, lastCommit: c ? { sha: c.hash, message: c.message.split("\n")[0]!, author: c.author.name, authoredAt: c.authoredAt * 1000 } : null };
+        return {
+          name: e.name,
+          path: path ? `${path}/${e.name}` : e.name,
+          type: KIND[e.type],
+          sha: e.hash,
+          lastCommit: c
+            ? {
+                sha: c.hash,
+                message: c.message.split("\n")[0]!,
+                author: c.author.name,
+                authoredAt: c.authoredAt * 1000,
+              }
+            : null,
+        };
       })
-      .sort((a, b) => Number(b.type === "folder") - Number(a.type === "folder") || a.name.localeCompare(b.name));
+      .sort(
+        (a, b) =>
+          Number(b.type === "folder") - Number(a.type === "folder") || a.name.localeCompare(b.name),
+      );
     return { ref, path, commit: commitOf(commits[0]!), commitCount: commits.length, entries };
   });
 }
 
 const base64 = (bytes: Uint8Array) => {
   let binary = "";
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  for (let i = 0; i < bytes.length; i += 0x80_00) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
   return btoa(binary);
 };
 
 export function encodeFile(bytes: Uint8Array): { encoding: "utf-8" | "base64"; content: string } {
   if (!bytes.includes(0)) {
     try {
-      return { encoding: "utf-8", content: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) };
+      return {
+        encoding: "utf-8",
+        content: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes),
+      };
     } catch {
       // Not text: fall through to base64.
     }
@@ -162,35 +239,66 @@ async function openFile(who: Who, repoId: string, query: { ref?: string; path: s
   });
 }
 
-export async function fileContent(who: Who, repoId: string, query: { ref?: string; path: string }, header?: string) {
+export async function fileContent(
+  who: Who,
+  repoId: string,
+  query: { ref?: string; path: string },
+  header?: string,
+) {
   const { path, blob } = await openFile(who, repoId, query);
   const range = parseRange(header, blob.size);
   if (range === "invalid") return unsatisfiable(blob.size);
   const part = range ? blob.slice(range.start, range.end + 1) : blob;
-  const filename = path.split("/").pop()!.replace(/[^a-zA-Z0-9._ -]/g, "_");
+  const filename = path
+    .split("/")
+    .pop()!
+    .replaceAll(/[^a-zA-Z0-9._ -]/g, "_");
   const headers = new Headers({
-    "content-type": "application/octet-stream", "content-disposition": 'attachment; filename="' + filename + '"',
-    "cache-control": "private, no-store", "content-security-policy": "default-src 'none'; sandbox",
-    "x-content-type-options": "nosniff", "content-length": String(part.size), "accept-ranges": "bytes",
+    "content-type": "application/octet-stream",
+    "content-disposition": `attachment; filename="${filename}"`,
+    "cache-control": "private, no-store",
+    "content-security-policy": "default-src 'none'; sandbox",
+    "x-content-type-options": "nosniff",
+    "content-length": String(part.size),
+    "accept-ranges": "bytes",
   });
-  if (range) headers.set("content-range", "bytes " + range.start + "-" + range.end + "/" + blob.size);
+  if (range) {
+    headers.set("content-range", "bytes " + range.start + "-" + range.end + "/" + blob.size);
+  }
   return new Response(part.stream(), { status: range ? 206 : 200, headers });
 }
 
 export async function readFile(who: Who, repoId: string, query: { ref?: string; path: string }) {
-    const { blob, commit, repo, path } = await openFile(who, repoId, query);
-    const truncated = blob.size > FILE_LIMIT;
-    const body = truncated ? { encoding: "utf-8" as const, content: null as string | null } : encodeFile(new Uint8Array(await blob.arrayBuffer()));
-    return { path, ref: query.ref || repo.defaultBranch, commit: commit.hash, size: blob.size, truncated, ...body };
+  const { blob, commit, repo, path } = await openFile(who, repoId, query);
+  const truncated = blob.size > FILE_LIMIT;
+  const body = truncated
+    ? { encoding: "utf-8" as const, content: null as string | null }
+    : encodeFile(new Uint8Array(await blob.arrayBuffer()));
+  return {
+    path,
+    ref: query.ref || repo.defaultBranch,
+    commit: commit.hash,
+    size: blob.size,
+    truncated,
+    ...body,
+  };
 }
 
-export async function listCommits(who: Who, repoId: string, query: { ref?: string; limit?: number; offset?: number }) {
+export async function listCommits(
+  who: Who,
+  repoId: string,
+  query: { ref?: string; limit?: number; offset?: number },
+) {
   const { repo } = await openRepo(who, repoId);
   const limit = Math.min(Math.max(query.limit ?? 30, 1), 100);
   const offset = Math.max(query.offset ?? 0, 0);
   return withRepo(repo.id, async (handle) => {
     const found = await history(handle, repo, query.ref, limit + 1, offset);
-    return { ref: query.ref || repo.defaultBranch, commits: found.slice(0, limit).map(commitOf), next: found.length > limit ? offset + limit : null };
+    return {
+      ref: query.ref || repo.defaultBranch,
+      commits: found.slice(0, limit).map(commitOf),
+      next: found.length > limit ? offset + limit : null,
+    };
   });
 }
 
@@ -199,8 +307,15 @@ export type Change = { path: string; change: "added" | "modified" | "deleted" };
 const CHANGE_CAP = 300;
 
 /** The paths that differ between two trees. A subtree with the same hash is not read. */
-async function changed(handle: RepoHandle, after: string | null, before: string | null, prefix: string, out: Change[]): Promise<void> {
-  const read = async (hash: string | null) => new Map((hash ? ((await handle.readTree(hash)) ?? []) : []).map((e) => [e.name, e]));
+async function changed(
+  handle: RepoHandle,
+  after: string | null,
+  before: string | null,
+  prefix: string,
+  out: Change[],
+): Promise<void> {
+  const read = async (hash: string | null) =>
+    new Map((hash ? ((await handle.readTree(hash)) ?? []) : []).map((e) => [e.name, e]));
   const [now, then] = await Promise.all([read(after), read(before)]);
   for (const name of [...new Set([...now.keys(), ...then.keys()])].sort()) {
     if (out.length > CHANGE_CAP) return;
@@ -208,15 +323,24 @@ async function changed(handle: RepoHandle, after: string | null, before: string 
     const b = then.get(name);
     if (a && b && a.hash === b.hash && a.mode === b.mode) continue;
     const path = `${prefix}${name}`;
-    const folders = [a?.type === "tree" ? a.hash : null, b?.type === "tree" ? b.hash : null] as const;
+    const folders = [
+      a?.type === "tree" ? a.hash : null,
+      b?.type === "tree" ? b.hash : null,
+    ] as const;
     const fileNow = a && a.type !== "tree";
     const fileThen = b && b.type !== "tree";
-    if (fileNow || fileThen) out.push({ path, change: fileNow && fileThen ? "modified" : fileNow ? "added" : "deleted" });
+    if (fileNow || fileThen) {
+      out.push({ path, change: fileNow && fileThen ? "modified" : fileNow ? "added" : "deleted" });
+    }
     if (folders[0] || folders[1]) await changed(handle, folders[0], folders[1], `${path}/`, out);
   }
 }
 
-export async function getCommit(who: Who, repoId: string, sha: string): Promise<ApiCommit & { changes: Change[]; changesTruncated: boolean }> {
+export async function getCommit(
+  who: Who,
+  repoId: string,
+  sha: string,
+): Promise<ApiCommit & { changes: Change[]; changesTruncated: boolean }> {
   const { repo } = await openRepo(who, repoId);
   if (!SHA.test(sha)) throw new ApiProblem(404, "not_found", "No such commit");
   return withRepo(repo.id, async (handle) => {
@@ -227,6 +351,10 @@ export async function getCommit(who: Who, repoId: string, sha: string): Promise<
     const parent = found.parents[0] ? await handle.readCommit(found.parents[0]) : null;
     const changes: Change[] = [];
     await changed(handle, found.treeHash, parent?.treeHash ?? null, "", changes);
-    return { ...commitOf(found), changes: changes.slice(0, CHANGE_CAP), changesTruncated: changes.length > CHANGE_CAP };
+    return {
+      ...commitOf(found),
+      changes: changes.slice(0, CHANGE_CAP),
+      changesTruncated: changes.length > CHANGE_CAP,
+    };
   });
 }

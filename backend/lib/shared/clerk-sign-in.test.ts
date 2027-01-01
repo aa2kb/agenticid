@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
 import { clerk } from "@/lib/clerk";
 import { LOST_ATTEMPT, NO_ACCOUNT, sendCode, verifyCode } from "@/lib/clerk-sign-in";
 
@@ -11,7 +12,9 @@ vi.mock("@/lib/clerk", () => ({
 /** An instance that does not know the email, and answers a sign-up with `signUpError`. */
 function unknownEmail(signUpError: { code: string }) {
   const create = vi.fn().mockRejectedValue({ code: "form_identifier_not_found" });
-  vi.mocked(clerk).mockResolvedValue({ client: { signIn: { create }, signUp: { create: vi.fn().mockRejectedValue(signUpError) } } } as never);
+  vi.mocked(clerk).mockResolvedValue({
+    client: { signIn: { create }, signUp: { create: vi.fn().mockRejectedValue(signUpError) } },
+  } as never);
 }
 
 describe("sendCode for an unknown email", () => {
@@ -30,10 +33,15 @@ describe("sendCode for an unknown email", () => {
 
 describe("verifyCode", () => {
   const attempt = (error: { code: string; message: string }) =>
-    vi.mocked(clerk).mockResolvedValue({ client: { signIn: { attemptFirstFactor: vi.fn().mockRejectedValue(error) }, signUp: {} } } as never);
+    vi.mocked(clerk).mockResolvedValue({
+      client: { signIn: { attemptFirstFactor: vi.fn().mockRejectedValue(error) }, signUp: {} },
+    } as never);
 
   it("says what to do when Clerk lost the sign-in attempt", async () => {
-    attempt({ code: "resource_not_found", message: "No sign in attempt was found. Please try again." });
+    attempt({
+      code: "resource_not_found",
+      message: "No sign in attempt was found. Please try again.",
+    });
     await expect(verifyCode("sign-in", "123456")).rejects.toThrow(LOST_ATTEMPT);
   });
 

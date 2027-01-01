@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+
 import { expect, it } from "vitest";
 
 it("keeps the full header artwork borderless with contrasting ink", () => {

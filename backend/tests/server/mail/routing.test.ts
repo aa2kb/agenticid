@@ -1,51 +1,102 @@
 import { agents, mailboxes, workspaces } from "@schema";
-import { db, eq } from "void/db";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { db, eq } from "void/db";
+
 import { MAIL_DOMAIN } from "@/lib/brand";
-import { client, type Rule } from "@/server/mail/routing";
-import { prepareRename, reconcileMail } from "@/server/mail/reconcile";
 import { writeAgent } from "@/server/agents/create";
 import { findRecipient } from "@/server/mail/recipients";
+import { prepareRename, reconcileMail } from "@/server/mail/reconcile";
+import { client } from "@/server/mail/routing";
+import type { Rule } from "@/server/mail/routing";
 
 vi.mock("void/db", async () => (await import("../../support/test-db")).voidDbMock());
-vi.mock("void/env", () => ({ env: { MAIL_ROUTING_ZONE_ID: "1".repeat(32), MAIL_ROUTING_TOKEN: "fixture" } }));
-const address = "robin.checks@" + MAIL_DOMAIN;
+vi.mock("void/env", () => ({
+  env: { MAIL_ROUTING_ZONE_ID: "1".repeat(32), MAIL_ROUTING_TOKEN: "fixture" },
+}));
+const address = `robin.checks@${MAIL_DOMAIN}`;
 const zone = "1".repeat(32);
-let rules: Rule[], writes: number, failed: number;
+let rules: Rule[];
+let writes: number;
+let failed: number;
 const createdAt = new Date();
-const creator = { workspaceId: "ws_check", workspaceSlug: "checks", mailDomain: MAIL_DOMAIN, actorType: "member" as const, actorId: "member" };
-const create = () => writeAgent(creator, { slug: "robin", displayName: "Robin", title: "", team: "", managerId: null, teamIds: [], canCreateTeams: true });
+const creator = {
+  workspaceId: "ws_check",
+  workspaceSlug: "checks",
+  mailDomain: MAIL_DOMAIN,
+  actorType: "member" as const,
+  actorId: "member",
+};
+const create = () =>
+  writeAgent(creator, {
+    slug: "robin",
+    displayName: "Robin",
+    title: "",
+    team: "",
+    managerId: null,
+    teamIds: [],
+    canCreateTeams: true,
+  });
 
 function mockRule(i: number): Rule {
-  return { id: i.toString(16).padStart(32,"0"), name: "unmanaged", enabled: true,
-    matchers: [{ type: "literal", field: "to", value: "other" + i + "@" + MAIL_DOMAIN }],
-    actions: [{ type: "worker", value: ["agenticid"] }] };
+  return {
+    id: i.toString(16).padStart(32, "0"),
+    name: "unmanaged",
+    enabled: true,
+    matchers: [{ type: "literal", field: "to", value: `other${i}@${MAIL_DOMAIN}` }],
+    actions: [{ type: "worker", value: ["agenticid"] }],
+  };
 }
 beforeEach(async () => {
   await db.delete(mailboxes);
-  await db.insert(workspaces).values({ id: creator.workspaceId, slug: "checks", name: "Test", mailDomain: MAIL_DOMAIN, createdAt }).onConflictDoNothing();
-  writes = 0; failed = 0; rules = [];
-  vi.stubGlobal("fetch", vi.fn(async (url: string, init: RequestInit) => {
-    const u = new URL(url);
-    if (init.redirect !== "manual" || u.origin !== "https://api.cloudflare.com"
-      || !u.pathname.startsWith("/client/v4/zones/" + zone + "/email/routing/rules")
-      || new Headers(init.headers).get("authorization") !== "Bearer fixture") throw new Error("Unexpected mail routing request: " + url);
-    if (init.method === "GET") {
-      const start = (Number(u.searchParams.get("page")) - 1) * 100;
-      return Response.json({ success: true, result: rules.slice(start, start + 100), result_info: { total_count: rules.length } });
-    }
-    if (init.method === "DELETE") {
-      rules = rules.filter((r) => !url.endsWith("/" + r.id));
-      return Response.json({ success:true, result:{} });
-    }
-    writes++;
-    if (failed-- > 0) return Response.json({ success: false }, { status: 503 });
-    const rule = { ...mockRule(writes), ...JSON.parse(String(init.body)) } as Rule;
-    rules.push(rule);
-    return Response.json({ success: true, result: rule });
-  }));
+  await db
+    .insert(workspaces)
+    .values({
+      id: creator.workspaceId,
+      slug: "checks",
+      name: "Test",
+      mailDomain: MAIL_DOMAIN,
+      createdAt,
+    })
+    .onConflictDoNothing();
+  writes = 0;
+  failed = 0;
+  rules = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init: RequestInit) => {
+      const u = new URL(url);
+      if (
+        init.redirect !== "manual" ||
+        u.origin !== "https://api.cloudflare.com" ||
+        !u.pathname.startsWith(`/client/v4/zones/${zone}/email/routing/rules`) ||
+        new Headers(init.headers).get("authorization") !== "Bearer fixture"
+      ) {
+        throw new Error("Unexpected mail routing request: " + url);
+      }
+      if (init.method === "GET") {
+        const start = (Number(u.searchParams.get("page")) - 1) * 100;
+        return Response.json({
+          success: true,
+          result: rules.slice(start, start + 100),
+          result_info: { total_count: rules.length },
+        });
+      }
+      if (init.method === "DELETE") {
+        rules = rules.filter((r) => !url.endsWith(`/${r.id}`));
+        return Response.json({ success: true, result: {} });
+      }
+      writes++;
+      if (failed-- > 0) return Response.json({ success: false }, { status: 503 });
+      const rule = { ...mockRule(writes), ...JSON.parse(String(init.body)) } as Rule;
+      rules.push(rule);
+      return Response.json({ success: true, result: rule });
+    }),
+  );
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 it("refuses full domains before inserting an agent and counts across pages", async () => {
   rules = Array.from({ length: 200 }, (_, i) => mockRule(i));
@@ -76,7 +127,11 @@ it("reserves one literal route, repairs drift, moves the rule and removes only i
   const created = await create();
   expect(created.address).toBe(address);
   expect(writes).toBe(2);
-  expect(rules[0]).toMatchObject({ enabled: true, matchers: [{ type:"literal",field:"to",value:address }], actions: [{ type:"worker",value:["agenticid"] }] });
+  expect(rules[0]).toMatchObject({
+    enabled: true,
+    matchers: [{ type: "literal", field: "to", value: address }],
+    actions: [{ type: "worker", value: ["agenticid"] }],
+  });
   await reconcileMail();
   expect(writes).toBe(2);
   rules = [mockRule(99)];
@@ -88,16 +143,16 @@ it("reserves one literal route, repairs drift, moves the rule and removes only i
   expect((await findRecipient(address))?.agentId).toBe(created.id);
   const retire = await prepareRename(creator.workspaceId, "renamed");
   const next = address.replace(".checks@", ".renamed@");
-  await db.update(mailboxes).set({ address: next }).where(eq(mailboxes.agentId,created.id));
+  await db.update(mailboxes).set({ address: next }).where(eq(mailboxes.agentId, created.id));
   await retire?.();
   await reconcileMail();
-  expect(rules.some(r => r.matchers[0]?.value === next)).toBe(true);
-  expect(rules.some(r => r.matchers[0]?.value === address)).toBe(false);
+  expect(rules.some((r) => r.matchers[0]?.value === next)).toBe(true);
+  expect(rules.some((r) => r.matchers[0]?.value === address)).toBe(false);
   await db.delete(mailboxes);
   await reconcileMail();
   expect(rules).toHaveLength(2);
   for (const rule of rules) rule.name = rule.name.replace(/ [0-9]{13}$/, " 1000000000000");
-  await reconcileMail(client(zone,"fixture"));
+  await reconcileMail(client(zone, "fixture"));
   expect(rules).toEqual([mockRule(99)]);
 });
 
@@ -105,7 +160,7 @@ it("keeps the routing credential on its configured origin across redirects", asy
   const redirect = vi.fn(async () => Response.redirect("https://example.invalid/", 307));
   await expect(client(zone, "fixture", redirect).list()).rejects.toMatchObject({ status: 503 });
   expect(redirect).toHaveBeenCalledTimes(2);
-  for (const args of redirect.mock.calls as unknown as [string,RequestInit][]) {
+  for (const args of redirect.mock.calls as unknown as [string, RequestInit][]) {
     expect(new URL(args[0]).origin).toBe("https://api.cloudflare.com");
     expect(args[1].redirect).toBe("manual");
   }

@@ -1,15 +1,25 @@
-import { readOnly } from "@/server/cutover";
-import { atomic } from "@/server/transaction";
 /**
  * Drives: who may see what (roles), My Drive and Shared Drives, and their R2 buckets (provisioning).
  * Every function takes `Who` (the workspace and agent making the call) and refuses with 404 what that agent cannot see.
  */
-import { agents, agentTeamMembers, agentTeams, driveBuckets, driveGrants, drives, workspaces } from "@schema";
-import { db } from "@/server/database";
+import {
+  agents,
+  agentTeamMembers,
+  agentTeams,
+  driveBuckets,
+  driveGrants,
+  drives,
+  workspaces,
+} from "@schema";
 import { and, asc, eq, inArray, ne, or, sql } from "void/db";
+
+import { allAgentsId } from "@/lib/teams/rules";
+import { readOnly } from "@/server/cutover";
+import { db } from "@/server/database";
+import { atomic } from "@/server/transaction";
+
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";
-import { allAgentsId } from "@/lib/teams/rules";
 import { newId } from "../ids";
 import { cleanName, DRIVE_NAME_MAX, logicalKey, physicalBucketName } from "./names";
 import { bucketStore } from "./store";
@@ -23,7 +33,8 @@ export const PRIVATE_NAME = "My Drive";
 export const MAX_SHARED_DRIVES_PER_AGENT = 50;
 
 const RANK: Record<Role, number> = { viewer: 1, editor: 2, owner: 3 };
-export const higher = (a: Role | null, b: Role | null): Role | null => (a && b ? (RANK[a] >= RANK[b] ? a : b) : (a ?? b));
+export const higher = (a: Role | null, b: Role | null): Role | null =>
+  a && b ? (RANK[a] >= RANK[b] ? a : b) : (a ?? b);
 
 /** What each role may do. */
 export const can = {
@@ -37,8 +48,20 @@ export const teamsOf = (who: Who) =>
   db
     .select({ id: agentTeamMembers.teamId })
     .from(agentTeamMembers)
-    .innerJoin(agentTeams, and(eq(agentTeams.workspaceId, agentTeamMembers.workspaceId), eq(agentTeams.id, agentTeamMembers.teamId)))
-    .where(and(eq(agentTeamMembers.workspaceId, who.workspaceId), eq(agentTeamMembers.agentId, who.agentId), eq(agentTeams.status, "active")));
+    .innerJoin(
+      agentTeams,
+      and(
+        eq(agentTeams.workspaceId, agentTeamMembers.workspaceId),
+        eq(agentTeams.id, agentTeamMembers.teamId),
+      ),
+    )
+    .where(
+      and(
+        eq(agentTeamMembers.workspaceId, who.workspaceId),
+        eq(agentTeamMembers.agentId, who.agentId),
+        eq(agentTeams.status, "active"),
+      ),
+    );
 
 /**
  * The condition "a grant that applies to this agent": its own, one of an active team it is in, or the workspace's
@@ -47,7 +70,13 @@ export const teamsOf = (who: Who) =>
 export const grantApplies = (who: Who) =>
   or(
     and(eq(driveGrants.subjectType, "agent"), eq(driveGrants.subjectId, who.agentId)),
-    and(eq(driveGrants.subjectType, "team"), or(inArray(driveGrants.subjectId, teamsOf(who)), eq(driveGrants.subjectId, allAgentsId(who.workspaceId)))),
+    and(
+      eq(driveGrants.subjectType, "team"),
+      or(
+        inArray(driveGrants.subjectId, teamsOf(who)),
+        eq(driveGrants.subjectId, allAgentsId(who.workspaceId)),
+      ),
+    ),
   );
 
 /** The role this agent has on each of these drives (direct and team grants coexist; the highest applies). */
@@ -55,22 +84,43 @@ export async function rolesFor(who: Who, rows: DriveRow[]): Promise<Map<string, 
   const roles = new Map<string, Role>();
   const shared = rows.filter((d) => d.kind === "shared" && d.ownerAgentId !== who.agentId);
   for (const d of rows) if (d.ownerAgentId === who.agentId) roles.set(d.id, "owner");
-  if (shared.length) {
+  if (shared.length > 0) {
     const grants = await db
       .select({ driveId: driveGrants.driveId, role: driveGrants.role })
       .from(driveGrants)
-      .where(and(eq(driveGrants.workspaceId, who.workspaceId), inArray(driveGrants.driveId, shared.map((d) => d.id)), grantApplies(who)));
-    for (const g of grants) roles.set(g.driveId, higher(roles.get(g.driveId) ?? null, g.role) ?? g.role);
+      .where(
+        and(
+          eq(driveGrants.workspaceId, who.workspaceId),
+          inArray(
+            driveGrants.driveId,
+            shared.map((d) => d.id),
+          ),
+          grantApplies(who),
+        ),
+      );
+    for (const g of grants) {
+      roles.set(g.driveId, higher(roles.get(g.driveId) ?? null, g.role) ?? g.role);
+    }
   }
   return roles;
 }
 
 export async function ensureTeamUuid(workspaceId: string): Promise<string> {
-  const read = async () => (await db.select({ id: workspaces.teamUuid }).from(workspaces).where(eq(workspaces.id, workspaceId)).limit(1))[0]?.id ?? null;
+  const read = async () =>
+    (
+      await db
+        .select({ id: workspaces.teamUuid })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .limit(1)
+    )[0]?.id ?? null;
   const existing = await read();
   if (existing) return existing;
   // Only ever fills an empty value (a trigger also refuses a change); a concurrent call leaves one winner.
-  await db.update(workspaces).set({ teamUuid: crypto.randomUUID() }).where(and(eq(workspaces.id, workspaceId), sql`${workspaces.teamUuid} IS NULL`));
+  await db
+    .update(workspaces)
+    .set({ teamUuid: crypto.randomUUID() })
+    .where(and(eq(workspaces.id, workspaceId), sql`${workspaces.teamUuid} IS NULL`));
   const filled = await read();
   if (!filled) throw new Error(`Workspace ${workspaceId} has no team UUID`);
   return filled;
@@ -97,11 +147,25 @@ async function createDriveBatch(who: Who, kind: "private" | "shared", name: stri
     updatedAt: now,
     readyAt: null,
   };
-  const driveRow = { id: driveId, workspaceId: who.workspaceId, kind, name, ownerAgentId: who.agentId, createdAt: now, updatedAt: now };
+  const driveRow = {
+    id: driveId,
+    workspaceId: who.workspaceId,
+    kind,
+    name,
+    ownerAgentId: who.agentId,
+    createdAt: now,
+    updatedAt: now,
+  };
   await atomic([
     db.insert(drives).values(driveRow),
     db.insert(driveBuckets).values(bucketRow),
-    auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, kind === "private" ? "drive.private_created" : "drive.created", "drive", driveId, now),
+    auditEntry(
+      { workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId },
+      kind === "private" ? "drive.private_created" : "drive.created",
+      "drive",
+      driveId,
+      now,
+    ),
   ]);
   return { drive: driveRow, bucket: bucketRow };
 }
@@ -109,7 +173,19 @@ async function createDriveBatch(who: Who, kind: "private" | "shared", name: stri
 /** The agent's private drive; created (without its bucket) on first use. Two first calls at once end with one drive. */
 export async function privateDrive(who: Who): Promise<DriveRow> {
   const find = async () =>
-    (await db.select().from(drives).where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.ownerAgentId, who.agentId), eq(drives.kind, "private"))).limit(1))[0];
+    (
+      await db
+        .select()
+        .from(drives)
+        .where(
+          and(
+            eq(drives.workspaceId, who.workspaceId),
+            eq(drives.ownerAgentId, who.agentId),
+            eq(drives.kind, "private"),
+          ),
+        )
+        .limit(1)
+    )[0];
   const existing = await find();
   if (existing) return existing;
   try {
@@ -134,41 +210,103 @@ export type DriveInfo = {
 };
 
 async function describe(who: Who, rows: DriveRow[]): Promise<DriveInfo[]> {
-  if (!rows.length) return [];
+  if (rows.length === 0) return [];
   const roles = await rolesFor(who, rows);
   const [buckets, owners] = await Promise.all([
-    db.select({ driveId: driveBuckets.driveId, status: driveBuckets.status }).from(driveBuckets).where(and(eq(driveBuckets.workspaceId, who.workspaceId), inArray(driveBuckets.driveId, rows.map((d) => d.id)))),
-    db.select({ id: agents.id, name: agents.displayName }).from(agents).where(and(eq(agents.workspaceId, who.workspaceId), inArray(agents.id, [...new Set(rows.map((d) => d.ownerAgentId))]))),
+    db
+      .select({ driveId: driveBuckets.driveId, status: driveBuckets.status })
+      .from(driveBuckets)
+      .where(
+        and(
+          eq(driveBuckets.workspaceId, who.workspaceId),
+          inArray(
+            driveBuckets.driveId,
+            rows.map((d) => d.id),
+          ),
+        ),
+      ),
+    db
+      .select({ id: agents.id, name: agents.displayName })
+      .from(agents)
+      .where(
+        and(
+          eq(agents.workspaceId, who.workspaceId),
+          inArray(agents.id, [...new Set(rows.map((d) => d.ownerAgentId))]),
+        ),
+      ),
   ]);
   const status = new Map(buckets.map((b) => [b.driveId, b.status]));
   const names = new Map(owners.map((o) => [o.id, o.name]));
   return rows.flatMap((d) => {
     const role = roles.get(d.id);
     if (!role) return [];
-    return [{ id: d.id, kind: d.kind, name: d.name, role, owner: { id: d.ownerAgentId, name: names.get(d.ownerAgentId) ?? "" }, storage: status.get(d.id) ?? "provisioning", createdAt: d.createdAt.getTime(), updatedAt: d.updatedAt.getTime() }];
+    return [
+      {
+        id: d.id,
+        kind: d.kind,
+        name: d.name,
+        role,
+        owner: { id: d.ownerAgentId, name: names.get(d.ownerAgentId) ?? "" },
+        storage: status.get(d.id) ?? "provisioning",
+        createdAt: d.createdAt.getTime(),
+        updatedAt: d.updatedAt.getTime(),
+      },
+    ];
   });
 }
 
 /** My Drive first, then every Shared Drive the agent owns or was given access to. */
 export async function listDrives(who: Who): Promise<DriveInfo[]> {
   const mine = readOnly()
-    ? (await db.select().from(drives).where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.ownerAgentId, who.agentId), eq(drives.kind, "private"))).limit(1))[0]
+    ? (
+        await db
+          .select()
+          .from(drives)
+          .where(
+            and(
+              eq(drives.workspaceId, who.workspaceId),
+              eq(drives.ownerAgentId, who.agentId),
+              eq(drives.kind, "private"),
+            ),
+          )
+          .limit(1)
+      )[0]
     : await privateDrive(who);
-  const granted = db.select({ id: driveGrants.driveId }).from(driveGrants).where(and(eq(driveGrants.workspaceId, who.workspaceId), grantApplies(who)));
+  const granted = db
+    .select({ id: driveGrants.driveId })
+    .from(driveGrants)
+    .where(and(eq(driveGrants.workspaceId, who.workspaceId), grantApplies(who)));
   const shared = await db
     .select()
     .from(drives)
-    .where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.kind, "shared"), or(eq(drives.ownerAgentId, who.agentId), inArray(drives.id, granted))))
+    .where(
+      and(
+        eq(drives.workspaceId, who.workspaceId),
+        eq(drives.kind, "shared"),
+        or(eq(drives.ownerAgentId, who.agentId), inArray(drives.id, granted)),
+      ),
+    )
     .orderBy(asc(drives.name), asc(drives.id));
   return describe(who, mine ? [mine, ...shared] : shared);
 }
 
 /** One drive this agent may see, with its role and bucket; 404 otherwise. */
-export async function openDrive(who: Who, driveId: string): Promise<{ drive: DriveRow; bucket: BucketRow; role: Role }> {
-  const [drive] = await db.select().from(drives).where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.id, driveId))).limit(1);
+export async function openDrive(
+  who: Who,
+  driveId: string,
+): Promise<{ drive: DriveRow; bucket: BucketRow; role: Role }> {
+  const [drive] = await db
+    .select()
+    .from(drives)
+    .where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.id, driveId)))
+    .limit(1);
   const role = drive && (await rolesFor(who, [drive])).get(drive.id);
   if (!drive || !role) throw notFound();
-  const [bucket] = await db.select().from(driveBuckets).where(and(eq(driveBuckets.workspaceId, who.workspaceId), eq(driveBuckets.driveId, drive.id))).limit(1);
+  const [bucket] = await db
+    .select()
+    .from(driveBuckets)
+    .where(and(eq(driveBuckets.workspaceId, who.workspaceId), eq(driveBuckets.driveId, drive.id)))
+    .limit(1);
   if (!bucket) throw notFound();
   return { drive, bucket, role };
 }
@@ -180,7 +318,8 @@ export async function driveInfo(who: Who, driveId: string): Promise<DriveInfo> {
   return info;
 }
 
-const message = (error: unknown) => (error instanceof Error ? error.message : "Unknown error").slice(0, 300);
+const message = (error: unknown) =>
+  (error instanceof Error ? error.message : "Unknown error").slice(0, 300);
 
 /**
  * Makes sure the drive's bucket exists, then marks it ready. Safe to repeat and to run twice at once: every attempt
@@ -190,7 +329,13 @@ const message = (error: unknown) => (error instanceof Error ? error.message : "U
 export async function provision(bucket: BucketRow): Promise<void> {
   if (bucket.status === "ready") return;
   const store = bucketStore();
-  if (!store) throw new ApiProblem(503, "storage_unavailable", "Drive storage is not configured on this server");
+  if (!store) {
+    throw new ApiProblem(
+      503,
+      "storage_unavailable",
+      "Drive storage is not configured on this server",
+    );
+  }
   await db
     .update(driveBuckets)
     .set({ attempts: sql`${driveBuckets.attempts} + 1`, updatedAt: new Date() })
@@ -206,15 +351,35 @@ export async function provision(bucket: BucketRow): Promise<void> {
     throw new ApiProblem(503, "drive_not_ready", "The drive's storage is not ready yet. Try again");
   }
   const now = new Date();
-  await db.update(driveBuckets).set({ status: "ready", lastError: "", readyAt: now, updatedAt: now }).where(and(eq(driveBuckets.id, bucket.id), ne(driveBuckets.status, "ready")));
+  await db
+    .update(driveBuckets)
+    .set({ status: "ready", lastError: "", readyAt: now, updatedAt: now })
+    .where(and(eq(driveBuckets.id, bucket.id), ne(driveBuckets.status, "ready")));
 }
 
 /** Creates a Shared Drive owned by the agent and tries to provision its bucket; a failure leaves it retryable. */
 export async function createSharedDrive(who: Who, rawName: string): Promise<DriveInfo> {
   const name = cleanName(rawName, DRIVE_NAME_MAX);
   if (!name.ok) throw new ApiProblem(400, "invalid_input", name.message);
-  const owned = (await db.select({ id: drives.id }).from(drives).where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.ownerAgentId, who.agentId), eq(drives.kind, "shared")))).length;
-  if (owned >= MAX_SHARED_DRIVES_PER_AGENT) throw new ApiProblem(409, "drive_limit", `An agent can own ${MAX_SHARED_DRIVES_PER_AGENT} Shared Drives`);
+  const owned = (
+    await db
+      .select({ id: drives.id })
+      .from(drives)
+      .where(
+        and(
+          eq(drives.workspaceId, who.workspaceId),
+          eq(drives.ownerAgentId, who.agentId),
+          eq(drives.kind, "shared"),
+        ),
+      )
+  ).length;
+  if (owned >= MAX_SHARED_DRIVES_PER_AGENT) {
+    throw new ApiProblem(
+      409,
+      "drive_limit",
+      `An agent can own ${MAX_SHARED_DRIVES_PER_AGENT} Shared Drives`,
+    );
+  }
   const { drive, bucket } = await createDriveBatch(who, "shared", name.name);
   await provision(bucket).catch((error) => {
     // The drive exists and is listed with its storage state; creating it did not fail.
@@ -226,14 +391,27 @@ export async function createSharedDrive(who: Who, rawName: string): Promise<Driv
 /** Display metadata only: the bucket, the keys and the files never depend on the name. */
 export async function renameDrive(who: Who, driveId: string, rawName: string): Promise<DriveInfo> {
   const { drive, role } = await openDrive(who, driveId);
-  if (drive.kind === "private") throw new ApiProblem(409, "private_drive", "My Drive keeps its name");
-  if (!can.manage(role)) throw new ApiProblem(403, "forbidden", "Only the owner can rename a Shared Drive");
+  if (drive.kind === "private") {
+    throw new ApiProblem(409, "private_drive", "My Drive keeps its name");
+  }
+  if (!can.manage(role)) {
+    throw new ApiProblem(403, "forbidden", "Only the owner can rename a Shared Drive");
+  }
   const name = cleanName(rawName, DRIVE_NAME_MAX);
   if (!name.ok) throw new ApiProblem(400, "invalid_input", name.message);
   const now = new Date();
   await atomic([
-    db.update(drives).set({ name: name.name, updatedAt: now }).where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.id, drive.id))),
-    auditEntry({ workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId }, "drive.renamed", "drive", drive.id, now),
+    db
+      .update(drives)
+      .set({ name: name.name, updatedAt: now })
+      .where(and(eq(drives.workspaceId, who.workspaceId), eq(drives.id, drive.id))),
+    auditEntry(
+      { workspaceId: who.workspaceId, actorType: "agent", actorId: who.agentId },
+      "drive.renamed",
+      "drive",
+      drive.id,
+      now,
+    ),
   ]);
   return driveInfo(who, drive.id);
 }
@@ -241,7 +419,9 @@ export async function renameDrive(who: Who, driveId: string, rawName: string): P
 /** Retries provisioning of a drive that is `provisioning` or `failed`. Owners and editors may; the result is the drive. */
 export async function retryProvision(who: Who, driveId: string): Promise<DriveInfo> {
   const { bucket, role } = await openDrive(who, driveId);
-  if (!can.write(role)) throw new ApiProblem(403, "forbidden", "Only the owner or an editor can do that");
+  if (!can.write(role)) {
+    throw new ApiProblem(403, "forbidden", "Only the owner or an editor can do that");
+  }
   await provision(bucket);
   return driveInfo(who, driveId);
 }

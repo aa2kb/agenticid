@@ -1,16 +1,28 @@
 import { mailboxes } from "@schema";
-import { db } from "@/server/database";
 import { and, eq } from "void/db";
+
 import { MAIL_DOMAIN } from "@/lib/brand";
-import { fresh, matches, owned, owner, routing, type Box, type Rule } from "./routing";
+import { db } from "@/server/database";
+
+import { fresh, matches, owned, owner, routing } from "./routing";
+import type { Box, Rule } from "./routing";
 
 const columns = { id: mailboxes.id, address: mailboxes.address, status: mailboxes.status };
 type Row = Pick<typeof mailboxes.$inferSelect, "status" | "id" | "address">;
 type Routes = NonNullable<ReturnType<typeof routing>>;
-const wanted = (box: Row) => box.status !== "disabled" && box.address.endsWith("@" + MAIL_DOMAIN);
+const wanted = (box: Row) => box.status !== "disabled" && box.address.endsWith(`@${MAIL_DOMAIN}`);
 const live = (rule: Rule, box: Box) => rule.enabled && matches(rule, box);
 const setStatus = (box: Row, status: "active" | "pending") =>
-  db.update(mailboxes).set({ status }).where(and(eq(mailboxes.id, box.id), eq(mailboxes.address, box.address), eq(mailboxes.status, box.status)));
+  db
+    .update(mailboxes)
+    .set({ status })
+    .where(
+      and(
+        eq(mailboxes.id, box.id),
+        eq(mailboxes.address, box.address),
+        eq(mailboxes.status, box.status),
+      ),
+    );
 
 /** Only remove rules created for a mailbox, never an operator's rule, a catch-all or an unrelated domain. */
 export async function removeRoutes(api: Routes, rules: Rule[], boxes: Box[]) {
@@ -23,11 +35,16 @@ export async function removeRoutes(api: Routes, rules: Rule[], boxes: Box[]) {
 export async function prepareRename(workspaceId: string, slug: string) {
   const api = routing();
   if (!api) return;
-  const boxes = (await db.select(columns).from(mailboxes).where(eq(mailboxes.workspaceId, workspaceId))).filter(wanted);
-  if (!boxes.length) return;
+  const boxes = (
+    await db.select(columns).from(mailboxes).where(eq(mailboxes.workspaceId, workspaceId))
+  ).filter(wanted);
+  if (boxes.length === 0) return;
   const rules = await api.list();
   for (const box of boxes) {
-    await api.ensure({ id: box.id, address: box.address.split(".")[0] + "." + slug + "@" + MAIL_DOMAIN }, rules);
+    await api.ensure(
+      { id: box.id, address: `${box.address.split(".")[0]}.${slug}@${MAIL_DOMAIN}` },
+      rules,
+    );
   }
   return async () => removeRoutes(api, rules, boxes);
 }
@@ -43,10 +60,19 @@ export async function reconcileMail(api = routing()) {
   // Iterate over a copy, because each removal takes the rule out of `rules`.
   for (const rule of rules.slice()) {
     if (!budget || !owned(rule) || required.some((box) => matches(rule, box))) continue;
-    if (boxes.some((box) => !box.address.endsWith("@" + MAIL_DOMAIN) && owner(rule)?.[1] === box.id)) continue;
+    if (
+      boxes.some((box) => !box.address.endsWith(`@${MAIL_DOMAIN}`) && owner(rule)?.[1] === box.id)
+    ) {
+      continue;
+    }
     if (fresh(rule)) continue;
     budget--;
-    try { await api.remove(rule); rules.splice(rules.indexOf(rule), 1); } catch { failures++; }
+    try {
+      await api.remove(rule);
+      rules.splice(rules.indexOf(rule), 1);
+    } catch {
+      failures++;
+    }
   }
   for (const box of required) {
     if (rules.some((r) => live(r, box))) {
@@ -59,7 +85,9 @@ export async function reconcileMail(api = routing()) {
     try {
       await api.ensure(box, rules);
       await setStatus({ ...box, status: "pending" }, "active");
-    } catch { failures++; }
+    } catch {
+      failures++;
+    }
   }
   if (failures) console.warn("Mailbox routing repairs pending", { failures });
 }

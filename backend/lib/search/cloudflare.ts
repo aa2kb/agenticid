@@ -5,9 +5,15 @@
  * names at most 10 instances (types.ts); the engine batches.
  */
 import { ApiProblem } from "../api/problem";
-import { MAX_INSTANCES_PER_REQUEST, MAX_RESULTS_PER_REQUEST, type IndexSpec, type RecordItems, type RawHit, type SearchBackend, type SearchInput, type SyncJob } from "./types";
+import { MAX_INSTANCES_PER_REQUEST, MAX_RESULTS_PER_REQUEST } from "./types";
+import type { IndexSpec, RecordItems, RawHit, SearchBackend, SearchInput, SyncJob } from "./types";
 
-type Chunk = { instance_id?: string; score?: number; text?: string; item?: { key?: string; timestamp?: number; metadata?: Record<string, unknown> } };
+type Chunk = {
+  instance_id?: string;
+  score?: number;
+  text?: string;
+  item?: { key?: string; timestamp?: number; metadata?: Record<string, unknown> };
+};
 type SearchResponse = { chunks?: Chunk[]; errors?: unknown[] };
 
 type Job = { started_at?: string; ended_at?: string; end_reason?: string | null };
@@ -18,7 +24,10 @@ export type AiSearchBinding = {
   get(id: string): {
     items?: RecordItems;
     update?(options: Record<string, unknown>): Promise<unknown>;
-    jobs?: { create(options?: Record<string, unknown>): Promise<unknown>; list?(options?: { page?: number; per_page?: number }): Promise<{ result?: Job[] }> };
+    jobs?: {
+      create(options?: Record<string, unknown>): Promise<unknown>;
+      list?(options?: { page?: number; per_page?: number }): Promise<{ result?: Job[] }>;
+    };
     stats?(): Promise<{ error?: number }>;
   };
   search(options: Record<string, unknown>): Promise<SearchResponse>;
@@ -27,17 +36,40 @@ export type AiSearchBinding = {
 /** The sync interval, in seconds: the lag between a change and the next scheduled index (Cloudflare's minimum is 900). */
 export const SYNC_INTERVAL_SECONDS = 900;
 
-const exists = (error: unknown) => /already exists|conflict|duplicate|409/i.test(error instanceof Error ? error.message : String(error));
+const exists = (error: unknown) =>
+  /already exists|conflict|duplicate|409/i.test(
+    error instanceof Error ? error.message : String(error),
+  );
 
 /** A scanned PDF or a picture of text has no text to read without OCR. */
 const DRIVE_INDEXING = { use_ocr: true };
 
 function definition(spec: IndexSpec, options: { tokenId: string }): Record<string, unknown> {
   const base = { sync_interval: SYNC_INTERVAL_SECONDS, token_id: options.tokenId };
-  if (spec.kind === "drive") return { ...base, type: "r2", source: spec.bucket, source_params: { exclude_items: ["**/.keep"] }, indexing_options: DRIVE_INDEXING };
-  if (spec.kind === "records") return { custom_metadata: ["kind", "updated", "revision"].map((field_name) => ({ field_name, data_type: "text" })) };
+  if (spec.kind === "drive") {
+    return {
+      ...base,
+      type: "r2",
+      source: spec.bucket,
+      source_params: { exclude_items: ["**/.keep"] },
+      indexing_options: DRIVE_INDEXING,
+    };
+  }
+  if (spec.kind === "records") {
+    return {
+      custom_metadata: ["kind", "updated", "revision"].map((field_name) => ({
+        field_name,
+        data_type: "text",
+      })),
+    };
+  }
   const source = spec.d1;
-  return { ...base, type: "d1", source, source_params: { d1: { query: spec.query, template: "labelled" } } };
+  return {
+    ...base,
+    type: "d1",
+    source,
+    source_params: { d1: { query: spec.query, template: "labelled" } },
+  };
 }
 
 /**
@@ -48,14 +80,21 @@ function definition(spec: IndexSpec, options: { tokenId: string }): Record<strin
 export const MATCH_THRESHOLD = 0.4;
 
 async function searchVia(binding: AiSearchBinding, input: SearchInput): Promise<RawHit[]> {
-  if (input.instances.length > MAX_INSTANCES_PER_REQUEST) throw new Error(`A search names at most ${MAX_INSTANCES_PER_REQUEST} instances`);
+  if (input.instances.length > MAX_INSTANCES_PER_REQUEST) {
+    throw new Error(`A search names at most ${MAX_INSTANCES_PER_REQUEST} instances`);
+  }
   let out: SearchResponse;
   try {
     out = await binding.search({
       query: input.query,
       ai_search_options: {
         instance_ids: input.instances,
-        retrieval: { retrieval_type: "hybrid", match_threshold: MATCH_THRESHOLD, max_num_results: Math.min(input.limit, MAX_RESULTS_PER_REQUEST), ...(input.kind ? { filters: { kind: input.kind } } : {}) },
+        retrieval: {
+          retrieval_type: "hybrid",
+          match_threshold: MATCH_THRESHOLD,
+          max_num_results: Math.min(input.limit, MAX_RESULTS_PER_REQUEST),
+          ...(input.kind ? { filters: { kind: input.kind } } : {}),
+        },
       },
     });
   } catch (error) {
@@ -69,8 +108,19 @@ async function searchVia(binding: AiSearchBinding, input: SearchInput): Promise<
   return (out.chunks ?? []).flatMap((c) => {
     const key = c.item?.key;
     if (!c.instance_id || !key) return [];
-    const metadata = Object.fromEntries(Object.entries(c.item?.metadata ?? {}).map(([k, v]) => [k, String(v)]));
-    return [{ instance: c.instance_id, key, score: c.score ?? 0, text: c.text ?? "", at: typeof c.item?.timestamp === "number" ? c.item.timestamp : null, metadata }];
+    const metadata = Object.fromEntries(
+      Object.entries(c.item?.metadata ?? {}).map(([k, v]) => [k, String(v)]),
+    );
+    return [
+      {
+        instance: c.instance_id,
+        key,
+        score: c.score ?? 0,
+        text: c.text ?? "",
+        at: typeof c.item?.timestamp === "number" ? c.item.timestamp : null,
+        metadata,
+      },
+    ];
   });
 }
 
@@ -81,14 +131,18 @@ const epoch = (time: string | undefined): number | null => {
   return Number.isNaN(at) ? null : at;
 };
 
-const gone = (error: unknown) => /not.?found|7002|404/i.test(error instanceof Error ? error.message : String(error));
+const gone = (error: unknown) =>
+  /not.?found|7002|404/i.test(error instanceof Error ? error.message : String(error));
 
-export function cloudflareBackend(binding: AiSearchBinding, options: { tokenId: string }): SearchBackend {
+export function cloudflareBackend(
+  binding: AiSearchBinding,
+  options: { tokenId: string },
+): SearchBackend {
   return {
     mode: "cloudflare",
     records(instance) {
       const items = binding.get(instance).items;
-      if (!items) throw Error("Search item storage unavailable");
+      if (!items) throw new Error("Search item storage unavailable");
       return items;
     },
     async ensure(spec) {
@@ -113,10 +167,19 @@ export function cloudflareBackend(binding: AiSearchBinding, options: { tokenId: 
         const handle = binding.get(instance);
         const jobs = (await handle.jobs?.list?.({ page: 1, per_page: 10 }))?.result ?? [];
         // A job that has not started yet has no start time and is the newest.
-        const newest = [...jobs].sort((a, b) => (epoch(b.started_at) ?? Number.MAX_SAFE_INTEGER) - (epoch(a.started_at) ?? Number.MAX_SAFE_INTEGER))[0];
+        const newest = [...jobs].sort(
+          (a, b) =>
+            (epoch(b.started_at) ?? Number.MAX_SAFE_INTEGER) -
+            (epoch(a.started_at) ?? Number.MAX_SAFE_INTEGER),
+        )[0];
         if (!newest) return null;
         const failedItems = (await handle.stats?.())?.error ?? 0;
-        return { startedAt: epoch(newest.started_at), endedAt: epoch(newest.ended_at), endReason: newest.end_reason ?? "", failedItems };
+        return {
+          startedAt: epoch(newest.started_at),
+          endedAt: epoch(newest.ended_at),
+          endReason: newest.end_reason ?? "",
+          failedItems,
+        };
       },
       async pause(instance) {
         try {

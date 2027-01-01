@@ -1,6 +1,8 @@
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
+
 import { APP_SECTIONS, hostRedirect } from "@/lib/hosts";
 
 /**
@@ -20,7 +22,10 @@ const top = (dir: string) =>
 describe("apex paths", () => {
   it("places every top-level page and route folder as a landing page or an app section", () => {
     for (const name of new Set([...top("pages"), ...top("routes")])) {
-      expect(LANDING.includes(name) || APP_SECTIONS.includes(name), `/${name} is neither a landing page nor an app section (backend/lib/shared/hosts.ts)`).toBe(true);
+      expect(
+        LANDING.includes(name) || APP_SECTIONS.includes(name),
+        `/${name} is neither a landing page nor an app section (backend/lib/shared/hosts.ts)`,
+      ).toBe(true);
     }
   });
 
@@ -30,10 +35,17 @@ describe("apex paths", () => {
         expect(hostRedirect(new URL(`https://agenticid.cloud/${name}`))).toBeNull();
         continue;
       }
-      expect(hostRedirect(new URL(`https://agenticid.cloud/${name}`))?.location, name).toBe(`https://app.agenticid.cloud/${name}`);
+      expect(hostRedirect(new URL(`https://agenticid.cloud/${name}`))?.location, name).toBe(
+        `https://app.agenticid.cloud/${name}`,
+      );
     }
-    for (const name of LANDING) expect(hostRedirect(new URL(`https://agenticid.cloud/${name}`)), name).toBeNull();
+    for (const name of LANDING) {
+      expect(hostRedirect(new URL(`https://agenticid.cloud/${name}`)), name).toBeNull();
+    }
     // There is no /app section: the console is at the app host's root, and /app is a 404 on both hosts.
-    for (const host of ["agenticid.cloud", "app.agenticid.cloud"]) for (const path of ["/app", "/app/inbox"]) expect(hostRedirect(new URL(`https://${host}${path}`)), host + path).toBeNull();
+    for (const host of ["agenticid.cloud", "app.agenticid.cloud"]) {
+      for (const path of ["/app", "/app/inbox"])
+        expect(hostRedirect(new URL(`https://${host}${path}`)), host + path).toBeNull();
+    }
   });
 });

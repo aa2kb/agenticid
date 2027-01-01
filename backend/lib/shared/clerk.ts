@@ -44,7 +44,9 @@ export function clerkErrorMessage(error: unknown): string {
     const first = error.errors[0];
     return first?.longMessage || first?.message || "Something went wrong. Try again.";
   }
-  return error instanceof Error && error.message ? error.message : "Something went wrong. Try again.";
+  return error instanceof Error && error.message
+    ? error.message
+    : "Something went wrong. Try again.";
 }
 
 /** First Clerk error code (e.g. "form_identifier_not_found"), if any. */

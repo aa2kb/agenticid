@@ -4,25 +4,37 @@
  * not open give the same 404, and the answer names no parent the asker cannot open. The parent is read from today's data,
  * so a rename or a move never breaks a link.
  */
-import { agents, calendarEvents, calendarGuests, driveNodes, mailboxes, messages, taskLists, tasks } from "@schema";
-import { db } from "@/server/database";
+import {
+  agents,
+  calendarEvents,
+  calendarGuests,
+  driveNodes,
+  mailboxes,
+  messages,
+  taskLists,
+  tasks,
+} from "@schema";
 import { and, asc, eq, or } from "void/db";
+
 import { displayValue } from "@/lib/databases/fields";
-import { itemPath, itemRef, itemUrl, KIND_LABEL, refString, type ItemKind, type ItemRef } from "@/lib/items/refs";
-import { notFound } from "../api/problem";
+import { itemPath, itemRef, itemUrl, KIND_LABEL, refString } from "@/lib/items/refs";
+import type { ItemKind, ItemRef } from "@/lib/items/refs";
+import { db } from "@/server/database";
+
 import { getAgentByRef } from "../agents/read";
+import { notFound } from "../api/problem";
 import { can as dbCan } from "../databases/access";
 import { getTable } from "../databases/catalog";
 import { databaseInfo } from "../databases/databases";
 import { rowsForItems } from "../databases/rows";
-import { can as driveCan } from "../drive/drives";
-import { driveInfo } from "../drive/drives";
+import { can as driveCan, driveInfo } from "../drive/drives";
 import { nodeWithDrive } from "../drive/nodes";
 import { listVisibleTo } from "../planning/tasks";
+import { searchableFields } from "../search/indexes";
 import { agentsById } from "../teams/model";
 import { getTeam } from "../teams/teams";
-import { searchableFields } from "../search/indexes";
-import { isMissing, viaAgents, type ItemContext } from "./context";
+import { isMissing, viaAgents } from "./context";
+import type { ItemContext } from "./context";
 
 export type Crumb = { label: string; path: string; ref: string | null };
 export type Detail = { label: string; value: string };
@@ -51,7 +63,10 @@ export type ResolvedItem = {
   access: { read: true; comment: boolean };
 };
 
-type Resolved = Omit<ResolvedItem, "ref" | "kind" | "id" | "url" | "path" | "typeLabel" | "access"> & {
+type Resolved = Omit<
+  ResolvedItem,
+  "ref" | "kind" | "id" | "url" | "path" | "typeLabel" | "access"
+> & {
   comment: boolean;
   /** The text a search may show for this item right now, built from the fields that are allowed to be matched (rows only). */
   text?: string;
@@ -68,8 +83,13 @@ const AREAS: Record<Area, Crumb> = {
   inbox: { label: "Inbox", path: "/inbox", ref: null },
 };
 
-const crumb = (label: string, ref: ItemRef): Crumb => ({ label, path: itemPath(ref), ref: refString(ref) });
-const when = (ms: number | Date | string) => new Date(ms).toISOString().replace("T", " ").slice(0, 16) + " UTC";
+const crumb = (label: string, ref: ItemRef): Crumb => ({
+  label,
+  path: itemPath(ref),
+  ref: refString(ref),
+});
+const when = (ms: number | Date | string) =>
+  `${new Date(ms).toISOString().replace("T", " ").slice(0, 16)} UTC`;
 const query = (pairs: Record<string, string | null | undefined>) => {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(pairs)) if (v) q.set(k, v);
@@ -77,12 +97,17 @@ const query = (pairs: Record<string, string | null | undefined>) => {
   return text ? `?${text}` : "";
 };
 
-const slugOf = async (workspaceId: string, agentId: string | null) => (agentId ? (await agentsById(workspaceId, [agentId])).get(agentId)?.slug ?? null : null);
-const nameOf = async (workspaceId: string, agentId: string) => (await agentsById(workspaceId, [agentId])).get(agentId)?.displayName ?? "Unknown agent";
+const slugOf = async (workspaceId: string, agentId: string | null) =>
+  agentId ? ((await agentsById(workspaceId, [agentId])).get(agentId)?.slug ?? null) : null;
+const nameOf = async (workspaceId: string, agentId: string) =>
+  (await agentsById(workspaceId, [agentId])).get(agentId)?.displayName ?? "Unknown agent";
 
 // --- Each kind ---------------------------------------------------------------------------------------------------------
 
-async function agentItem(ctx: ItemContext, id: string): Promise<{ resolved: Resolved; canonical: string }> {
+async function agentItem(
+  ctx: ItemContext,
+  id: string,
+): Promise<{ resolved: Resolved; canonical: string }> {
   const a = await getAgentByRef(ctx, id);
   const resolved: Resolved = {
     title: a.displayName,
@@ -123,21 +148,31 @@ async function teamItem(ctx: ItemContext, id: string): Promise<Resolved> {
   };
 }
 
-const databaseCrumbs = (databaseId: string, name: string): Crumb[] => [AREAS.databases, crumb(name, itemRef("database", databaseId))];
+const databaseCrumbs = (databaseId: string, name: string): Crumb[] => [
+  AREAS.databases,
+  crumb(name, itemRef("database", databaseId)),
+];
 
 async function databaseItem(ctx: ItemContext, id: string): Promise<Resolved> {
   const { value: d, agentId } = await viaAgents(ctx, (who) => databaseInfo(who, id));
   const slug = await slugOf(ctx.workspaceId, agentId);
   return {
     title: d.name,
-    subtitle: d.description || (d.scope.type === "team" ? `Team database · ${d.scope.teamName ?? ""}`.trim() : "Personal database"),
+    subtitle:
+      d.description ||
+      (d.scope.type === "team"
+        ? `Team database · ${d.scope.teamName ?? ""}`.trim()
+        : "Personal database"),
     area: "databases",
     nativePath: `/databases${query({ agent: slug, database: d.id })}`,
     parent: AREAS.databases,
     breadcrumbs: [AREAS.databases],
     details: [
       { label: "Your role", value: d.role },
-      { label: "Scope", value: d.scope.type === "team" ? `Team: ${d.scope.teamName ?? ""}` : "Personal" },
+      {
+        label: "Scope",
+        value: d.scope.type === "team" ? `Team: ${d.scope.teamName ?? ""}` : "Personal",
+      },
       { label: "Storage", value: d.storage },
       { label: "Created by", value: d.creator.name },
       { label: "Created", value: when(d.createdAt) },
@@ -148,7 +183,10 @@ async function databaseItem(ctx: ItemContext, id: string): Promise<Resolved> {
 }
 
 async function tableItem(ctx: ItemContext, databaseId: string, key: string): Promise<Resolved> {
-  const { value, agentId } = await viaAgents(ctx, async (who) => ({ d: await databaseInfo(who, databaseId), t: await getTable(who, databaseId, key) }));
+  const { value, agentId } = await viaAgents(ctx, async (who) => ({
+    d: await databaseInfo(who, databaseId),
+    t: await getTable(who, databaseId, key),
+  }));
   const { d, t } = value;
   const slug = await slugOf(ctx.workspaceId, agentId);
   const fields = t.fields.filter((f) => !f.archived);
@@ -170,18 +208,24 @@ async function tableItem(ctx: ItemContext, databaseId: string, key: string): Pro
 }
 
 async function openRows(ctx: ItemContext, databaseId: string, key: string, ids: string[]) {
-  const { value, agentId } = await viaAgents(ctx, who => rowsForItems(who, databaseId, key, ids));
+  const { value, agentId } = await viaAgents(ctx, (who) => rowsForItems(who, databaseId, key, ids));
   return { ...value, slug: await slugOf(ctx.workspaceId, agentId) };
 }
 
 type ReadRows = (databaseId: string, key: string, rowId: string) => ReturnType<typeof openRows>;
 
-async function rowItem(read: ReadRows, databaseId: string, key: string, rowId: string): Promise<Resolved> {
+async function rowItem(
+  read: ReadRows,
+  databaseId: string,
+  key: string,
+  rowId: string,
+): Promise<Resolved> {
   const { d, t, rows, slug } = await read(databaseId, key, rowId);
   const r = rows.get(rowId);
   if (!r) throw notFound();
   const fields = t.fields.filter((f) => !f.archived);
-  const shown = (f: (typeof fields)[number]) => displayValue({ type: f.type, settings: f.settings as never }, r.data[f.key] ?? null);
+  const shown = (f: (typeof fields)[number]) =>
+    displayValue({ type: f.type, settings: f.settings }, r.data[f.key] ?? null);
   const primary = fields.map(shown).find((v) => v.trim()) ?? r.id;
   return {
     title: primary,
@@ -191,11 +235,23 @@ async function rowItem(read: ReadRows, databaseId: string, key: string, rowId: s
     nativePath: `/databases${query({ agent: slug, database: d.id, table: t.key, row: r.id })}`,
     parent: crumb(t.label, itemRef("table", d.id, t.key)),
     breadcrumbs: [...databaseCrumbs(d.id, d.name), crumb(t.label, itemRef("table", d.id, t.key))],
-    details: [...fields.map((f) => ({ label: f.label, value: shown(f) || "—" })), { label: "Last updated", value: when(r.updatedAt) }],
-    chips: [{ label: "table", value: t.label }, { label: "database", value: d.name }],
+    details: [
+      ...fields.map((f) => ({ label: f.label, value: shown(f) || "—" })),
+      { label: "Last updated", value: when(r.updatedAt) },
+    ],
+    chips: [
+      { label: "table", value: t.label },
+      { label: "database", value: d.name },
+    ],
     comment: dbCan.comment(d.role),
     // An archived row opens by its link but is not a search result: no text, so search skips it.
-    text: r.archivedAt !== null ? undefined : searchableFields({ fields }).map((f) => shown(f)).filter((v) => v.trim()).join(" · "),
+    text:
+      r.archivedAt === null
+        ? searchableFields({ fields })
+            .map((f) => shown(f))
+            .filter((v) => v.trim())
+            .join(" · ")
+        : undefined,
   };
 }
 
@@ -209,16 +265,36 @@ async function driveItem(ctx: ItemContext, id: string): Promise<Resolved> {
     nativePath: `/drive${query({ agent: slug })}`,
     parent: AREAS.drive,
     breadcrumbs: [AREAS.drive],
-    details: [{ label: "Your role", value: d.role }, { label: "Owner", value: d.owner.name }, { label: "Created", value: when(d.createdAt) }],
+    details: [
+      { label: "Your role", value: d.role },
+      { label: "Owner", value: d.owner.name },
+      { label: "Created", value: when(d.createdAt) },
+    ],
     chips: [{ label: "drive", value: d.name }],
     comment: driveCan.write(d.role),
   };
 }
 
-type NodeLite = { id: string; name: string; parentId: string; kind: "folder" | "file"; driveId: string };
+type NodeLite = {
+  id: string;
+  name: string;
+  parentId: string;
+  kind: "folder" | "file";
+  driveId: string;
+};
 
 async function nodeOf(workspaceId: string, id: string): Promise<NodeLite> {
-  const [n] = await db.select({ id: driveNodes.id, name: driveNodes.name, parentId: driveNodes.parentId, kind: driveNodes.kind, driveId: driveNodes.driveId }).from(driveNodes).where(and(eq(driveNodes.workspaceId, workspaceId), eq(driveNodes.id, id))).limit(1);
+  const [n] = await db
+    .select({
+      id: driveNodes.id,
+      name: driveNodes.name,
+      parentId: driveNodes.parentId,
+      kind: driveNodes.kind,
+      driveId: driveNodes.driveId,
+    })
+    .from(driveNodes)
+    .where(and(eq(driveNodes.workspaceId, workspaceId), eq(driveNodes.id, id)))
+    .limit(1);
   if (!n) throw notFound();
   return n;
 }
@@ -227,7 +303,9 @@ async function nodeItem(ctx: ItemContext, kind: "folder" | "file", id: string): 
   const node = await nodeOf(ctx.workspaceId, id);
   if (node.kind !== kind) throw notFound();
   // The asker must open the drive and the node first; only then are the folders above named.
-  const { value: info, agentId } = await viaAgents(ctx, (who) => nodeWithDrive(who, node.driveId, id));
+  const { value: info, agentId } = await viaAgents(ctx, (who) =>
+    nodeWithDrive(who, node.driveId, id),
+  );
   const slug = await slugOf(ctx.workspaceId, agentId);
   const above: NodeLite[] = [];
   for (let at = node.parentId, guard = 0; at && guard < 40; guard++) {
@@ -247,7 +325,12 @@ async function nodeItem(ctx: ItemContext, kind: "folder" | "file", id: string): 
     parent: chain.at(-1)!,
     breadcrumbs: [AREAS.drive, ...chain],
     details: [
-      ...(kind === "file" ? [{ label: "Type", value: n.contentType || "Unknown" }, { label: "Size", value: `${n.size ?? 0} bytes` }] : []),
+      ...(kind === "file"
+        ? [
+            { label: "Type", value: n.contentType || "Unknown" },
+            { label: "Size", value: `${n.size ?? 0} bytes` },
+          ]
+        : []),
       { label: "Drive", value: info.d.name },
       { label: "Added by", value: n.createdBy },
       { label: "Updated", value: when(n.updatedAt) },
@@ -260,17 +343,25 @@ async function nodeItem(ctx: ItemContext, kind: "folder" | "file", id: string): 
 const planner = (ctx: ItemContext) => ctx.caller.admin || ctx.caller.readAll;
 
 async function listRow(ctx: ItemContext, id: string) {
-  const [row] = await db.select().from(taskLists).where(and(eq(taskLists.workspaceId, ctx.workspaceId), eq(taskLists.id, id))).limit(1);
+  const [row] = await db
+    .select()
+    .from(taskLists)
+    .where(and(eq(taskLists.workspaceId, ctx.workspaceId), eq(taskLists.id, id)))
+    .limit(1);
   if (!row || !(await listVisibleTo(ctx.caller, [row])).has(row.id)) throw notFound();
   return row;
 }
 
 /** What may change a list or an event: a workspace admin, or an agent that is party to it (the checks above already hold). */
-const mayChange = (ctx: ItemContext) => ctx.caller.admin || (ctx.caller.agentId !== null && !ctx.console);
+const mayChange = (ctx: ItemContext) =>
+  ctx.caller.admin || (ctx.caller.agentId !== null && !ctx.console);
 
 async function listItem(ctx: ItemContext, id: string): Promise<Resolved> {
   const row = await listRow(ctx, id);
-  const taskRows = await db.select({ status: tasks.status }).from(tasks).where(and(eq(tasks.workspaceId, ctx.workspaceId), eq(tasks.listId, id)));
+  const taskRows = await db
+    .select({ status: tasks.status })
+    .from(tasks)
+    .where(and(eq(tasks.workspaceId, ctx.workspaceId), eq(tasks.listId, id)));
   const owner = await nameOf(ctx.workspaceId, row.ownerAgentId);
   const slug = await slugOf(ctx.workspaceId, row.teamId ? ctx.caller.agentId : row.ownerAgentId);
   return {
@@ -292,10 +383,16 @@ async function listItem(ctx: ItemContext, id: string): Promise<Resolved> {
 }
 
 async function taskItem(ctx: ItemContext, id: string): Promise<Resolved> {
-  const [t] = await db.select().from(tasks).where(and(eq(tasks.workspaceId, ctx.workspaceId), eq(tasks.id, id))).limit(1);
+  const [t] = await db
+    .select()
+    .from(tasks)
+    .where(and(eq(tasks.workspaceId, ctx.workspaceId), eq(tasks.id, id)))
+    .limit(1);
   if (!t) throw notFound();
   const list = await listRow(ctx, t.listId);
-  const assignee = t.assigneeAgentId ? await nameOf(ctx.workspaceId, t.assigneeAgentId) : "Unassigned";
+  const assignee = t.assigneeAgentId
+    ? await nameOf(ctx.workspaceId, t.assigneeAgentId)
+    : "Unassigned";
   const slug = await slugOf(ctx.workspaceId, list.teamId ? ctx.caller.agentId : list.ownerAgentId);
   return {
     title: t.title,
@@ -317,12 +414,21 @@ async function taskItem(ctx: ItemContext, id: string): Promise<Resolved> {
 }
 
 async function agentRowFor(ctx: ItemContext, ref: string) {
-  const [a] = await db.select({ id: agents.id, slug: agents.slug, name: agents.displayName }).from(agents).where(and(eq(agents.workspaceId, ctx.workspaceId), or(eq(agents.id, ref), eq(agents.slug, ref)))).limit(1);
+  const [a] = await db
+    .select({ id: agents.id, slug: agents.slug, name: agents.displayName })
+    .from(agents)
+    .where(
+      and(eq(agents.workspaceId, ctx.workspaceId), or(eq(agents.id, ref), eq(agents.slug, ref))),
+    )
+    .limit(1);
   if (!a) throw notFound();
   return a;
 }
 
-async function calendarItem(ctx: ItemContext, ref: string): Promise<{ resolved: Resolved; canonical: string }> {
+async function calendarItem(
+  ctx: ItemContext,
+  ref: string,
+): Promise<{ resolved: Resolved; canonical: string }> {
   const a = await agentRowFor(ctx, ref);
   if (!(planner(ctx) || ctx.caller.agentId === a.id)) throw notFound();
   return {
@@ -342,9 +448,16 @@ async function calendarItem(ctx: ItemContext, ref: string): Promise<{ resolved: 
 }
 
 async function eventItem(ctx: ItemContext, id: string): Promise<Resolved> {
-  const [e] = await db.select().from(calendarEvents).where(and(eq(calendarEvents.workspaceId, ctx.workspaceId), eq(calendarEvents.id, id))).limit(1);
+  const [e] = await db
+    .select()
+    .from(calendarEvents)
+    .where(and(eq(calendarEvents.workspaceId, ctx.workspaceId), eq(calendarEvents.id, id)))
+    .limit(1);
   if (!e) throw notFound();
-  const guests = await db.select({ agentId: calendarGuests.agentId, email: calendarGuests.email }).from(calendarGuests).where(and(eq(calendarGuests.workspaceId, ctx.workspaceId), eq(calendarGuests.eventId, id)));
+  const guests = await db
+    .select({ agentId: calendarGuests.agentId, email: calendarGuests.email })
+    .from(calendarGuests)
+    .where(and(eq(calendarGuests.workspaceId, ctx.workspaceId), eq(calendarGuests.eventId, id)));
   const me = ctx.caller.agentId;
   const party = Boolean(me) && (e.ownerAgentId === me || guests.some((g) => g.agentId === me));
   if (!planner(ctx) && !party) throw notFound();
@@ -357,7 +470,12 @@ async function eventItem(ctx: ItemContext, id: string): Promise<Resolved> {
     parent: crumb(`${owner.name}'s calendar`, itemRef("calendar", owner.id)),
     breadcrumbs: [AREAS.calendar, crumb(`${owner.name}'s calendar`, itemRef("calendar", owner.id))],
     details: [
-      { label: "When", value: e.allDay ? `${when(e.startsAt).slice(0, 10)} (all day)` : `${when(e.startsAt)} to ${when(e.endsAt)}` },
+      {
+        label: "When",
+        value: e.allDay
+          ? `${when(e.startsAt).slice(0, 10)} (all day)`
+          : `${when(e.startsAt)} to ${when(e.endsAt)}`,
+      },
       ...(e.location ? [{ label: "Where", value: e.location }] : []),
       { label: "Organizer", value: owner.name },
       { label: "Repeats", value: e.repeat },
@@ -370,12 +488,25 @@ async function eventItem(ctx: ItemContext, id: string): Promise<Resolved> {
 }
 
 /** Mail: the read subject defaults to the calling agent; the console reads the workspace's mail like the Inbox does. */
-const mailScope = (ctx: ItemContext) => (ctx.console ? eq(messages.workspaceId, ctx.workspaceId) : and(eq(messages.workspaceId, ctx.workspaceId), eq(messages.agentId, ctx.agentId ?? ctx.me.id)));
+const mailScope = (ctx: ItemContext) =>
+  ctx.console
+    ? eq(messages.workspaceId, ctx.workspaceId)
+    : and(
+        eq(messages.workspaceId, ctx.workspaceId),
+        eq(messages.agentId, ctx.agentId ?? ctx.me.id),
+      );
 
-async function inboxItem(ctx: ItemContext, ref: string): Promise<{ resolved: Resolved; canonical: string }> {
+async function inboxItem(
+  ctx: ItemContext,
+  ref: string,
+): Promise<{ resolved: Resolved; canonical: string }> {
   const a = await agentRowFor(ctx, ref);
   if (!ctx.console && a.id !== (ctx.agentId ?? ctx.me.id)) throw notFound();
-  const [box] = await db.select({ address: mailboxes.address }).from(mailboxes).where(and(eq(mailboxes.workspaceId, ctx.workspaceId), eq(mailboxes.agentId, a.id))).limit(1);
+  const [box] = await db
+    .select({ address: mailboxes.address })
+    .from(mailboxes)
+    .where(and(eq(mailboxes.workspaceId, ctx.workspaceId), eq(mailboxes.agentId, a.id)))
+    .limit(1);
   return {
     canonical: a.id,
     resolved: {
@@ -385,7 +516,10 @@ async function inboxItem(ctx: ItemContext, ref: string): Promise<{ resolved: Res
       nativePath: `/inbox${query({ agent: a.slug })}`,
       parent: AREAS.inbox,
       breadcrumbs: [AREAS.inbox],
-      details: [{ label: "Address", value: box?.address ?? "No mailbox" }, { label: "Agent", value: a.name }],
+      details: [
+        { label: "Address", value: box?.address ?? "No mailbox" },
+        { label: "Agent", value: a.name },
+      ],
       chips: [{ label: "agent", value: a.slug }],
       comment: true,
     },
@@ -393,7 +527,12 @@ async function inboxItem(ctx: ItemContext, ref: string): Promise<{ resolved: Res
 }
 
 async function threadItem(ctx: ItemContext, id: string): Promise<Resolved> {
-  const rows = await db.select().from(messages).where(and(mailScope(ctx), or(eq(messages.threadId, id), eq(messages.id, id)))).orderBy(asc(messages.receivedAt), asc(messages.id)).limit(200);
+  const rows = await db
+    .select()
+    .from(messages)
+    .where(and(mailScope(ctx), or(eq(messages.threadId, id), eq(messages.id, id))))
+    .orderBy(asc(messages.receivedAt), asc(messages.id))
+    .limit(200);
   const first = rows[0];
   if (!first) throw notFound();
   const owner = await agentRowFor(ctx, first.agentId);
@@ -407,7 +546,10 @@ async function threadItem(ctx: ItemContext, id: string): Promise<Resolved> {
     breadcrumbs: [AREAS.inbox, inbox],
     details: [
       { label: "Messages", value: String(rows.length) },
-      { label: "Started by", value: first.fromName ? `${first.fromName} <${first.fromAddress}>` : first.fromAddress },
+      {
+        label: "Started by",
+        value: first.fromName ? `${first.fromName} <${first.fromAddress}>` : first.fromAddress,
+      },
       { label: "Latest", value: when(rows.at(-1)!.receivedAt) },
     ],
     chips: [{ label: "inbox", value: owner.name }],
@@ -416,7 +558,11 @@ async function threadItem(ctx: ItemContext, id: string): Promise<Resolved> {
 }
 
 async function messageItem(ctx: ItemContext, id: string): Promise<Resolved> {
-  const [m] = await db.select().from(messages).where(and(mailScope(ctx), eq(messages.id, id))).limit(1);
+  const [m] = await db
+    .select()
+    .from(messages)
+    .where(and(mailScope(ctx), eq(messages.id, id)))
+    .limit(1);
   if (!m) throw notFound();
   const owner = await agentRowFor(ctx, m.agentId);
   const threadId = m.threadId || m.id;
@@ -468,7 +614,9 @@ export function resolveGroup(ctx: ItemContext, refs: ItemRef[]) {
     const name = JSON.stringify([databaseId, key]);
     let pending = tables.get(name);
     if (!pending) {
-      const ids = refs.flatMap(ref => ref.kind === "row" && ref.ids[0] === databaseId && ref.ids[1] === key ? [ref.ids[2]!] : []);
+      const ids = refs.flatMap((ref) =>
+        ref.kind === "row" && ref.ids[0] === databaseId && ref.ids[1] === key ? [ref.ids[2]!] : [],
+      );
       if (!ids.includes(id)) throw notFound();
       pending = openRows(fresh, databaseId, key, ids);
       tables.set(name, pending);
@@ -483,20 +631,33 @@ async function resolve(ctx: ItemContext, input: ItemRef, read: ReadRows) {
     const ref = await canonicalRef(ctx, input);
     const [a, b, c] = ref.ids as [string, string, string];
     const inner: Resolved =
-      ref.kind === "agent" ? (await agentItem(ctx, a)).resolved
-      : ref.kind === "team" ? await teamItem(ctx, a)
-      : ref.kind === "database" ? await databaseItem(ctx, a)
-      : ref.kind === "table" ? await tableItem(ctx, a, b)
-      : ref.kind === "row" ? await rowItem(read, a, b, c)
-      : ref.kind === "drive" ? await driveItem(ctx, a)
-      : ref.kind === "folder" || ref.kind === "file" ? await nodeItem(ctx, ref.kind, a)
-      : ref.kind === "list" ? await listItem(ctx, a)
-      : ref.kind === "task" ? await taskItem(ctx, a)
-      : ref.kind === "calendar" ? (await calendarItem(ctx, a)).resolved
-      : ref.kind === "event" ? await eventItem(ctx, a)
-      : ref.kind === "inbox" ? (await inboxItem(ctx, a)).resolved
-      : ref.kind === "thread" ? await threadItem(ctx, a)
-      : await messageItem(ctx, a);
+      ref.kind === "agent"
+        ? (await agentItem(ctx, a)).resolved
+        : ref.kind === "team"
+          ? await teamItem(ctx, a)
+          : ref.kind === "database"
+            ? await databaseItem(ctx, a)
+            : ref.kind === "table"
+              ? await tableItem(ctx, a, b)
+              : ref.kind === "row"
+                ? await rowItem(read, a, b, c)
+                : ref.kind === "drive"
+                  ? await driveItem(ctx, a)
+                  : ref.kind === "folder" || ref.kind === "file"
+                    ? await nodeItem(ctx, ref.kind, a)
+                    : ref.kind === "list"
+                      ? await listItem(ctx, a)
+                      : ref.kind === "task"
+                        ? await taskItem(ctx, a)
+                        : ref.kind === "calendar"
+                          ? (await calendarItem(ctx, a)).resolved
+                          : ref.kind === "event"
+                            ? await eventItem(ctx, a)
+                            : ref.kind === "inbox"
+                              ? (await inboxItem(ctx, a)).resolved
+                              : ref.kind === "thread"
+                                ? await threadItem(ctx, a)
+                                : await messageItem(ctx, a);
     const { comment, text: shown, rowUpdatedAt, ...rest } = inner;
     const text = refString(ref);
     const item: ResolvedItem = {

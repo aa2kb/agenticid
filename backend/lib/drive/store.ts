@@ -31,20 +31,23 @@ export interface BucketStore {
 export class StorageError extends Error {}
 
 /** `bytes=a-b`, `bytes=a-` or `bytes=-n` against a known size; null when absent or not satisfiable as a single range. */
-export function parseRange(header: string | null | undefined, size: number): ObjectRange | "invalid" | null {
+export function parseRange(
+  header: string | null | undefined,
+  size: number,
+): ObjectRange | "invalid" | null {
   if (!header || !header.trim().startsWith("bytes=")) return null;
   const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
   if (!match || (!match[1] && !match[2])) return "invalid";
   let start: number;
   let end: number;
-  if (!match[1]) {
+  if (match[1]) {
+    start = Number(match[1]);
+    end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
+  } else {
     const tail = Number(match[2]);
     if (!tail) return "invalid";
     start = Math.max(size - tail, 0);
     end = size - 1;
-  } else {
-    start = Number(match[1]);
-    end = match[2] ? Math.min(Number(match[2]), size - 1) : size - 1;
   }
   if (start >= size || start > end) return "invalid";
   return { start, end };
@@ -52,11 +55,17 @@ export function parseRange(header: string | null | undefined, size: number): Obj
 
 // --- S3 API ---------------------------------------------------------------------------------------------------------
 
-export function s3Store(account: string, accessKeyId: string, secretAccessKey: string): BucketStore {
+export function s3Store(
+  account: string,
+  accessKeyId: string,
+  secretAccessKey: string,
+): BucketStore {
   const client = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" });
   const host = `https://${account}.r2.cloudflarestorage.com`;
-  const url = (bucket: string, key = "") => `${host}/${bucket}${key ? `/${key.split("/").map(encodeURIComponent).join("/")}` : ""}`;
-  const send = (input: string, init: RequestInit) => client.fetch(input, { ...init, signal: AbortSignal.timeout(25_000) });
+  const url = (bucket: string, key = "") =>
+    `${host}/${bucket}${key ? `/${key.split("/").map(encodeURIComponent).join("/")}` : ""}`;
+  const send = (input: string, init: RequestInit) =>
+    client.fetch(input, { ...init, signal: AbortSignal.timeout(25_000) });
 
   return {
     async createBucket(name) {
@@ -65,7 +74,9 @@ export function s3Store(account: string, accessKeyId: string, secretAccessKey: s
       const text = await response.text().catch(() => "");
       // The same account created it before: an earlier attempt got as far as R2 and then lost the answer.
       if (response.status === 409 && text.includes("BucketAlreadyOwnedByYou")) return "exists";
-      throw new StorageError(`R2 refused the bucket (${response.status}${/<Code>([^<]+)<\/Code>/.exec(text)?.[1] ? ` ${/<Code>([^<]+)<\/Code>/.exec(text)?.[1]}` : ""})`);
+      throw new StorageError(
+        `R2 refused the bucket (${response.status}${/<Code>([^<]+)<\/Code>/.exec(text)?.[1] ? ` ${/<Code>([^<]+)<\/Code>/.exec(text)?.[1]}` : ""})`,
+      );
     },
     async put(bucket, key, body, contentType) {
       const response = await send(url(bucket, key), {
@@ -76,19 +87,26 @@ export function s3Store(account: string, accessKeyId: string, secretAccessKey: s
       if (!response.ok) throw new StorageError(`R2 could not store the file (${response.status})`);
     },
     async get(bucket, key, range) {
-      const response = await send(url(bucket, key), { method: "GET", headers: range ? { range: `bytes=${range.start}-${range.end}` } : {} });
+      const response = await send(url(bucket, key), {
+        method: "GET",
+        headers: range ? { range: `bytes=${range.start}-${range.end}` } : {},
+      });
       if (response.status === 404) {
         await response.body?.cancel();
         return null;
       }
-      if (!response.ok || !response.body) throw new StorageError(`R2 could not read the file (${response.status})`);
+      if (!response.ok || !response.body) {
+        throw new StorageError(`R2 could not read the file (${response.status})`);
+      }
       const total = /\/(\d+)$/.exec(response.headers.get("content-range") ?? "")?.[1];
       const size = total ? Number(total) : Number(response.headers.get("content-length") ?? 0);
       return { body: response.body, size, range: response.status === 206 && range ? range : null };
     },
     async remove(bucket, key) {
       const response = await send(url(bucket, key), { method: "DELETE" });
-      if (!response.ok && response.status !== 404) throw new StorageError(`R2 could not remove the file (${response.status})`);
+      if (!response.ok && response.status !== 404) {
+        throw new StorageError(`R2 could not remove the file (${response.status})`);
+      }
     },
   };
 }
@@ -108,7 +126,11 @@ export function bindingStore(): BucketStore {
       const object = await storage.get(full(bucket, key));
       if (!object) return null;
       const bytes = await object.arrayBuffer();
-      return { body: range ? bytes.slice(range.start, range.end + 1) : bytes, size: bytes.byteLength, range };
+      return {
+        body: range ? bytes.slice(range.start, range.end + 1) : bytes,
+        size: bytes.byteLength,
+        range,
+      };
     },
     async remove(bucket, key) {
       await storage.delete(full(bucket, key));
@@ -151,7 +173,7 @@ export function memoryStore(): MemoryStore {
       const object = buckets.get(bucket)?.get(key);
       if (!object) return null;
       const bytes = range ? object.bytes.slice(range.start, range.end + 1) : object.bytes.slice();
-      return { body: bytes.buffer as ArrayBuffer, size: object.bytes.byteLength, range };
+      return { body: bytes.buffer, size: object.bytes.byteLength, range };
     },
     async remove(bucket, key) {
       buckets.get(bucket)?.delete(key);
@@ -172,6 +194,8 @@ export const useStore = (store: BucketStore | null) => {
 export function bucketStore(): BucketStore | null {
   if (override) return override;
   if (env.DRIVE_STORAGE_MODE === "binding") return bindingStore();
-  if (env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY) return s3Store(env.R2_ACCOUNT_ID, env.R2_ACCESS_KEY_ID, env.R2_SECRET_ACCESS_KEY);
+  if (env.R2_ACCOUNT_ID && env.R2_ACCESS_KEY_ID && env.R2_SECRET_ACCESS_KEY) {
+    return s3Store(env.R2_ACCOUNT_ID, env.R2_ACCESS_KEY_ID, env.R2_SECRET_ACCESS_KEY);
+  }
   return null;
 }

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+
 import { htmlToText } from "./html-text";
 
 describe("htmlToText", () => {
   it("keeps the words and the paragraphs", async () => {
-    const html = "<!DOCTYPE html><html><head><title>T</title></head><body><h1>Hi\n  there</h1><p>One &amp; two<br>three&nbsp;four</p><table><tr><td>A</td><td>B</td></tr></table></body></html>";
+    const html =
+      "<!DOCTYPE html><html><head><title>T</title></head><body><h1>Hi\n  there</h1><p>One &amp; two<br>three&nbsp;four</p><table><tr><td>A</td><td>B</td></tr></table></body></html>";
     expect(await htmlToText(html)).toBe("Hi there\n\nOne & two\nthree four\n\nA B");
   });
 
@@ -18,7 +20,9 @@ describe("htmlToText", () => {
   });
 
   it("returns encoded markup as plain characters, for display as text only", async () => {
-    expect(await htmlToText("<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>")).toBe("<script>alert(1)</script>");
+    expect(await htmlToText("<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>")).toBe(
+      "<script>alert(1)</script>",
+    );
   });
 
   it("gives nothing for nothing", async () => {

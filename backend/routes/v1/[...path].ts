@@ -1,4 +1,5 @@
 import { defineHandler } from "void";
+
 import { api } from "@/server/api/app";
 
 /** The public agent API (docs/agent-api.md): everything under /v1 goes to one OpenAPI app. */

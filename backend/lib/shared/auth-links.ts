@@ -3,7 +3,9 @@ import { isRetiredAppPath, safePath } from "@/lib/safe-path";
 
 /** The single top-right nav action: "Log in" for visitors, "Open app" (the app host's root) for signed-in users. */
 export function authNavAction(isSignedIn: boolean | undefined) {
-  return isSignedIn ? ({ name: "Open app", href: `${APP_URL}/` } as const) : ({ name: "Log in", href: SIGN_IN_PATH } as const);
+  return isSignedIn
+    ? ({ name: "Open app", href: `${APP_URL}/` } as const)
+    : ({ name: "Log in", href: SIGN_IN_PATH } as const);
 }
 
 /** Sign-in URL that pre-fills the email field. */

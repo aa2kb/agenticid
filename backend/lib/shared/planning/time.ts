@@ -10,8 +10,7 @@ export const DAY_MS = 24 * 60 * 60 * 1000;
 
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const LOCAL = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
-const WITH_OFFSET =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i;
+const WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/i;
 
 /** True for a real calendar day written YYYY-MM-DD. */
 export function isDay(value: string): boolean {
@@ -19,19 +18,13 @@ export function isDay(value: string): boolean {
   if (!m) return false;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const date = new Date(Date.UTC(y, mo - 1, d));
-  return (
-    date.getUTCFullYear() === y &&
-    date.getUTCMonth() === mo - 1 &&
-    date.getUTCDate() === d
-  );
+  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
 }
 
 /** The instant a day starts (00:00 in the calendar's zone). */
 export function dayStart(day: string): Date {
   const m = DAY.exec(day)!;
-  return new Date(
-    Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - OFFSET_MS,
-  );
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) - OFFSET_MS);
 }
 
 /** The calendar day an instant falls on. */
@@ -52,8 +45,7 @@ export function parseInstant(value: string): Date | null {
   const text = value.trim();
   let candidate: string | null = null;
   const local = LOCAL.exec(text);
-  if (local)
-    candidate = `${local[1]}T${local[2]}:${local[3]}:${local[4] ?? "00"}+04:00`;
+  if (local) candidate = `${local[1]}T${local[2]}:${local[3]}:${local[4] ?? "00"}+04:00`;
   else if (WITH_OFFSET.test(text)) candidate = text;
   if (!candidate) return null;
   const ms = Date.parse(candidate);

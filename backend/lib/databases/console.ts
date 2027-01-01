@@ -4,6 +4,7 @@
  */
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
+
 import { apiNotFound, onApiError } from "../api/app";
 import { ApiProblem } from "../api/problem";
 import type { ApiEnv } from "../api/route";
@@ -24,7 +25,11 @@ app.notFound(apiNotFound);
 app.onError(onApiError);
 
 /** The agent the person acts as, plus the person themself, so grants to them apply too. */
-export async function consoleActor(orgId: string | null, slug: string | undefined, userId: string): Promise<Actor> {
+export async function consoleActor(
+  orgId: string | null,
+  slug: string | undefined,
+  userId: string,
+): Promise<Actor> {
   return { ...(await driveConsoleActor(orgId, slug)), userId };
 }
 export const consoleDatabases = (request: Request, actor: Actor) => app.fetch(request, { actor });

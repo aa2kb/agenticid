@@ -1,31 +1,38 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import type { Server } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
 /**
  * Repository parity (issue #212): one scenario, allowed and refused, run through the HTTP API, the real CLI and the
  * console API, must give identical traces. API and CLI act as agents, the console as signed-in people; both kinds are
  * named by their part (owner, member, stranger), so only real differences in behaviour show.
  */
 import { agents, users, workspaces } from "@schema";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import type { Server } from "node:http";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { db, eq } from "void/db";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { db, eq } from "void/db";
+
 import { apiDocument } from "@/server/api/app";
 import { useRepoStorage } from "@/server/repos/backend";
+
 import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken } from "../support/clerk";
 import { artifactsSimulator, git, gitHttpServer } from "../support/git-server";
-import { api, cli, seedWorld, type Outcome, type World } from "../support/teams-world";
+import { api, cli, seedWorld } from "../support/teams-world";
+import type { Outcome, World } from "../support/teams-world";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/storage", async () => (await import("../support/storage")).voidStorageMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
-vi.mock("@clerk/backend", async (original) => (await import("../support/clerk-backend")).clerkBackendMock(await original()));
+vi.mock("@clerk/backend", async (original) =>
+  (await import("../support/clerk-backend")).clerkBackendMock(await original()),
+);
 const orgMembers = vi.hoisted(() => new Map<string, string[]>());
 vi.mock("@/server/clerk-orgs", () => ({
   accountEnabled: async () => true,
   memberClerkIds: async (orgId: string) => orgMembers.get(orgId) ?? [],
-  organizationIdsOf: async (clerkUserId: string) => [...orgMembers].filter(([, ids]) => ids.includes(clerkUserId)).map(([org]) => org),
+  organizationIdsOf: async (clerkUserId: string) =>
+    [...orgMembers].filter(([, ids]) => ids.includes(clerkUserId)).map(([org]) => org),
 }));
 
 type Actor = { id: string; type: "agent" | "user"; key: string; cookie: string };
@@ -53,23 +60,39 @@ type Surface = {
 };
 
 const q = (o: Record<string, string | undefined>) => {
-  const params = new URLSearchParams(Object.entries(o).filter((e): e is [string, string] => e[1] !== undefined));
-  return params.size ? `?${params}` : "";
+  const params = new URLSearchParams(
+    Object.entries(o).filter((e): e is [string, string] => e[1] !== undefined),
+  );
+  return params.size > 0 ? `?${params}` : "";
 };
 
 /** The HTTP API and the console API are the same paths under /v1 and /api. */
-function http(base: "/v1" | "/api", send: (who: Actor, method: string, url: string, body?: unknown) => Promise<Outcome>): Surface {
+function http(
+  base: "/v1" | "/api",
+  send: (who: Actor, method: string, url: string, body?: unknown) => Promise<Outcome>,
+): Surface {
   const repo = (id: string) => `${base}/repos/${id}`;
   return {
     list: (who, scope) => send(who, "GET", `${base}/repos${q({ scope })}`),
-    create: (who, name, description) => send(who, "POST", `${base}/repos`, { name, ...(description ? { description } : {}) }),
+    create: (who, name, description) =>
+      send(who, "POST", `${base}/repos`, { name, ...(description ? { description } : {}) }),
     get: (who, id) => send(who, "GET", repo(id)),
     connect: (who, id) => send(who, "GET", `${repo(id)}/connection`),
     branches: (who, id) => send(who, "GET", `${repo(id)}/branches`),
     files: (who, id, ref) => send(who, "GET", `${repo(id)}/files${q({ ref })}`),
     content: async (who, id, file) => {
-      const response = await request(repo(id) + "/content" + q({ path: file }), { cookie: who.cookie, bearer: who.key, headers: { range: "bytes=0-2" } });
-      if (!response.ok) return { ok: false, code: (await response.json() as { error: { code: string } }).error.code, data: null };
+      const response = await request(`${repo(id)}/content${q({ path: file })}`, {
+        cookie: who.cookie,
+        bearer: who.key,
+        headers: { range: "bytes=0-2" },
+      });
+      if (!response.ok) {
+        return {
+          ok: false,
+          code: ((await response.json()) as { error: { code: string } }).error.code,
+          data: null,
+        };
+      }
       expect(response.status).toBe(206);
       expect(await response.text()).toBe("# W");
       expect(response.headers.get("content-security-policy")).toContain("sandbox");
@@ -81,10 +104,15 @@ function http(base: "/v1" | "/api", send: (who: Actor, method: string, url: stri
     access: (who, id) => send(who, "GET", `${repo(id)}/access`),
     candidates: (who, id) => send(who, "GET", `${repo(id)}/access/candidates`),
     grant: (who, id, grant) => send(who, "POST", `${repo(id)}/access`, grant),
-    update: (who, id, grantId, role) => send(who, "PATCH", `${repo(id)}/access/${grantId}`, { role }),
+    update: (who, id, grantId, role) =>
+      send(who, "PATCH", `${repo(id)}/access/${grantId}`, { role }),
     revoke: (who, id, grantId) => send(who, "DELETE", `${repo(id)}/access/${grantId}`),
     tokens: (who, id) => send(who, "GET", `${repo(id)}/tokens`),
-    mint: (who, id, scope, expiresIn) => send(who, "POST", `${repo(id)}/tokens`, { scope, ...(expiresIn === undefined ? {} : { expiresIn }) }),
+    mint: (who, id, scope, expiresIn) =>
+      send(who, "POST", `${repo(id)}/tokens`, {
+        scope,
+        ...(expiresIn === undefined ? {} : { expiresIn }),
+      }),
     unmint: (who, id, tokenId) => send(who, "DELETE", `${repo(id)}/tokens/${tokenId}`),
     activity: (who, id) => send(who, "GET", `${repo(id)}/activity`),
   };
@@ -92,28 +120,60 @@ function http(base: "/v1" | "/api", send: (who: Actor, method: string, url: stri
 
 const viaApi = http("/v1", (who, method, url, body) => api(who, method, url, body));
 const viaConsole = http("/api", async (who, method, url, body) => {
-  const response = await request(url, { cookie: who.cookie, method: method === "GET" ? undefined : (method as "POST"), body: body === undefined ? undefined : JSON.stringify(body), headers: { origin: TEST_ORIGIN, ...(body === undefined ? {} : { "content-type": "application/json" }) } });
+  const response = await request(url, {
+    cookie: who.cookie,
+    method: method === "GET" ? undefined : (method as "POST"),
+    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: {
+      origin: TEST_ORIGIN,
+      ...(body === undefined ? {} : { "content-type": "application/json" }),
+    },
+  });
   const data = (await response.json()) as any;
   return { ok: response.ok, code: response.ok ? null : data.error.code, data };
 });
 const viaCli: Surface = {
   list: (who, scope) => cli(who, "repos", "list", ...(scope ? ["--scope", scope] : [])),
-  create: (who, name, description) => cli(who, "repos", "create", name, ...(description ? ["--description", description] : [])),
+  create: (who, name, description) =>
+    cli(who, "repos", "create", name, ...(description ? ["--description", description] : [])),
   get: (who, id) => cli(who, "repos", "get", id),
   connect: (who, id) => cli(who, "repos", "connect", id),
   branches: (who, id) => cli(who, "repos", "branches", "list", id),
   files: (who, id, ref) => cli(who, "repos", "files", "list", id, ...(ref ? ["--ref", ref] : [])),
-  content: (who, id, file) => cli(who, "repos", "download", id, "--path", file, "--range", "bytes=0-2", "--out", file),
+  content: (who, id, file) =>
+    cli(who, "repos", "download", id, "--path", file, "--range", "bytes=0-2", "--out", file),
   file: (who, id, file) => cli(who, "repos", "files", "get", id, file),
   commits: (who, id) => cli(who, "repos", "commits", "list", id),
   commit: (who, id, sha) => cli(who, "repos", "commits", "get", id, sha),
   access: (who, id) => cli(who, "repos", "access", "list", id),
   candidates: (who, id) => cli(who, "repos", "access", "candidates", id),
-  grant: (who, id, grant) => cli(who, "repos", "access", "grant", id, `--${grant.subjectType}`, grant.subjectId, "--role", grant.role),
-  update: (who, id, grantId, role) => cli(who, "repos", "access", "update", id, grantId, "--role", role),
+  grant: (who, id, grant) =>
+    cli(
+      who,
+      "repos",
+      "access",
+      "grant",
+      id,
+      `--${grant.subjectType}`,
+      grant.subjectId,
+      "--role",
+      grant.role,
+    ),
+  update: (who, id, grantId, role) =>
+    cli(who, "repos", "access", "update", id, grantId, "--role", role),
   revoke: (who, id, grantId) => cli(who, "repos", "access", "revoke", id, grantId),
   tokens: (who, id) => cli(who, "repos", "tokens", "list", id),
-  mint: (who, id, scope, expiresIn) => cli(who, "repos", "tokens", "create", id, "--scope", scope, ...(expiresIn === undefined ? [] : ["--expires-in", String(expiresIn)])),
+  mint: (who, id, scope, expiresIn) =>
+    cli(
+      who,
+      "repos",
+      "tokens",
+      "create",
+      id,
+      "--scope",
+      scope,
+      ...(expiresIn === undefined ? [] : ["--expires-in", String(expiresIn)]),
+    ),
   unmint: (who, id, tokenId) => cli(who, "repos", "tokens", "revoke", id, tokenId),
   activity: (who, id) => cli(who, "repos", "activity", id),
 };
@@ -144,17 +204,27 @@ async function cast(kind: "agent" | "user"): Promise<Cast> {
   const org = `org_${world.suffix}`;
   await db.update(workspaces).set({ clerkOrgId: org }).where(eq(workspaces.id, world.workspaceId));
   const actors: Actor[] = [];
-  for (const [agent, part] of [[world.ann, "owner"], [world.bob, "member"], [world.cy, "stranger"]] as const) {
+  for (const [agent, part] of [
+    [world.ann, "owner"],
+    [world.bob, "member"],
+    [world.cy, "stranger"],
+  ] as const) {
     if (kind === "agent") {
       await db.update(agents).set({ displayName: part }).where(eq(agents.id, agent.id));
       actors.push({ id: agent.id, type: "agent", key: agent.key, cookie: "" });
     } else {
       const email = `${part}.${world.suffix}@example.com`;
       const clerkUserId = `user_${part}_${world.suffix}`;
-      const cookie = sessionToken({ sub: clerkUserId, email, first_name: part, o: { id: org } }, 600);
+      const cookie = sessionToken(
+        { sub: clerkUserId, email, first_name: part, o: { id: org } },
+        600,
+      );
       orgMembers.set(org, [...(orgMembers.get(org) ?? []), clerkUserId]);
       expect((await request("/api/repos", { cookie })).status).toBe(200);
-      const [user] = await db.select({ id: users.id }).from(users).where(eq(users.clerkUserId, clerkUserId));
+      const [user] = await db
+        .select({ id: users.id })
+        .from(users)
+        .where(eq(users.clerkUserId, clerkUserId));
       actors.push({ id: user!.id, type: "user", key: "", cookie });
     }
   }
@@ -163,40 +233,62 @@ async function cast(kind: "agent" | "user"): Promise<Cast> {
 
 async function scenario(s: Surface, { world, owner, member, stranger }: Cast) {
   const trace: { step: string; code: string | null; data: unknown }[] = [];
-  const names = new Map<string, string>([[owner.id, "<owner>"], [member.id, "<member>"], [stranger.id, "<stranger>"]]);
+  const names = new Map<string, string>([
+    [owner.id, "<owner>"],
+    [member.id, "<member>"],
+    [stranger.id, "<stranger>"],
+  ]);
   const seen = new Map<string, string>();
   const stable = (text: string) =>
     [...names]
       .reduce((out, [id, part]) => out.split(id).join(part), text)
       .split(world.suffix)
       .join("W")
-      .replace(/\b(?:rp|rg|rt|rv|ag|us|tm)_[A-Za-z0-9_-]{8,}\b|\b[0-9a-f]{40}\b|ia_git_[A-Za-z0-9_-]+|…[A-Za-z0-9_-]{4}\b/g, (id) => (seen.has(id) ? seen.get(id)! : (seen.set(id, `<${seen.size + 1}>`), seen.get(id)!)));
+      .replaceAll(
+        /\b(?:rp|rg|rt|rv|ag|us|tm)_[A-Za-z0-9_-]{8,}\b|\b[0-9a-f]{40}\b|ia_git_[A-Za-z0-9_-]+|…[A-Za-z0-9_-]{4}\b/g,
+        (id) =>
+          seen.has(id) ? seen.get(id)! : (seen.set(id, `<${seen.size + 1}>`), seen.get(id)!),
+      );
   const walk = (value: unknown, key = ""): unknown => {
     if (key === "avatar") {
-      if (owner.type === "agent") expect(value).toMatchObject({ shape: "cloud", eyes: "round", color: "blue" });
-      else expect(value).toBeNull();
+      if (owner.type === "agent") {
+        expect(value).toMatchObject({ shape: "cloud", eyes: "round", color: "blue" });
+      } else expect(value).toBeNull();
       return "<avatar>";
     }
     if (Array.isArray(value)) {
       // Events of the same millisecond have no fixed order.
       const items = value.map((v) => walk(v, key));
-      return key === "events" || key === "tokens" ? items.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) : items;
+      return key === "events" || key === "tokens"
+        ? items.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+        : items;
     }
-    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, walk(v, k)]));
+    if (value && typeof value === "object") {
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, walk(v, k)]));
+    }
     if (value === null) return null;
     if (/(At|^at)$/.test(key)) return "<time>";
-    if (key === "type" || key === "subjectType") return value === "user" || value === "agent" ? "identity" : value;
+    if (key === "type" || key === "subjectType") {
+      return value === "user" || value === "agent" ? "identity" : value;
+    }
     if (key === "prefix") return "<prefix>";
     return typeof value === "string" ? stable(value) : value;
   };
   /** Records what a step did: the refusal's code, or the answer. */
-  const step = async (name: string, run: Promise<Outcome>, keep: (data: any) => unknown = (d) => d) => {
+  const step = async (
+    name: string,
+    run: Promise<Outcome>,
+    keep: (data: any) => unknown = (d) => d,
+  ) => {
     const answer = await run;
     trace.push({ step: name, code: answer.code, data: answer.ok ? walk(keep(answer.data)) : null });
-    return answer.data as any;
+    return answer.data;
   };
 
-  const { repository } = await step("create", s.create(owner, "warehouse-sync", "Nightly stock sync"));
+  const { repository } = await step(
+    "create",
+    s.create(owner, "warehouse-sync", "Nightly stock sync"),
+  );
   const id = repository.id as string;
   await step("create: name taken", s.create(owner, "Warehouse-Sync"));
   await step("create: bad name", s.create(owner, "bad.git"));
@@ -206,7 +298,16 @@ async function scenario(s: Surface, { world, owner, member, stranger }: Cast) {
   await step("connect", s.connect(owner, id));
   await step("files: empty", s.files(owner, id));
   await step("branches: empty", s.branches(owner, id));
-  for (const [what, run] of [["get", () => s.get(stranger, id)], ["connect", () => s.connect(stranger, id)], ["files", () => s.files(stranger, id)], ["mint", () => s.mint(stranger, id, "read")], ["access", () => s.access(stranger, id)], ["activity", () => s.activity(stranger, id)]] as const) await step(`stranger: ${what}`, run());
+  for (const [what, run] of [
+    ["get", () => s.get(stranger, id)],
+    ["connect", () => s.connect(stranger, id)],
+    ["files", () => s.files(stranger, id)],
+    ["mint", () => s.mint(stranger, id, "read")],
+    ["access", () => s.access(stranger, id)],
+    ["activity", () => s.activity(stranger, id)],
+  ] as const) {
+    await step(`stranger: ${what}`, run());
+  }
 
   await step("mint: too short", s.mint(owner, id, "read", 59), () => null);
   const made = await step("mint write", s.mint(owner, id, "write", 3600));
@@ -215,7 +316,13 @@ async function scenario(s: Surface, { world, owner, member, stranger }: Cast) {
   const remote = `${server.url}/git/${id}/warehouse-sync.git`;
   expect((await git(dir, secret, "clone", remote, target)).ok).toBe(true);
   await writeFile(path.join(target, "README.md"), "# Warehouse sync\n");
-  for (const args of [["checkout", "-B", "main"], ["add", "README.md"], ["commit", "-m", "Add README"]]) await git(target, secret, ...args);
+  for (const args of [
+    ["checkout", "-B", "main"],
+    ["add", "README.md"],
+    ["commit", "-m", "Add README"],
+  ]) {
+    await git(target, secret, ...args);
+  }
   const pushed = await git(target, secret, "push", "origin", "HEAD:main");
   expect(pushed.ok, pushed.output).toBe(true);
 
@@ -230,13 +337,30 @@ async function scenario(s: Surface, { world, owner, member, stranger }: Cast) {
   await step("commit", s.commit(owner, id, files.commit.sha));
   await step("commit: missing", s.commit(owner, id, "0".repeat(40)));
 
-  await step("candidates", s.candidates(owner, id), (d) => [...d.agents, ...d.people].filter((c: any) => c.id === member.id).length);
-  const { grant } = await step("grant read", s.grant(owner, id, { subjectType: member.type, subjectId: member.id, role: "read" }));
-  await step("grant: nobody", s.grant(owner, id, { subjectType: member.type, subjectId: `${member.type === "agent" ? "ag" : "us"}_nobody_at_all`, role: "read" }));
+  await step(
+    "candidates",
+    s.candidates(owner, id),
+    (d) => [...d.agents, ...d.people].filter((c: any) => c.id === member.id).length,
+  );
+  const { grant } = await step(
+    "grant read",
+    s.grant(owner, id, { subjectType: member.type, subjectId: member.id, role: "read" }),
+  );
+  await step(
+    "grant: nobody",
+    s.grant(owner, id, {
+      subjectType: member.type,
+      subjectId: `${member.type === "agent" ? "ag" : "us"}_nobody_at_all`,
+      role: "read",
+    }),
+  );
   await step("access", s.access(owner, id));
   await step("list shared", s.list(member, "shared"));
   await step("member: access", s.access(member, id));
-  await step("member: grant", s.grant(member, id, { subjectType: member.type, subjectId: stranger.id, role: "read" }));
+  await step(
+    "member: grant",
+    s.grant(member, id, { subjectType: member.type, subjectId: stranger.id, role: "read" }),
+  );
   await step("member: mint write refused", s.mint(member, id, "write"));
   const readToken = await step("member: mint read", s.mint(member, id, "read"));
   await step("member: tokens", s.tokens(member, id));
@@ -249,7 +373,10 @@ async function scenario(s: Surface, { world, owner, member, stranger }: Cast) {
   await step("revoke grant", s.revoke(owner, id, grant.id));
   await step("member: gone", s.get(member, id));
   await step("member: tokens gone", s.tokens(member, id));
-  await step("activity", s.activity(owner, id), (d) => ({ ...d, events: d.events.map((e: any) => ({ ...e, id: undefined })) }));
+  await step("activity", s.activity(owner, id), (d) => ({
+    ...d,
+    events: d.events.map((e: any) => ({ ...e, id: undefined })),
+  }));
   return trace;
 }
 
@@ -261,12 +388,24 @@ describe("Repositories behave the same from the API, the CLI and the console", (
     expect(byCli).toEqual(byApi);
     expect(byConsole).toEqual(byApi);
     const codes = new Set(byApi.map((s) => s.code));
-    for (const code of ["name_taken", "invalid_name", "not_found", "forbidden", "invalid_subject", "ref_not_found", "invalid_request"]) expect(codes).toContain(code);
+    for (const code of [
+      "name_taken",
+      "invalid_name",
+      "not_found",
+      "forbidden",
+      "invalid_subject",
+      "ref_not_found",
+      "invalid_request",
+    ]) {
+      expect(codes).toContain(code);
+    }
   }, 120_000);
 
   it("covers every public operation", () => {
     const doc = apiDocument() as unknown as { paths: Record<string, Record<string, unknown>> };
-    const operations = Object.entries(doc.paths).filter(([p]) => p.startsWith("/v1/repos")).flatMap(([, methods]) => Object.keys(methods));
-    expect(operations.length).toBe(Object.keys(viaCli).length);
+    const operations = Object.entries(doc.paths)
+      .filter(([p]) => p.startsWith("/v1/repos"))
+      .flatMap(([, methods]) => Object.keys(methods));
+    expect(operations).toHaveLength(Object.keys(viaCli).length);
   });
 });

@@ -1,8 +1,11 @@
 /** Which backend runs: Cloudflare AI Search reading connected sources (the binding and the token id), else the in-process matcher. */
 import { env } from "void/env";
-import { cloudflareBackend, type AiSearchBinding } from "./cloudflare";
+
+import { cloudflareBackend } from "./cloudflare";
+import type { AiSearchBinding } from "./cloudflare";
 import { collectLocal } from "./collect";
-import { localBackend, type LocalBackend } from "./local";
+import { localBackend } from "./local";
+import type { LocalBackend } from "./local";
 import type { SearchBackend } from "./types";
 
 let override: SearchBackend | null = null;
@@ -20,7 +23,9 @@ export function includesWorkspace(setting: string | undefined, workspaceId: stri
 }
 
 export const connectedFor = (workspaceId: string): boolean =>
-  override ? !overrideWorkspaces || overrideWorkspaces.has(workspaceId) : includesWorkspace(env.AI_SEARCH_WORKSPACES, workspaceId);
+  override
+    ? !overrideWorkspaces || overrideWorkspaces.has(workspaceId)
+    : includesWorkspace(env.AI_SEARCH_WORKSPACES, workspaceId);
 
 let local: LocalBackend | null = null;
 export const localInstance = (): LocalBackend => (local ??= localBackend(collectLocal));
@@ -28,7 +33,9 @@ export const localInstance = (): LocalBackend => (local ??= localBackend(collect
 async function binding(): Promise<AiSearchBinding | null> {
   try {
     const module = "cloudflare:workers";
-    const { env: bindings } = (await import(/* @vite-ignore */ module)) as { env: Record<string, unknown> };
+    const { env: bindings } = (await import(/* @vite-ignore */ module)) as {
+      env: Record<string, unknown>;
+    };
     return (bindings.AI_SEARCH as AiSearchBinding | undefined) ?? null;
   } catch {
     return null;
@@ -43,7 +50,9 @@ let cloud: SearchBackend | null | undefined;
  */
 export async function searchBackend(workspaceId?: string): Promise<SearchBackend> {
   const configured = await configuredBackend();
-  if (workspaceId !== undefined && configured.connected && !connectedFor(workspaceId)) return localInstance();
+  if (workspaceId !== undefined && configured.connected && !connectedFor(workspaceId)) {
+    return localInstance();
+  }
   return configured;
 }
 

@@ -1,9 +1,11 @@
 /** What the local backend indexes: the same sources a Cloudflare instance reads, read straight from the app's own stores. */
 import { driveBuckets, driveNodes } from "@schema";
-import { db } from "@/server/database";
 import { and, asc, desc, eq, sql } from "void/db";
-import { bucketStore } from "../drive/store";
+
+import { db } from "@/server/database";
+
 import { databaseStore } from "../databases/store";
+import { bucketStore } from "../drive/store";
 import type { LocalDoc } from "./local";
 import type { IndexSpec } from "./types";
 
@@ -22,9 +24,14 @@ export const setMaxDocs = (n?: number) => {
 export const MAX_BODY_READS = 150;
 export const MAX_FILE_BYTES = 256 * 1024;
 const capped = (what: string, found: number) => {
-  if (found >= maxDocs) console.warn(`Search: the ${what} index reached its cap of ${maxDocs}; older items are not searchable`);
+  if (found >= maxDocs) {
+    console.warn(
+      `Search: the ${what} index reached its cap of ${maxDocs}; older items are not searchable`,
+    );
+  }
 };
-export const TEXTUAL = /^(text\/|application\/(json|xml|x-yaml|yaml|csv)|application\/.*\+(json|xml))/;
+export const TEXTUAL =
+  /^(text\/|application\/(json|xml|x-yaml|yaml|csv)|application\/.*\+(json|xml))/;
 
 /** Text already read, by object: an object key is written once, so a refresh re-reads only new files. */
 const bodies = new Map<string, string>();
@@ -36,12 +43,27 @@ export const decode = async (body: ReadableStream | ArrayBuffer): Promise<string
 async function driveDocs(spec: Extract<IndexSpec, { kind: "drive" }>): Promise<LocalDoc[]> {
   const store = bucketStore();
   if (!store) return [];
-  const [bucket] = await db.select({ driveId: driveBuckets.driveId }).from(driveBuckets).where(and(eq(driveBuckets.workspaceId, spec.workspaceId), eq(driveBuckets.physicalName, spec.bucket))).limit(1);
+  const [bucket] = await db
+    .select({ driveId: driveBuckets.driveId })
+    .from(driveBuckets)
+    .where(
+      and(
+        eq(driveBuckets.workspaceId, spec.workspaceId),
+        eq(driveBuckets.physicalName, spec.bucket),
+      ),
+    )
+    .limit(1);
   if (!bucket) return [];
   const files = await db
     .select()
     .from(driveNodes)
-    .where(and(eq(driveNodes.workspaceId, spec.workspaceId), eq(driveNodes.driveId, bucket.driveId), eq(driveNodes.kind, "file")))
+    .where(
+      and(
+        eq(driveNodes.workspaceId, spec.workspaceId),
+        eq(driveNodes.driveId, bucket.driveId),
+        eq(driveNodes.kind, "file"),
+      ),
+    )
     .orderBy(desc(driveNodes.updatedAt), asc(driveNodes.id))
     .limit(maxDocs);
   capped("drive", files.length);
@@ -64,33 +86,74 @@ async function driveDocs(spec: Extract<IndexSpec, { kind: "drive" }>): Promise<L
         }
       }
     }
-    out.push({ key: f.objectKey ?? `nodes/${f.id}`, text: `${f.name}\n${body}`, at: f.updatedAt.getTime(), metadata: { kind: "file" } });
+    out.push({
+      key: f.objectKey ?? `nodes/${f.id}`,
+      text: `${f.name}\n${body}`,
+      at: f.updatedAt.getTime(),
+      metadata: { kind: "file" },
+    });
   }
   return out;
 }
 
 async function recordDocs(spec: Extract<IndexSpec, { kind: "records" }>): Promise<LocalDoc[]> {
   // The driver answers rows as objects (D1) or as value lists in column order (the test database): read both.
-  const raw = (await db.execute(sql`SELECT id, kind, title, content, updated_at FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY kind ORDER BY updated_at DESC, id) AS n FROM (SELECT * FROM search_records UNION ALL SELECT * FROM search_database_records) AS records WHERE workspace_id = ${spec.workspaceId}) AS ranked WHERE n <= ${maxDocs}`)).rows;
-  capped("workspace records", Math.max(0, ...Object.values(raw.reduce<Record<string, number>>((n, r) => {
-    const kind = String(Array.isArray(r) ? r[1] : (r as Record<string, unknown>).kind);
-    n[kind] = (n[kind] ?? 0) + 1;
-    return n;
-  }, {}))));
+  const raw = (
+    await db.execute(
+      sql`SELECT id, kind, title, content, updated_at FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY kind ORDER BY updated_at DESC, id) AS n FROM (SELECT * FROM search_records UNION ALL SELECT * FROM search_database_records) AS records WHERE workspace_id = ${spec.workspaceId}) AS ranked WHERE n <= ${maxDocs}`,
+    )
+  ).rows;
+  capped(
+    "workspace records",
+    Math.max(
+      0,
+      ...Object.values(
+        raw.reduce<Record<string, number>>((n, r) => {
+          const kind = String(Array.isArray(r) ? r[1] : r.kind);
+          n[kind] = (n[kind] ?? 0) + 1;
+          return n;
+        }, {}),
+      ),
+    ),
+  );
   const rows = raw.map((r) => {
-    const [id, kind, title, content, updatedAt] = Array.isArray(r) ? r : (["id", "kind", "title", "content", "updated_at"] as const).map((k) => (r as Record<string, unknown>)[k]);
-    return { id: String(id), kind: String(kind), title: String(title ?? ""), content: String(content ?? ""), updated_at: Number(updatedAt) };
+    const [id, kind, title, content, updatedAt] = Array.isArray(r)
+      ? r
+      : (["id", "kind", "title", "content", "updated_at"] as const).map((k) => r[k]);
+    return {
+      id: String(id),
+      kind: String(kind),
+      title: String(title ?? ""),
+      content: String(content ?? ""),
+      updated_at: Number(updatedAt),
+    };
   });
-  return rows.map((r) => ({ key: `${r.id}.md`, text: `${r.title}\n${r.content}`, at: r.updated_at || null, metadata: { kind: r.kind } }));
+  return rows.map((r) => ({
+    key: `${r.id}.md`,
+    text: `${r.title}\n${r.content}`,
+    at: r.updated_at || null,
+    metadata: { kind: r.kind },
+  }));
 }
 
 async function tableDocs(spec: Extract<IndexSpec, { kind: "table" }>): Promise<LocalDoc[]> {
   const store = databaseStore();
   if (!store) return [];
-  const [rows] = await store.batch(spec.d1, [{ sql: `SELECT * FROM (${spec.query}) ORDER BY meta_updated DESC, id LIMIT ${maxDocs}` }]);
+  const [rows] = await store.batch(spec.d1, [
+    { sql: `SELECT * FROM (${spec.query}) ORDER BY meta_updated DESC, id LIMIT ${maxDocs}` },
+  ]);
   capped("table", rows?.length ?? 0);
-  return (rows ?? []).map((r) => ({ key: `${r.id}.md`, text: `${r.title ?? ""}\n${r.content ?? ""}`, at: r.meta_updated === undefined || r.meta_updated === null ? null : Number(r.meta_updated), metadata: { kind: "row" } }));
+  return (rows ?? []).map((r) => ({
+    key: `${r.id}.md`,
+    text: `${r.title ?? ""}\n${r.content ?? ""}`,
+    at: r.meta_updated === undefined || r.meta_updated === null ? null : Number(r.meta_updated),
+    metadata: { kind: "row" },
+  }));
 }
 
 export const collectLocal = (spec: IndexSpec): Promise<LocalDoc[]> =>
-  spec.kind === "drive" ? driveDocs(spec) : spec.kind === "records" ? recordDocs(spec) : tableDocs(spec);
+  spec.kind === "drive"
+    ? driveDocs(spec)
+    : spec.kind === "records"
+      ? recordDocs(spec)
+      : tableDocs(spec);

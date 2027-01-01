@@ -1,12 +1,14 @@
-import { atomic } from "@/server/transaction";
 /**
  * Writes one received mail: the raw message and its attachments to R2, then the rows to D1 in one batch.
  * If anything fails, the objects written so far are removed and the error is rethrown, so the sender retries.
  */
 import { attachments, auditLog, messages } from "@schema";
-import { db } from "@/server/database";
 import { eq } from "void/db";
 import { storage } from "void/storage";
+
+import { db } from "@/server/database";
+import { atomic } from "@/server/transaction";
+
 import { newId } from "../ids";
 import type { ParsedMail } from "./parse";
 import type { Recipient } from "./recipients";
@@ -25,7 +27,14 @@ export function mailPrefix(r: Recipient, receivedAt: Date) {
   return `ws/${r.workspaceId}/mail/${r.agentId}/${receivedAt.getUTCFullYear()}/${month}`;
 }
 
-export async function storeMail(r: Recipient, envelope: Envelope, raw: ArrayBuffer, mail: ParsedMail, receivedAt = new Date(), replayId?: string): Promise<string> {
+export async function storeMail(
+  r: Recipient,
+  envelope: Envelope,
+  raw: ArrayBuffer,
+  mail: ParsedMail,
+  receivedAt = new Date(),
+  replayId?: string,
+): Promise<string> {
   const id = replayId ?? newId("msg");
   const prefix = mailPrefix(r, receivedAt);
   // Concurrent replays must never clean up an object referenced by the winning transaction.
@@ -34,7 +43,8 @@ export async function storeMail(r: Recipient, envelope: Envelope, raw: ArrayBuff
     const attachmentId = newId("att");
     return { ...a, id: attachmentId, key: `${prefix}/att/${id}/${attachmentId}` };
   });
-  const threadId = (await findThreadId(r.workspaceId, r.agentId, mail.inReplyTo, mail.referencesHeader)) ?? id;
+  const threadId =
+    (await findThreadId(r.workspaceId, r.agentId, mail.inReplyTo, mail.referencesHeader)) ?? id;
   const written: string[] = [];
   const put = async (key: string, body: ArrayBuffer | Uint8Array, contentType: string) => {
     await storage.put(key, body, { httpMetadata: { contentType } });
@@ -64,17 +74,37 @@ export async function storeMail(r: Recipient, envelope: Envelope, raw: ArrayBuff
       }),
       // One statement per row: D1 limits the bound parameters of a statement.
       ...files.map((f) =>
-        db.insert(attachments).values({ id: f.id, workspaceId: r.workspaceId, messageId: id, filename: f.filename, contentType: f.contentType, sizeBytes: f.content.byteLength, r2Key: f.key }),
+        db.insert(attachments).values({
+          id: f.id,
+          workspaceId: r.workspaceId,
+          messageId: id,
+          filename: f.filename,
+          contentType: f.contentType,
+          sizeBytes: f.content.byteLength,
+          r2Key: f.key,
+        }),
       ),
-      db.insert(auditLog).values({ id: newId("au"), workspaceId: r.workspaceId, actorType: "system", action: "message.received", targetType: "message", targetId: id, createdAt: receivedAt }),
+      db.insert(auditLog).values({
+        id: newId("au"),
+        workspaceId: r.workspaceId,
+        actorType: "system",
+        action: "message.received",
+        targetType: "message",
+        targetId: id,
+        createdAt: receivedAt,
+      }),
     ]);
   } catch (error) {
     if (replayId) {
       // An interrupted commit may have succeeded. Leave the objects alone if verification fails.
-      const [saved] = await db.select({ key: messages.rawKey }).from(messages).where(eq(messages.id, id)).limit(1);
+      const [saved] = await db
+        .select({ key: messages.rawKey })
+        .from(messages)
+        .where(eq(messages.id, id))
+        .limit(1);
       if (saved?.key === rawKey) return id;
     }
-    if (written.length) await storage.delete(written);
+    if (written.length > 0) await storage.delete(written);
     throw error;
   }
   return id;

@@ -8,17 +8,28 @@ type Document = { info?: { title?: string; description?: string }; paths?: objec
 
 const METHODS = ["get", "put", "post", "delete", "patch"];
 
-const escapeHtml = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const escapeHtml = (text: string) =>
+  text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
 
 /** The group of an operation without a tag: the first word of its path after the version (`/v1/agents/{id}` is "Agents"). */
 const group = (path: string) => {
-  const word = path.split("/").filter(Boolean).find((part) => !/^v\d+$/.test(part)) ?? "other";
-  return word.charAt(0).toUpperCase() + word.slice(1).replace(/-/g, " ");
+  const word =
+    path
+      .split("/")
+      .filter(Boolean)
+      .find((part) => !/^v\d+$/.test(part)) ?? "other";
+  return word.charAt(0).toUpperCase() + word.slice(1).replaceAll("-", " ");
 };
 
 export function apiFallbackHtml(document: Document): string {
   const groups = new Map<string, string[]>();
-  for (const [path, item] of Object.entries((document.paths ?? {}) as Record<string, Record<string, Operation | undefined>>)) {
+  for (const [path, item] of Object.entries(
+    (document.paths ?? {}) as Record<string, Record<string, Operation | undefined>>,
+  )) {
     for (const method of METHODS) {
       const operation = item[method];
       if (!operation) continue;
@@ -27,7 +38,11 @@ export function apiFallbackHtml(document: Document): string {
       groups.set(tag, [...(groups.get(tag) ?? []), line]);
     }
   }
-  const sections = [...groups].map(([tag, lines]) => `<section><h2>${escapeHtml(tag)}</h2><ul>${lines.join("")}</ul></section>`).join("");
+  const sections = [...groups]
+    .map(
+      ([tag, lines]) => `<section><h2>${escapeHtml(tag)}</h2><ul>${lines.join("")}</ul></section>`,
+    )
+    .join("");
   return `<main class="api-fallback"><h1>AgenticID API reference</h1>
 <p>The AgenticID HTTP API: every operation with its request, response and the matching <code>agenticid</code> command. Send requests to <code>https://app.agenticid.cloud</code> with an API key. The interactive reference needs JavaScript; this list shows the same operations. See also the <a href="/docs">guides and command-line reference</a>.</p>${sections}</main>`;
 }

@@ -4,6 +4,7 @@ import { open, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
+
 import { run } from "./main";
 import type { Io } from "./types";
 
@@ -20,7 +21,10 @@ function secret(label: string): Promise<string | null> {
     process.stderr.write(label);
     const rl = createInterface({ input: process.stdin, terminal: true });
     // Hide the typed characters: readline echoes through output.write, so swallow it after the prompt.
-    const out = rl as unknown as { output: { write: (s: string) => boolean }; _writeToOutput: (s: string) => void };
+    const out = rl as unknown as {
+      output: { write: (s: string) => boolean };
+      _writeToOutput: (s: string) => void;
+    };
     out._writeToOutput = () => {};
     rl.question("", (answer) => {
       rl.close();
@@ -32,11 +36,15 @@ function secret(label: string): Promise<string | null> {
 
 // One file for every workspace and agent, like ~/.aws. AGENTICID_HOME moves it (tests, CI).
 const configDir = process.env.AGENTICID_HOME || join(homedir(), ".agenticid");
-const legacyConfigFile = join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "agenticid", "config.json");
+const legacyConfigFile = join(
+  process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
+  "agenticid",
+  "config.json",
+);
 
 const io: Io = {
   env: process.env,
-  tty: !!process.stdout.isTTY,
+  tty: Boolean(process.stdout.isTTY),
   stdin: () => readAll(process.stdin),
   secret,
   out: (text) => void process.stdout.write(text),
@@ -46,7 +54,10 @@ const io: Io = {
   configDir,
   legacyConfigFile,
   async folderFile() {
-    const handle = await open(".agenticid", constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK).catch((error) => {
+    const handle = await open(
+      ".agenticid",
+      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK,
+    ).catch((error) => {
       if (error.code !== "ENOENT") throw error;
       return undefined;
     });
@@ -55,7 +66,7 @@ const io: Io = {
       const stat = await handle.stat();
       // In the home folder, .agenticid is the config folder itself, not a folder selection.
       if (stat.isDirectory()) return;
-      if (!stat.isFile() || stat.size > 4096) throw Error();
+      if (!stat.isFile() || stat.size > 4096) throw new Error();
       return await handle.readFile();
     } finally {
       await handle.close();

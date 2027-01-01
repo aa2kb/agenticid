@@ -1,11 +1,14 @@
 /** The shipped file (backend/public/agenticid.mjs): current with the source, checksummed, and working end to end against a real HTTP server. */
 import { execFile } from "node:child_process";
-import { createServer, type Server } from "node:http";
 import { mkdtemp, readFile, stat } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
 // @ts-expect-error -- plain JavaScript build script
 import { bundle, sha256 } from "../../scripts/build-cli.mjs";
 
@@ -33,13 +36,29 @@ describe("the shipped CLI file", () => {
 
     beforeAll(async () => {
       server = createServer((req, res) => {
-        seen.push({ path: req.url ?? "", auth: req.headers.authorization, agent: req.headers["user-agent"] });
+        seen.push({
+          path: req.url ?? "",
+          auth: req.headers.authorization,
+          agent: req.headers["user-agent"],
+        });
         res.setHeader("content-type", "application/json");
         if (req.headers.authorization !== `Bearer ${KEY}`) {
           res.statusCode = 401;
-          return void res.end(JSON.stringify({ error: { code: "invalid_key", message: "That key is not valid" } }));
+          return void res.end(
+            JSON.stringify({ error: { code: "invalid_key", message: "That key is not valid" } }),
+          );
         }
-        res.end(JSON.stringify({ agent: { id: "ag_1", displayName: "Ada", address: "ada@mail.agenticid.cloud", status: "active" }, scopes: ["mail:self"] }));
+        res.end(
+          JSON.stringify({
+            agent: {
+              id: "ag_1",
+              displayName: "Ada",
+              address: "ada@mail.agenticid.cloud",
+              status: "active",
+            },
+            scopes: ["mail:self"],
+          }),
+        );
       });
       await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
       url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
@@ -48,9 +67,22 @@ describe("the shipped CLI file", () => {
     afterAll(() => void server.close());
 
     const cli = (args: string[], env: Record<string, string> = {}) =>
-      exec(process.execPath, [FILE, ...args], { cwd: home, env: { PATH: process.env.PATH, HOME: home, XDG_CONFIG_HOME: join(home, "cfg"), AGENTICID_API_URL: url, ...env } }).then(
+      exec(process.execPath, [FILE, ...args], {
+        cwd: home,
+        env: {
+          PATH: process.env.PATH,
+          HOME: home,
+          XDG_CONFIG_HOME: join(home, "cfg"),
+          AGENTICID_API_URL: url,
+          ...env,
+        },
+      }).then(
         (r) => ({ code: 0, out: r.stdout, err: r.stderr }),
-        (e: { code: number; stdout: string; stderr: string }) => ({ code: e.code, out: e.stdout, err: e.stderr }),
+        (error: { code: number; stdout: string; stderr: string }) => ({
+          code: error.code,
+          out: error.stdout,
+          err: error.stderr,
+        }),
       );
 
     it("logs in, keeps the key private in ~/.agenticid/config.yaml, and signs later calls with it, even from the home folder", async () => {

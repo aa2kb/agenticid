@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
+
 import { request } from "../support/app";
 import { sessionToken, signIn } from "../support/clerk";
 
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
-vi.mock("@clerk/backend", async (original) => (await import("../support/clerk-backend")).clerkBackendMock(await original()));
+vi.mock("@clerk/backend", async (original) =>
+  (await import("../support/clerk-backend")).clerkBackendMock(await original()),
+);
 
 const authenticate = vi.hoisted(() => vi.fn());
 vi.mock("@/server/clerk", async (original) => {
@@ -52,7 +55,9 @@ describe("app host", () => {
     const res = await request("/", { origin: APP });
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe("/sign-in?redirect=%2F");
-    for (const path of ["/app", "/app/settings"]) expect((await request(path, { origin: APP })).status, path).toBe(404);
+    for (const path of ["/app", "/app/settings"]) {
+      expect((await request(path, { origin: APP })).status, path).toBe(404);
+    }
   });
 
   it("sends the landing site's pages to the apex", async () => {
@@ -66,24 +71,44 @@ describe("app host", () => {
   it("serves its own paths, with Clerk", async () => {
     authenticate.mockClear();
     expect((await request("/api/me", { origin: APP })).status).toBe(401);
-    expect(authenticate).toHaveBeenCalledOnce();
+    expect(authenticate).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("screen API", () => {
-  it.each(["agents", "search", "inbox", "drive", "databases", "repositories", "calendar", "tasks", "keys", "settings"])("serves signed-in %s data after the page guard runs", async (screen) => {
+  it.each([
+    "agents",
+    "search",
+    "inbox",
+    "drive",
+    "databases",
+    "repositories",
+    "calendar",
+    "tasks",
+    "keys",
+    "settings",
+  ])("serves signed-in %s data after the page guard runs", async (screen) => {
     const who = signIn("reader@example.com");
-    const res = await request(`/api/console/${screen}?q=hello`, { origin: APP, cookie: who.token, document: true });
+    const res = await request(`/api/console/${screen}?q=hello`, {
+      origin: APP,
+      cookie: who.token,
+      document: true,
+    });
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toContain("no-store");
-    expect(await res.json()).toMatchObject({ props: { console: expect.any(Object) }, shared: { user: { email: who.email } } });
+    expect(await res.json()).toMatchObject({
+      props: { console: expect.any(Object) },
+      shared: { user: { email: who.email } },
+    });
   });
 
   it("keeps guards and query strings on the screen URL", async () => {
     for (const path of ["", "/agents?q=a%20b"]) {
-      const res = await request("/api/console" + path, { origin: APP });
+      const res = await request(`/api/console${path}`, { origin: APP });
       expect(res.status).toBe(302);
-      expect(res.headers.get("location")).toBe("/sign-in?" + new URLSearchParams({ redirect: path || "/" }));
+      expect(res.headers.get("location")).toBe(
+        `/sign-in?${new URLSearchParams({ redirect: path || "/" })}`,
+      );
     }
   });
 
@@ -91,6 +116,9 @@ describe("screen API", () => {
     const res = await request("/api/console/sign-in?redirect=/app/x", { origin: APP });
     expect(res.status).toBe(200);
     expect(res.headers.get("cache-control")).toContain("no-store");
-    expect(await res.json()).toMatchObject({ props: { email: "", redirectTo: "/" }, shared: { user: null } });
+    expect(await res.json()).toMatchObject({
+      props: { email: "", redirectTo: "/" },
+      shared: { user: null },
+    });
   });
 });

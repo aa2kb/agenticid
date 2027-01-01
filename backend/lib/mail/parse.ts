@@ -1,5 +1,6 @@
 /** Reads what we index from a raw message. A message that cannot be parsed is still kept, with empty fields. */
 import PostalMime from "postal-mime";
+
 import { htmlToText } from "./html-text";
 
 const SNIPPET = 200;
@@ -37,7 +38,19 @@ const people = (list: Person[] | undefined) =>
   );
 
 export async function parseMail(raw: ArrayBuffer): Promise<ParsedMail> {
-  const empty: ParsedMail = { fromAddress: "", fromName: "", subject: "", snippet: "", messageIdHeader: "", inReplyTo: "", referencesHeader: "", toJson: "[]", ccJson: "[]", authResults: "", attachments: [] };
+  const empty: ParsedMail = {
+    fromAddress: "",
+    fromName: "",
+    subject: "",
+    snippet: "",
+    messageIdHeader: "",
+    inReplyTo: "",
+    referencesHeader: "",
+    toJson: "[]",
+    ccJson: "[]",
+    authResults: "",
+    attachments: [],
+  };
   try {
     const mail = await PostalMime.parse(raw);
     const text = mail.text || (await htmlToText(mail.html ?? ""));
@@ -45,7 +58,7 @@ export async function parseMail(raw: ArrayBuffer): Promise<ParsedMail> {
       fromAddress: clip(mail.from?.address?.toLowerCase()),
       fromName: clip(mail.from?.name),
       subject: clip(mail.subject),
-      snippet: clip(text.replace(/\s+/g, " ").trim(), SNIPPET),
+      snippet: clip(text.replaceAll(/\s+/g, " ").trim(), SNIPPET),
       messageIdHeader: clip(mail.messageId),
       inReplyTo: clip(mail.inReplyTo),
       referencesHeader: clip(mail.references),
@@ -53,7 +66,11 @@ export async function parseMail(raw: ArrayBuffer): Promise<ParsedMail> {
       ccJson: people(mail.cc),
       // The first one is added by the receiving server (Cloudflare); later ones come from the sender's side.
       authResults: clip(mail.headers.find((h) => h.key === "authentication-results")?.value),
-      attachments: mail.attachments.map((a) => ({ filename: clip(a.filename ?? "", 255), contentType: clip(a.mimeType, 255) || "application/octet-stream", content: bytes(a.content) })),
+      attachments: mail.attachments.map((a) => ({
+        filename: clip(a.filename ?? "", 255),
+        contentType: clip(a.mimeType, 255) || "application/octet-stream",
+        content: bytes(a.content),
+      })),
     };
   } catch {
     return empty;

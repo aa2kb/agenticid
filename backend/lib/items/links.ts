@@ -5,9 +5,12 @@
  * never looked up again, so a link field costs no query.
  */
 import { createMiddleware } from "hono/factory";
-import type { ApiEnv } from "../api/route";
+
 import { APP_URL } from "@/lib/brand";
-import { ITEM_PATH, itemUrl, refString, type ItemKind } from "@/lib/items/refs";
+import { ITEM_PATH, itemUrl, refString } from "@/lib/items/refs";
+import type { ItemKind } from "@/lib/items/refs";
+
+import type { ApiEnv } from "../api/route";
 
 type Obj = Record<string, unknown>;
 export type LinkParent = { ref: string | null; url: string };
@@ -49,19 +52,72 @@ type Ctx = { agentId: string | null };
 
 /** Path of an answer (without /v1 or /api) → how to read the items in it. Only GET reads are matched. */
 const RULES: { match: RegExp; apply: (m: RegExpMatchArray, body: Obj, ctx: Ctx) => void }[] = [
-  { match: /^\/agents$/, apply: (_m, b) => each(b.agents, (a) => put(a, str(a.id) && `agent/${a.id}`, area("agents"))) },
-  { match: /^\/agents\/[^/]+$/, apply: (_m, b) => each(b.agent, (a) => put(a, str(a.id) && `agent/${a.id}`, area("agents"))) },
-  { match: /^\/me$/, apply: (_m, b) => each(b.agent, (a) => put(a, str(a.id) && `agent/${a.id}`, area("agents"))) },
-  { match: /^\/teams$/, apply: (_m, b) => each(b.teams, (t) => put(t, str(t.id) && `team/${t.id}`, area("org-chart"))) },
-  { match: /^\/teams\/[^/]+$/, apply: (_m, b) => each(b.team, (t) => put(t, str(t.id) && `team/${t.id}`, area("org-chart"))) },
-  { match: /^\/databases$/, apply: (_m, b) => each(b.databases, (d) => put(d, str(d.id) && `database/${d.id}`, area("databases"))) },
-  { match: /^\/databases\/([^/]+)$/, apply: (_m, b) => each(b.database, (d) => put(d, str(d.id) && `database/${d.id}`, area("databases"))) },
-  { match: /^\/databases\/([^/]+)\/tables$/, apply: (m, b) => each(b.tables, (t) => put(t, str(t.key) && `table/${m[1]}/${t.key}`, under("database", m[1]!))) },
-  { match: /^\/databases\/([^/]+)\/tables\/([^/]+)$/, apply: (m, b) => each(b.table, (t) => put(t, str(t.key) && `table/${m[1]}/${t.key}`, under("database", m[1]!))) },
-  { match: /^\/databases\/([^/]+)\/tables\/([^/]+)\/rows$/, apply: (m, b) => each(b.rows, (r) => put(r, str(r.id) && `row/${m[1]}/${m[2]}/${r.id}`, under("table", m[1]!, m[2]!))) },
-  { match: /^\/databases\/([^/]+)\/tables\/([^/]+)\/rows\/([^/]+)$/, apply: (m, b) => each(b.row, (r) => put(r, str(r.id) && `row/${m[1]}/${m[2]}/${r.id}`, under("table", m[1]!, m[2]!))) },
-  { match: /^\/drives$/, apply: (_m, b) => each(b.drives, (d) => put(d, str(d.id) && `drive/${d.id}`, area("drive"))) },
-  { match: /^\/drives\/([^/]+)$/, apply: (_m, b) => each(b.drive, (d) => put(d, str(d.id) && `drive/${d.id}`, area("drive"))) },
+  {
+    match: /^\/agents$/,
+    apply: (_m, b) => each(b.agents, (a) => put(a, str(a.id) && `agent/${a.id}`, area("agents"))),
+  },
+  {
+    match: /^\/agents\/[^/]+$/,
+    apply: (_m, b) => each(b.agent, (a) => put(a, str(a.id) && `agent/${a.id}`, area("agents"))),
+  },
+  {
+    match: /^\/me$/,
+    apply: (_m, b) => each(b.agent, (a) => put(a, str(a.id) && `agent/${a.id}`, area("agents"))),
+  },
+  {
+    match: /^\/teams$/,
+    apply: (_m, b) => each(b.teams, (t) => put(t, str(t.id) && `team/${t.id}`, area("org-chart"))),
+  },
+  {
+    match: /^\/teams\/[^/]+$/,
+    apply: (_m, b) => each(b.team, (t) => put(t, str(t.id) && `team/${t.id}`, area("org-chart"))),
+  },
+  {
+    match: /^\/databases$/,
+    apply: (_m, b) =>
+      each(b.databases, (d) => put(d, str(d.id) && `database/${d.id}`, area("databases"))),
+  },
+  {
+    match: /^\/databases\/([^/]+)$/,
+    apply: (_m, b) =>
+      each(b.database, (d) => put(d, str(d.id) && `database/${d.id}`, area("databases"))),
+  },
+  {
+    match: /^\/databases\/([^/]+)\/tables$/,
+    apply: (m, b) =>
+      each(b.tables, (t) =>
+        put(t, str(t.key) && `table/${m[1]}/${t.key}`, under("database", m[1]!)),
+      ),
+  },
+  {
+    match: /^\/databases\/([^/]+)\/tables\/([^/]+)$/,
+    apply: (m, b) =>
+      each(b.table, (t) =>
+        put(t, str(t.key) && `table/${m[1]}/${t.key}`, under("database", m[1]!)),
+      ),
+  },
+  {
+    match: /^\/databases\/([^/]+)\/tables\/([^/]+)\/rows$/,
+    apply: (m, b) =>
+      each(b.rows, (r) =>
+        put(r, str(r.id) && `row/${m[1]}/${m[2]}/${r.id}`, under("table", m[1]!, m[2]!)),
+      ),
+  },
+  {
+    match: /^\/databases\/([^/]+)\/tables\/([^/]+)\/rows\/([^/]+)$/,
+    apply: (m, b) =>
+      each(b.row, (r) =>
+        put(r, str(r.id) && `row/${m[1]}/${m[2]}/${r.id}`, under("table", m[1]!, m[2]!)),
+      ),
+  },
+  {
+    match: /^\/drives$/,
+    apply: (_m, b) => each(b.drives, (d) => put(d, str(d.id) && `drive/${d.id}`, area("drive"))),
+  },
+  {
+    match: /^\/drives\/([^/]+)$/,
+    apply: (_m, b) => each(b.drive, (d) => put(d, str(d.id) && `drive/${d.id}`, area("drive"))),
+  },
   {
     match: /^\/drives\/([^/]+)\/(nodes|files\/[^/]+)$/,
     apply: (m, b) => {
@@ -77,13 +133,24 @@ const RULES: { match: RegExp; apply: (m: RegExpMatchArray, body: Obj, ctx: Ctx) 
       each(b.node, node);
     },
   },
-  { match: /^\/tasks\/lists$/, apply: (_m, b) => each(b.lists, (l) => put(l, str(l.id) && `list/${l.id}`, area("tasks"))) },
-  { match: /^\/tasks\/lists\/[^/]+$/, apply: (_m, b) => each(b.list, (l) => put(l, str(l.id) && `list/${l.id}`, area("tasks"))) },
+  {
+    match: /^\/tasks\/lists$/,
+    apply: (_m, b) => each(b.lists, (l) => put(l, str(l.id) && `list/${l.id}`, area("tasks"))),
+  },
+  {
+    match: /^\/tasks\/lists\/[^/]+$/,
+    apply: (_m, b) => each(b.list, (l) => put(l, str(l.id) && `list/${l.id}`, area("tasks"))),
+  },
   {
     match: /^\/tasks(\/[^/]+)?$/,
     apply: (m, b) => {
       if (m[1] === "/lists") return;
-      const task = (t: Obj) => put(t, str(t.id) && `task/${t.id}`, isObj(t.list) && str(t.list.id) ? under("list", t.list.id as string) : area("tasks"));
+      const task = (t: Obj) =>
+        put(
+          t,
+          str(t.id) && `task/${t.id}`,
+          isObj(t.list) && str(t.list.id) ? under("list", t.list.id as string) : area("tasks"),
+        );
       each(b.tasks, task);
       each(b.task, task);
     },
@@ -91,22 +158,70 @@ const RULES: { match: RegExp; apply: (m: RegExpMatchArray, body: Obj, ctx: Ctx) 
   {
     match: /^\/calendar\/events(\/[^/]+)?$/,
     apply: (_m, b, ctx) => {
-      const event = (e: Obj) => put(e, str(e.id) && `event/${e.id}`, isObj(e.organizer) && str(e.organizer.id) ? under("calendar", e.organizer.id as string) : ctx.agentId ? under("calendar", ctx.agentId) : area("calendar"));
+      const event = (e: Obj) =>
+        put(
+          e,
+          str(e.id) && `event/${e.id}`,
+          isObj(e.organizer) && str(e.organizer.id)
+            ? under("calendar", e.organizer.id as string)
+            : ctx.agentId
+              ? under("calendar", ctx.agentId)
+              : area("calendar"),
+        );
       each(b.events, event);
       each(b.event, event);
     },
   },
-  { match: /^\/me\/threads$/, apply: (_m, b, ctx) => each(b.threads, (t) => put(t, str(t.id) && `thread/${t.id}`, ctx.agentId ? under("inbox", ctx.agentId) : area("inbox"))) },
+  {
+    match: /^\/me\/threads$/,
+    apply: (_m, b, ctx) =>
+      each(b.threads, (t) =>
+        put(
+          t,
+          str(t.id) && `thread/${t.id}`,
+          ctx.agentId ? under("inbox", ctx.agentId) : area("inbox"),
+        ),
+      ),
+  },
   {
     match: /^\/me\/(messages|threads\/[^/]+)$/,
     apply: (_m, b, ctx) => {
-      each(b.thread, (t) => put(t, str(t.id) && `thread/${t.id}`, ctx.agentId ? under("inbox", ctx.agentId) : area("inbox")));
-      const message = (x: Obj) => put(x, str(x.id) && `message/${x.id}`, str(x.threadId) ? under("thread", x.threadId as string) : ctx.agentId ? under("inbox", ctx.agentId) : area("inbox"));
+      each(b.thread, (t) =>
+        put(
+          t,
+          str(t.id) && `thread/${t.id}`,
+          ctx.agentId ? under("inbox", ctx.agentId) : area("inbox"),
+        ),
+      );
+      const message = (x: Obj) =>
+        put(
+          x,
+          str(x.id) && `message/${x.id}`,
+          str(x.threadId)
+            ? under("thread", x.threadId as string)
+            : ctx.agentId
+              ? under("inbox", ctx.agentId)
+              : area("inbox"),
+        );
       each(b.messages, message);
       each(b.message, message);
     },
   },
-  { match: /^\/me\/messages\/[^/]+$/, apply: (_m, b, ctx) => each(b.message, (x) => put(x, str(x.id) && `message/${x.id}`, str(x.threadId) ? under("thread", x.threadId as string) : ctx.agentId ? under("inbox", ctx.agentId) : area("inbox"))) },
+  {
+    match: /^\/me\/messages\/[^/]+$/,
+    apply: (_m, b, ctx) =>
+      each(b.message, (x) =>
+        put(
+          x,
+          str(x.id) && `message/${x.id}`,
+          str(x.threadId)
+            ? under("thread", x.threadId as string)
+            : ctx.agentId
+              ? under("inbox", ctx.agentId)
+              : area("inbox"),
+        ),
+      ),
+  },
 ];
 
 /** Adds the link fields to a parsed GET answer. Returns the same object. */
@@ -129,7 +244,10 @@ export const linkResponses = createMiddleware<ApiEnv>(async (c, next) => {
   if (c.req.method !== "GET" || c.res.status !== 200) return;
   if (!c.res.headers.get("content-type")?.includes("application/json")) return;
   if (c.req.path.includes(ITEM_PATH) || c.req.path.includes("/items/")) return;
-  const body = await c.res.clone().json().catch(() => null);
+  const body = await c.res
+    .clone()
+    .json()
+    .catch(() => null);
   if (!isObj(body)) return;
   addLinks(c.req.path, body, { agentId: c.var.actor?.readAgentId ?? c.var.actor?.agentId ?? null });
   const headers = new Headers(c.res.headers);

@@ -1,8 +1,9 @@
 /** Which workspace a session sees: the active one linked to its Clerk Organization. */
 import { workspaces } from "@schema";
-import { db } from "@/server/database";
 import { and, count, eq, inArray } from "void/db";
+
 import { WORKSPACE_LIMIT } from "@/lib/workspace/rules";
+import { db } from "@/server/database";
 
 export type Workspace = typeof workspaces.$inferSelect;
 
@@ -18,7 +19,7 @@ export async function workspaceForOrg(orgId: string | null | undefined): Promise
 
 /** The active workspaces linked to any of these organizations. */
 export async function workspacesForOrgs(orgIds: string[]): Promise<Workspace[]> {
-  if (!orgIds.length) return [];
+  if (orgIds.length === 0) return [];
   return db
     .select()
     .from(workspaces)
@@ -27,7 +28,10 @@ export async function workspacesForOrgs(orgIds: string[]): Promise<Workspace[]> 
 
 /** True when this person has created as many workspaces as one person may. */
 export async function reachedWorkspaceLimit(userId: string): Promise<boolean> {
-  const [row] = await db.select({ created: count() }).from(workspaces).where(eq(workspaces.createdByUserId, userId));
+  const [row] = await db
+    .select({ created: count() })
+    .from(workspaces)
+    .where(eq(workspaces.createdByUserId, userId));
   return (row?.created ?? 0) >= WORKSPACE_LIMIT;
 }
 

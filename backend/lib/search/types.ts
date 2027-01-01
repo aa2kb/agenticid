@@ -10,7 +10,15 @@ export type IndexKind = "drive" | "records" | "table";
 export type IndexSpec =
   | { kind: "drive"; instance: string; workspaceId: string; bucket: string }
   | { kind: "records"; instance: string; workspaceId: string; query: string }
-  | { kind: "table"; instance: string; workspaceId: string; d1: string; query: string; table: string; columns: string[] };
+  | {
+      kind: "table";
+      instance: string;
+      workspaceId: string;
+      d1: string;
+      query: string;
+      table: string;
+      columns: string[];
+    };
 
 /** One match as an instance returned it. Nothing here has been checked against the asker's access yet. */
 export type RawHit = {
@@ -54,10 +62,18 @@ export interface ConnectedSources {
 
 export type RecordItem = { id: string; key: string; status: string };
 export type RecordItems = {
-  upload(name: string, text: string, options: { metadata: Record<string, string> }): Promise<{ id: string; key: string }>;
+  upload(
+    name: string,
+    text: string,
+    options: { metadata: Record<string, string> },
+  ): Promise<{ id: string; key: string }>;
   delete(id: string): Promise<unknown>;
   get(id: string): { info(): Promise<RecordItem> };
-  list(options: { page: number; per_page: number; source: string }): Promise<{ result: RecordItem[] }>;
+  list(options: {
+    page: number;
+    per_page: number;
+    source: string;
+  }): Promise<{ result: RecordItem[] }>;
 };
 
 export interface SearchBackend {

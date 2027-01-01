@@ -1,12 +1,13 @@
-import { source } from '@/lib/source';
-import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layouts/docs/page';
-import { notFound } from 'next/navigation';
-import { getMDXComponents, isSiteLink } from '@/components/mdx';
-import type { Metadata } from 'next';
-import { createRelativeLink } from 'fumadocs-ui/mdx';
-import { pageJsonLd, pageMetadata } from '@/lib/seo';
+import { DocsBody, DocsDescription, DocsPage, DocsTitle } from "fumadocs-ui/layouts/docs/page";
+import { createRelativeLink } from "fumadocs-ui/mdx";
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 
-export default async function Page(props: PageProps<'/[[...slug]]'>) {
+import { getMDXComponents, isSiteLink } from "@/components/mdx";
+import { pageJsonLd, pageMetadata } from "@/lib/seo";
+import { source } from "@/lib/source";
+
+export default async function Page(props: PageProps<"/[[...slug]]">) {
   const params = await props.params;
   const page = source.getPage(params.slug);
   if (!page) notFound();
@@ -16,10 +17,10 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
 
   // Breadcrumbs for the structured data: each folder on the way, then the page itself.
   const trail = (params.slug ?? []).map((_, i, all) => {
-    const url = `/${all.slice(0, i + 1).join('/')}`;
+    const url = `/${all.slice(0, i + 1).join("/")}`;
     return { name: source.getPage(all.slice(0, i + 1))?.data.title ?? all[i]!, url };
   });
-  const jsonLd = pageJsonLd(page.data.title, page.data.description ?? '', page.url, trail);
+  const jsonLd = pageJsonLd(page.data.title, page.data.description ?? "", page.url, trail);
 
   return (
     <DocsPage toc={toc} full={page.data.full}>
@@ -30,7 +31,12 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
         <MDX
           components={getMDXComponents({
             // this allows you to link to other pages with relative file paths
-            a: ({ children, ...props }) => (isSiteLink(props.href) ? <a {...props}>{children}</a> : <RelativeLink {...props}>{children}</RelativeLink>),
+            a: ({ children, ...props }) =>
+              isSiteLink(props.href) ? (
+                <a {...props}>{children}</a>
+              ) : (
+                <RelativeLink {...props}>{children}</RelativeLink>
+              ),
           })}
         />
       </DocsBody>
@@ -42,10 +48,10 @@ export async function generateStaticParams() {
   return source.generateParams();
 }
 
-export async function generateMetadata(props: PageProps<'/[[...slug]]'>): Promise<Metadata> {
+export async function generateMetadata(props: PageProps<"/[[...slug]]">): Promise<Metadata> {
   const params = await props.params;
   const page = source.getPage(params.slug);
   if (!page) notFound();
 
-  return pageMetadata(page.data.title, page.data.description ?? '', page.url);
+  return pageMetadata(page.data.title, page.data.description ?? "", page.url);
 }

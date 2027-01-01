@@ -20,10 +20,18 @@ export type Io = {
 };
 
 /** `list` is repeatable and split at commas; `repeat` is repeatable and keeps commas (filters, `key=value` pairs). */
-export type Flag = { name: string; type: "string" | "boolean" | "list" | "number" | "repeat"; description: string; short?: string };
+export type Flag = {
+  name: string;
+  type: "string" | "boolean" | "list" | "number" | "repeat";
+  description: string;
+  short?: string;
+};
 export type Positional = { name: string; description: string; required?: boolean };
 
-export type Parsed = { positionals: string[]; flags: Record<string, string | boolean | string[] | number | undefined> };
+export type Parsed = {
+  positionals: string[];
+  flags: Record<string, string | boolean | string[] | number | undefined>;
+};
 
 export type Command = {
   path: string[];
@@ -55,7 +63,14 @@ export type Context = {
    * One API request. `key` overrides the saved key (login); `raw` returns bytes instead of JSON. `extra.bytes` sends
    * a file as the body (octet-stream); `extra.headers` adds request headers (a file's `Range`). `extra.anonymous` sends no key at all (a guest's private link is its own authorization).
    */
-  call: (method: string, path: string, body?: unknown, key?: string, raw?: boolean, extra?: { bytes?: Uint8Array; headers?: Record<string, string>; anonymous?: boolean }) => Promise<unknown>;
+  call: (
+    method: string,
+    path: string,
+    body?: unknown,
+    key?: string,
+    raw?: boolean,
+    extra?: { bytes?: Uint8Array; headers?: Record<string, string>; anonymous?: boolean },
+  ) => Promise<unknown>;
   fail: (code: string, message: string, exit: number) => never;
 };
 

@@ -4,8 +4,9 @@
  * the id of its first message.
  */
 import { messages } from "@schema";
-import { db } from "@/server/database";
 import { and, eq, inArray, or, sql } from "void/db";
+
+import { db } from "@/server/database";
 
 const MAX_CANDIDATES = 10;
 
@@ -13,18 +14,31 @@ const MAX_CANDIDATES = 10;
 export const messageIdsOf = (header: string): string[] => header.match(/<[^<>\s]{1,998}>/g) ?? [];
 
 export const bracketed = (id: string) => (id.startsWith("<") ? id : `<${id}>`);
-const plain = (id: string) => id.replace(/^<|>$/g, "");
+const plain = (id: string) => id.replaceAll(/^<|>$/g, "");
 
 /** The ids a reply to this message can name, answered first, then the references from the newest. */
 const candidatesOf = (inReplyTo: string, references: string) =>
-  [...new Set([...messageIdsOf(inReplyTo), ...messageIdsOf(references).toReversed()])].slice(0, MAX_CANDIDATES);
+  [...new Set([...messageIdsOf(inReplyTo), ...messageIdsOf(references).toReversed()])].slice(
+    0,
+    MAX_CANDIDATES,
+  );
 
-export async function findThreadId(workspaceId: string, agentId: string, inReplyTo: string, references: string): Promise<string | null> {
+export async function findThreadId(
+  workspaceId: string,
+  agentId: string,
+  inReplyTo: string,
+  references: string,
+): Promise<string | null> {
   const candidates = candidatesOf(inReplyTo, references);
-  if (!candidates.length) return null;
-  const sent = (id: string) => sql`strpos(' ' || ${messages.providerMessageId} || ' ', ${` ${plain(id)} `}) > 0`;
+  if (candidates.length === 0) return null;
+  const sent = (id: string) =>
+    sql`strpos(' ' || ${messages.providerMessageId} || ' ', ${` ${plain(id)} `}) > 0`;
   const rows = await db
-    .select({ threadId: messages.threadId, header: messages.messageIdHeader, provider: messages.providerMessageId })
+    .select({
+      threadId: messages.threadId,
+      header: messages.messageIdHeader,
+      provider: messages.providerMessageId,
+    })
     .from(messages)
     .where(
       and(
@@ -34,7 +48,9 @@ export async function findThreadId(workspaceId: string, agentId: string, inReply
       ),
     );
   for (const candidate of candidates) {
-    const hit = rows.find((r) => r.header === candidate || ` ${r.provider} `.includes(` ${plain(candidate)} `));
+    const hit = rows.find(
+      (r) => r.header === candidate || ` ${r.provider} `.includes(` ${plain(candidate)} `),
+    );
     if (hit?.threadId) return hit.threadId;
   }
   return null;

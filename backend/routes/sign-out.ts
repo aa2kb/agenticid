@@ -1,4 +1,5 @@
 import { defineHandler } from "void";
+
 import { SIGN_IN_PATH } from "@/lib/brand";
 import { expiredCookies, sessionCookieNames } from "@/server/sign-out";
 
@@ -8,7 +9,10 @@ import { expiredCookies, sessionCookieNames } from "@/server/sign-out";
  * it is also the way out of a stuck browser (docs/console.md). It changes nothing but the visitor's own cookies.
  */
 export const GET = defineHandler((c) => {
-  for (const cookie of expiredCookies(sessionCookieNames(c.req.header("cookie")), new URL(c.req.url).hostname)) {
+  for (const cookie of expiredCookies(
+    sessionCookieNames(c.req.header("cookie")),
+    new URL(c.req.url).hostname,
+  )) {
     c.header("Set-Cookie", cookie, { append: true });
   }
   c.header("Cache-Control", "no-store");

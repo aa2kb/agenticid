@@ -1,4 +1,6 @@
-import { defineHandler, type InferProps } from "void";
+import { defineHandler } from "void";
+import type { InferProps } from "void";
+
 import { ApiProblem } from "@/server/api/problem";
 import { rsvpView } from "@/server/planning/rsvp";
 

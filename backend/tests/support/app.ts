@@ -3,63 +3,64 @@
  * Add a line here for each route or page loader a test calls.
  */
 import { Hono } from "hono";
+
 import hostsMiddleware from "../../middleware/00.hosts";
 import clerkMiddleware from "../../middleware/01.clerk";
-import * as keysPage from "../../pages/keys.server";
-import * as agentPage from "../../pages/agents/[slug].server";
 import * as agentsPage from "../../pages/agents.server";
+import * as agentPage from "../../pages/agents/[slug].server";
 import * as calendarPage from "../../pages/calendar.server";
 import * as databasesPage from "../../pages/databases.server";
+import * as demoInboxPage from "../../pages/demo/inbox.server";
 import * as drivePage from "../../pages/drive.server";
-import * as tasksPage from "../../pages/tasks.server";
 import * as inboxPage from "../../pages/inbox.server";
 import * as appPage from "../../pages/index.server";
+import * as keysPage from "../../pages/keys.server";
 import * as orgChartPage from "../../pages/org-chart.server";
-import * as settingsPage from "../../pages/settings.server";
-import * as webhooksPage from "../../pages/webhooks.server";
-import * as demoInboxPage from "../../pages/demo/inbox.server";
 import * as rsvpPage from "../../pages/rsvp/[token].server";
+import * as settingsPage from "../../pages/settings.server";
 import * as signInPage from "../../pages/sign-in.server";
-import * as installSh from "../../routes/install.sh";
-import * as llms from "../../routes/llms.txt";
-import * as mcp from "../../routes/mcp";
-import * as agentApi from "../../routes/v1/[...path]";
-import * as consoleDrives from "../../routes/api/drives/[...path]";
-import * as consoleDatabases from "../../routes/api/databases/[...path]";
-import * as consoleRepos from "../../routes/api/repos/[...path]";
-import * as git from "../../routes/git/[...path]";
-import * as consoleCalendar from "../../routes/api/calendar/[...path]";
-import * as consoleTasks from "../../routes/api/tasks/[...path]";
-import * as consoleTeams from "../../routes/api/teams/[...path]";
-import * as consoleInvitations from "../../routes/api/invitations/[...path]";
-import * as consoleAgentProfile from "../../routes/api/agents/[...path]";
+import * as tasksPage from "../../pages/tasks.server";
+import * as webhooksPage from "../../pages/webhooks.server";
+import * as accessRequests from "../../routes/api/access-requests";
 import * as agentsRoute from "../../routes/api/agents";
+import * as consoleAgentProfile from "../../routes/api/agents/[...path]";
 import * as consoleKeys from "../../routes/api/agents/[slug]/keys";
 import * as consoleKey from "../../routes/api/agents/[slug]/keys/[id]";
-import * as accessRequests from "../../routes/api/access-requests";
-import * as rsvpRoute from "../../routes/api/rsvp/[token]";
+import * as consoleCalendar from "../../routes/api/calendar/[...path]";
 import * as homeData from "../../routes/api/console";
-import * as signInData from "../../routes/api/console/sign-in";
-import * as searchScreen from "../../routes/api/console/search";
-import * as inboxScreen from "../../routes/api/console/inbox";
-import * as driveScreen from "../../routes/api/console/drive";
-import * as databasesScreen from "../../routes/api/console/databases";
-import * as repositoriesScreen from "../../routes/api/console/repositories";
-import * as calendarScreen from "../../routes/api/console/calendar";
-import * as tasksScreen from "../../routes/api/console/tasks";
-import * as keysScreen from "../../routes/api/console/keys";
-import * as settingsScreen from "../../routes/api/console/settings";
 import * as agentsData from "../../routes/api/console/agents";
+import * as calendarScreen from "../../routes/api/console/calendar";
+import * as databasesScreen from "../../routes/api/console/databases";
+import * as driveScreen from "../../routes/api/console/drive";
+import * as inboxScreen from "../../routes/api/console/inbox";
+import * as keysScreen from "../../routes/api/console/keys";
+import * as repositoriesScreen from "../../routes/api/console/repositories";
+import * as searchScreen from "../../routes/api/console/search";
+import * as settingsScreen from "../../routes/api/console/settings";
+import * as signInData from "../../routes/api/console/sign-in";
+import * as tasksScreen from "../../routes/api/console/tasks";
+import * as consoleDatabases from "../../routes/api/databases/[...path]";
+import * as consoleDrives from "../../routes/api/drives/[...path]";
 import * as health from "../../routes/api/health";
+import * as consoleInvitations from "../../routes/api/invitations/[...path]";
 import * as me from "../../routes/api/me";
 import * as messageList from "../../routes/api/messages";
 import * as attachmentFile from "../../routes/api/messages/[id]/attachments/[attachmentId]";
 import * as rawFile from "../../routes/api/messages/[id]/raw";
+import * as consoleRepos from "../../routes/api/repos/[...path]";
+import * as rsvpRoute from "../../routes/api/rsvp/[token]";
+import * as consoleTasks from "../../routes/api/tasks/[...path]";
+import * as consoleTeams from "../../routes/api/teams/[...path]";
 import * as settings from "../../routes/api/workspace/[...path]";
 import * as workspaces from "../../routes/api/workspaces";
+import * as git from "../../routes/git/[...path]";
+import * as installSh from "../../routes/install.sh";
+import * as llms from "../../routes/llms.txt";
+import * as mcp from "../../routes/mcp";
 import * as pricing from "../../routes/pricing";
 import * as signOut from "../../routes/sign-out";
 import * as signUp from "../../routes/sign-up";
+import * as agentApi from "../../routes/v1/[...path]";
 
 export const TEST_ORIGIN = "https://app.example.com";
 
@@ -90,21 +91,77 @@ const app = new Hono()
   .get("/llms.txt", route(llms.GET as Handler) as never)
   .get("/install.sh", route(installSh.GET as Handler) as never)
   .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/v1/*", route(agentApi.GET as Handler) as never)
-  .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/drives/*", route(consoleDrives.GET as Handler) as never)
-  .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/drives", route(consoleDrives.GET as Handler) as never)
-  .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/databases/*", route(consoleDatabases.GET as Handler) as never)
-  .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/databases", route(consoleDatabases.GET as Handler) as never)
-  .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/repos/*", route(consoleRepos.GET as Handler) as never)
-  .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/repos", route(consoleRepos.GET as Handler) as never)
+  .on(
+    ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    "/api/drives/*",
+    route(consoleDrives.GET as Handler) as never,
+  )
+  .on(
+    ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    "/api/drives",
+    route(consoleDrives.GET as Handler) as never,
+  )
+  .on(
+    ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    "/api/databases/*",
+    route(consoleDatabases.GET as Handler) as never,
+  )
+  .on(
+    ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    "/api/databases",
+    route(consoleDatabases.GET as Handler) as never,
+  )
+  .on(
+    ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    "/api/repos/*",
+    route(consoleRepos.GET as Handler) as never,
+  )
+  .on(
+    ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    "/api/repos",
+    route(consoleRepos.GET as Handler) as never,
+  )
   .on(["GET", "POST"], "/git/*", route(git.GET as Handler) as never)
-  .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/calendar/*", route(consoleCalendar.GET as Handler) as never)
-  .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/tasks/*", route(consoleTasks.GET as Handler) as never)
-  .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/teams/*", route(consoleTeams.GET as Handler) as never)
-  .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/teams", route(consoleTeams.GET as Handler) as never)
-  .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/invitations/*", route(consoleInvitations.GET as Handler) as never)
-  .on(["GET", "POST", "PATCH", "PUT", "DELETE"], "/api/invitations", route(consoleInvitations.GET as Handler) as never)
-  .on(["GET", "POST", "PUT"], "/api/agents/:slug/:kind{profile|activity|avatar}/*", route(consoleAgentProfile.GET as Handler) as never)
-  .on(["GET", "POST", "PUT"], "/api/agents/:slug/:kind{profile|activity|avatar}", route(consoleAgentProfile.GET as Handler) as never)
+  .on(
+    ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    "/api/calendar/*",
+    route(consoleCalendar.GET as Handler) as never,
+  )
+  .on(
+    ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    "/api/tasks/*",
+    route(consoleTasks.GET as Handler) as never,
+  )
+  .on(
+    ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    "/api/teams/*",
+    route(consoleTeams.GET as Handler) as never,
+  )
+  .on(
+    ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    "/api/teams",
+    route(consoleTeams.GET as Handler) as never,
+  )
+  .on(
+    ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    "/api/invitations/*",
+    route(consoleInvitations.GET as Handler) as never,
+  )
+  .on(
+    ["GET", "POST", "PATCH", "PUT", "DELETE"],
+    "/api/invitations",
+    route(consoleInvitations.GET as Handler) as never,
+  )
+  .on(
+    ["GET", "POST", "PUT"],
+    "/api/agents/:slug/:kind{profile|activity|avatar}/*",
+    route(consoleAgentProfile.GET as Handler) as never,
+  )
+  .on(
+    ["GET", "POST", "PUT"],
+    "/api/agents/:slug/:kind{profile|activity|avatar}",
+    route(consoleAgentProfile.GET as Handler) as never,
+  )
   .on(["GET", "POST", "DELETE"], "/mcp", route(mcp.POST as Handler) as never)
   .get("/api/me", route(me.GET as Handler) as never)
   .get("/api/workspace/*", route(settings.GET as Handler) as never)
@@ -141,13 +198,29 @@ const app = new Hono()
   .get("/demo/inbox", route(demoInboxPage.loader as Handler) as never)
   .get("/sign-in", route(signInPage.loader as Handler) as never);
 
-type Options = { origin?: string; bearer?: string; cookie?: string; document?: boolean; method?: "POST" | "PATCH" | "PUT" | "DELETE"; body?: string | Uint8Array; headers?: Record<string, string> };
+type Options = {
+  origin?: string;
+  bearer?: string;
+  cookie?: string;
+  document?: boolean;
+  method?: "POST" | "PATCH" | "PUT" | "DELETE";
+  body?: string | Uint8Array;
+  headers?: Record<string, string>;
+};
 
 /** Sends a request. `origin`: another host than the app's; `bearer`: Authorization token; `cookie`: __session token; `document`: a browser page load. */
-export function request(path: string, { origin = TEST_ORIGIN, bearer, cookie, document, method, body, headers: extra }: Options = {}) {
+export function request(
+  path: string,
+  { origin = TEST_ORIGIN, bearer, cookie, document, method, body, headers: extra }: Options = {},
+) {
   const headers = new Headers(extra);
   if (bearer) headers.set("authorization", `Bearer ${bearer}`);
-  if (cookie) headers.set("cookie", `__session=${cookie}; __client_uat=${Math.floor(Date.now() / 1000) - 10}`);
+  if (cookie) {
+    headers.set(
+      "cookie",
+      `__session=${cookie}; __client_uat=${Math.floor(Date.now() / 1000) - 10}`,
+    );
+  }
   if (document) {
     headers.set("accept", "text/html");
     headers.set("sec-fetch-dest", "document");

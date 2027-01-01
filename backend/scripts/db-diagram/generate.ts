@@ -1,6 +1,7 @@
 /** Writes backend/db/database-schema.md (Mermaid ER diagram) from db/schema.ts. Run by `pnpm run db:generate`. */
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
+
 import * as schema from "../../db/schema.ts";
 import { tablesOf, toMarkdown } from "./mermaid.ts";
 

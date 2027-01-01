@@ -1,20 +1,26 @@
+import { messages } from "@schema";
+import { eq } from "void/db";
+import { storage } from "void/storage";
+
 /** One immutable envelope per accepted delivery. The original RFC 822 bytes follow the JSON line. */
 import { db } from "@/server/database";
-import { eq } from "void/db";
-import { messages } from "@schema";
-import { storage } from "void/storage";
+
 import { readOnly } from "../cutover";
 import { newId } from "../ids";
 import { parseMail } from "./parse";
-import { findRecipient, type Recipient } from "./recipients";
-import { type Envelope, storeMail } from "./store";
+import { findRecipient } from "./recipients";
+import type { Recipient } from "./recipients";
+import { storeMail } from "./store";
+import type { Envelope } from "./store";
 
 const prefix = "deferred-mail/v1/";
 type Delivery = { id: string; at: number; recipient: Recipient; envelope: Envelope };
 
 export async function deferMail(recipient: Recipient, envelope: Envelope, raw: ArrayBuffer) {
   const id = newId("msg");
-  const header = new TextEncoder().encode(JSON.stringify({ id, at: Date.now(), recipient, envelope }) + "\n");
+  const header = new TextEncoder().encode(
+    `${JSON.stringify({ id, at: Date.now(), recipient, envelope })}\n`,
+  );
   const bytes = new Uint8Array(header.length + raw.byteLength);
   bytes.set(header);
   bytes.set(new Uint8Array(raw), header.length);
@@ -28,17 +34,30 @@ async function replay(key: string) {
   if (!object) return;
   const bytes = new Uint8Array(await object.arrayBuffer());
   const boundary = bytes.indexOf(10);
-  if (boundary < 1) throw Error("Invalid archived envelope");
-  const { id, at, recipient, envelope } = JSON.parse(new TextDecoder().decode(bytes.subarray(0, boundary))) as Delivery;
-  if (prefix + id !== key) throw Error("Delivery ID mismatch");
+  if (boundary < 1) throw new Error("Invalid archived envelope");
+  const { id, at, recipient, envelope } = JSON.parse(
+    new TextDecoder().decode(bytes.subarray(0, boundary)),
+  ) as Delivery;
+  if (prefix + id !== key) throw new Error("Delivery ID mismatch");
   const [saved] = await db.select().from(messages).where(eq(messages.id, id)).limit(1);
   if (saved) {
-    if (saved.mailboxId !== recipient.mailboxId || saved.workspaceId !== recipient.workspaceId || saved.agentId !== recipient.agentId)
+    if (
+      saved.mailboxId !== recipient.mailboxId ||
+      saved.workspaceId !== recipient.workspaceId ||
+      saved.agentId !== recipient.agentId
+    ) {
       throw Error("Delivery owner changed");
+    }
   } else {
     const current = await findRecipient(envelope.to);
-    if (!current || current.mailboxId !== recipient.mailboxId || current.agentId !== recipient.agentId || current.workspaceId !== recipient.workspaceId)
+    if (
+      !current ||
+      current.mailboxId !== recipient.mailboxId ||
+      current.agentId !== recipient.agentId ||
+      current.workspaceId !== recipient.workspaceId
+    ) {
       throw Error("Delivery needs recipient review");
+    }
     const raw = bytes.slice(boundary + 1).buffer;
     await storeMail(recipient, envelope, raw, await parseMail(raw), new Date(at), id);
   }

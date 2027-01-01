@@ -1,5 +1,6 @@
 /** The R2 client: signed S3 calls, bucket creation that converges, byte ranges. */
 import { afterEach, describe, expect, it, vi } from "vitest";
+
 import { parseRange, s3Store, StorageError } from "@/server/drive/store";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -8,7 +9,11 @@ const stub = (respond: (url: string, init: RequestInit) => Response) => {
   const calls: { url: string; method: string; auth: string }[] = [];
   vi.stubGlobal("fetch", async (input: Request | string | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(input, init);
-    calls.push({ url: request.url, method: request.method, auth: request.headers.get("authorization") ?? "" });
+    calls.push({
+      url: request.url,
+      method: request.method,
+      auth: request.headers.get("authorization") ?? "",
+    });
     return respond(request.url, { method: request.method });
   });
   return calls;
@@ -19,16 +24,23 @@ describe("s3Store", () => {
 
   it("creates a bucket with a signed PUT on the account endpoint", async () => {
     const calls = stub(() => new Response(null, { status: 200 }));
-    expect(await store().createBucket("abcdefghijklmnopqrstuvwxyz-abcdefghijklmnopqrstuvwxyz")).toBe("created");
+    expect(
+      await store().createBucket("abcdefghijklmnopqrstuvwxyz-abcdefghijklmnopqrstuvwxyz"),
+    ).toBe("created");
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ method: "PUT", url: "https://acct123.r2.cloudflarestorage.com/abcdefghijklmnopqrstuvwxyz-abcdefghijklmnopqrstuvwxyz" });
+    expect(calls[0]).toMatchObject({
+      method: "PUT",
+      url: "https://acct123.r2.cloudflarestorage.com/abcdefghijklmnopqrstuvwxyz-abcdefghijklmnopqrstuvwxyz",
+    });
     expect(calls[0]!.auth).toContain("AWS4-HMAC-SHA256");
     expect(calls[0]!.auth).toContain("key-id/");
     expect(calls[0]!.auth).not.toContain("secret");
   });
 
   it("treats a bucket we already own as created, and anything else as a failure", async () => {
-    stub(() => new Response("<Error><Code>BucketAlreadyOwnedByYou</Code></Error>", { status: 409 }));
+    stub(
+      () => new Response("<Error><Code>BucketAlreadyOwnedByYou</Code></Error>", { status: 409 }),
+    );
     expect(await store().createBucket("b")).toBe("exists");
     stub(() => new Response("<Error><Code>BucketAlreadyExists</Code></Error>", { status: 409 }));
     await expect(store().createBucket("b")).rejects.toBeInstanceOf(StorageError);
@@ -37,11 +49,23 @@ describe("s3Store", () => {
   });
 
   it("reads and writes objects by bucket and key", async () => {
-    const calls = stub((_url, init) => (init.method === "GET" ? new Response("hello", { status: 200, headers: { "content-length": "5" } }) : new Response(null, { status: 200 })));
-    await store().put("bkt", "nodes/n1", new TextEncoder().encode("hello").buffer as ArrayBuffer, "application/octet-stream");
+    const calls = stub((_url, init) =>
+      init.method === "GET"
+        ? new Response("hello", { status: 200, headers: { "content-length": "5" } })
+        : new Response(null, { status: 200 }),
+    );
+    await store().put(
+      "bkt",
+      "nodes/n1",
+      new TextEncoder().encode("hello").buffer,
+      "application/octet-stream",
+    );
     const got = await store().get("bkt", "nodes/n1", { start: 0, end: 4 });
     expect(await new Response(got!.body as BodyInit).text()).toBe("hello");
-    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(["PUT https://acct123.r2.cloudflarestorage.com/bkt/nodes/n1", "GET https://acct123.r2.cloudflarestorage.com/bkt/nodes/n1"]);
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      "PUT https://acct123.r2.cloudflarestorage.com/bkt/nodes/n1",
+      "GET https://acct123.r2.cloudflarestorage.com/bkt/nodes/n1",
+    ]);
   });
 });
 

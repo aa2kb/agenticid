@@ -1,9 +1,11 @@
-import { screenUrl } from "@/server/screen-url";
-import { defineHandler, defineHead, type InferProps } from "void";
+import { defineHandler, defineHead } from "void";
+import type { InferProps } from "void";
+
 import { isSiteHost } from "@/lib/hosts";
 import { notFoundHead } from "@/lib/seo/pages";
 import { homePage } from "@/server/console";
 import { signInPath } from "@/server/guards";
+import { screenUrl } from "@/server/screen-url";
 
 export type Props = InferProps<typeof loader>;
 
@@ -20,4 +22,6 @@ export const loader = defineHandler(async (c) => {
   return homePage(user, c.get("orgId"), c.get("orgRole"));
 });
 
-export const head = defineHead((c) => (isSiteHost(new URL(c.req.url)) ? notFoundHead() : { title: "AgenticID" }));
+export const head = defineHead((c) =>
+  isSiteHost(new URL(c.req.url)) ? notFoundHead() : { title: "AgenticID" },
+);
