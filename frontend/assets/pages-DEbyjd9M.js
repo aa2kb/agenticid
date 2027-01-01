@@ -1,1 +1,0 @@
-import{t as e}from"./home-screen-CF99vMFq.js";import{C as t,n}from"./index-BOG6D0N6.js";var r=t(n(),1);function i({screen:t,...n}){return(0,r.jsx)(e,{...n})}export{i as default};

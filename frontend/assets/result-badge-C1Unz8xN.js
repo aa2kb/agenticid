@@ -1,0 +1,1 @@
+import{a as e}from"./indicators-CKbbD7uq.js";import{C as t,n}from"./index-nm6mod6M.js";var r=t(n(),1),i={delivered:{label:`Delivered`,variant:`success-light`},retrying:{label:`Retrying`,variant:`warning-light`},failed:{label:`Failed`,variant:`destructive-light`}};function a({result:t}){let{label:n,variant:a}=i[t];return(0,r.jsx)(e,{tone:a,label:n})}export{a as t};
