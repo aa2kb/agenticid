@@ -19,5 +19,10 @@
     "file": "backend/public/**",
     "rule": "ignored-files",
     "reason": "Build output or generated types"
+  },
+  {
+    "file": "backend/lib/shared/api/operations.ts",
+    "rule": "ignored-files",
+    "reason": "Build output or generated types"
   }
 ]

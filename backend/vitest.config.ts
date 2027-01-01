@@ -22,7 +22,11 @@ export default mergeConfig(
           test: {
             name: "server",
             environment: "node",
-            include: ["lib/**/*.test.ts", "tests/server/**/*.test.ts"],
+            include: [
+              "lib/**/*.test.ts",
+              "scripts/api-types/**/*.test.ts",
+              "tests/server/**/*.test.ts",
+            ],
             exclude: ["lib/shared/**", "node_modules/**"],
             setupFiles: ["./tests/support/html-rewriter.ts", "./tests/support/mock-stores.ts"],
           },
@@ -36,7 +40,7 @@ export default mergeConfig(
               "lib/shared/**/*.test.ts",
               "src/{lib,hooks,components}/**/*.test.{ts,tsx}",
               "tests/pages/**/*.test.tsx",
-              "scripts/**/*.test.ts",
+              "scripts/{brand,db-diagram}/**/*.test.ts",
             ],
             setupFiles: ["./tests/support/dom-setup.ts"],
           },

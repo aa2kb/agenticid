@@ -1,6 +1,6 @@
 {
   "extends": ["./scripts/lint/rules.jsonc"],
   "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
-  "ignorePatterns": ["frontend/**", "backend/public/**"],
+  "ignorePatterns": ["frontend/**", "backend/public/**", "backend/lib/shared/api/operations.ts"],
   "overrides": []
 }
