@@ -3,7 +3,7 @@ import { and, eq, isNotNull, isNull } from "void/db";
 import { env } from "void/env";
 import { db } from "./database";
 import { lookup, profile, source } from "./clerk-source";
-import { deleteUser, directoryWrite, markSync, putMember, putOrg, putUser, type Member } from "./directory";
+import { closeMemberships, deleteUser, directoryWrite, markSync, putMember, putOrg, putUser, type Member } from "./directory";
 
 type Page<T> = { data: T[]; totalCount: number };
 async function complete<T extends {id: string}>(page: (offset: number) => Promise<Page<T>>) {
@@ -67,21 +67,26 @@ export async function reconcile(instanceId: string, api = source()) {
   }
   checkRemoval(removed.length, roster.length);
   const profiles = [...people.values()].map(profile);
-  await directoryWrite(async tx => {
+  const orphaned = await directoryWrite(async tx => {
     for (const id of gone) await deleteUser(tx, id, started);
     for (const id of closed) await putOrg(tx, { id, name: "", clerkUpdatedAt: started, deletedAt: started });
     for (const row of removed) await putMember(tx, { ...row, clerkUpdatedAt: started, deletedAt: started });
     for (const person of profiles) await putUser(tx, person);
     for (const org of groups.values()) await putOrg(tx, { id: org.id, name: org.name, clerkUpdatedAt: new Date(org.updatedAt), deletedAt: null });
     for (const row of active) await putMember(tx, row);
+    // Repairs memberships left open by an organization deletion that was processed earlier.
+    const count = await closeMemberships(tx);
     await markSync(tx, instanceId, "reconciledAt");
+    return count;
   });
-  console.info("Clerk reconciliation complete", { users: people.size, organizations: groups.size, memberships: active.length, removed: gone.length + closed.length + removed.length });
+  console.info("Clerk reconciliation complete", { users: people.size, organizations: groups.size, memberships: active.length, removed: gone.length + closed.length + removed.length, orphaned });
 }
 
 export async function dailyDirectory() {
   const id = env.CLERK_INSTANCE_ID;
   if (!id || !env.CLERK_WEBHOOK_SIGNING_SECRET) return;
   const [state] = await db.select().from(clerkDirectory).where(eq(clerkDirectory.instanceId, id));
-  if (!state?.reconciledAt || Date.now() - state.reconciledAt.getTime() >= 86400000) await reconcile(id);
+  if (!state?.reconciledAt || Date.now() - state.reconciledAt.getTime() >= 86400000) return reconcile(id);
+  // Between full runs, repair local leftovers without calling Clerk.
+  await directoryWrite(tx => closeMemberships(tx));
 }

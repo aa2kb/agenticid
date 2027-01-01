@@ -1,5 +1,5 @@
 import { clerkDirectory, clerkMemberships as members, clerkOrganizations as orgs, repoTokens, users, workspaces, type User } from "@schema";
-import { and, desc, eq, isNull, sql } from "void/db";
+import { and, desc, eq, isNotNull, isNull, sql } from "void/db";
 import { env } from "void/env";
 import { db } from "./database";
 
@@ -63,7 +63,20 @@ export async function deleteUser(tx: Tx, id: string, at: Date) {
   await revoke(tx, at, row.id);
 }
 
+/** Clerk may send no event per member when an organization is deleted. Closes every open membership of deleted organizations. */
+export async function closeMemberships(tx: Tx, orgId?: string) {
+  const closed = await tx.update(members).set({ deletedAt: orgs.deletedAt, clerkUpdatedAt: sql`greatest(${members.clerkUpdatedAt}, ${orgs.deletedAt})` })
+    .from(orgs).where(and(eq(members.orgId, orgs.id), isNotNull(orgs.deletedAt), isNull(members.deletedAt), orgId ? eq(orgs.id, orgId) : undefined))
+    .returning({ id: members.id });
+  return closed.length;
+}
+
 export async function putOrg(tx: Tx, next: Org) {
+  await saveOrg(tx, next);
+  if (next.deletedAt) await closeMemberships(tx, next.id);
+}
+
+async function saveOrg(tx: Tx, next: Org) {
   const [old] = await tx.select().from(orgs).where(eq(orgs.id, next.id));
   if (old && (old.deletedAt || old.clerkUpdatedAt > next.clerkUpdatedAt || (!next.deletedAt && +old.clerkUpdatedAt === +next.clerkUpdatedAt))) return;
   const row = next.deletedAt && old ? { ...next, name: old.name } : next;
@@ -78,7 +91,8 @@ export async function putMember(tx: Tx, next: Member) {
   if (old && (old.deletedAt || old.clerkUpdatedAt > next.clerkUpdatedAt || (!next.deletedAt && +old.clerkUpdatedAt === +next.clerkUpdatedAt))) return;
   if (old && (old.clerkUserId !== next.clerkUserId || old.orgId !== next.orgId)) throw Error("Invalid membership identity");
   await tx.insert(members).values(next).onConflictDoUpdate({ target: members.id, set: next });
-  if (!next.deletedAt) return;
+  // A late event must not open a membership of a deleted organization.
+  if (!next.deletedAt) { await closeMemberships(tx, next.orgId); return; }
   const [workspace] = await tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.clerkOrgId, next.orgId));
   const [user] = await tx.select({ id: users.id }).from(users).where(eq(users.clerkUserId, next.clerkUserId));
   if (workspace && user) await revoke(tx, next.deletedAt, user.id, workspace.id);

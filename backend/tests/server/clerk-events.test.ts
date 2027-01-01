@@ -129,6 +129,46 @@ it("follows org and role changes, handles removal out of order and suspends the 
   expect((await db.select().from(clerkOrganizations))[0].deletedAt).toBeTruthy();
   expect((await db.select().from(clerkMemberships))[0].deletedAt).toBeTruthy();
 });
+it("closes every membership with its organization and never reopens one from a late or repeated event",async()=>{
+  await db.delete(clerkMemberships);
+  const gone={id:"org_gone",name:"Gone",updated_at:start}, kept={id:"org_kept",name:"Kept",updated_at:start};
+  const member=(id:string,user:string,organization:typeof gone,at=start)=>({id,role:"org:member",organization,public_user_data:{user_id:user},updated_at:at});
+  remote.getUser.mockResolvedValueOnce(person("user_one"));
+  await send("user.created",data("user_one"));
+  for (const org of [gone,kept]) await send("organization.created",org);
+  for (const user of ["user_one","user_two","user_three"]) await send("organizationMembership.created",member("orgmem_"+user,user,gone));
+  await send("organizationMembership.created",member("orgmem_kept","user_one",kept));
+  const rows=async()=>Object.fromEntries((await db.select().from(clerkMemberships)).map(r=>[r.id,r.deletedAt&&+r.deletedAt]));
+  const before=await findUser("user_one"), closed=start+500;
+  await send("organization.deleted",{id:gone.id},closed);
+  const expected={orgmem_user_one:closed,orgmem_user_two:closed,orgmem_user_three:closed,orgmem_kept:null};
+  expect(await rows()).toEqual(expected);
+  await send("organization.deleted",{id:gone.id},closed);
+  await send("organization.deleted",{id:gone.id},closed+100);
+  await send("organizationMembership.updated",member("orgmem_user_one","user_one",gone,closed+200));
+  await send("organizationMembership.created",member("orgmem_late","user_four",gone,closed+200));
+  await send("organizationMembership.deleted",member("orgmem_user_two","user_two",gone),closed+300);
+  expect(await rows()).toEqual({...expected,orgmem_late:closed});
+  expect(await membership("user_four",gone.id)).toBeNull();
+  expect(await membership("user_one",kept.id)).toBe("org:member");
+  expect(await findUser("user_one")).toEqual(before);
+});
+it("keeps the organization open when closing its memberships fails",async()=>{
+  const org={id:"org_atomic",name:"Atomic",updated_at:start};
+  await send("organization.created",org);
+  await send("organizationMembership.created",{id:"orgmem_atomic",role:"org:member",organization:org,public_user_data:{user_id:"user_one"},updated_at:start});
+  const run=db.transaction.bind(db);
+  vi.spyOn(db,"transaction").mockImplementationOnce(((fn:(tx:unknown)=>Promise<unknown>)=>run(async tx=>{
+    const update=tx.update.bind(tx);
+    vi.spyOn(tx,"update").mockImplementation(((table:never)=>{ if (table===clerkMemberships) throw Error("failed"); return update(table); }) as typeof tx.update);
+    return fn(tx);
+  })) as typeof db.transaction);
+  expect((await clerkEvent(signed("organization.deleted",{id:org.id}))).status).toBe(503);
+  expect((await db.select().from(clerkOrganizations).where(eq(clerkOrganizations.id,org.id)))[0].deletedAt).toBeNull();
+  await send("organization.deleted",{id:org.id});
+  expect(await membership("user_one",org.id)).toBeNull();
+  expect((await db.select().from(clerkMemberships).where(eq(clerkMemberships.orgId,org.id)))[0].deletedAt).toBeTruthy();
+});
 it("links an unclaimed email once and never relinks a claimed user",async()=>{
   const id="user_link", email=id+"@example.test";
   await db.insert(users).values({id:"us_link",email,createdAt:new Date(),updatedAt:new Date()});
