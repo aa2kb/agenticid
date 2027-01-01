@@ -1,5 +1,5 @@
 import { workerBinding } from "../worker-binding";
-import type { RepoStorage } from "./backend";
+import type { RepoStorage } from "./storage-types";
 
 const isRepoStorage = (binding: unknown): binding is RepoStorage =>
   typeof binding === "object" && binding !== null && "create" in binding && "get" in binding;

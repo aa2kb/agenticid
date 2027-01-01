@@ -38,7 +38,7 @@ import { rolesFor } from "../drive/drives";
 import { commentEvents } from "../items/activity";
 import { jsonList } from "../json-list";
 import { planningActivity } from "../planning/activity";
-import { repoProfileActivity } from "../repos/activity";
+import { repoProfileActivity } from "../repos/profile-activity";
 import type { Caller } from "../teams/caller";
 import { ensureAllAgents, page } from "../teams/model";
 import { auditEntry } from "./audit-entry";

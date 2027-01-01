@@ -5,7 +5,7 @@ import { db } from "@/server/database";
 
 import { ApiProblem } from "./api/problem";
 import { memberClerkIds } from "./clerk-orgs";
-import { personName } from "./repos/access";
+import { personName } from "./repos/person-name";
 
 type MemberPerson = { id: string; name: string; email: string };
 

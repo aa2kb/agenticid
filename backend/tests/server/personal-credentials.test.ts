@@ -3,9 +3,9 @@ import { apiKeys, repos, repoTokens, users, workspaces } from "@schema";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
+import { createToken } from "@/server/repos/create-token";
 import { gitResponse } from "@/server/repos/git";
-import { createToken } from "@/server/repos/tokens";
-import type { GitToken } from "@/server/repos/tokens";
+import type { GitToken } from "@/server/repos/shown-token";
 import { userForSession } from "@/server/users";
 
 import { request } from "../support/app";

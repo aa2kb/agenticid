@@ -12,7 +12,7 @@ import path from "node:path";
 
 import { getPlatformProxy } from "wrangler";
 
-import type { RepoStorage } from "@/server/repos/backend";
+import type { RepoStorage } from "@/server/repos/storage-types";
 
 import { request } from "./app";
 

@@ -8,12 +8,12 @@ import type { MiddlewareHandler } from "hono";
 import { apiNotFound, onApiError } from "../api/app";
 import { ApiProblem } from "../api/problem";
 import type { ApiEnv } from "../api/route";
+import { signedIn } from "../api/signed-in";
 import type { Actor } from "../keys/actor";
-import { workspaceForOrg } from "../workspaces";
 import { repoRoutes } from "./routes";
 
 const identify: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  const actor = (c.env as { actor?: Actor } | undefined)?.actor;
+  const { actor } = signedIn(c.env);
   if (!actor) throw new ApiProblem(401, "unauthorized", "Sign in required");
   c.set("actor", actor);
   await next();
@@ -24,17 +24,6 @@ app.route("/", repoRoutes("/api", identify, false));
 app.notFound(apiNotFound);
 app.onError(onApiError);
 
-export async function consolePerson(orgId: string | null, userId: string): Promise<Actor> {
-  const workspace = await workspaceForOrg(orgId);
-  if (!workspace) throw new ApiProblem(403, "forbidden", "This team is not available");
-  return {
-    workspaceId: workspace.id,
-    workspaceSlug: workspace.slug,
-    mailDomain: workspace.mailDomain,
-    agentId: "",
-    keyId: "",
-    scopes: [],
-    userId,
-  };
-}
-export const consoleRepos = (request: Request, actor: Actor) => app.fetch(request, { actor });
+/** Answers a request to /api/repos… for this person. */
+export const consoleRepos = async (request: Request, actor: Actor): Promise<Response> =>
+  app.fetch(request, { actor });

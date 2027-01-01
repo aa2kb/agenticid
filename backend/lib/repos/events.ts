@@ -1,10 +1,11 @@
 /** repo_events: what happened to a repository's sharing and tokens. Token values are never part of an event. */
 import { repoEvents } from "@schema";
+import type { SQLWrapper } from "void/db";
 
 import { db } from "@/server/database";
 
 import { newId } from "../ids";
-import type { Who } from "./access";
+import type { Subject, Who } from "./model";
 
 export type RepoAction =
   | "repo.created"
@@ -18,27 +19,23 @@ export type RepoAction =
 export type EventInput = {
   repoId: string;
   action: RepoAction;
-  subjectType?: "agent" | "team" | "user";
-  subjectId?: string;
+  /** Who the event is about, for sharing and tokens. */
+  subject?: Subject;
+  /** A role or a token scope. */
   detail?: string;
 };
 
-export const eventInsert = (who: Who, e: EventInput, at = new Date()) =>
+/** The statement that records what `who` did; add it to the same transaction as the change. */
+export const eventInsert = (who: Who, event: EventInput, at: Date): SQLWrapper =>
   db.insert(repoEvents).values({
     id: newId("rv"),
     workspaceId: who.workspaceId,
-    repoId: e.repoId,
-    action: e.action,
+    repoId: event.repoId,
+    action: event.action,
     actorType: who.type === "agent" ? "agent" : "member",
     actorId: who.id,
-    subjectType: e.subjectType ?? "",
-    subjectId: e.subjectId ?? "",
-    detail: e.detail ?? "",
+    subjectType: event.subject?.type ?? "",
+    subjectId: event.subject?.id ?? "",
+    detail: event.detail ?? "",
     createdAt: at,
   });
-
-export const auditActor = (who: Who) => ({
-  workspaceId: who.workspaceId,
-  actorType: who.type === "agent" ? ("agent" as const) : ("member" as const),
-  actorId: who.id,
-});

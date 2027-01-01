@@ -16,7 +16,7 @@ import { APP_URL } from "@/lib/brand";
 import { apiDocument } from "@/server/api/app";
 import { clerkEvent } from "@/server/clerk-events";
 import { membership, findUser } from "@/server/directory";
-import { createToken } from "@/server/repos/tokens";
+import { createToken } from "@/server/repos/create-token";
 import { userForSession } from "@/server/users";
 
 import { request } from "../support/app";

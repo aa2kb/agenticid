@@ -3,7 +3,8 @@ import { defineHandler } from "void";
 import { ApiProblem } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireUser, signedInUser } from "@/server/guards";
-import { consolePerson, consoleRepos } from "@/server/repos/console";
+import { consoleRepos } from "@/server/repos/console";
+import { consolePerson } from "@/server/repos/console-person";
 
 /**
  * The Repositories API for the console (/api/repos…): the same routes and rules as /v1, for the signed-in person as
