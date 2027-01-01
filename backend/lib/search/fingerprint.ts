@@ -1,4 +1,7 @@
 import type { ItemContext } from "../items/context";
+import { digest } from "./digest";
+
+const PRINT_BYTES = 8;
 
 /** Names one search by one asker, so that a cursor cannot be used for another one. */
 export async function fingerprint(
@@ -14,8 +17,5 @@ export async function fingerprint(
     scope.value,
     query.toLowerCase(),
   ].join("\u0000");
-  const bytes = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)),
-  );
-  return Array.from(bytes.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
+  return digest(text, PRINT_BYTES);
 }

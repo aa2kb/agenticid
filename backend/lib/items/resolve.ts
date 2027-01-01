@@ -30,7 +30,7 @@ import { rowsForItems } from "../databases/rows";
 import { can as driveCan, driveInfo } from "../drive/drives";
 import { nodeWithDrive } from "../drive/nodes";
 import { listVisibleTo } from "../planning/tasks";
-import { searchableFields } from "../search/indexes";
+import { searchableFields } from "../search/searchable-fields";
 import { agentsById } from "../teams/model";
 import { getTeam } from "../teams/teams";
 import { agentRowFor } from "./agent-row";

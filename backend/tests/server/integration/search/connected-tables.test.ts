@@ -124,17 +124,17 @@ it("logs only phase durations and keeps stale semantic rows out", async ({ backe
   const log = vi.spyOn(console, "info").mockImplementation(() => {});
   expect(await (await search()).json()).toMatchObject({ results: [{ title: "Freight east" }] });
   const duration: unknown = expect.any(Number);
-  expect(log.mock.calls).toEqual([
-    [
-      {
-        event: "search_timing",
-        prepareMs: duration,
-        retrieveMs: duration,
-        aiMs: duration,
-        verifyMs: duration,
-        auditMs: duration,
-      },
-    ],
+  const lines = log.mock.calls.map(([line]): unknown => JSON.parse(String(line)));
+  expect(lines).toEqual([
+    expect.objectContaining({
+      msg: "Search timing",
+      event: "search_timing",
+      prepareMs: duration,
+      retrieveMs: duration,
+      aiMs: duration,
+      verifyMs: duration,
+      auditMs: duration,
+    }),
   ]);
   await api(workspace.ann, "PATCH", `/v1/databases/${id}/tables/requests/rows/${row.id}`, {
     data: { title__text: "Replacement" },

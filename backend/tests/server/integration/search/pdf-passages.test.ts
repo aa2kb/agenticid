@@ -4,7 +4,7 @@ import { db, eq } from "void/db";
 
 import { actorForKey } from "@/server/keys/actor";
 import { consoleSearch } from "@/server/search/console";
-import { pagePassage } from "@/server/search/pdf-hits";
+import { pagePassage } from "@/server/search/page-passage";
 import { callerForActor } from "@/server/teams/caller";
 
 import { request } from "../../../support/app";

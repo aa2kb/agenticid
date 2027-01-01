@@ -1,7 +1,8 @@
 import { z } from "@hono/zod-openapi";
 import { beforeEach, expect, it, vi } from "vitest";
 
-import { cloudflareBackend, SYNC_INTERVAL_SECONDS } from "@/server/search/cloudflare";
+import { cloudflareBackend } from "@/server/search/cloudflare";
+import { SYNC_INTERVAL_SECONDS } from "@/server/search/instance-definition";
 import { runSearchSync } from "@/server/search/sync";
 
 import { searchOutput } from "../../../support/search-output";

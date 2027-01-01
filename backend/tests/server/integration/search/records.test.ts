@@ -3,7 +3,7 @@ import { searchEvents, searchIndexes, searchOutbox, tasks } from "@schema";
 import { afterEach, expect, it as base, vi } from "vitest";
 import { db, eq } from "void/db";
 
-import { ensureRecordsIndex } from "@/server/search/indexes";
+import { ensureRecordsIndex } from "@/server/search/ensure-records-index";
 import { runSearchSync } from "@/server/search/sync";
 
 import { testEnv } from "../../../support/clerk";

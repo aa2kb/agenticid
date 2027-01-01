@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
-import { searchPageSchema } from "@/server/search/routes";
+import { searchPageSchema } from "@/server/search/schemas";
 
 import { api } from "./teams-world";
 import type { Person } from "./teams-world";

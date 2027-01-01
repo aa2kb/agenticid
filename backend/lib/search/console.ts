@@ -5,15 +5,16 @@ import type { MiddlewareHandler } from "hono";
 import { apiNotFound, onApiError } from "../api/app";
 import { ApiProblem } from "../api/problem";
 import type { ApiEnv } from "../api/route";
+import { signedIn } from "../api/signed-in";
 import type { Actor } from "../keys/actor";
 import type { Caller } from "../teams/caller";
 import { searchRoutes } from "./routes";
 
 const identify: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  const env = c.env as { actor?: Actor; caller?: Caller } | undefined;
-  if (!env?.actor || !env.caller) throw new ApiProblem(401, "unauthorized", "Sign in required");
-  c.set("actor", env.actor);
-  c.set("caller", env.caller);
+  const { actor, caller } = signedIn(c.env);
+  if (!actor || !caller) throw new ApiProblem(401, "unauthorized", "Sign in required");
+  c.set("actor", actor);
+  c.set("caller", caller);
   await next();
 };
 
@@ -22,5 +23,8 @@ app.route("/", searchRoutes("/api", identify, false, "console"));
 app.notFound(apiNotFound);
 app.onError(onApiError);
 
-export const consoleSearch = (request: Request, asker: { actor: Actor; caller: Caller }) =>
-  app.fetch(request, asker);
+/** Answers a search of the signed-in person. */
+export const consoleSearch = async (
+  request: Request,
+  asker: { actor: Actor; caller: Caller },
+): Promise<Response> => app.fetch(request, asker);

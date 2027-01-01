@@ -53,42 +53,42 @@ export type SyncJob = {
 };
 
 /** What a backend whose instances read their own connected source (R2 or D1) can also tell and do (sync.ts). */
-export interface ConnectedSources {
+export type ConnectedSources = {
   /** The newest sync job of an instance, or null when it has had none. */
-  latestSync(instance: string): Promise<SyncJob | null>;
+  latestSync: (instance: string) => Promise<SyncJob | null>;
   /** Stops the instance's scheduled sync and leaves its index as it is. An instance that does not exist counts as stopped. */
-  pause(instance: string): Promise<void>;
-}
+  pause: (instance: string) => Promise<void>;
+};
 
 export type RecordItem = { id: string; key: string; status: string };
 export type RecordItems = {
-  upload(
+  upload: (
     name: string,
     text: string,
     options: { metadata: Record<string, string> },
-  ): Promise<{ id: string; key: string }>;
-  delete(id: string): Promise<unknown>;
-  get(id: string): { info(): Promise<RecordItem> };
-  list(options: {
+  ) => Promise<{ id: string; key: string }>;
+  delete: (id: string) => Promise<unknown>;
+  get: (id: string) => { info: () => Promise<RecordItem> };
+  list: (options: {
     page: number;
     per_page: number;
     source: string;
-  }): Promise<{ result: RecordItem[] }>;
+  }) => Promise<{ result: RecordItem[] }>;
 };
 
-export interface SearchBackend {
+export type SearchBackend = {
   readonly mode: "cloudflare" | "local";
   /** Built-in item storage is only for the application records of that workspace. */
-  records?(instance: string): RecordItems;
+  records?: (instance: string) => RecordItems;
   readonly connected?: ConnectedSources;
   /** Creates the instance, or updates it when its source query changed. Safe to repeat. */
-  ensure(spec: IndexSpec): Promise<void>;
+  ensure: (spec: IndexSpec) => Promise<void>;
   /** Asks for a new sync; it finishes later (minutes in Cloudflare). */
-  sync(instance: string): Promise<void>;
-  search(input: SearchInput): Promise<RawHit[]>;
+  sync: (instance: string) => Promise<void>;
+  search: (input: SearchInput) => Promise<RawHit[]>;
   /** Whether this backend still knows the instance (the local one forgets them when the process restarts). Cloudflare keeps them. */
-  has?(instance: string): boolean;
-}
+  has?: (instance: string) => boolean;
+};
 
 /** Cloudflare AI Search: one native search request may name at most this many instances. */
 export const MAX_INSTANCES_PER_REQUEST = 10;

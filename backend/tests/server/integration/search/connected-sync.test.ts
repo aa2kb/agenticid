@@ -1,6 +1,6 @@
 import { afterEach, expect, it as base, vi } from "vitest";
 
-import { CHECK_MS, RETRY_MS } from "@/server/search/sync";
+import { CHECK_MS, RETRY_MS } from "@/server/search/follow-index";
 
 import { searchOutput } from "../../../support/search-output";
 import { api, seedWorld } from "../../../support/teams-world";

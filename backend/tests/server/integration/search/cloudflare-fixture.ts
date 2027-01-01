@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
-import type { AiSearchBinding } from "@/server/search/cloudflare";
+import type { AiSearchBinding } from "@/server/search/ai-search-binding";
 
 /** Simulate recorded Cloudflare operations, including failed searches. */
 export function fake(): {

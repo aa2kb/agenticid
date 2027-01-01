@@ -8,7 +8,7 @@ import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
 /** Folders and files of a drive: listing, search, folders, upload and download. Names live in D1, bytes in the drive's bucket. */
-import { ensureDriveIndex } from "../search/indexes";
+import { ensureDriveIndex } from "../search/ensure-drive-index";
 import { bucketStore } from "./current-store";
 import { can, openDrive, provision } from "./drives";
 import type { Who } from "./drives";

@@ -3,7 +3,7 @@ import { sql } from "void/db";
 
 import { db } from "@/server/database";
 
-import type { IndexRow } from "./indexes";
+import type { IndexRow } from "./index-row";
 
 /** How many records one step of the index reads. */
 export const RECORDS_PAGE = 50;

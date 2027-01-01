@@ -1,8 +1,8 @@
 import { env } from "void/env";
 
 import { workerBinding } from "../worker-binding";
+import type { AiSearchBinding } from "./ai-search-binding";
 import { cloudflareBackend } from "./cloudflare";
-import type { AiSearchBinding } from "./cloudflare";
 import type { SearchBackend } from "./types";
 
 const isAiSearch = (binding: unknown): binding is AiSearchBinding =>

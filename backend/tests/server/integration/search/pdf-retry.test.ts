@@ -56,7 +56,7 @@ it("keeps partial writes private, retries once due and cleans orphaned text afte
     [...store.buckets.values()].find((b) => b.has(`nodes/${id}`)),
   );
   expect(bucket.size).toBe(2);
-  const { verifiedSections } = await import("@/server/search/pdf-hits");
+  const { verifiedSections } = await import("@/server/search/verified-sections");
   const hit = {
     key: `pdf-text-v1/${id}/1-100.txt`,
     instance: "test",
