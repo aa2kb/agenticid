@@ -32,7 +32,7 @@ function createJudge(old: FieldDef, next: FieldDef): Judge {
     }
     if (scaleChanged) {
       const message = "has a value; the number of decimal places cannot change while values exist";
-      return { refused: { value, message } };
+      return { stored: null, refused: { value, message } };
     }
     const parsed = parseValue(next, convertValue(old.type, next.type, value));
     return parsed.ok

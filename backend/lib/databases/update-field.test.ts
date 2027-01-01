@@ -97,6 +97,23 @@ it("changes a type and a name and keeps the data", async () => {
   expect(await readField("quantity__text")).toMatchObject({ archived: true });
 });
 
+it("empties decimals on request when their number of decimal places changes", async () => {
+  const { ann, orders } = await seedUnits();
+  const settings = { scale: 2 };
+  const { updatedAt } = await addField(ann, orders, { name: "price", type: "decimal", settings });
+  const data = { customer__text: "A", price__decimal: "12.50" };
+  await addRow(ann, orders, { data });
+  const price = { ...orders, field: "price__decimal" };
+  const change = { settings: { scale: 3 }, updatedAt };
+  const refused = await refusal(updateField(ann, price, change));
+  expect(refused).toMatchObject({ status: 409, code: "incompatible_values" });
+  const { rows: kept } = await listRows(ann, orders, {});
+  expect(kept[0]?.data.price__decimal).toBe("12.50");
+  await updateField(ann, price, { ...change, clearInvalid: true });
+  const { rows: emptied } = await listRows(ann, orders, {});
+  expect(emptied[0]?.data.price__decimal).toBeNull();
+});
+
 it("changes a new field with the time its creation answered", async () => {
   const { ann, orders } = await seedUnits();
   const { key, updatedAt } = await addField(ann, orders, { name: "note", type: "short_text" });
