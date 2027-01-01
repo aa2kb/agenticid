@@ -23,6 +23,7 @@ export const ALLOWED = [
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
   "tsconfig.base.json",
+  ".git-blame-ignore-revs",
   ".gitignore",
   ".gitattributes",
   // Hidden tool config files may stay at the root.
