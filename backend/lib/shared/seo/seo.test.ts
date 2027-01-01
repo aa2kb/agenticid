@@ -12,7 +12,7 @@ const post = parsePost(
   "---\ntitle: Giving an agent an inbox\ndescription: How an agent gets its own email address.\ndate: 2026-12-15\nkeywords: [agent email]\nfaq:\n  - question: Does it cost?\n    answer: No.\n---\n\nText.\n",
 );
 
-const meta = (head: ReturnType<typeof pageHead>, key: string) =>
+const meta = (head: ReturnType<typeof pageHead>, key: string): string | undefined =>
   head.meta.find((m) => m.name === key || m.property === key)?.content;
 const ld = (head: ReturnType<typeof pageHead>) =>
   JSON.parse(head.script[0]!.innerHTML) as { "@graph"?: { "@type": string }[] } & Record<

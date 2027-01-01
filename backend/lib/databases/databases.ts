@@ -90,7 +90,7 @@ export function usageOf(
   };
 }
 
-const unavailable = () =>
+const unavailable = (): ApiProblem =>
   new ApiProblem(503, "databases_unavailable", "Databases are not configured on this server");
 
 export const storeOrThrow = (): DatabaseStore =>
@@ -99,7 +99,7 @@ export const storeOrThrow = (): DatabaseStore =>
     throw unavailable();
   })();
 
-const message = (error: unknown) =>
+const message = (error: unknown): string =>
   (error instanceof Error ? error.message : "Unknown error").slice(0, 300);
 
 /**

@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 import { agents, agentTeams, databaseGrants, driveGrants, repoGrants, users } from "@schema";
+import type { SQL } from "drizzle-orm";
 import { and, isNull, asc, eq, inArray, sql } from "void/db";
 
 import { isColor, isEyes, isShape } from "@/lib/agent/avatar";
@@ -40,7 +41,7 @@ export const avatarColumn =
   );
 
 // Use one JSON parameter for each set so long inventories stay within the D1 binding limit.
-const idsOf = (ids: string[]) =>
+const idsOf = (ids: string[]): SQL =>
   sql`(select value from jsonb_array_elements_text(${JSON.stringify([...new Set(ids)])}::jsonb))`;
 
 export async function owners(workspaceId: string, ids: string[]) {

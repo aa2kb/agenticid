@@ -126,7 +126,7 @@ export function checkBareName(raw: unknown, what = "name"): NameCheck {
   return { ok: true, name: raw };
 }
 
-export const fullName = (name: string, type: FieldType) => `${name}__${SUFFIX[type]}`;
+export const fullName = (name: string, type: FieldType): string => `${name}__${SUFFIX[type]}`;
 
 /** `contact_email__email` into its parts, or null when it is not a full field key. */
 export function parseFullName(key: string): { name: string; type: FieldType } | null {
@@ -137,13 +137,13 @@ export function parseFullName(key: string): { name: string; type: FieldType } | 
 }
 
 /** "Contact email" from `contact_email`: the label the console shows, derived from the bare name. */
-export const labelFromName = (name: string) => {
+export const labelFromName = (name: string): string => {
   const spaced = name.replaceAll("_", " ");
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 };
 
 /** A bare name suggested from a label typed in the console. */
-export const nameFromLabel = (label: string) =>
+export const nameFromLabel = (label: string): string =>
   label
     .normalize("NFKD")
     .replaceAll(/[̀-ͯ]/g, "")
@@ -199,7 +199,7 @@ export function cleanSettings(
       return bad(`${key} is not a setting of ${TYPE_LABELS[type]} fields`);
     }
   }
-  const int = (key: string, low: number, high: number) => {
+  const int = (key: string, low: number, high: number): number | Problem | undefined => {
     const value = input[key];
     if (value === undefined || value === null) return undefined;
     if (typeof value !== "number" || !Number.isSafeInteger(value) || value < low || value > high) {

@@ -169,7 +169,7 @@ export async function getTeam(caller: Caller, teamId: string): Promise<TeamInfo>
   return (await describeTeams(caller, [team]))[0] as TeamInfo;
 }
 
-const nameTaken = () =>
+const nameTaken = (): ApiProblem =>
   new ApiProblem(409, "name_taken", "A team with that name already exists in this workspace");
 
 /**
@@ -331,7 +331,7 @@ export async function updateTeam(
   return getTeam(caller, teamId);
 }
 
-const ownerOf = async (workspaceId: string, teamId: string) =>
+const ownerOf = async (workspaceId: string, teamId: string): Promise<string | null> =>
   (
     await db
       .select({ agentId: agentTeamMembers.agentId })

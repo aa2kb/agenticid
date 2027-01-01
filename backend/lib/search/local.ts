@@ -38,7 +38,7 @@ export function localBackend(collect: Collector, refreshMs = LOCAL_REFRESH_MS): 
   let paused = false;
   const calls: { instances: number }[] = [];
 
-  const sync = async (instance: string) => {
+  const sync = async (instance: string): Promise<void> => {
     const spec = specs.get(instance);
     if (!spec || paused) return;
     // Words are worked out once per snapshot, not once per search.

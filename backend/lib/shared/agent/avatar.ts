@@ -29,5 +29,5 @@ export const isColor = (value: string): value is AvatarColor =>
   (AVATAR_COLORS as readonly string[]).includes(value);
 
 /** The address of an avatar's image (the stock Avatar image shows it): a draft is just another address. */
-export const avatarSrc = (a: Avatar, frame: "square" | "card" = "square") =>
+export const avatarSrc = (a: Avatar, frame: "square" | "card" = "square"): string =>
   `/api/avatars/${a.shape}-${a.color}-${a.eyes}.svg${frame === "card" ? "?frame=card" : ""}`;

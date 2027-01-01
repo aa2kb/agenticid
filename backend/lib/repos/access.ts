@@ -5,6 +5,7 @@
  * the same safe 404 as what does not exist.
  */
 import { agents, agentTeamMembers, agentTeams, repoGrants, repos, users } from "@schema";
+import type { SQL } from "drizzle-orm";
 import { and, isNull, eq, inArray, or } from "void/db";
 
 import { allAgentsId } from "@/lib/teams/rules";
@@ -22,10 +23,10 @@ export const GRANT_ROLES = ["read", "write"] as const;
 export type GrantRole = (typeof GRANT_ROLES)[number];
 
 const RANK: Record<Role, number> = { read: 1, write: 2, owner: 3 };
-export const atLeast = (role: Role, needed: Role) => RANK[role] >= RANK[needed];
+export const atLeast = (role: Role, needed: Role): boolean => RANK[role] >= RANK[needed];
 const higher = (a: Role | undefined, b: Role): Role => (a && RANK[a] >= RANK[b] ? a : b);
 
-export const isOwner = (who: Who, repo: RepoRow) =>
+export const isOwner = (who: Who, repo: RepoRow): boolean =>
   repo.ownerType === who.type && repo.ownerId === who.id;
 
 /** Active custom teams this agent belongs to; an archived team confers nothing. */
@@ -49,7 +50,7 @@ const teamsOf = (who: Who) =>
     );
 
 /** The grants that apply to this caller. Team grants reach agents only: people are not members of agent teams. */
-export const grantApplies = (who: Who) =>
+export const grantApplies = (who: Who): SQL | undefined =>
   who.type === "user"
     ? and(eq(repoGrants.subjectType, "user"), eq(repoGrants.subjectId, who.id))
     : or(
@@ -88,7 +89,7 @@ export async function openRepo(who: Who, repoId: string): Promise<Opened> {
   return { repo, role };
 }
 
-export const forbidden = (message: string) => new ApiProblem(403, "forbidden", message);
+export const forbidden = (message: string): ApiProblem => new ApiProblem(403, "forbidden", message);
 
 export async function ownerOnly(who: Who, repoId: string): Promise<Opened> {
   const opened = await openRepo(who, repoId);
@@ -96,13 +97,13 @@ export async function ownerOnly(who: Who, repoId: string): Promise<Opened> {
   return opened;
 }
 
-export const personName = (u: { email: string; first: string; last: string }) =>
+export const personName = (u: { email: string; first: string; last: string }): string =>
   [u.first, u.last].filter(Boolean).join(" ") || u.email;
-export const refKey = (ref: { type: string; id: string }) => `${ref.type}:${ref.id}`;
+export const refKey = (ref: { type: string; id: string }): string => `${ref.type}:${ref.id}`;
 
 /** Display names of agents, people and teams of one workspace, keyed by `type:id`. */
 export async function namesOf(workspaceId: string, refs: Subject[]): Promise<Map<string, string>> {
-  const ids = (type: Subject["type"]) => [
+  const ids = (type: Subject["type"]): string[] => [
     ...new Set(refs.filter((r) => r.type === type).map((r) => r.id)),
   ];
   const [agentIds, userIds, teamIds] = [ids("agent"), ids("user"), ids("team")];

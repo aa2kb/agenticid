@@ -98,7 +98,7 @@ export async function listMembers(
   caller: Caller,
   teamId: string,
   query: { q?: string | undefined; cursor?: string | undefined; limit?: number | undefined },
-) {
+): Promise<{ members: MemberInfo[]; next: string | null; total: number }> {
   const { team } = await openTeam(caller, teamId);
   const q = query.q?.trim().toLowerCase();
   const rows = await roster(caller.workspaceId, team);

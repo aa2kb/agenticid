@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { nameError, slugError } from "@/lib/workspace/rules";
 
-const checked = (text: z.ZodString, error: (value: string) => string | null) =>
+const checked = (text: z.ZodString, error: (value: string) => string | null): z.ZodString =>
   text.superRefine((value, ctx) => {
     const message = error(value);
     if (message) ctx.addIssue({ code: "custom", message });

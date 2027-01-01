@@ -5,6 +5,7 @@ import { db, eq } from "void/db";
 
 import { gitResponse } from "@/server/repos/git";
 import { createToken } from "@/server/repos/tokens";
+import type { GitToken } from "@/server/repos/tokens";
 import { userForSession } from "@/server/users";
 
 import { request } from "../support/app";
@@ -63,7 +64,7 @@ async function person(prepared?: World) {
     createdAt: now,
     updatedAt: now,
   });
-  const mint = () =>
+  const mint = (): Promise<{ token: GitToken; secret: string }> =>
     createToken({ type: "user", id: user.id, workspaceId: world.workspaceId }, id, {
       scope: "read",
     });
@@ -72,7 +73,7 @@ async function person(prepared?: World) {
   identity.memberships.mockResolvedValue({ data: [{ organization: { id: orgId } }] });
   const upstream = vi.fn(async () => new Response("fixture"));
   vi.stubGlobal("fetch", upstream);
-  const read = async (secret = token.secret) =>
+  const read = async (secret = token.secret): Promise<number> =>
     (
       await gitResponse(
         new Request(`https://example.test/git/${id}/demo.git/info/refs?service=git-upload-pack`, {
@@ -160,7 +161,7 @@ describe("credential outages and identity checks", () => {
 
   it("uses agent keys only for the API, CLI and MCP, including the main key", async () => {
     const { world, claims, token } = await person();
-    const rpc = async (key: string) =>
+    const rpc = async (key: string): Promise<number> =>
       (
         await request("/mcp", {
           method: "POST",

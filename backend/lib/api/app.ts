@@ -132,7 +132,7 @@ export const apiDocument = () => {
   });
   return withCliSamples(doc);
 };
-export const apiLlmsText = () => llmsText(apiDocument());
+export const apiLlmsText = (): string => llmsText(apiDocument());
 
 api.get("/v1/openapi.json", (c) => c.json(apiDocument()));
 api.notFound(apiNotFound);

@@ -29,7 +29,7 @@ const TITLES: Record<string, string> = {
 
 type EventRow = typeof repoEvents.$inferSelect;
 
-const teamIdsOf = async (who: Who) =>
+const teamIdsOf = async (who: Who): Promise<Set<string>> =>
   who.type === "agent"
     ? new Set([
         allAgentsId(who.workspaceId),
@@ -48,7 +48,7 @@ const teamIdsOf = async (who: Who) =>
     : new Set<string>();
 
 /** Whether this viewer of this repository may see the event. */
-function visible(who: Who, repo: RepoRow, event: EventRow, teams: Set<string>) {
+function visible(who: Who, repo: RepoRow, event: EventRow, teams: Set<string>): boolean {
   if (event.action === "repo.created" || isOwner(who, repo)) return true;
   if (event.subjectType === who.type && event.subjectId === who.id) return true;
   return event.subjectType === "team" && teams.has(event.subjectId);

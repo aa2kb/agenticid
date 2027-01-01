@@ -32,7 +32,7 @@ const itemKey = (row: IndexRow, key: string) =>
   and(eq(searchItems.indexId, row.id), eq(searchItems.itemKey, key));
 const missing = (err: unknown) => err instanceof Error && /not found|\b404\b/i.test(err.message);
 
-async function reconcile(row: IndexRow, items: RecordItems, now: number) {
+async function reconcile(row: IndexRow, items: RecordItems, now: number): Promise<number> {
   // Recover uploads whose acknowledgement was lost, including an intervening delete.
   const page = row.verifyPage + 1;
   const { result } = await items.list({ page, per_page: RECORDS_PAGE, source: "builtin" });
@@ -64,7 +64,7 @@ async function deliver(
   task: Task,
   doc: { text: string; updated: number } | undefined,
   now: number,
-) {
+): Promise<void> {
   const key = task.itemKey;
   const name = `${key}.md`;
   const [stored] = await db.select().from(searchItems).where(itemKey(row, key));

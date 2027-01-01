@@ -66,9 +66,9 @@ export function s3Store(
 ): BucketStore {
   const client = new AwsClient({ accessKeyId, secretAccessKey, service: "s3", region: "auto" });
   const host = `https://${account}.r2.cloudflarestorage.com`;
-  const url = (bucket: string, key = "") =>
+  const url = (bucket: string, key = ""): string =>
     `${host}/${bucket}${key ? `/${key.split("/").map(encodeURIComponent).join("/")}` : ""}`;
-  const send = (input: string, init: RequestInit) =>
+  const send = (input: string, init: RequestInit): Promise<Response> =>
     client.fetch(input, { ...init, signal: AbortSignal.timeout(25_000) });
 
   return {
@@ -118,7 +118,7 @@ export function s3Store(
 // --- The app's own bucket (local development) -------------------------------------------------------------------------
 
 export function bindingStore(): BucketStore {
-  const full = (bucket: string, key: string) => `drive/${bucket}/${key}`;
+  const full = (bucket: string, key: string): string => `drive/${bucket}/${key}`;
   return {
     async createBucket() {
       return "created";

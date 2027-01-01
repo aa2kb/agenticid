@@ -215,7 +215,7 @@ async function loadInvitation(
   return { row, info };
 }
 
-const closed = (status: InvitationStatus) =>
+const closed = (status: InvitationStatus): ApiProblem =>
   status === "expired"
     ? new ApiProblem(409, "invitation_expired", "This invitation has expired. Ask for a new one")
     : status === "revoked"

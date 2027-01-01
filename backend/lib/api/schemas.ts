@@ -7,7 +7,7 @@ import { MAIL_DOMAIN } from "@/lib/brand";
 
 import { linkFields } from "../items/link-schema";
 
-const line = (max: number) =>
+const line = (max: number): z.ZodString =>
   z
     .string()
     .trim()

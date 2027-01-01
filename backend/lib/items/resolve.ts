@@ -89,18 +89,18 @@ const crumb = (label: string, ref: ItemRef): Crumb => ({
   path: itemPath(ref),
   ref: refString(ref),
 });
-const when = (ms: number | Date | string) =>
+const when = (ms: number | Date | string): string =>
   `${new Date(ms).toISOString().replace("T", " ").slice(0, 16)} UTC`;
-const query = (pairs: Record<string, string | null | undefined>) => {
+const query = (pairs: Record<string, string | null | undefined>): string => {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(pairs)) if (v) q.set(k, v);
   const text = q.toString();
   return text ? `?${text}` : "";
 };
 
-const slugOf = async (workspaceId: string, agentId: string | null) =>
+const slugOf = async (workspaceId: string, agentId: string | null): Promise<string | null> =>
   agentId ? ((await agentsById(workspaceId, [agentId])).get(agentId)?.slug ?? null) : null;
-const nameOf = async (workspaceId: string, agentId: string) =>
+const nameOf = async (workspaceId: string, agentId: string): Promise<string> =>
   (await agentsById(workspaceId, [agentId])).get(agentId)?.displayName ?? "Unknown agent";
 
 // --- Each kind ---------------------------------------------------------------------------------------------------------
@@ -225,7 +225,7 @@ async function rowItem(
   const r = rows.get(rowId);
   if (!r) throw notFound();
   const fields = t.fields.filter((f) => !f.archived);
-  const shown = (f: (typeof fields)[number]) =>
+  const shown = (f: (typeof fields)[number]): string =>
     displayValue({ type: f.type, settings: f.settings }, r.data[f.key] ?? null);
   const primary = fields.map(shown).find((v) => v.trim()) ?? r.id;
   return {
@@ -341,7 +341,7 @@ async function nodeItem(ctx: ItemContext, kind: "folder" | "file", id: string): 
   };
 }
 
-const planner = (ctx: ItemContext) => ctx.caller.admin || ctx.caller.readAll;
+const planner = (ctx: ItemContext): boolean => ctx.caller.admin || ctx.caller.readAll;
 
 async function listRow(ctx: ItemContext, id: string) {
   const [row] = await db
@@ -354,7 +354,7 @@ async function listRow(ctx: ItemContext, id: string) {
 }
 
 /** What may change a list or an event: a workspace admin, or an agent that is party to it (the checks above already hold). */
-const mayChange = (ctx: ItemContext) =>
+const mayChange = (ctx: ItemContext): boolean =>
   ctx.caller.admin || (ctx.caller.agentId !== null && !ctx.console);
 
 async function listItem(ctx: ItemContext, id: string): Promise<Resolved> {

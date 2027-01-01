@@ -4,6 +4,7 @@
  * the id of its first message.
  */
 import { messages } from "@schema";
+import type { SQL } from "drizzle-orm";
 import { and, eq, inArray, or, sql } from "void/db";
 
 import { db } from "@/server/database";
@@ -13,11 +14,11 @@ const MAX_CANDIDATES = 10;
 /** `<id@host>` tokens of an In-Reply-To or References header, as written. */
 export const messageIdsOf = (header: string): string[] => header.match(/<[^<>\s]{1,998}>/g) ?? [];
 
-export const bracketed = (id: string) => (id.startsWith("<") ? id : `<${id}>`);
-const plain = (id: string) => id.replaceAll(/^<|>$/g, "");
+export const bracketed = (id: string): string => (id.startsWith("<") ? id : `<${id}>`);
+const plain = (id: string): string => id.replaceAll(/^<|>$/g, "");
 
 /** The ids a reply to this message can name, answered first, then the references from the newest. */
-const candidatesOf = (inReplyTo: string, references: string) =>
+const candidatesOf = (inReplyTo: string, references: string): string[] =>
   [...new Set([...messageIdsOf(inReplyTo), ...messageIdsOf(references).toReversed()])].slice(
     0,
     MAX_CANDIDATES,
@@ -31,7 +32,7 @@ export async function findThreadId(
 ): Promise<string | null> {
   const candidates = candidatesOf(inReplyTo, references);
   if (candidates.length === 0) return null;
-  const sent = (id: string) =>
+  const sent = (id: string): SQL =>
     sql`strpos(' ' || ${messages.providerMessageId} || ' ', ${` ${plain(id)} `}) > 0`;
   const rows = await db
     .select({

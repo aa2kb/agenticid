@@ -38,9 +38,9 @@ export function newRsvpToken(): string {
     .replace(/=+$/, "");
 }
 
-export const rsvpLink = (token: string) => `${APP_URL}/rsvp/${token}`;
+export const rsvpLink = (token: string): string => `${APP_URL}/rsvp/${token}`;
 
-const dateText = (instant: Date) =>
+const dateText = (instant: Date): string =>
   new Intl.DateTimeFormat("en-GB", {
     timeZone: TIME_ZONE,
     weekday: "long",
@@ -48,14 +48,14 @@ const dateText = (instant: Date) =>
     month: "long",
     year: "numeric",
   }).format(instant);
-const timeText = (instant: Date) =>
+const timeText = (instant: Date): string =>
   new Intl.DateTimeFormat("en-GB", {
     timeZone: TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
   }).format(instant);
-const dayText = (day: string) =>
+const dayText = (day: string): string =>
   new Intl.DateTimeFormat("en-GB", {
     timeZone: "UTC",
     weekday: "long",
@@ -87,17 +87,17 @@ export function whenText(
   return event.repeat === "none" ? text : `${text}. Repeats ${event.repeat}`;
 }
 
-const stamp = (instant: Date) =>
+const stamp = (instant: Date): string =>
   instant
     .toISOString()
     .replaceAll(/[-:]/g, "")
     .replace(/\.\d{3}Z$/, "Z");
-const compact = (day: string) => day.replaceAll("-", "");
+const compact = (day: string): string => day.replaceAll("-", "");
 /** A text value (RFC 5545, 3.3.11): backslash, semicolon, comma and line break are escaped. */
-const escape = (text: string) =>
+const escape = (text: string): string =>
   text.replaceAll(/[\\;,]/g, String.raw`\$&`).replaceAll(/\r?\n/g, String.raw`\n`);
 /** A parameter value (RFC 5545, 3.2) has no escapes: separators need quotes around it, and it cannot hold a quote or a line break. */
-const parameter = (text: string) => {
+const parameter = (text: string): string => {
   const value = text.replaceAll('"', "'").replaceAll(/[\r\n]+/g, " ");
   return /[:;,]/.test(value) ? `"${value}"` : value;
 };

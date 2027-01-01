@@ -10,7 +10,7 @@ vi.mock("@/lib/clerk", () => ({
 }));
 
 /** An instance that does not know the email, and answers a sign-up with `signUpError`. */
-function unknownEmail(signUpError: { code: string }) {
+function unknownEmail(signUpError: { code: string }): void {
   const create = vi.fn().mockRejectedValue({ code: "form_identifier_not_found" });
   vi.mocked(clerk).mockResolvedValue({
     client: { signIn: { create }, signUp: { create: vi.fn().mockRejectedValue(signUpError) } },

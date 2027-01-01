@@ -1,6 +1,6 @@
 import type { publicBrand } from "./branding";
 
-const escape = (value: string) =>
+const escape = (value: string): string =>
   value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -12,7 +12,7 @@ export function invitationHtml(
   brand: Awaited<ReturnType<typeof publicBrand>>,
   text: string,
   link: string,
-) {
+): string {
   const { publicHeader, headerBackground, headerText, accent, logoUrl } = brand;
   const logo = logoUrl ? `<img alt="" height="32" src="${escape(logoUrl)}">` : "";
   const heading = publicHeader

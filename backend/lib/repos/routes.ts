@@ -57,7 +57,7 @@ const who = (c: Context): Who => {
     ? { workspaceId, type: "user", id: userId }
     : { workspaceId, type: "agent", id: c.var.actor.readAgentId ?? agentId };
 };
-const origin = (c: Context) => new URL(c.req.url).origin;
+const origin = (c: Context): string => new URL(c.req.url).origin;
 
 const STORAGE = {
   503: json(
@@ -76,7 +76,7 @@ export function repoRoutes(
 ): OpenAPIHono<ApiEnv> {
   const route = <const R extends Parameters<typeof routeWith>[2]>(r: R) =>
     routeWith(identify, documented, r);
-  const p = (path: string) => `${prefix}/repos${path}`;
+  const p = (path: string): string => `${prefix}/repos${path}`;
   const tags = ["Repositories"];
   const bytes = {
     description: "Opaque file bytes",

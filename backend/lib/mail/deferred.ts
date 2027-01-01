@@ -17,7 +17,11 @@ import type { Envelope } from "./store";
 const prefix = "deferred-mail/v1/";
 type Delivery = { id: string; at: number; recipient: Recipient; envelope: Envelope };
 
-export async function deferMail(recipient: Recipient, envelope: Envelope, raw: ArrayBuffer) {
+export async function deferMail(
+  recipient: Recipient,
+  envelope: Envelope,
+  raw: ArrayBuffer,
+): Promise<string> {
   const id = newId("msg");
   const header = new TextEncoder().encode(
     `${JSON.stringify({ id, at: Date.now(), recipient, envelope })}\n`,
@@ -30,7 +34,7 @@ export async function deferMail(recipient: Recipient, envelope: Envelope, raw: A
   return id;
 }
 
-async function replay(key: string) {
+async function replay(key: string): Promise<void> {
   const object = await storage.get(key);
   if (!object) return;
   const bytes = new Uint8Array(await object.arrayBuffer());
@@ -65,7 +69,7 @@ async function replay(key: string) {
   await storage.delete(key);
 }
 
-export async function drainDeferredMail() {
+export async function drainDeferredMail(): Promise<void> {
   if (readOnly()) return;
   // Bound the work and memory of a single tick. Retain failed objects for retry or operator review.
   const page = await storage.list({ prefix, limit: 100 });

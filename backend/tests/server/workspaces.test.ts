@@ -32,7 +32,7 @@ function create(who: TestUser, input: unknown, headers: Record<string, string> =
 
 const page = async (path: string, token: string) =>
   (await (await request(path, { cookie: token, document: true })).json()) as Record<string, any>;
-const inOrg = ({ clerkUserId: sub, email }: TestUser, id: string) =>
+const inOrg = ({ clerkUserId: sub, email }: TestUser, id: string): string =>
   sessionToken({ sub, email, first_name: "Ada", last_name: "Lovelace", o: { id } });
 const rows = () => db.select().from(workspaces);
 const organizationsOf = async ({ clerkUserId: userId }: TestUser) =>
@@ -151,7 +151,7 @@ describe("POST /api/workspaces", () => {
     let release!: () => void;
     const both = new Promise<void>((resolve) => (release = resolve));
     let waiting = 0;
-    const held = async (input: Parameters<typeof createOrg>[0]) => {
+    const held = async (input: Parameters<typeof createOrg>[0]): Promise<{ id: string }> => {
       if (++waiting === 2) release();
       await both;
       return createOrg(input);

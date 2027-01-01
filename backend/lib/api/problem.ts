@@ -12,6 +12,6 @@ export class ApiProblem extends Error {
   }
 }
 
-export const forbidden = () =>
+export const forbidden = (): ApiProblem =>
   new ApiProblem(403, "forbidden", "This key is not allowed to do that");
-export const notFound = () => new ApiProblem(404, "not_found", "Not found");
+export const notFound = (): ApiProblem => new ApiProblem(404, "not_found", "Not found");

@@ -19,7 +19,9 @@ const DAY = 86_400_000;
 const impact =
   "All agent email addresses change. Mail sent to the previous addresses will stop arriving. Existing messages and keys stay with the workspace.";
 
-export async function availability(input: string) {
+export async function availability(
+  input: string,
+): Promise<{ slug: string; available: boolean; reason: string | null }> {
   const slug = input.trim().toLowerCase();
   let reason = slugError(slug);
   if (!reason) {

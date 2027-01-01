@@ -45,7 +45,7 @@ async function seed() {
     teamUuid: crypto.randomUUID(),
     createdAt: now,
   });
-  const person = async (slug: string) => {
+  const person = async (slug: string): Promise<{ workspaceId: string; agentId: string }> => {
     const id = `ag_${name}_${slug}`;
     await db
       .insert(agents)
@@ -134,7 +134,7 @@ describe("provisioning", () => {
   });
 });
 
-async function orders(w: Awaited<ReturnType<typeof seed>>) {
+async function orders(w: Awaited<ReturnType<typeof seed>>): Promise<string> {
   const d = await createDatabase(w.ann, { name: "Orders" });
   await createTable(w.ann, d.id, {
     key: "orders",

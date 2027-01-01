@@ -24,7 +24,7 @@ export type Org = typeof orgs.$inferSelect;
 export type Member = typeof members.$inferSelect;
 
 // Serialize identity mutations, including an email moving between two IDs. Never wait on Clerk inside the lock.
-export async function directoryWrite<T>(fn: (tx: Tx) => Promise<T>) {
+export async function directoryWrite<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('agenticid-clerk-directory'))`);
     return fn(tx);
@@ -34,7 +34,7 @@ export async function directoryWrite<T>(fn: (tx: Tx) => Promise<T>) {
 export const findUser = async (id: string) =>
   (await db.select().from(users).where(eq(users.clerkUserId, id)).limit(1))[0] as User | undefined;
 
-async function revoke(tx: Tx, at: Date, userId?: string, workspaceId?: string) {
+async function revoke(tx: Tx, at: Date, userId?: string, workspaceId?: string): Promise<void> {
   await tx
     .update(repoTokens)
     .set({ revokedAt: at })
@@ -96,7 +96,7 @@ export async function putUser(tx: Tx, input: Profile | ClerkProfile): Promise<Us
   return saved;
 }
 
-export async function deleteUser(tx: Tx, id: string, at: Date) {
+export async function deleteUser(tx: Tx, id: string, at: Date): Promise<void> {
   const [row] = await tx.select().from(users).where(eq(users.clerkUserId, id));
   if (!row || row.deletedAt || (row.clerkUpdatedAt && row.clerkUpdatedAt > at)) return;
   await tx
@@ -107,7 +107,7 @@ export async function deleteUser(tx: Tx, id: string, at: Date) {
 }
 
 /** Clerk may send no event per member when an organization is deleted. Closes every open membership of deleted organizations. */
-export async function closeMemberships(tx: Tx, orgId?: string) {
+export async function closeMemberships(tx: Tx, orgId?: string): Promise<number> {
   const closed = await tx
     .update(members)
     .set({
@@ -127,12 +127,12 @@ export async function closeMemberships(tx: Tx, orgId?: string) {
   return closed.length;
 }
 
-export async function putOrg(tx: Tx, next: Org) {
+export async function putOrg(tx: Tx, next: Org): Promise<void> {
   await saveOrg(tx, next);
   if (next.deletedAt) await closeMemberships(tx, next.id);
 }
 
-async function saveOrg(tx: Tx, next: Org) {
+async function saveOrg(tx: Tx, next: Org): Promise<void> {
   const [old] = await tx.select().from(orgs).where(eq(orgs.id, next.id));
   if (
     old &&
@@ -152,7 +152,7 @@ async function saveOrg(tx: Tx, next: Org) {
   if (workspace && next.deletedAt) await revoke(tx, next.deletedAt, undefined, workspace.id);
 }
 
-export async function putMember(tx: Tx, next: Member) {
+export async function putMember(tx: Tx, next: Member): Promise<void> {
   const [old] = await tx.select().from(members).where(eq(members.id, next.id));
   if (
     old &&
@@ -191,7 +191,7 @@ export async function markSync(tx: Tx, instanceId: string, field: "receivedAt" |
 }
 
 // Keep the previous membership source until BOTH a verified delivery and a complete snapshot have committed.
-export async function directoryReady() {
+export async function directoryReady(): Promise<boolean> {
   if (!env.CLERK_INSTANCE_ID) return false;
   const [row] = await db
     .select()
@@ -201,7 +201,7 @@ export async function directoryReady() {
 }
 
 export const liveMember = and(isNull(members.deletedAt), isNull(orgs.deletedAt));
-export async function membership(userId: string, orgId: string) {
+export async function membership(userId: string, orgId: string): Promise<string | null> {
   const [row] = await db
     .select({ role: members.role })
     .from(members)

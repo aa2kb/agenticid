@@ -103,8 +103,8 @@ export type Profile = {
 
 const SCAN_CAP = 1000;
 
-const isSelf = (caller: Caller, agent: ApiAgent) => caller.agentId === agent.id;
-const canViewEmail = (caller: Caller, agent: ApiAgent) =>
+const isSelf = (caller: Caller, agent: ApiAgent): boolean => caller.agentId === agent.id;
+const canViewEmail = (caller: Caller, agent: ApiAgent): boolean =>
   isSelf(caller, agent) ||
   (caller.actorType === "member" ? caller.readAll : caller.keyAdmin === true);
 const canEditAvatar = (caller: Caller, agent: ApiAgent) => isSelf(caller, agent) || caller.admin;
@@ -594,7 +594,7 @@ async function accessEvents(caller: Caller, agent: ApiAgent): Promise<ActivityEv
   }));
 }
 
-const byNewest = (a: ActivityEvent, b: ActivityEvent) =>
+const byNewest = (a: ActivityEvent, b: ActivityEvent): -1 | 1 =>
   a.at === b.at ? (a.id < b.id ? 1 : -1) : a.at < b.at ? 1 : -1;
 
 /** Every event the viewer may see, newest first. The per-type lists are capped; counts use the same lists. */
@@ -630,7 +630,7 @@ export async function listActivity(
     cursor?: string | undefined;
     limit?: number | undefined;
   },
-) {
+): Promise<{ items: ActivityEvent[]; next: string | null }> {
   const agent = await subjectOf(caller, ref);
   const events = await collect(caller, agent, query.type ? [query.type] : ACTIVITY_TYPES);
   return page(events, query.cursor, query.limit, 25);

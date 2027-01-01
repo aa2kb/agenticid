@@ -7,6 +7,7 @@ import { OpenAPIHono, z } from "@hono/zod-openapi";
 import type { Context, MiddlewareHandler } from "hono";
 
 import { parseRef } from "@/lib/items/refs";
+import type { ItemRef } from "@/lib/items/refs";
 
 import { invalidRequest } from "../api/invalid";
 import { ApiProblem } from "../api/problem";
@@ -37,7 +38,7 @@ export function contextOf(c: Context<ApiEnv>): ItemContext {
 }
 
 /** A ref or a permanent link as a ref, or a 400 that says what a ref looks like. */
-export function refOf(text: string) {
+export function refOf(text: string): ItemRef {
   const ref = parseRef(text);
   if (!ref) {
     throw new ApiProblem(
@@ -63,7 +64,7 @@ export function itemRoutes(
 ): OpenAPIHono<ApiEnv> {
   const route = <const R extends Parameters<typeof routeWith>[2]>(r: R) =>
     routeWith(identify, documented, r);
-  const p = (path: string) => `${prefix}/items${path}`;
+  const p = (path: string): string => `${prefix}/items${path}`;
   const tags = ["Item links and comments"];
 
   return new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest })

@@ -14,7 +14,7 @@ import { APP_SECTIONS, hostRedirect } from "@/lib/hosts";
 const LANDING = ["about", "notes", "blog"];
 const NOT_PAGES: ReadonlySet<string> = new Set(["layout", "_not-found", "index"]);
 
-const top = (dir: string) =>
+const top = (dir: string): string[] =>
   readdirSync(join(import.meta.dirname, "../..", dir))
     .map((name) => name.replace(/\.server\.ts$/, "").replace(/\.tsx?$/, ""))
     .filter((name) => !NOT_PAGES.has(name) && !name.includes("."));

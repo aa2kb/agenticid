@@ -4,6 +4,7 @@
  * only their own.
  */
 import { repoTokens, users } from "@schema";
+import type { SQL } from "drizzle-orm";
 import { and, desc, eq, isNull } from "void/db";
 
 import { db } from "@/server/database";
@@ -54,7 +55,7 @@ const present = (t: typeof repoTokens.$inferSelect): GitToken => ({
   revokedAt: t.revokedAt?.getTime() ?? null,
 });
 
-const own = (who: Who, repoId: string) =>
+const own = (who: Who, repoId: string): SQL | undefined =>
   and(
     eq(repoTokens.workspaceId, who.workspaceId),
     eq(repoTokens.repoId, repoId),

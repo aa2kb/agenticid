@@ -16,7 +16,10 @@ import type { RepoStorage } from "@/server/repos/backend";
 
 import { request } from "./app";
 
-export async function artifactsSimulator() {
+export async function artifactsSimulator(): Promise<{
+  storage: RepoStorage;
+  close: () => Promise<void>;
+}> {
   const dir = await mkdtemp(path.join(tmpdir(), "agenticid-artifacts-"));
   const config = path.join(dir, "wrangler.json");
   await writeFile(

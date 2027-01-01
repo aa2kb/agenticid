@@ -174,7 +174,10 @@ export async function listDirectory(actor: Actor, query: DirectoryQuery = {}) {
   };
 }
 
-export async function getDirectoryAgent(actor: Actor, agentId: string) {
+export async function getDirectoryAgent(
+  actor: Actor,
+  agentId: string,
+): Promise<AgentEntry | DirectoryAgent> {
   const agent = await getAgent(actor, agentId);
   const teams = await teamsFor(callerForActor(actor), [agent]);
   return forViewer(actor, { ...agent, teams: teams.get(agent.id) ?? [] });

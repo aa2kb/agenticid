@@ -1,3 +1,4 @@
+import type { Pool } from "pg";
 /**
  * The manager rule lives in database triggers. A later migration that rebuilds `agents` would silently drop them,
  * so this checks them after all migrations; such a migration must create them again.
@@ -6,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import { createTestDb } from "../support/test-db";
 
-async function seeded() {
+async function seeded(): Promise<Pool> {
   const { client } = await createTestDb();
   for (const ws of ["a", "b"]) {
     await client.query(

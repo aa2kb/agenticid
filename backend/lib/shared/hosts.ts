@@ -22,19 +22,19 @@ const DOCS_PATH = new URL(DOCS_URL).pathname;
 const API_REFERENCE_PATH = new URL(API_REFERENCE_URL).pathname;
 
 /** The app's own host: its pages are never indexed (middleware/00.hosts.ts sends `X-Robots-Tag: noindex`). */
-export const isAppHost = (url: URL) => url.hostname === APP_HOST;
+export const isAppHost = (url: URL): boolean => url.hostname === APP_HOST;
 
-export const isSiteHost = (url: URL) => url.hostname === SITE_HOST;
+export const isSiteHost = (url: URL): boolean => url.hostname === SITE_HOST;
 
 /** The developer sites: static files built into public/_sites/<site>/ (scripts/docs/build.mjs), served by middleware/00.hosts.ts. */
 export type DeveloperSite = "docs" | "api-reference";
 export const SITES_PREFIX = "/_sites";
 
-const under = (pathname: string, base: string) =>
+const under = (pathname: string, base: string): boolean =>
   pathname === base || pathname.startsWith(`${base}/`);
 
 /** The address a developer site is served under, on the apex. */
-export const siteBasePath = (site: DeveloperSite) =>
+export const siteBasePath = (site: DeveloperSite): string =>
   site === "api-reference" ? API_REFERENCE_PATH : DOCS_PATH;
 
 /** Which developer site an apex address belongs to: `/docs/api-reference...` is Scalar, the rest of `/docs...` is Fumadocs. */
@@ -46,7 +46,7 @@ export function developerSite(url: URL): DeveloperSite | null {
 }
 
 /** The one dynamic path the docs need: the OpenAPI document (with the CLI x-codeSamples), same-origin for the Scalar page. */
-export const isOpenApiDocument = (url: URL) => url.pathname === "/api/openapi.json";
+export const isOpenApiDocument = (url: URL): boolean => url.pathname === "/api/openapi.json";
 
 /**
  * Where a request to a developer site is served from: the asset path inside `public/_sites/<site>/`. The site's base path is
@@ -58,10 +58,10 @@ export function siteAssetPath(site: DeveloperSite, pathname: string): string {
   return `${SITES_PREFIX}/${site}${rest === "" ? "/" : rest}`;
 }
 
-const isDocsPath = (pathname: string) => under(pathname, DOCS_PATH);
+const isDocsPath = (pathname: string): boolean => under(pathname, DOCS_PATH);
 
 /** The landing site's own pages, served on the apex by the landing Worker (docs/domains.md); the app host sends them there. */
-const isLandingPage = (pathname: string) =>
+const isLandingPage = (pathname: string): boolean =>
   under(pathname, "/about") || under(pathname, "/notes") || under(pathname, "/blog");
 
 /** The retired console prefix (lib/shared/safe-path.ts): a real 404 on every host, never a redirect (docs/domains.md). */
@@ -100,16 +100,16 @@ export const APP_SECTIONS = [
   "mcp",
   "git",
 ];
-const isAppPath = (pathname: string) =>
+const isAppPath = (pathname: string): boolean =>
   APP_SECTIONS.some((section) => under(pathname, `/${section}`));
 
-const isStaticFile = (pathname: string) =>
+const isStaticFile = (pathname: string): boolean =>
   pathname.startsWith("/assets/") || /\/[^/]+\.[^/.]+$/.test(pathname);
 
 type Redirect = { location: string; status: 301 | 302 };
 
 export function hostRedirect(url: URL): Redirect | null {
-  const tail = (path: string) => (path === "/" ? "" : path) + url.search;
+  const tail = (path: string): string => (path === "/" ? "" : path) + url.search;
   // The two old docs hosts are gone: every path keeps working on the apex (permanent, deep links included).
   if (url.hostname === LEGACY_DOCS_HOST) {
     return { location: DOCS_URL + tail(url.pathname), status: 301 };

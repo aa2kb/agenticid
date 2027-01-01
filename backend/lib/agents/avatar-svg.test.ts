@@ -45,7 +45,7 @@ describe("avatar pictures", () => {
           const svg = avatarSvg({ shape, eyes, color: "blue" }, "square", { kind, seed: 3 });
           expect(svg).toContain(`d="${blobPath(shape)}"`);
           expect(svg).toContain("#67aeff");
-          const widths = (x: string) =>
+          const widths = (x: string): (string | undefined)[] | undefined =>
             x.match(/<ellipse[^>]*? rx="[\d.]+"/g)?.map((e) => e.split('rx="')[1]);
           expect(widths(svg)).toEqual(widths(still));
         }
@@ -56,7 +56,7 @@ describe("avatar pictures", () => {
 
 describe("avatar reactions", () => {
   const look = { shape: "cloud", eyes: "oval", color: "violet" } as const;
-  const wake = (seed: number) => avatarSvg(look, "square", { kind: "wake", seed });
+  const wake = (seed: number): string => avatarSvg(look, "square", { kind: "wake", seed });
 
   it("plays each reaction once and holds the last pose, never looping", () => {
     for (const seed of [0, 7, 23]) {

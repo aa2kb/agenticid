@@ -132,7 +132,7 @@ export function sampleInbox(
   const agents = SAMPLE_AGENTS.map(({ slug, name, address }) => ({ slug, name, address }));
   const agentFilter = agents.find((a) => a.slug === agentSlug)?.slug ?? null;
   const q = (search ?? "").trim().slice(0, 100);
-  const found = (m: MessageDetail) =>
+  const found = (m: MessageDetail): boolean =>
     [m.subject, m.fromName, m.fromAddress].some((v) => v.toLowerCase().includes(q.toLowerCase()));
   return {
     agents,

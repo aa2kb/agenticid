@@ -6,12 +6,12 @@ class NodeHTMLRewriter {
   readonly #elements: [string, ElementHandlers][] = [];
   readonly #documents: DocumentHandlers[] = [];
 
-  on(selector: string, handlers: ElementHandlers) {
+  on(selector: string, handlers: ElementHandlers): this {
     this.#elements.push([selector, handlers]);
     return this;
   }
 
-  onDocument(handlers: DocumentHandlers) {
+  onDocument(handlers: DocumentHandlers): this {
     this.#documents.push(handlers);
     return this;
   }

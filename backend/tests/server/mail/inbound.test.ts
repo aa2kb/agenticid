@@ -24,7 +24,7 @@ vi.mock("void/storage", async () => (await import("../../support/storage")).void
 
 const createdAt = new Date();
 
-async function seed(slug: string, mailbox = "test") {
+async function seed(slug: string, mailbox = "test"): Promise<void> {
   const workspaceId = `ws_${slug}`;
   await db
     .insert(workspaces)
@@ -41,7 +41,7 @@ async function seed(slug: string, mailbox = "test") {
   });
 }
 
-const eml = (extra: string[] = []) =>
+const eml = (extra: string[] = []): string =>
   [
     "From: Ada <Ada@example.com>",
     "To: test.sampletenant@mail.agenticid.cloud",
@@ -84,7 +84,7 @@ async function fill(
   receivedAt = new Date(),
   agentId = "ag_sampletenant",
   mailboxId = "mb_sampletenant",
-) {
+): Promise<void> {
   for (let i = 0; i < total; i++) {
     const id = `msg_${agentId}_${receivedAt.getTime()}_${i}`;
     await db.insert(messages).values({

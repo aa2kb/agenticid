@@ -30,9 +30,9 @@ export type ApiRepo = {
   updatedAt: number;
 };
 
-export const cloneUrlOf = (origin: string, repo: { id: string; name: string }) =>
+export const cloneUrlOf = (origin: string, repo: { id: string; name: string }): string =>
   `${origin}/git/${repo.id}/${repo.name}.git`;
-export const repoUrl = (repoId: string) => `${APP_URL}/repositories/${repoId}`;
+export const repoUrl = (repoId: string): string => `${APP_URL}/repositories/${repoId}`;
 
 async function present(who: Who, origin: string, rows: RepoRow[]): Promise<ApiRepo[]> {
   if (rows.length === 0) return [];
@@ -117,7 +117,7 @@ export async function getRepo(who: Who, origin: string, repoId: string): Promise
   return (await present(who, origin, [repo]))[0]!;
 }
 
-const nameTaken = () =>
+const nameTaken = (): ApiProblem =>
   new ApiProblem(409, "name_taken", "You already have a repository with this name");
 
 export async function createRepo(

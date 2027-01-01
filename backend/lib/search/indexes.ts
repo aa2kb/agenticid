@@ -29,8 +29,8 @@ const SAFE = /^[A-Za-z0-9_]+$/;
 /** A table's index is re-checked at most this often (a changed table is noticed on the first search after it). */
 export const RECONCILE_MS = 10 * 60_000;
 
-const instanceId = () => `ix-${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
-const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
+const instanceId = (): string => `ix-${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
+const quote = (text: string): string => `'${text.replaceAll("'", "''")}'`;
 
 export const recordsQuery = (workspaceId: string): string => {
   if (!SAFE.test(workspaceId)) throw new Error("Unsafe workspace id");
@@ -49,7 +49,7 @@ export function tableQuery(table: TableDef): { query: string; columns: string[] 
   const fields = searchableFields(table);
   if (fields.length === 0) return null;
   const columns = fields.map((f) => f.key);
-  const text = (c: string) => `COALESCE(${ident(c)}, '')`;
+  const text = (c: string): string => `COALESCE(${ident(c)}, '')`;
   const content = columns.map(text).join(` || ' ' || `);
   const query = `SELECT "id" AS id, COALESCE(NULLIF(trim(${text(columns[0]!)}), ''), "id") AS title, trim(${content}) AS content, 'row' AS meta_kind, "updated_at" AS meta_updated FROM ${ident(table.key)} WHERE "archived_at" IS NULL`;
   return { query, columns };
@@ -86,7 +86,7 @@ export const recordRevision = (
   instance: string,
   key: string,
   doc: { updated: number; text: string },
-) => digest(JSON.stringify([instance, key, doc.updated, doc.text]));
+): Promise<string> => digest(JSON.stringify([instance, key, doc.updated, doc.text]));
 
 /** The registry row for a source (created on first use) with its instance brought in line with `spec`. Safe to repeat and to race. */
 async function provision(

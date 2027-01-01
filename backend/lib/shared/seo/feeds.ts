@@ -6,14 +6,14 @@ import { NOTES_PUBLISHED } from "@/lib/seo/pages";
 
 export type SitemapEntry = { path: string; lastmod: string };
 
-const escapeXml = (value: string) =>
+const escapeXml = (value: string): string =>
   value
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&apos;");
-const entry = (path: string) => `${SITE_URL}${path === "/" ? "" : path}`;
+const entry = (path: string): string => `${SITE_URL}${path === "/" ? "" : path}`;
 
 /**
  * Every public page: the landing site, the blog and its posts, and the developer docs. `built` is the list the docs build

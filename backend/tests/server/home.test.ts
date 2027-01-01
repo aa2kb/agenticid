@@ -12,10 +12,10 @@ vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock()
 
 const NOW = Date.parse("2026-12-20T15:00:00Z");
 const MIDNIGHT = Date.parse("2026-12-20T00:00:00Z");
-const daysAgo = (days: number, ms = 0) => new Date(MIDNIGHT - days * DAY_MS + ms);
+const daysAgo = (days: number, ms = 0): Date => new Date(MIDNIGHT - days * DAY_MS + ms);
 const createdAt = daysAgo(60);
 
-async function team(slug: string, names: string[]) {
+async function team(slug: string, names: string[]): Promise<string> {
   const workspaceId = `ws_${slug}`;
   await db.insert(workspaces).values({
     id: workspaceId,
@@ -44,7 +44,12 @@ async function team(slug: string, names: string[]) {
   return workspaceId;
 }
 
-async function mail(slug: string, name: string, receivedAt: Date, sizeBytes = 100) {
+async function mail(
+  slug: string,
+  name: string,
+  receivedAt: Date,
+  sizeBytes = 100,
+): Promise<string> {
   const id = uniqueName("msg_");
   await db.insert(messages).values({
     id,

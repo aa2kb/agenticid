@@ -17,7 +17,7 @@ import type { IndexSpec } from "./types";
  * until newer ones are removed; nothing fails and nothing is shown that the asker may not open. A log line says when a cap is hit.
  */
 export const DEFAULT_MAX_DOCS = 2000;
-const capped = (what: string, found: number, maxDocs: number) => {
+const capped = (what: string, found: number, maxDocs: number): void => {
   if (found >= maxDocs) {
     console.warn(
       `Search: the ${what} index reached its cap of ${maxDocs}; older items are not searchable`,

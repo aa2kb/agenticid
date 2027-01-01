@@ -30,7 +30,7 @@ type Service = (typeof SERVICES)[number];
 const PATH =
   /^\/git\/(rp_[A-Za-z0-9]+)\/[^/]+\.git\/(info\/refs|git-upload-pack|git-receive-pack)$/;
 
-const refuse = (status: number, message: string, headers: Record<string, string> = {}) =>
+const refuse = (status: number, message: string, headers: Record<string, string> = {}): Response =>
   new Response(`${message}\n`, {
     status,
     headers: {
@@ -39,11 +39,11 @@ const refuse = (status: number, message: string, headers: Record<string, string>
       ...headers,
     },
   });
-const unauthorized = () =>
+const unauthorized = (): Response =>
   refuse(401, "AgenticID: send a valid Git token for this repository as the password", {
     "www-authenticate": 'Basic realm="AgenticID Git"',
   });
-const notFound = () => refuse(404, "AgenticID: repository not found");
+const notFound = (): Response => refuse(404, "AgenticID: repository not found");
 
 /** The password of Basic authentication (any user name), or a Bearer token. */
 export function tokenFrom(authorization: string | null): string | null {
@@ -59,7 +59,7 @@ export function tokenFrom(authorization: string | null): string | null {
 type TokenRow = typeof repoTokens.$inferSelect;
 
 /** Turns off a token that no longer matches its owner's access (the triggers do this for changes made in the database). */
-async function disable(who: Who, token: TokenRow, account = false) {
+async function disable(who: Who, token: TokenRow, account = false): Promise<void> {
   if (readOnly()) return;
   const subject =
     account && who.type === "user"
@@ -85,7 +85,7 @@ async function disable(who: Who, token: TokenRow, account = false) {
   ]);
 }
 
-function unavailable(error: unknown) {
+function unavailable(error: unknown): boolean {
   if (isClerkAPIResponseError(error)) {
     // An SDK transport failure can carry an unexpected_error with no HTTP response.
     return (

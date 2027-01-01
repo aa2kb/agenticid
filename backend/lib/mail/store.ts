@@ -22,7 +22,7 @@ export interface Envelope {
   to: string;
 }
 
-export function mailPrefix(r: Recipient, receivedAt: Date) {
+export function mailPrefix(r: Recipient, receivedAt: Date): string {
   const month = String(receivedAt.getUTCMonth() + 1).padStart(2, "0");
   return `ws/${r.workspaceId}/mail/${r.agentId}/${receivedAt.getUTCFullYear()}/${month}`;
 }

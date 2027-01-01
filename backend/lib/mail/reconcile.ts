@@ -13,7 +13,7 @@ const columns = { id: mailboxes.id, address: mailboxes.address, status: mailboxe
 type Row = Pick<typeof mailboxes.$inferSelect, "status" | "id" | "address">;
 type Routes = NonNullable<ReturnType<typeof routing>>;
 const wanted = (box: Row) => box.status !== "disabled" && box.address.endsWith(`@${MAIL_DOMAIN}`);
-const live = (rule: Rule, box: Box) => rule.enabled && matches(rule, box);
+const live = (rule: Rule, box: Box): boolean => rule.enabled && matches(rule, box);
 const setStatus = (box: Row, status: "active" | "pending") =>
   db
     .update(mailboxes)
@@ -27,14 +27,17 @@ const setStatus = (box: Row, status: "active" | "pending") =>
     );
 
 /** Only remove rules created for a mailbox, never an operator's rule, a catch-all or an unrelated domain. */
-export async function removeRoutes(api: Routes, rules: Rule[], boxes: Box[]) {
+export async function removeRoutes(api: Routes, rules: Rule[], boxes: Box[]): Promise<void> {
   for (const rule of rules) {
     if (boxes.some((box) => matches(rule, box))) await api.remove(rule);
   }
 }
 
 /** Reserve the new literal addresses before changing a workspace. The trigger still serializes the rename. */
-export async function prepareRename(workspaceId: string, slug: string) {
+export async function prepareRename(
+  workspaceId: string,
+  slug: string,
+): Promise<(() => Promise<void>) | undefined> {
   const api = routing();
   if (!api) return;
   const boxes = (
@@ -51,7 +54,7 @@ export async function prepareRename(workspaceId: string, slug: string) {
   return async () => removeRoutes(api, rules, boxes);
 }
 
-export async function reconcileMail(api = routing()) {
+export async function reconcileMail(api = routing()): Promise<void> {
   if (!api) return;
   const rules = await api.list();
   const boxes = await db.select(columns).from(mailboxes);

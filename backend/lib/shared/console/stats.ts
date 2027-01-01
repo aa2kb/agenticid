@@ -6,7 +6,7 @@ export const CHART_DAYS = 2 * WEEK_DAYS;
 export const BUSIEST_LIMIT = 5;
 
 /** The UTC day a time falls on, counted from 1970. */
-export const dayOf = (ms: number) => Math.floor(ms / DAY_MS);
+export const dayOf = (ms: number): number => Math.floor(ms / DAY_MS);
 
 /** One count per day for the `CHART_DAYS` days ending `today`, oldest first; a day with nothing is 0. */
 export function dailySeries(rows: { day: number; count: number }[], today: number): number[] {
@@ -14,9 +14,9 @@ export function dailySeries(rows: { day: number; count: number }[], today: numbe
   return Array.from({ length: CHART_DAYS }, (_, i) => counts.get(today - CHART_DAYS + 1 + i) ?? 0);
 }
 
-const total = (days: number[]) => days.reduce((sum, n) => sum + n, 0);
+const total = (days: number[]): number => days.reduce((sum, n) => sum + n, 0);
 
-export const weekTotals = (days: number[]) => ({
+export const weekTotals = (days: number[]): { week: number; previous: number } => ({
   week: total(days.slice(-WEEK_DAYS)),
   previous: total(days.slice(0, -WEEK_DAYS)),
 });

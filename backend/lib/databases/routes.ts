@@ -84,7 +84,7 @@ const who = (c: {
   agentId: c.var.actor.readAgentId ?? c.var.actor.agentId,
   ...(c.var.actor.userId ? { userId: c.var.actor.userId } : {}),
 });
-const yes = (v: string | undefined) => v === "true" || v === "1";
+const yes = (v: string | undefined): v is "1" | "true" => v === "true" || v === "1";
 const list = (v: string | string[] | undefined): string[] | undefined =>
   v === undefined ? undefined : Array.isArray(v) ? v : [v];
 
@@ -115,7 +115,7 @@ export function databaseRoutes(
 ): OpenAPIHono<ApiEnv> {
   const route = <const R extends Parameters<typeof routeWith>[2]>(r: R) =>
     routeWith(identify, documented, r);
-  const p = (path: string) => `${prefix}/databases${path}`;
+  const p = (path: string): string => `${prefix}/databases${path}`;
   const tags = ["Databases"];
   const one = <S extends z.ZodType>(name: string, schema: S, description: string) =>
     json(z.object({ [name]: schema }) as z.ZodObject<Record<string, S>>, description);

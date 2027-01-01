@@ -13,6 +13,7 @@ import {
   databases,
   workspaces,
 } from "@schema";
+import type { SQL } from "drizzle-orm";
 import { and, eq, inArray, or, sql } from "void/db";
 
 import { allAgentsId } from "@/lib/teams/rules";
@@ -31,7 +32,7 @@ export type DatabaseRow = typeof databases.$inferSelect;
 export type InstanceRow = typeof databaseInstances.$inferSelect;
 
 const RANK: Record<Role, number> = { viewer: 1, commenter: 2, editor: 3, owner: 4 };
-export const atLeast = (role: Role, needed: Role) => RANK[role] >= RANK[needed];
+export const atLeast = (role: Role, needed: Role): boolean => RANK[role] >= RANK[needed];
 const higher = (a: Role | null, b: Role): Role => (a && RANK[a] >= RANK[b] ? a : b);
 
 /** What each role may do. */
@@ -66,7 +67,7 @@ const teamsOf = (who: Who) =>
  * The condition "a grant that applies to this caller": the agent's own, one of an active team it is in, All Agents,
  * the whole workspace (agents and people), or, for a signed-in console person, a grant to that person.
  */
-export const grantApplies = (who: Who) =>
+export const grantApplies = (who: Who): SQL | undefined =>
   or(
     and(eq(databaseGrants.subjectType, "agent"), eq(databaseGrants.subjectId, who.agentId)),
     and(
@@ -104,7 +105,7 @@ export async function rolesFor(who: Who, rows: DatabaseRow[]): Promise<Map<strin
 }
 
 export async function ensureTeamUuid(workspaceId: string): Promise<string> {
-  const read = async () =>
+  const read = async (): Promise<string | null> =>
     (
       await db
         .select({ id: workspaces.teamUuid })
@@ -153,8 +154,8 @@ export async function openDatabase(
   return { database, instance, role };
 }
 
-export const forbidden = (message: string) => new ApiProblem(403, "forbidden", message);
-export function need(role: Role, needed: Role, what: string) {
+export const forbidden = (message: string): ApiProblem => new ApiProblem(403, "forbidden", message);
+export function need(role: Role, needed: Role, what: string): void {
   if (!atLeast(role, needed)) {
     const title = needed[0]!.toUpperCase() + needed.slice(1);
     throw forbidden(

@@ -107,7 +107,7 @@ export async function standingIn(caller: Caller, team: TeamRow): Promise<Standin
   return { role, admin: caller.admin, readAll: caller.readAll };
 }
 
-export const sees = (s: Standing) => s.admin || s.readAll || s.role !== null;
+export const sees = (s: Standing): boolean => s.admin || s.readAll || s.role !== null;
 
 /** What the caller may do in this team right now (an archived team allows only restore and reading). */
 export function abilities(team: TeamRow, s: Standing) {

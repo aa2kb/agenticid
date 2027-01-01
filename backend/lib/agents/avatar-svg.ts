@@ -27,7 +27,7 @@ import type { Motion } from "@/lib/agent/avatar-motion";
 
 const POINTS = 64;
 const TAU = Math.PI * 2;
-const round2 = (n: number) => Math.round(n * 100) / 100;
+const round2 = (n: number): number => Math.round(n * 100) / 100;
 const angles = Array.from({ length: POINTS }, (_, i) => (i / POINTS) * TAU);
 
 type Form = { radii: number[]; rot: number; cx: number; cy: number; sx: number; sy: number };
@@ -149,7 +149,7 @@ function reaction(motion: Motion, fullRy: number) {
       squash: "",
     };
   }
-  const opening = (delay: number) =>
+  const opening = (delay: number): string =>
     move(
       "ry",
       [rest, rest, round2(fullRy * 1.07), fullRy, fullRy],
@@ -194,7 +194,7 @@ export function avatarSvg(
   const play = motion
     ? reaction(motion, ry)
     : { ry: round2(ry * REST_OPEN), eye: ["", ""], glance: "", lean: "", squash: "" };
-  const eye = (cx: number, i: 0 | 1) =>
+  const eye = (cx: number, i: 0 | 1): string =>
     `<ellipse cx="${cx}" cy="0" rx="${rx}" ry="${play.ry}">${play.eye[i]}</ellipse>`;
   const blob = `<path d="${blobPath(shape)}" fill="url(#s)"/><g fill="${ink}">${play.glance}${eye(-4.1, 0)}${eye(4.1, 1)}</g>`;
   return (

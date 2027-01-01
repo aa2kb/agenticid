@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { developerSite, hostRedirect, siteAssetPath } from "@/lib/hosts";
 
-const to = (url: string) => hostRedirect(new URL(url))?.location ?? null;
+const to = (url: string): string | null => hostRedirect(new URL(url))?.location ?? null;
 
 describe("hostRedirect", () => {
   it("serves the landing page and its files on the apex", () => {

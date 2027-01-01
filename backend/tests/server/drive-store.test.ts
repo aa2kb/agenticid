@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { parseRange, s3Store, StorageError } from "@/server/drive/store";
+import type { BucketStore } from "@/server/drive/store";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -20,7 +21,7 @@ const stub = (respond: (url: string, init: RequestInit) => Response) => {
 };
 
 describe("s3Store", () => {
-  const store = () => s3Store("acct123", "key-id", "secret");
+  const store = (): BucketStore => s3Store("acct123", "key-id", "secret");
 
   it("creates a bucket with a signed PUT on the account endpoint", async () => {
     const calls = stub(() => new Response(null, { status: 200 }));

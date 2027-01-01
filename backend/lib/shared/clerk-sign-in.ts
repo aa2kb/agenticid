@@ -10,7 +10,7 @@ export const NO_ACCOUNT = "No account for this email yet. Request access to join
 /** Clerk lost the sign-in it was verifying (cleared cookies, or another tab of this browser signed in or out meanwhile). */
 export const LOST_ATTEMPT =
   "This sign-in expired, or was changed in another tab. Send a new code, or use a different email.";
-const isLostAttempt = (error: unknown) =>
+const isLostAttempt = (error: unknown): boolean =>
   /No sign[ -]?(in|up) attempt was found/i.test(clerkErrorMessage(error));
 
 /** After the code: signed in, or a new account that still needs a name. */

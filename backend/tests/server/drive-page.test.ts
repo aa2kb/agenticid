@@ -15,7 +15,7 @@ vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock()
 
 const createdAt = new Date("2026-12-08T10:00:00Z");
 
-async function seed(slug: string, bots: string[]) {
+async function seed(slug: string, bots: string[]): Promise<void> {
   const workspaceId = `ws_${slug}`;
   await db.insert(workspaces).values({
     id: workspaceId,
@@ -39,7 +39,7 @@ async function seed(slug: string, bots: string[]) {
   }
 }
 
-const member = (org: string) =>
+const member = (org: string): string =>
   sessionToken({ sub: `user_${org}`, email: `member@${org}.example`, o: { id: `org_${org}` } });
 const page = async (path: string, org: string) =>
   (await (await request(path, { cookie: member(org), document: true })).json()) as Record<

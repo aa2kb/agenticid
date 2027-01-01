@@ -13,5 +13,5 @@ export async function forReading(actor: Actor, ref?: string): Promise<Actor> {
   return { ...actor, readAgentId: target.id };
 }
 
-export const dataPath = (path: string) =>
+export const dataPath = (path: string): boolean =>
   /^\/v1\/(me\/(messages|threads)|drives|repos|databases|items|search)(\/|$)/.test(path);

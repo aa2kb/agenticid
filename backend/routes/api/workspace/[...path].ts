@@ -9,7 +9,7 @@ import { consoleTeams } from "@/server/teams/console";
 import { mayCreateWorkspace } from "@/server/workspace-creators";
 import { availability } from "@/server/workspace/address";
 
-async function handle(c: CloudContext) {
+async function handle(c: CloudContext): Promise<Response> {
   const orgId = c.get("orgId");
   const expected = c.req.header("x-console-org");
   if (expected && expected !== orgId) {

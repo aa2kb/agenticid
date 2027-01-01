@@ -34,14 +34,14 @@ async function seed() {
     teamUuid: crypto.randomUUID(),
     createdAt: now,
   });
-  const agent = async (slug: string) => {
+  const agent = async (slug: string): Promise<{ workspaceId: string; agentId: string }> => {
     const id = `ag_${name}_${slug}`;
     await db
       .insert(agents)
       .values({ id, workspaceId, slug, displayName: slug.toUpperCase(), createdAt: now });
     return { workspaceId, agentId: id };
   };
-  const person = async (slug: string, member = true) => {
+  const person = async (slug: string, member = true): Promise<string> => {
     const id = `us_${name}_${slug}`;
     await db.insert(users).values({
       id,

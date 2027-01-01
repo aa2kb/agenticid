@@ -1,4 +1,5 @@
 import { createClerkClient } from "@clerk/backend";
+import type { ClerkClient } from "@clerk/backend";
 /** The Clerk Organization calls. A workspace's members are the members of its organization. */
 import { clerkMemberships as members, clerkOrganizations as orgs } from "@schema";
 import { and, eq } from "void/db";
@@ -7,7 +8,7 @@ import { clerkKeys } from "./auth-config";
 import { db } from "./database";
 import { directoryReady, liveMember } from "./directory";
 
-function client() {
+function client(): ClerkClient {
   const { secretKey, publishableKey } = clerkKeys();
   return createClerkClient({ secretKey, publishableKey });
 }

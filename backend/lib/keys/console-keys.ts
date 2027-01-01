@@ -10,7 +10,7 @@ import { ApiProblem } from "../api/problem";
 import { ADMIN_ROLE } from "../session-claims";
 import { workspaceForOrg } from "../workspaces";
 import { mint, roleChange } from "./issue";
-import type { Options } from "./issue";
+import type { Options, IssuedKey } from "./issue";
 import { inventory, toKeyInfo } from "./read";
 import type { ApiKeyInfo } from "./read";
 
@@ -34,7 +34,11 @@ export async function listConsoleKeys(session: MemberSession, slug: string): Pro
   return inventory(workspace.id, agent.id);
 }
 
-export async function issueConsoleKey(session: MemberSession, slug: string, options: Options = {}) {
+export async function issueConsoleKey(
+  session: MemberSession,
+  slug: string,
+  options: Options = {},
+): Promise<IssuedKey> {
   const { workspace, agent } = await adminAgent(session, slug);
   return mint(
     { workspaceId: workspace.id, actorType: "member", actorId: session.userId },
@@ -47,7 +51,7 @@ export async function setConsoleRole(
   session: MemberSession,
   slug: string,
   role: "admin" | "agent",
-) {
+): Promise<{ role: "admin" | "agent" }> {
   const { workspace, agent } = await adminAgent(session, slug);
   if (agent.role !== role) {
     const [change, audit] = roleChange(

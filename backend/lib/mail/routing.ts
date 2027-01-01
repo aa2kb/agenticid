@@ -23,22 +23,22 @@ type Reply<T> = {
 };
 const limit = 200;
 const prefix = "AgenticID mailbox ";
-const unavailable = () =>
+const unavailable = (): ApiProblem =>
   new ApiProblem(503, "mail_routing_unavailable", "Mail routing is unavailable. Retry shortly.");
-const capacity = () =>
+const capacity = (): ApiProblem =>
   new ApiProblem(
     409,
     "mail_routing_limit",
     "This mail domain has reached its limit of 200 routing rules. Contact the operator.",
   );
-const addressOf = (r: Rule) =>
+const addressOf = (r: Rule): string | undefined =>
   r.matchers.length === 1 && r.matchers[0]?.type === "literal" && r.matchers[0].field === "to"
     ? r.matchers[0].value?.toLowerCase()
     : undefined;
-export const owner = (r: Rule) =>
+export const owner = (r: Rule): RegExpExecArray | null =>
   /^AgenticID mailbox (mbx?_[a-zA-Z0-9_-]{1,64})(?: ([0-9]{13}))?$/.exec(r.name ?? "");
-export const fresh = (r: Rule) => Number(owner(r)?.[2] ?? 0) > Date.now() - 120_000;
-export function owned(r: Rule) {
+export const fresh = (r: Rule): boolean => Number(owner(r)?.[2] ?? 0) > Date.now() - 120_000;
+export function owned(r: Rule): boolean | undefined {
   const dest = r.actions[0];
   return (
     Boolean(owner(r)) &&
@@ -49,7 +49,7 @@ export function owned(r: Rule) {
     dest.value[0] === "agenticid"
   );
 }
-export const matches = (r: Rule, box: Box) =>
+export const matches = (r: Rule, box: Box): boolean =>
   Boolean(owned(r)) && owner(r)?.[1] === box.id && addressOf(r) === box.address;
 
 export function routing() {
@@ -63,7 +63,7 @@ export function routing() {
 
 export function client(zone: string, token: string, send: typeof fetch = fetch) {
   const endpoint = `https://api.cloudflare.com/client/v4/zones/${zone}/email/routing/rules`;
-  async function request<T>(path: string, method = "GET", body?: object) {
+  async function request<T>(path: string, method = "GET", body?: object): Promise<Reply<T>> {
     try {
       const response = await send(endpoint + path, {
         method,
@@ -88,7 +88,7 @@ export function client(zone: string, token: string, send: typeof fetch = fetch) 
     }
     throw unavailable();
   }
-  async function readAll() {
+  async function readAll(): Promise<Rule[]> {
     const rows: Rule[] = [];
     for (let page = 1; page <= 60; page++) {
       const { result, result_info: info } = await request<Rule[]>(`?per_page=100&page=${page}`);
@@ -111,14 +111,14 @@ export function client(zone: string, token: string, send: typeof fetch = fetch) 
     }
     throw unavailable();
   }
-  async function list() {
+  async function list(): Promise<Rule[]> {
     return readAll().catch(async (error: unknown) => {
       logFailure("Mail routes will be read once more")(error);
       await new Promise((resolve) => setTimeout(resolve, 150));
       return readAll();
     });
   }
-  async function ensure(box: Box, rows: Rule[]) {
+  async function ensure(box: Box, rows: Rule[]): Promise<void> {
     if (!box.address.endsWith(`@${MAIL_DOMAIN}`) || !/^mbx?_[a-zA-Z0-9_-]{1,64}$/.test(box.id)) {
       throw unavailable();
     }
@@ -159,7 +159,7 @@ export function client(zone: string, token: string, send: typeof fetch = fetch) 
     }
     throw unavailable();
   }
-  async function remove(rule: Rule) {
+  async function remove(rule: Rule): Promise<void> {
     if (!owned(rule) || !/^[0-9a-f]{32}$/.test(rule.id)) throw unavailable();
     await request(`/${rule.id}`, "DELETE");
   }

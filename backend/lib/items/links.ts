@@ -37,13 +37,13 @@ const under = (kind: ItemKind, ...ids: string[]): LinkParent => {
 };
 
 /** Adds `url` and `parent` to one item when `ids` are known. Never overwrites a field the answer already has. */
-function put(item: unknown, ref: string | null, parent: LinkParent | null) {
+function put(item: unknown, ref: string | null, parent: LinkParent | null): void {
   if (!isObj(item) || !ref || !parent) return;
   item.url ??= itemUrl(ref);
   item.parent ??= parent;
 }
 
-const each = (v: unknown, fn: (o: Obj) => void) => {
+const each = (v: unknown, fn: (o: Obj) => void): void => {
   if (Array.isArray(v)) {
     for (const o of v) if (isObj(o)) fn(o);
   } else if (isObj(v)) fn(v);
@@ -122,7 +122,7 @@ const RULES: { match: RegExp; apply: (m: RegExpMatchArray, body: Obj, ctx: Ctx) 
   {
     match: /^\/drives\/([^/]+)\/(nodes|files\/[^/]+)$/,
     apply: (m, b) => {
-      const node = (n: Obj) => {
+      const node = (n: Obj): void => {
         const id = str(n.id);
         const kind = n.kind === "folder" ? "folder" : "file";
         const parentId = str(n.parentId);
@@ -146,7 +146,7 @@ const RULES: { match: RegExp; apply: (m: RegExpMatchArray, body: Obj, ctx: Ctx) 
     match: /^\/tasks(\/[^/]+)?$/,
     apply: (m, b) => {
       if (m[1] === "/lists") return;
-      const task = (t: Obj) =>
+      const task = (t: Obj): void =>
         put(
           t,
           str(t.id) && `task/${t.id}`,
@@ -159,7 +159,7 @@ const RULES: { match: RegExp; apply: (m: RegExpMatchArray, body: Obj, ctx: Ctx) 
   {
     match: /^\/calendar\/events(\/[^/]+)?$/,
     apply: (_m, b, ctx) => {
-      const event = (e: Obj) =>
+      const event = (e: Obj): void =>
         put(
           e,
           str(e.id) && `event/${e.id}`,
@@ -194,7 +194,7 @@ const RULES: { match: RegExp; apply: (m: RegExpMatchArray, body: Obj, ctx: Ctx) 
           ctx.agentId ? under("inbox", ctx.agentId) : area("inbox"),
         ),
       );
-      const message = (x: Obj) =>
+      const message = (x: Obj): void =>
         put(
           x,
           str(x.id) && `message/${x.id}`,

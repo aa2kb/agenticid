@@ -27,7 +27,7 @@ export function fileResponse(file: Delivery): Response {
   return new Response(object.body, { status: object.range ? 206 : 200, headers });
 }
 
-export const unsatisfiable = (size: number) =>
+export const unsatisfiable = (size: number): Response =>
   new Response(null, {
     status: 416,
     headers: { "content-range": `bytes */${size}`, "cache-control": "private, no-store" },

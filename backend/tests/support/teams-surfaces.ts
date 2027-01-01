@@ -80,7 +80,7 @@ export type Surface = {
   randomizeAvatar: (who: Who, agent: string) => Promise<Outcome>;
 };
 
-const qs = (o: Record<string, string | number | boolean | undefined>) => {
+const qs = (o: Record<string, string | number | boolean | undefined>): string => {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(o)) if (v !== undefined) q.set(k, String(v));
   return q.size > 0 ? `?${q}` : "";
@@ -88,7 +88,7 @@ const qs = (o: Record<string, string | number | boolean | undefined>) => {
 const e = encodeURIComponent;
 
 /** Flags for a cli call: pairs, skipping the undefined ones. */
-const flags = (o: Record<string, string | number | boolean | undefined>) =>
+const flags = (o: Record<string, string | number | boolean | undefined>): string[] =>
   Object.entries(o).flatMap(([k, v]) =>
     v === undefined || v === false ? [] : v === true ? [`--${k}`] : [`--${k}`, String(v)],
   );

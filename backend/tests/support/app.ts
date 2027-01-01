@@ -213,7 +213,7 @@ type Options = {
 export function request(
   path: string,
   { origin = TEST_ORIGIN, bearer, cookie, document, method, body, headers: extra }: Options = {},
-) {
+): Promise<Response> | Response {
   const headers = new Headers(extra);
   if (bearer) headers.set("authorization", `Bearer ${bearer}`);
   if (cookie) headers.set("cookie", sessionCookie(cookie));

@@ -8,11 +8,14 @@ import type { PdfRange } from "./pdf-sections";
 import { excerpt } from "./text";
 import type { RawHit } from "./types";
 
-export const sectionNode = (key: string) =>
+export const sectionNode = (key: string): string | undefined =>
   /^pdf-text-v1\/(nd_[a-f0-9]{32})\/[1-9]\d{0,3}-[1-9]\d{0,3}\.txt$/.exec(key)?.[1];
 
 /** Never trust a parsed key by itself. Match only a published range of the original immutable node in this workspace and drive. */
-export async function verifiedSections(workspace: string, hits: RawHit[]) {
+export async function verifiedSections(
+  workspace: string,
+  hits: RawHit[],
+): Promise<Map<string, { driveId: string; range: PdfRange }>> {
   const ids = [...new Set(hits.flatMap((hit) => sectionNode(hit.key) ?? []))];
   const requested = new Set(hits.map((hit) => hit.key));
   const valid = new Map<string, { driveId: string; range: PdfRange }>();

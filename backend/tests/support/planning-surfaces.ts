@@ -55,28 +55,28 @@ export type PlanningSurface = {
   deleteTask: (who: Who, id: string, agent?: string) => Promise<Outcome>;
 };
 
-const qs = (o: Opts) => {
+const qs = (o: Opts): string => {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(o)) if (v !== undefined) q.set(k, String(v));
   return q.size > 0 ? `?${q}` : "";
 };
 const e = encodeURIComponent;
 const NO_KEY = { key: "" };
-const tokenOf = (link: string) => link.split("/").pop()!;
-const flags = (o: Opts) =>
+const tokenOf = (link: string): string => link.split("/").pop()!;
+const flags = (o: Opts): string[] =>
   Object.entries(o).flatMap(([k, v]) =>
     v === undefined || v === false ? [] : v === true ? [`--${k}`] : [`--${k}`, String(v)],
   );
-const clean = (o: Record<string, unknown>) =>
+const clean = (o: Record<string, unknown>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
 
 /** The option names of the API (camel case) as the CLI flags (kebab case). */
-const kebab = (o: Opts) =>
+const kebab = (o: Opts): Record<string, string | number | boolean | undefined> =>
   Object.fromEntries(
     Object.entries(o).map(([k, v]) => [k.replaceAll(/[A-Z]/g, (m) => `-${m.toLowerCase()}`), v]),
   );
 
-const eventBody = (i: EventIn) =>
+const eventBody = (i: EventIn): Record<string, unknown> =>
   clean({
     title: i.title,
     start: i.start,
@@ -87,7 +87,7 @@ const eventBody = (i: EventIn) =>
     location: i.location,
     notes: i.notes,
   });
-const taskBody = (i: TaskIn) =>
+const taskBody = (i: TaskIn): Record<string, unknown> =>
   clean({
     title: i.title,
     notes: i.notes,
@@ -140,7 +140,7 @@ export const apiPlanning: PlanningSurface = {
   deleteTask: (who, id, agent) => api(who, "DELETE", `/v1/tasks/${e(id)}${qs({ agent })}`),
 };
 
-const eventFlags = (i: EventIn) => [
+const eventFlags = (i: EventIn): string[] => [
   ...flags({
     agent: i.agent,
     title: i.title,
@@ -154,8 +154,8 @@ const eventFlags = (i: EventIn) => [
   ...(i.allDay === undefined ? [] : [i.allDay ? "--all-day" : "--no-all-day"]),
   ...(i.guests && !i.clearGuests ? i.guests.flatMap((g) => ["--guest", g]) : []),
 ];
-const none = (v: string | null | undefined) => (v === null ? "none" : v);
-const taskFlags = (i: TaskIn) =>
+const none = (v: string | null | undefined): string | undefined => (v === null ? "none" : v);
+const taskFlags = (i: TaskIn): string[] =>
   flags({
     agent: i.agent,
     title: i.title,

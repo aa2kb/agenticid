@@ -3,9 +3,9 @@ import { env } from "void/env";
 import { ApiProblem } from "./api/problem";
 
 /** Operator switch. Normal operation requires no setting. */
-export const readOnly = () => env.CUTOVER_READ_ONLY === "on";
+export const readOnly = (): boolean => env.CUTOVER_READ_ONLY === "on";
 
-export const retryWrite = () =>
+export const retryWrite = (): Response =>
   Response.json(
     {
       error: {
@@ -17,7 +17,7 @@ export const retryWrite = () =>
   );
 
 /** MCP also checks each tool in a batch before dispatch. Git fetch is a read over POST. */
-export function blocksWrite(method: string, path: string) {
+export function blocksWrite(method: string, path: string): boolean {
   if (method === "HEAD" || method === "GET" || method === "OPTIONS") return false;
   if (
     method === "POST" &&
@@ -37,7 +37,7 @@ export function refuseWrite(): never {
 }
 
 /** Only single, application-generated SELECTs. Values are bound separately. No arbitrary SQL input. */
-export function requireSelect(text: string) {
+export function requireSelect(text: string): void {
   if (
     !/^\s*select\b/i.test(text) ||
     /;|--|\/\*|\b(into|insert|update|delete|replace|returning|drop|alter|create|truncate|merge|nextval|setval|set_config|load_extension|writefile)\b/i.test(

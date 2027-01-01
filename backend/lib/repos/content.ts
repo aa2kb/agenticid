@@ -100,7 +100,7 @@ async function history(
   return found;
 }
 
-const segments = (path: string | undefined) => {
+const segments = (path: string | undefined): string[] => {
   const parts = (path ?? "").split("/").filter(Boolean);
   if (parts.some((p) => p === "." || p === "..")) {
     throw new ApiProblem(422, "invalid_path", "The path cannot contain . or ..");
@@ -146,7 +146,7 @@ export async function files(
       };
     }
     const trees = new Map<string, Promise<TreeEntry[]>>();
-    const tree = (hash: string) => {
+    const tree = (hash: string): Promise<TreeEntry[]> => {
       let found = trees.get(hash);
       if (!found) trees.set(hash, (found = handle.readTree(hash).then((t) => t ?? [])));
       return found;
@@ -211,7 +211,7 @@ export async function files(
   });
 }
 
-const base64 = (bytes: Uint8Array) => {
+const base64 = (bytes: Uint8Array): string => {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x80_00) {
     binary += String.fromCharCode(...bytes.subarray(i, i + 0x80_00));
@@ -247,7 +247,7 @@ export async function fileContent(
   repoId: string,
   query: { ref?: string | undefined; path: string },
   header?: string,
-) {
+): Promise<Response> {
   const { path, blob } = await openFile(who, repoId, query);
   const range = parseRange(header, blob.size);
   if (range === "invalid") return unsatisfiable(blob.size);
@@ -295,7 +295,7 @@ export async function listCommits(
   who: Who,
   repoId: string,
   query: { ref?: string | undefined; limit?: number | undefined; offset?: number | undefined },
-) {
+): Promise<{ ref: string; commits: ApiCommit[]; next: number | null }> {
   const { repo } = await openRepo(who, repoId);
   const limit = Math.min(Math.max(query.limit ?? 30, 1), 100);
   const offset = Math.max(query.offset ?? 0, 0);
@@ -321,7 +321,7 @@ async function changed(
   prefix: string,
   out: Change[],
 ): Promise<void> {
-  const read = async (hash: string | null) =>
+  const read = async (hash: string | null): Promise<Map<string, TreeEntry>> =>
     new Map((hash ? ((await handle.readTree(hash)) ?? []) : []).map((e) => [e.name, e]));
   const [now, then] = await Promise.all([read(after), read(before)]);
   for (const name of [...new Set([...now.keys(), ...then.keys()])].sort()) {

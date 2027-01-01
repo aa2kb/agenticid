@@ -24,7 +24,7 @@ async function workspace(role: "admin" | "basic_member" = "admin") {
     headers: JSON_HEADERS,
   });
   const created = read.workspace({ data: await res.json() });
-  const session = (rol: string) =>
+  const session = (rol: string): string =>
     sessionToken({
       sub: who.clerkUserId,
       email: who.email,
@@ -53,7 +53,7 @@ async function call(
   method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
   path: string,
   body?: unknown,
-) {
+): Promise<{ status: number; ok: boolean; data: unknown }> {
   const res = await request(path, {
     cookie,
     method: method === "GET" ? undefined : method,

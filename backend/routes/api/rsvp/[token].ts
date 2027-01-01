@@ -15,7 +15,7 @@ const NO_STORE = {
 const failed = (
   c: { json: (body: unknown, status: number, headers: Record<string, string>) => Response },
   error: unknown,
-) => {
+): Response => {
   if (error instanceof ApiProblem) {
     return c.json(apiError(error.code, error.message), error.status, NO_STORE);
   }

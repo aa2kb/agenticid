@@ -41,11 +41,11 @@ export type PageSeo = {
   noindex?: boolean | undefined;
 };
 
-export const absolute = (path: string) =>
+export const absolute = (path: string): string =>
   /^https?:\/\//.test(path) ? path : `${SITE_URL}${path === "/" ? "" : path}`;
 
 /** JSON-LD for a script tag: `<` is escaped so no text inside can close the tag. */
-export const jsonLdScript = (data: JsonLd | JsonLd[]) => ({
+export const jsonLdScript = (data: JsonLd | JsonLd[]): { type: string; innerHTML: string } => ({
   type: "application/ld+json",
   innerHTML: JSON.stringify(
     Array.isArray(data)
@@ -163,7 +163,7 @@ export const faqLd = (items: BlogFaq[]): JsonLd => ({
   })),
 });
 
-const countWords = (text: string) => text.split(/\s+/).filter(Boolean).length;
+const countWords = (text: string): number => text.split(/\s+/).filter(Boolean).length;
 
 export const blogPostingLd = (post: BlogPost): JsonLd => ({
   "@type": "BlogPosting",

@@ -23,8 +23,8 @@ function random(seed: number): () => number {
   };
 }
 
-const between = (r: () => number, low: number, high: number) => low + (high - low) * r();
-const sign = (r: () => number) => (r() < 0.5 ? -1 : 1);
+const between = (r: () => number, low: number, high: number): number => low + (high - low) * r();
+const sign = (r: () => number): -1 | 1 => (r() < 0.5 ? -1 : 1);
 
 export type Pose = {
   /** Seconds the wake and the settle take. */
@@ -54,7 +54,7 @@ export function poseOf(seed: number): Pose {
   };
 }
 
-const round = (n: number) => Math.round(n * 100) / 100;
+const round = (n: number): number => Math.round(n * 100) / 100;
 
 /** How long a motion plays, in milliseconds. */
 export const motionMs = (motion: Motion) => Math.round(poseOf(motion.seed)[motion.kind] * 1000);
@@ -67,4 +67,4 @@ export function seedFor(key: string): number {
 }
 
 /** The seed for the n-th time an avatar wakes: always another one than the time before (5 and 24 share no factor). */
-export const seedAt = (key: string, n: number) => (seedFor(key) + n * 5) % MOTION_SEEDS;
+export const seedAt = (key: string, n: number): number => (seedFor(key) + n * 5) % MOTION_SEEDS;

@@ -24,6 +24,6 @@ export function requireDriveSelf(actor: Actor): void {
   if (!actor.scopes.includes(DRIVE_SELF)) throw forbidden();
 }
 
-export function requireAdmin(actor: Actor) {
+export function requireAdmin(actor: Actor): void {
   if (actor.role !== "admin") throw forbidden();
 }

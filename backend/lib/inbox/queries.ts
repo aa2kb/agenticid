@@ -135,7 +135,7 @@ const matches = (q: string) =>
   );
 
 /** The cursor of the next page is the last message shown: `<received_at ms>.<id>`. */
-const cursorOf = (m: InboxMessage) => `${m.receivedAt}.${m.id}`;
+const cursorOf = (m: InboxMessage): string => `${m.receivedAt}.${m.id}`;
 
 function olderThan(cursor: string) {
   const [, at, id] = /^(\d{1,15})\.(\w{1,64})$/.exec(cursor) ?? [];

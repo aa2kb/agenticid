@@ -40,6 +40,6 @@ function memoryStorage(): MemoryStorage {
   };
 }
 
-export function voidStorageMock() {
+export function voidStorageMock(): { storage: MemoryStorage } {
   return { storage: memoryStorage() };
 }

@@ -32,7 +32,7 @@ type ListRow = typeof taskLists.$inferSelect;
 type TaskRow = typeof tasks.$inferSelect;
 type TeamRole = "owner" | "manager" | "member";
 
-const bad = (field: string, message: string) =>
+const bad = (field: string, message: string): ApiProblem =>
   new ApiProblem(400, "invalid_request", `${field}: ${message}`);
 
 /** The teams an agent may share lists with right now: active teams it belongs to, and All Agents (while the agent is active). */
@@ -231,7 +231,7 @@ async function nameTaken(
   teamId: string | null,
   key: string,
   except?: string,
-) {
+): Promise<boolean> {
   const rows = await db
     .select({ id: taskLists.id })
     .from(taskLists)
@@ -379,7 +379,7 @@ async function presentTasks(
     workspaceId,
     rows.flatMap((r) => [r.assigneeAgentId ?? "", r.createdByAgentId]),
   );
-  const ref = (id: string | null) => {
+  const ref = (id: string | null): { id: string; slug: string; name: string } | null => {
     const a = id ? people.get(id) : undefined;
     return a ? { id: a.id, slug: a.slug, name: a.displayName } : null;
   };
@@ -537,7 +537,7 @@ async function assigneeFor(
     .from(agents)
     .where(and(eq(agents.workspaceId, workspaceId), or(eq(agents.id, ref), eq(agents.slug, ref))))
     .limit(1);
-  const refuse = () =>
+  const refuse = (): ApiProblem =>
     new ApiProblem(
       422,
       "invalid_assignee",

@@ -6,7 +6,7 @@ export const KEY_PREFIX = "ia_live_";
 const OLD_PREFIX = "ia_test_";
 const SHOWN = KEY_PREFIX.length + 6;
 
-export const hasKeyPrefix = (secret: string) =>
+export const hasKeyPrefix = (secret: string): boolean =>
   secret.startsWith(KEY_PREFIX) || secret.startsWith(OLD_PREFIX);
 
 export function newKeySecret(): string {
@@ -26,4 +26,4 @@ export async function hashKey(secret: string): Promise<string> {
 }
 
 /** What may be shown later to recognise a key. */
-export const shownPrefix = (secret: string) => secret.slice(0, SHOWN);
+export const shownPrefix = (secret: string): string => secret.slice(0, SHOWN);

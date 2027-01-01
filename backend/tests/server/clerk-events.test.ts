@@ -50,7 +50,7 @@ const credentials = {
 const env = Object.assign(testEnv, credentials);
 const url = `${APP_URL}/api/webhooks/clerk`;
 const start = Date.now() - 20_000;
-const missing = () =>
+const missing = (): ClerkAPIResponseError =>
   new ClerkAPIResponseError("missing", {
     status: 404,
     data: [{ code: "resource_not_found", message: "missing" }],
@@ -87,7 +87,7 @@ function signed(
     timestamp?: number | undefined;
     url?: string;
   } = {},
-) {
+): Request<unknown, CfProperties> {
   const text = JSON.stringify({
     type,
     data: body,
@@ -108,7 +108,7 @@ function signed(
     },
   });
 }
-async function send(type: string, body: unknown, at?: number) {
+async function send(type: string, body: unknown, at?: number): Promise<void> {
   expect((await clerkEvent(signed(type, body, { timestamp: at }))).status).toBe(200);
 }
 afterEach(() => {
@@ -220,7 +220,7 @@ it("closes sessions and Git tokens atomically without reviving credentials on un
     email: owner.email,
     iat: Math.floor((start - 100) / 1000),
   });
-  const me = async () => (await request("/api/me", { bearer })).status;
+  const me = async (): Promise<number> => (await request("/api/me", { bearer })).status;
   expect(await me()).toBe(200);
   await send("user.updated", { ...data(id, start + 400), banned: true });
   expect(await me()).toBe(401);
@@ -299,7 +299,7 @@ it("closes every membership with its organization and never reopens one from a l
     await send("organizationMembership.created", member(`orgmem_${user}`, user, gone));
   }
   await send("organizationMembership.created", member("orgmem_kept", "user_one", kept));
-  const rows = async () =>
+  const rows = async (): Promise<Record<string, number | null>> =>
     Object.fromEntries(
       (await db.select().from(clerkMemberships)).map((r) => [r.id, r.deletedAt && +r.deletedAt]),
     );

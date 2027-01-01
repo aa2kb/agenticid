@@ -12,7 +12,7 @@ type Names = Map<string, string>;
 
 const SUBJECT_MAX = 60;
 
-const ids = (rows: Row[], pick: (r: Row) => string | null) => [
+const ids = (rows: Row[], pick: (r: Row) => string | null): string[] => [
   ...new Set(rows.map(pick).filter((id): id is string => Boolean(id))),
 ];
 
@@ -73,14 +73,14 @@ async function namesFor(workspaceId: string, rows: Row[]): Promise<Names> {
   return names;
 }
 
-const actorLabel = (r: Row, names: Names) => {
+const actorLabel = (r: Row, names: Names): string => {
   if (r.actorType === "system") return "system";
   const name = names.get(r.actorId);
   if (r.actorType === "member") return name ?? "a team member";
   return name ? `agent ${name}` : `agent ${r.actorId}`;
 };
 
-const targetLabel = (r: Row, names: Names) => {
+const targetLabel = (r: Row, names: Names): string => {
   const type = { workspace: "team", api_key: "key" }[r.targetType] ?? r.targetType;
   const name = names.get(r.targetId);
   if (r.targetType === "message") return name ? `message “${name}”` : "message";

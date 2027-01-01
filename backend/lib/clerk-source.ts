@@ -1,11 +1,11 @@
 import { createClerkClient } from "@clerk/backend";
-import type { User as RemoteUser } from "@clerk/backend";
+import type { User as RemoteUser, ClerkClient } from "@clerk/backend";
 import { isClerkAPIResponseError } from "@clerk/backend/errors";
 
 import { clerkKeys } from "./auth-config";
 import type { ClerkProfile } from "./directory";
 
-export function source() {
+export function source(): ClerkClient {
   const { secretKey, publishableKey } = clerkKeys();
   return createClerkClient({ secretKey, publishableKey });
 }
@@ -32,7 +32,10 @@ export function profile(user: RemoteUser): ClerkProfile {
   };
 }
 
-export async function lookup<T extends { id: string }>(id: string, get: () => Promise<T>) {
+export async function lookup<T extends { id: string }>(
+  id: string,
+  get: () => Promise<T>,
+): Promise<T | null> {
   try {
     const result = await get();
     if (result.id !== id) throw new Error("Mismatched Clerk identity");
@@ -49,7 +52,7 @@ export async function lookup<T extends { id: string }>(id: string, get: () => Pr
   }
 }
 
-export async function currentProfile(id: string) {
+export async function currentProfile(id: string): Promise<ClerkProfile | null> {
   const user = await lookup(id, () => source().users.getUser(id));
   return user && profile(user);
 }

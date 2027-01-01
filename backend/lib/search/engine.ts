@@ -260,7 +260,7 @@ async function openableDrives(ctx: ItemContext, ids: string[]): Promise<Set<stri
 }
 
 /** The databases the asker may open now (with their opened form, for the table indexes). */
-async function openableDatabases(ctx: ItemContext, only?: string) {
+async function openableDatabases(ctx: ItemContext, only?: string): Promise<Map<string, Opened>> {
   const rows = await db
     .select({ database: databases, instance: databaseInstances })
     .from(databases)
@@ -297,7 +297,7 @@ async function openableDatabases(ctx: ItemContext, only?: string) {
   return out;
 }
 
-async function prepareTables(ctx: ItemContext, only?: string) {
+async function prepareTables(ctx: ItemContext, only?: string): Promise<Map<string, Opened>> {
   const opened = await openableDatabases(ctx, only);
   // Customer catalogs are independent network reads. Leave capacity for the other sources.
   const values = [...opened.values()];
@@ -327,7 +327,7 @@ async function eligible(ctx: ItemContext, scope: Scope): Promise<Eligible[]> {
   let registry = await registryFor(ctx.workspaceId);
   // A local backend forgets its instances on a restart, and an index made for the other matcher (a workspace that joined or left
   // connected search) is made again: bring the drive indexes back before they are read.
-  const stale = (row: (typeof registry)[number]) =>
+  const stale = (row: (typeof registry)[number]): boolean =>
     (backend.has && !backend.has(row.instance)) ||
     (row.status !== "ready" && !localInstance().has!(row.instance)) ||
     (backend.connected !== undefined && !row.signature.startsWith(CONNECTED));
@@ -415,7 +415,7 @@ type Candidate = {
 };
 
 /** Whether an index's matches come from the configured backend. Until Cloudflare's first sync of it has completed they come from the built-in matcher. */
-const served = (row: IndexRow, backend: SearchBackend) =>
+const served = (row: IndexRow, backend: SearchBackend): boolean =>
   row.status === "ready" &&
   (row.kind === "records" && backend.records
     ? row.signature === RECORDS
@@ -480,7 +480,7 @@ async function retrieve(
   const filled = found.filter((e) => served(e.row, backend));
   const filling = found.filter((e) => !served(e.row, backend));
   const batches: { instances: string[]; kind?: string; on: SearchBackend }[] = [];
-  const chunk = (list: string[], on: SearchBackend, kind?: string) => {
+  const chunk = (list: string[], on: SearchBackend, kind?: string): void => {
     for (let i = 0; i < list.length; i += MAX_INSTANCES_PER_REQUEST) {
       batches.push({
         instances: list.slice(i, i + MAX_INSTANCES_PER_REQUEST),
@@ -760,7 +760,7 @@ export async function runSearch(ctx: ItemContext, request: SearchRequest): Promi
 }
 
 /** One row per search that ran: who, where and through which interface. No query, no result, no count. */
-async function record(ctx: ItemContext, scope: Scope, via: SearchRequest["via"]) {
+async function record(ctx: ItemContext, scope: Scope, via: SearchRequest["via"]): Promise<void> {
   const agentId = ctx.agentId ?? "";
   if (agentId) {
     const [known] = await db

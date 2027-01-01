@@ -25,7 +25,10 @@ export async function downloadResponse(
   });
 }
 
-export async function rawMessageDownload(workspaceId: string, messageId: string) {
+export async function rawMessageDownload(
+  workspaceId: string,
+  messageId: string,
+): Promise<Response | null> {
   const row = await findMessage(workspaceId, messageId);
   return row?.direction === "in"
     ? downloadResponse(row.rawKey, `${row.id}.eml`, "message/rfc822")
@@ -36,7 +39,7 @@ export async function attachmentDownload(
   workspaceId: string,
   messageId: string,
   attachmentId: string,
-) {
+): Promise<Response | null> {
   const file = await findAttachment(workspaceId, messageId, attachmentId);
   return file ? downloadResponse(file.r2Key, file.filename) : null;
 }

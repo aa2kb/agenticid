@@ -75,7 +75,7 @@ function decodeFiles(list: SendInput["attachments"]): File[] {
   return files;
 }
 
-async function requireRoom(actor: Actor) {
+async function requireRoom(actor: Actor): Promise<void> {
   const [row] = await db
     .select({ total: count() })
     .from(messages)
@@ -146,7 +146,7 @@ async function withoutMissingMailboxes(
     const key = address.trim().toLowerCase();
     if (!checked.has(key)) checked.set(key, Boolean(await findRecipient(key)));
   }
-  const exists = (address: string) =>
+  const exists = (address: string): boolean =>
     !ours(address) || checked.get(address.trim().toLowerCase()) === true;
   const missing = [...checked]
     .filter(([, found]) => !found)
@@ -163,7 +163,7 @@ async function withoutMissingMailboxes(
   };
 }
 
-const first = (value: string) => value.trim().slice(0, SNIPPET);
+const first = (value: string): string => value.trim().slice(0, SNIPPET);
 
 export async function sendMail(actor: Actor, requested: Outgoing) {
   const sender = await senderOf(actor);
@@ -329,13 +329,13 @@ export async function sendMail(actor: Actor, requested: Outgoing) {
 export const sendNew = (actor: Actor, input: SendInput) => sendMail(actor, input);
 
 const own = (address: string, mine: string) => address.toLowerCase() === mine.toLowerCase();
-const unique = (list: string[]) => [...new Set(list.map((a) => a.toLowerCase()))];
+const unique = (list: string[]): string[] => [...new Set(list.map((a) => a.toLowerCase()))];
 
 /** Answers a message of the agent's own mail. The reply stays in the thread of the message it answers. */
 export async function replyTo(actor: Actor, messageId: string, input: ReplyInput) {
   const original = await findOwn(actor, messageId);
   const sender = await senderOf(actor);
-  const parse = (json: string) => (JSON.parse(json) as Person[]).map((p) => p.address);
+  const parse = (json: string): string[] => (JSON.parse(json) as Person[]).map((p) => p.address);
   const toList = original.direction === "in" ? [original.fromAddress] : parse(original.toJson);
   const others = input.replyAll
     ? [...(original.direction === "in" ? parse(original.toJson) : []), ...parse(original.ccJson)]

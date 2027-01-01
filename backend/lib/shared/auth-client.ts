@@ -50,7 +50,7 @@ function useStatus(): SignInStatus {
   const [status, setStatus] = useState<SignInStatus>("loading");
   useEffect(() => {
     const limit = setTimeout(() => setStatus("unavailable"), LOAD_LIMIT_MS);
-    const onStatus = (next: string) => {
+    const onStatus = (next: string): void => {
       if (next === "loading") return;
       clearTimeout(limit);
       setStatus(next === "error" ? "unavailable" : "ready");
@@ -65,7 +65,7 @@ function useStatus(): SignInStatus {
 }
 
 /** The account's picture, and Clerk's own profile window (the one prebuilt Clerk screen: account settings). */
-function useAccount() {
+function useAccount(): { imageUrl: string | undefined; manage: () => void } {
   const { user } = useUser();
   const instance = useClerk();
   return { imageUrl: user?.imageUrl, manage: () => instance.openUserProfile() };

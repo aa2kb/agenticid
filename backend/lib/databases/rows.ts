@@ -33,7 +33,7 @@ export type ApiRow = {
   data: Record<string, Shown>;
 };
 
-const num = (v: unknown) => Number(v);
+const num = (v: unknown): number => Number(v);
 
 const toApiRow = (table: TableDef, row: Row, only?: Set<string>): ApiRow => {
   const data: Record<string, Shown> = {};
@@ -509,7 +509,7 @@ function parseFilter(
 }
 
 type Cursor = { s: string; d: "asc" | "desc"; v: string | number | null; id: string };
-const encodeCursor = (c: Cursor) => cursorText.encode(JSON.stringify(c));
+const encodeCursor = (c: Cursor): string => cursorText.encode(JSON.stringify(c));
 function decodeCursor(text: string): Cursor {
   const c = jsonObject(cursorText.decode(text) ?? "") as Partial<Cursor>;
   if (typeof c.s === "string" && (c.d === "asc" || c.d === "desc") && typeof c.id === "string") {
@@ -519,7 +519,7 @@ function decodeCursor(text: string): Cursor {
 }
 
 /** The label of a row when another table points at it: its first text field, else its id. */
-const labelField = (table: TableDef) =>
+const labelField = (table: TableDef): FieldDef | undefined =>
   table.fields.find((f) => !f.archived && (f.type === "short_text" || f.type === "email"));
 
 export async function listRows(

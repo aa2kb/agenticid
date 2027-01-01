@@ -36,7 +36,7 @@ export type AiSearchBinding = {
 /** The sync interval, in seconds: the lag between a change and the next scheduled index (Cloudflare's minimum is 900). */
 export const SYNC_INTERVAL_SECONDS = 900;
 
-const exists = (error: unknown) =>
+const exists = (error: unknown): boolean =>
   /already exists|conflict|duplicate|409/i.test(
     error instanceof Error ? error.message : String(error),
   );
@@ -131,7 +131,7 @@ const epoch = (time: string | undefined): number | null => {
   return Number.isNaN(at) ? null : at;
 };
 
-const gone = (error: unknown) =>
+const gone = (error: unknown): boolean =>
   /not.?found|7002|404/i.test(error instanceof Error ? error.message : String(error));
 
 export function cloudflareBackend(

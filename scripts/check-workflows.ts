@@ -26,8 +26,8 @@ export interface Problem {
   message: string;
 }
 
-const indentOf = (line: string) => line.length - line.trimStart().length;
-const isBlank = (line: string) => line.trim() === "" || line.trim().startsWith("#");
+const indentOf = (line: string): number => line.length - line.trimStart().length;
+const isBlank = (line: string): boolean => line.trim() === "" || line.trim().startsWith("#");
 
 /** Labels in a `runs-on` value: a single label, a flow list or a quoted label. */
 function runnerLabels(value: string): string[] {

@@ -25,7 +25,7 @@ const brands =
   "aa2kb agenticid agenticpages apigate mixingmoons amazon apple facebook github gitlab gmail google instagram linkedin microsoft netflix paypal slack stripe telegram tiktok twitter whatsapp youtube cloudflare dropbox samsung airbnb salesforce shopify oracle adobe atlassian".split(
     " ",
   );
-const folded = (s: string) =>
+const folded = (s: string): string =>
   s.replaceAll("-", "").replaceAll(
     /[01345789]/g,
     (n) =>

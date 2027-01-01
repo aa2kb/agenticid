@@ -130,10 +130,10 @@ export async function candidates(who: Who, repoId: string) {
   };
 }
 
-const invalidRole = () =>
+const invalidRole = (): ApiProblem =>
   new ApiProblem(422, "invalid_role", `role must be one of ${GRANT_ROLES.join(", ")}`);
 
-async function checkSubject(who: Who, repo: RepoRow, subject: Subject) {
+async function checkSubject(who: Who, repo: RepoRow, subject: Subject): Promise<void> {
   if (subject.type === repo.ownerType && subject.id === repo.ownerId) {
     throw new ApiProblem(422, "invalid_subject", "The owner already has full access");
   }
@@ -182,7 +182,7 @@ export async function share(
   const { repo } = await ownerOnly(who, repoId);
   if (!GRANT_ROLES.includes(input.role)) throw invalidRole();
   await checkSubject(who, repo, { type: input.subjectType, id: input.subjectId });
-  const isSame = (g: GrantRow) =>
+  const isSame = (g: GrantRow): boolean =>
     g.subjectType === input.subjectType && g.subjectId === input.subjectId;
   const existing = (await grantRows(repo)).find(isSame);
   if (existing?.role === input.role) return (await present(who, [existing]))[0]!;

@@ -17,7 +17,7 @@ export const ADMIN_ROLE = "org:admin";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
 /** Session token v2 puts the active organization in `o.id` and the role, without "org:", in `o.rol`; v1 in `org_id` and `org_role`. */
 function activeOrg(p: Record<string, unknown>): Pick<SessionClaims, "orgId" | "orgRole"> {

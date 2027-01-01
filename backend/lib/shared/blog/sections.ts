@@ -5,10 +5,10 @@ export type PostSection = { slug: string; title: string; minutes: number; body: 
 export type PostParts = { intro: string; sections: PostSection[] };
 
 const WORDS_PER_MINUTE = 220;
-const readMinutes = (text: string) =>
+const readMinutes = (text: string): number =>
   Math.max(1, Math.round(text.split(/\s+/).filter(Boolean).length / WORDS_PER_MINUTE));
 
-export const headingSlug = (title: string) =>
+export const headingSlug = (title: string): string =>
   title
     .toLowerCase()
     .replaceAll(/[^a-z0-9]+/g, "-")
@@ -37,7 +37,7 @@ export function splitPost(body: string): PostParts {
 }
 
 /** Markdown as plain text. Code spans keep their text exactly (`version_conflict` stays `version_conflict`), and an underscore inside a word is not emphasis. */
-const plain = (markdown: string) => {
+const plain = (markdown: string): string => {
   const code: string[] = [];
   return markdown
     .replaceAll(

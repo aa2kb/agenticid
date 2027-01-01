@@ -106,7 +106,7 @@ export async function rolesFor(who: Who, rows: DriveRow[]): Promise<Map<string, 
 }
 
 export async function ensureTeamUuid(workspaceId: string): Promise<string> {
-  const read = async () =>
+  const read = async (): Promise<string | null> =>
     (
       await db
         .select({ id: workspaces.teamUuid })
@@ -318,7 +318,7 @@ export async function driveInfo(who: Who, driveId: string): Promise<DriveInfo> {
   return info;
 }
 
-const message = (error: unknown) =>
+const message = (error: unknown): string =>
   (error instanceof Error ? error.message : "Unknown error").slice(0, 300);
 
 /**

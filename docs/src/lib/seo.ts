@@ -10,7 +10,7 @@ const IMAGE = {
 };
 
 /** The page's address on the apex: the docs are served under /docs and the page url is relative to it. */
-export const pageUrl = (url: string) => `${SITE}/docs${url === "/" ? "" : url}`;
+export const pageUrl = (url: string): string => `${SITE}/docs${url === "/" ? "" : url}`;
 
 /** A description search engines show whole: at most 145 characters (room for HTML escapes), cut at a word end. */
 export function clampDescription(text: string, max = 145): string {

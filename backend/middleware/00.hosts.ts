@@ -28,7 +28,7 @@ function sameFile(a: string, b: string): boolean {
 }
 
 /** Serves one file of a developer site (apex /docs, /docs/api-reference) from the static assets (public/_sites/<site>/), or its own 404 page. */
-async function serveSite(assets: Assets, site: DeveloperSite, request: Request) {
+async function serveSite(assets: Assets, site: DeveloperSite, request: Request): Promise<Response> {
   const url = new URL(request.url);
   if (request.method !== "GET" && request.method !== "HEAD") {
     return new Response("Method not allowed", { status: 405, headers: { allow: "GET, HEAD" } });
@@ -117,7 +117,7 @@ async function serveSite(assets: Assets, site: DeveloperSite, request: Request) 
 }
 
 /** A plain 404 for a retired /app address the page router would otherwise redirect. */
-function retiredNotFound(method: string) {
+function retiredNotFound(method: string): Response {
   const body =
     '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Page not found | AgenticID</title><meta name="robots" content="noindex, nofollow"></head><body><h1>Page not found</h1><p><a href="/">Go to AgenticID</a></p></body></html>';
   return new Response(method === "HEAD" ? null : body, {

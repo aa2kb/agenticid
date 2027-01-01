@@ -46,17 +46,17 @@ async function ownerOnly(who: Who, databaseId: string) {
   return opened;
 }
 
-const lastOwner = () =>
+const lastOwner = (): ApiProblem =>
   new ApiProblem(
     409,
     "last_owner",
     "A database needs at least one Owner. Make someone else an Owner first",
   );
-const isLastOwner = (error: unknown) =>
+const isLastOwner = (error: unknown): boolean =>
   String((error as Error)?.message ?? error).includes("last_owner") ||
   String((error as { cause?: unknown })?.cause ?? "").includes("last_owner");
 
-const personName = (u: { email: string; first: string; last: string } | undefined) =>
+const personName = (u: { email: string; first: string; last: string } | undefined): string =>
   u ? [u.first, u.last].filter(Boolean).join(" ") || u.email : "";
 
 async function present(
@@ -211,7 +211,7 @@ export async function candidates(who: Who, databaseId: string) {
   };
 }
 
-async function checkSubject(who: Who, input: GrantInput) {
+async function checkSubject(who: Who, input: GrantInput): Promise<void> {
   if (!ROLES.includes(input.role)) {
     throw new ApiProblem(422, "invalid_role", `role must be one of ${ROLES.join(", ")}`);
   }
@@ -310,7 +310,7 @@ export async function putGrant(
   return grant;
 }
 
-async function ownerCountWithout(who: Who, databaseId: string, grantId: string) {
+async function ownerCountWithout(who: Who, databaseId: string, grantId: string): Promise<number> {
   const [row] = await db
     .select({ n: sql<number>`count(*)::integer` })
     .from(databaseGrants)

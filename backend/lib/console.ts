@@ -23,7 +23,7 @@ import { workspaceSetup } from "./workspace-setup";
 import { workspaceForOrg } from "./workspaces";
 import type { Workspace } from "./workspaces";
 
-export const mailDeliveryOn = () => env.MAIL_DELIVERY === "on";
+export const mailDeliveryOn = (): boolean => env.MAIL_DELIVERY === "on";
 
 const refs = (agents: AgentRef[]): AgentRef[] =>
   agents.map(({ slug, name, address, avatar }) => ({ slug, name, address, avatar }));
@@ -51,7 +51,7 @@ export async function inboxPage(
   user: User,
   orgId: string | null,
   query: { agent?: string | undefined; message?: string | undefined; q?: string | undefined },
-) {
+): Promise<{ console: Console; inbox: InboxData }> {
   const workspace = await workspaceForOrg(orgId);
   const inbox: InboxData = {
     agents: [],
@@ -79,7 +79,7 @@ export async function drivePage(
   user: User,
   orgId: string | null,
   query: { agent?: string | undefined },
-) {
+): Promise<{ console: Console; agent: string | null }> {
   const workspace = await workspaceForOrg(orgId);
   const agents: AgentRef[] = workspace ? refs(await listAgents(workspace.id)) : [];
   const agent = agents.find((a) => a.slug === query.agent)?.slug ?? agents[0]?.slug ?? null;

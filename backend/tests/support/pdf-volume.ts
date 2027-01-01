@@ -1,5 +1,5 @@
 /** Deterministic PDF with native text. Same byte layout as the 901-page connected-source pilot. */
-export function volume(control = false) {
+export function volume(control = false): Uint8Array<ArrayBuffer> {
   const filler = Array.from(
     { length: 900 },
     (_, i) =>
@@ -9,7 +9,7 @@ export function volume(control = false) {
           `(Test filler page ${i} line ${j}: routine placeholder text with nothing of interest.) Tj T* `,
       ).join("")}ET`,
   );
-  const line = (s: string) => `BT /F1 8 Tf 40 760 Td 10 TL (${s}) Tj T* ET`;
+  const line = (s: string): string => `BT /F1 8 Tf 40 760 Td 10 TL (${s}) Tj T* ET`;
   const pages = control
     ? [
         ...filler.slice(500, 750),
@@ -26,7 +26,7 @@ export function volume(control = false) {
       ];
   let body = "%PDF-1.4\n";
   const offsets: number[] = [];
-  function add(value: string) {
+  function add(value: string): void {
     offsets.push(body.length);
     body += `${offsets.length} 0 obj\n${value}\nendobj\n`;
   }

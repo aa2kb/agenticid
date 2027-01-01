@@ -31,7 +31,7 @@ export function connectedBackend(): ConnectedDouble {
   }, Number.MAX_SAFE_INTEGER);
   const specs = new Map<string, IndexSpec>();
   const jobs = new Map<string, SyncJob>();
-  const start = (instance: string) =>
+  const start = (instance: string): Map<string, SyncJob> =>
     jobs.set(instance, { startedAt: double.now, endedAt: null, endReason: "", failedItems: 0 });
   const double: ConnectedDouble = {
     mode: "cloudflare",

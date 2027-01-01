@@ -30,7 +30,7 @@ async function owner() {
     headers: JSON_HEADERS,
   });
   const { workspace } = (await res.json()) as { workspace: { id: string; orgId: string } };
-  const token = (rol?: string) =>
+  const token = (rol?: string): string =>
     sessionToken({
       sub: who.clerkUserId,
       email: who.email,

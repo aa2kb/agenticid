@@ -88,7 +88,7 @@ describe("All Agents", () => {
         read.members(roster).every(({ avatar }) => avatar.shape && avatar.eyes && avatar.color),
       ).toBe(true);
 
-      const refused = async (label: string, o: Outcome) =>
+      const refused = async (label: string, o: Outcome): Promise<void> =>
         expect([label, o.code]).toEqual([label, "automatic_team"]);
       await refused(
         "rename",
@@ -297,7 +297,7 @@ describe("profile, activity and the avatar", () => {
       const team = read.team(await surface.createTeam(world.ann, { name: "Research" })).id;
       await surface.invite(world.ann, team, world.bob.slug);
       const { request } = await import("../support/app");
-      const upload = (drive: string, name: string) =>
+      const upload = (drive: string, name: string): Promise<Response> | Response =>
         request(`/v1/drives/${drive}/files?name=${name}`, {
           bearer: world.ann.key,
           method: "POST",
@@ -353,7 +353,7 @@ describe("Shared Drive access through teams", () => {
       subjectId: subject,
       role: "viewer",
     });
-  const canRead = async (who: { key: string }, drive: string) =>
+  const canRead = async (who: { key: string }, drive: string): Promise<boolean> =>
     (await api(who, "GET", `/v1/drives/${drive}/nodes`)).status === 200;
   it.each(surfaces.map((surface) => [surface.name, surface] as const))(
     "follows an accepted membership, and ends with removal or archive (%s)",

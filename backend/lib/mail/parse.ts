@@ -21,7 +21,7 @@ export interface ParsedMail {
   attachments: { filename: string; contentType: string; content: Uint8Array }[];
 }
 
-const clip = (value: string | undefined, max = HEADER) => (value ?? "").slice(0, max);
+const clip = (value: string | undefined, max = HEADER): string => (value ?? "").slice(0, max);
 const bytes = (content: ArrayBuffer | Uint8Array | string): Uint8Array =>
   typeof content === "string" ? new TextEncoder().encode(content) : new Uint8Array(content);
 
@@ -33,7 +33,7 @@ type Person = {
   name?: string | undefined;
   group?: Person[] | undefined;
 };
-const people = (list: Person[] | undefined) =>
+const people = (list: Person[] | undefined): string =>
   JSON.stringify(
     (list ?? [])
       .flatMap((p) => (p.group ? p.group : [p]))

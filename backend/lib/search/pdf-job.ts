@@ -19,14 +19,14 @@ const leaseMs = 15 * 60_000;
 const maxAttempts = 3;
 type Manifest = typeof searchPdfs.$inferSelect;
 
-async function removeParts(store: BucketStore, bucket: string, manifest: Manifest) {
+async function removeParts(store: BucketStore, bucket: string, manifest: Manifest): Promise<void> {
   for (const range of manifest.ranges) {
     await store.remove(bucket, sectionKey(manifest.nodeId, range));
   }
 }
 
 /** A deleted node stops matching immediately. Keep the cleanup receipt until every delete succeeds. */
-async function cleanUp(store: BucketStore, now: Date) {
+async function cleanUp(store: BucketStore, now: Date): Promise<void> {
   const [row] = await db
     .select({ manifest: searchPdfs, bucket: driveBuckets.physicalName })
     .from(searchPdfs)
@@ -55,7 +55,7 @@ async function cleanUp(store: BucketStore, now: Date) {
 }
 
 /** Reserve before parsing. Even a hard runtime stop consumes an attempt and cannot block other files forever. */
-async function prepareOne(store: BucketStore, ids: string[], now: Date) {
+async function prepareOne(store: BucketStore, ids: string[], now: Date): Promise<boolean> {
   const [row] = await db
     .select({ file: driveNodes, bucket: driveBuckets.physicalName, prior: searchPdfs })
     .from(driveNodes)
@@ -144,7 +144,7 @@ async function prepareOne(store: BucketStore, ids: string[], now: Date) {
   return true;
 }
 
-export async function preparePdfs(rows: IndexRow[], now: Date) {
+export async function preparePdfs(rows: IndexRow[], now: Date): Promise<void> {
   const store = bucketStore();
   if (!store) return;
   await cleanUp(store, now).catch(logFailure("Search PDF cleanup will retry", "error"));

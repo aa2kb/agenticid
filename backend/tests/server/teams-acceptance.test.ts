@@ -37,9 +37,9 @@ beforeEach(() => installMemoryDrive());
 
 const each = surfaces.map((surface) => [surface.name, surface] as const);
 const slugs = (reply: Outcome): string[] => read.members(reply).map((entry) => entry.slug);
-const canRead = async (who: { key: string }, drive: string) =>
+const canRead = async (who: { key: string }, drive: string): Promise<boolean> =>
   (await api(who, "GET", `/v1/drives/${drive}/nodes`)).status === 200;
-const canWrite = async (who: { key: string }, drive: string) =>
+const canWrite = async (who: { key: string }, drive: string): Promise<boolean> =>
   (
     await api(who, "POST", `/v1/drives/${drive}/folders`, {
       name: `f${Math.random().toString(36).slice(2, 8)}`,
@@ -203,7 +203,7 @@ describe("a reactivated member", () => {
 
 describe("Cards pagination", () => {
   /** One team with `n` more agents, added straight to the database so a team holds more than a screenful. */
-  async function bigTeam(world: World, n: number) {
+  async function bigTeam(world: World, n: number): Promise<string> {
     const team = read.team(await api(world.ann, "POST", "/v1/teams", { name: "Big" })).id;
     const at = new Date();
     const rows = Array.from({ length: n }, (_, i) => ({

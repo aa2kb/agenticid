@@ -9,7 +9,7 @@ import { agent, detail, harness, me, summary } from "./support";
 
 const KEY = "ia_live_testkey";
 const signedIn = { AGENTICID_API_KEY: KEY };
-const errorOf = (h: ReturnType<typeof harness>) =>
+const errorOf = (h: ReturnType<typeof harness>): { code: string; message: string } =>
   JSON.parse(h.err()).error as { code: string; message: string };
 
 describe("help", () => {
@@ -837,7 +837,7 @@ describe("databases: an update never replaces a newer edit", () => {
     },
   };
   /** Runs a command that must be refused before anything is sent, and returns its message. */
-  const refused = async (argv: string[]) => {
+  const refused = async (argv: string[]): Promise<string> => {
     const h = harness({ env: signedIn, answers });
     expect(await run(argv, h.io), argv.join(" ")).toBe(1);
     expect(errorOf(h).code).toBe("usage");
@@ -1078,7 +1078,7 @@ describe("databases: an update never replaces a newer edit", () => {
         },
       },
     });
-    const text = async (...argv: string[]) => {
+    const text = async (...argv: string[]): Promise<string> => {
       const before = h.out().length;
       expect(await run(["databases", ...argv], h.io)).toBe(0);
       return h.out().slice(before);

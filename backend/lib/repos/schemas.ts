@@ -3,7 +3,7 @@ import { z } from "@hono/zod-openapi";
 
 import { TOKEN_TTL } from "./tokens";
 
-const path = (name: string, description: string) =>
+const path = (name: string, description: string): z.ZodString =>
   z.string().openapi({ param: { name, in: "path" }, description });
 const grantRole = z.enum(["read", "write"]);
 const identity = z.object({ type: z.enum(["agent", "user"]), id: z.string(), name: z.string() });

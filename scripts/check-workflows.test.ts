@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import { checkRepo, checkWorkflow } from "./check-workflows.ts";
 
-const workflow = (jobs: string) =>
+const workflow = (jobs: string): string =>
   `name: CI\non: push\npermissions:\n  contents: read\njobs:\n${jobs}\n`;
 
 test("passes jobs that set the timeout and skips reusable-workflow callers", () => {
@@ -40,7 +40,7 @@ test("fails a job without timeout-minutes, even when a step mentions it", () => 
 });
 
 test("fails a limit above 5 or a value that is not a number, with no exceptions", () => {
-  const job = (value: string) =>
+  const job = (value: string): string =>
     workflow(`  e2e:
     runs-on: ubuntu-latest
     timeout-minutes: ${value}
@@ -60,7 +60,7 @@ test("stops at the next top-level key and ignores files without jobs", () => {
 });
 
 test("every job runs on a GitHub-hosted runner; Sengi, self-hosted and other labels fail", () => {
-  const job = (runner: string) =>
+  const job = (runner: string): string =>
     workflow(`  build:
     runs-on: ${runner}
     timeout-minutes: 5

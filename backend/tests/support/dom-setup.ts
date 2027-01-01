@@ -24,9 +24,9 @@ afterEach(() => {
 
 /** jsdom has no observers; animated React Bits blocks need inert stand-ins. */
 class InertObserver {
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  observe(): void {}
+  unobserve(): void {}
+  disconnect(): void {}
   takeRecords() {
     return [];
   }

@@ -5,12 +5,12 @@ import { db } from "@/server/database";
 
 import { ApiProblem, notFound } from "../api/problem";
 
-const invalid = () =>
+const invalid = (): ApiProblem =>
   new ApiProblem(400, "invalid_logo", "Use a static SVG, PNG or WebP image under 512 KiB");
 const limit = 512 * 1024;
 
 // Keep SVG passive even outside a browser image element. No foreign content, links, CSS or external resources.
-function staticSvg(bytes: Uint8Array) {
+function staticSvg(bytes: Uint8Array): boolean {
   const source = new TextDecoder()
     .decode(bytes)
     .trim()
@@ -38,7 +38,7 @@ function staticSvg(bytes: Uint8Array) {
   return !/[<>&]/.test(rest);
 }
 
-export function logoBytes(data: string) {
+export function logoBytes(data: string): { type: string; bytes: Uint8Array<ArrayBuffer> } {
   if (data.length > 699_100) throw invalid();
   const match = /^data:(image\/(?:png|webp|svg\+xml));base64,([A-Za-z0-9+/]+={0,2})$/.exec(data);
   if (!match) throw invalid();
@@ -65,7 +65,7 @@ export function logoBytes(data: string) {
   return { type, bytes };
 }
 
-export async function logoResponse(token: string) {
+export async function logoResponse(token: string): Promise<Response> {
   const [row] = await db
     .select({ logo: brands.logo })
     .from(brands)

@@ -5,7 +5,7 @@ const PART_PAGES = 100;
 const PART_BYTES = 640 * 1024;
 const MAX_PARTS = 64;
 export type PdfRange = { first: number; last: number };
-export const sectionKey = (node: string, range: PdfRange) =>
+export const sectionKey = (node: string, range: PdfRange): string =>
   `pdf-text-v1/${node}/${range.first}-${range.last}.txt`;
 
 /** Extract one page at a time. Keep the original, including images, intact and available to the bucket's native converter. */
@@ -29,7 +29,7 @@ export async function splitPdf(
     let total = 0;
     const encoder = new TextEncoder();
     let section = "";
-    async function flush(last: number) {
+    async function flush(last: number): Promise<void> {
       if (section) {
         if (++parts > MAX_PARTS) throw new Error("PDF exceeds section limit");
         await emit({ first, last }, encoder.encode(section).buffer);

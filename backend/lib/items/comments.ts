@@ -50,7 +50,7 @@ const PAGE_DEFAULT = 50;
 const PAGE_MAX = 100;
 const SCAN_CAP = 1000;
 
-const invalid = (message: string) => new ApiProblem(422, "invalid_value", message);
+const invalid = (message: string): ApiProblem => new ApiProblem(422, "invalid_value", message);
 
 function cleanBody(raw: string): string {
   const text = raw.trim();
@@ -120,7 +120,7 @@ const present = (
   can,
 });
 
-const sameAuthor = (ctx: ItemContext, raw: Pick<Raw, "authorType" | "authorId">) =>
+const sameAuthor = (ctx: ItemContext, raw: Pick<Raw, "authorType" | "authorId">): boolean =>
   raw.authorType === ctx.me.type && raw.authorId === ctx.me.id;
 
 /** Every comment of the item, oldest first: the central ones and, for a row, the ones in the database's own timeline. */

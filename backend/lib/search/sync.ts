@@ -39,7 +39,7 @@ export type SyncReport = {
   stopped: number;
 };
 
-const message = (error: unknown) =>
+const message = (error: unknown): string =>
   (error instanceof Error ? error.message : String(error)).slice(0, 300);
 
 /** What the job can report about a finished job, in words the registry keeps. */

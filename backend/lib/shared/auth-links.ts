@@ -9,17 +9,17 @@ export function authNavAction(isSignedIn: boolean | undefined) {
 }
 
 /** Sign-in URL that pre-fills the email field. */
-export function signInWithEmailPath(email: string) {
+export function signInWithEmailPath(email: string): string {
   return `${SIGN_IN_PATH}?${new URLSearchParams({ email })}`;
 }
 
 /** Reads the pre-filled email back out of a sign-in query string. */
-export function emailFromSearch(search: string) {
+export function emailFromSearch(search: string): string | undefined {
   return new URLSearchParams(search).get("email") ?? undefined;
 }
 
 /** Where to go after signing in: a same-site path from ?redirect=, else the app. A retired /app path goes to the app root, never through /app. */
-export function redirectFromSearch(search: string) {
+export function redirectFromSearch(search: string): string {
   const path = safePath(new URLSearchParams(search).get("redirect"));
   return path && !isRetiredAppPath(new URL(path, "https://app.invalid").pathname) ? path : APP_PATH;
 }

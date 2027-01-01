@@ -29,7 +29,7 @@ type Envelope<T> = { success: boolean; errors?: { code: number; message: string 
 export const D1_NAME_PREFIX = "agenticid-db-";
 const UUID = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 
-export const physicalD1Name = (instanceUuid: string) =>
+export const physicalD1Name = (instanceUuid: string): string =>
   D1_NAME_PREFIX + base32(uuidBytes(instanceUuid));
 
 /** Only accept a mapping consistent with the immutable instance id used at provisioning. */
@@ -44,7 +44,7 @@ export function restStore(
   owns: (uuid: string) => Promise<boolean> | boolean,
   deadline?: AbortSignal,
 ): DatabaseStore {
-  const guard = async (uuid: string) => {
+  const guard = async (uuid: string): Promise<void> => {
     if (!UUID.test(uuid) || !(await owns(uuid))) {
       throw new D1Error(
         "Refused: that D1 database is not a database created by this feature",
@@ -69,9 +69,9 @@ export function restStore(
     const body = (await jsonBody(response)) as Envelope<T> | null;
     return { status: response.status, body };
   };
-  const problem = (action: string, status: number, body: Envelope<unknown> | null) =>
+  const problem = (action: string, status: number, body: Envelope<unknown> | null): string =>
     `Cloudflare D1 refused ${action} (${status}${body?.errors?.[0] ? ` ${body.errors[0].code}: ${body.errors[0].message}` : ""})`;
-  const find = async (name: string) => {
+  const find = async (name: string): Promise<{ uuid: string; name: string } | null> => {
     const found = await call<{ uuid: string; name: string }[]>(`?name=${encodeURIComponent(name)}`);
     return found.body?.success ? (found.body.result.find((d) => d.name === name) ?? null) : null;
   };

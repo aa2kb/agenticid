@@ -7,7 +7,7 @@ import { linkFields } from "../items/link-schema";
 
 const role = z.enum(["viewer", "commenter", "editor", "owner"]);
 const value = z.union([z.string(), z.number(), z.boolean(), z.null()]);
-const path = (name: string, description: string) =>
+const path = (name: string, description: string): z.ZodString =>
   z.string().openapi({ param: { name, in: "path" }, description });
 
 export const navigationQuery = z.object({

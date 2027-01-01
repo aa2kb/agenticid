@@ -1,3 +1,4 @@
+import type { ClerkClient, Organization, OrganizationMembership, User } from "@clerk/backend";
 import {
   clerkDirectory,
   clerkMemberships as members,
@@ -22,7 +23,9 @@ import {
 import type { Member } from "./directory";
 
 type Page<T> = { data: T[]; totalCount: number };
-async function complete<T extends { id: string }>(page: (offset: number) => Promise<Page<T>>) {
+async function complete<T extends { id: string }>(
+  page: (offset: number) => Promise<Page<T>>,
+): Promise<Map<string, T>> {
   const found = new Map<string, T>();
   let expected: number | undefined;
   do {
@@ -43,16 +46,69 @@ async function complete<T extends { id: string }>(page: (offset: number) => Prom
   return found;
 }
 
-function checkRemoval(removed: number, total: number) {
+function checkRemoval(removed: number, total: number): void {
   if (removed > 3 || (removed > 1 && removed * 4 > total)) {
     console.warn("Clerk reconciliation stopped for review", { removed, total });
     throw new Error("Unusual deletion count");
   }
 }
 
-// Stage the full snapshot and confirm absences before committing anything. Concurrent events win by revision.
-export async function reconcile(instanceId: string, api = source()) {
-  const started = new Date();
+function readMember(member: OrganizationMembership, orgId: string): Member {
+  if (member.organization.id !== orgId || !member.publicUserData?.userId || !member.updatedAt) {
+    throw new Error("Incomplete membership");
+  }
+  return {
+    id: member.id,
+    orgId,
+    clerkUserId: member.publicUserData.userId,
+    role: member.role,
+    clerkUpdatedAt: new Date(member.updatedAt),
+    deletedAt: null,
+  };
+}
+
+async function stageMemberships(
+  api: ClerkClient,
+  organizationIds: Iterable<string>,
+  roster: readonly Member[],
+): Promise<{ active: Member[]; removed: Member[] }> {
+  const removed: Member[] = [];
+  const active: Member[] = [];
+  for (const orgId of organizationIds) {
+    const list = (
+      offset: number,
+      userId?: string[],
+    ): ReturnType<ClerkClient["organizations"]["getOrganizationMembershipList"]> =>
+      api.organizations.getOrganizationMembershipList({
+        organizationId: orgId,
+        limit: 100,
+        offset,
+        ...(userId ? { userId } : {}),
+      });
+    const page = await complete(list);
+    for (const member of page.values()) active.push(readMember(member, orgId));
+    for (const row of roster) {
+      if (row.orgId !== orgId || page.has(row.id)) continue;
+      // Clerk exposes memberships as a collection. Confirm the exact user and organization a second time.
+      const exact = await complete((offset) => list(offset, [row.clerkUserId]));
+      if (exact.has(row.id)) throw new Error("Missing member in snapshot");
+      removed.push(row);
+    }
+  }
+  checkRemoval(removed.length, roster.length);
+  return { active, removed };
+}
+
+type Snapshot = {
+  people: ReadonlyMap<string, User>;
+  groups: ReadonlyMap<string, Organization>;
+  gone: string[];
+  closed: string[];
+  active: Member[];
+  removed: Member[];
+};
+
+async function stageDirectory(api: ClerkClient): Promise<Snapshot> {
   const [known, linked, stored, roster, people, groups] = await Promise.all([
     db
       .select({ id: users.clerkUserId })
@@ -69,12 +125,11 @@ export async function reconcile(instanceId: string, api = source()) {
   ]);
   const gone: string[] = [];
   const closed: string[] = [];
-  const removed: Member[] = [];
-  const active: Member[] = [];
   for (const { id } of known) {
     if (id && !people.has(id)) {
-      if (await lookup(id, () => api.users.getUser(id)))
+      if (await lookup(id, () => api.users.getUser(id))) {
         throw new Error("Missing user in snapshot");
+      }
       gone.push(id);
     }
   }
@@ -82,45 +137,21 @@ export async function reconcile(instanceId: string, api = source()) {
   for (const id of ids) {
     if (id && !groups.has(id)) {
       if (await lookup(id, () => api.organizations.getOrganization({ organizationId: id }))) {
-        throw Error("Missing organization in snapshot");
+        throw new Error("Missing organization in snapshot");
       }
       closed.push(id);
     }
   }
   checkRemoval(gone.length, known.length);
   checkRemoval(closed.length, ids.size);
-  for (const orgId of groups.keys()) {
-    const list = (offset: number, userId?: string[]) =>
-      api.organizations.getOrganizationMembershipList({
-        organizationId: orgId,
-        limit: 100,
-        offset,
-        ...(userId ? { userId } : {}),
-      });
-    const page = await complete(list);
-    for (const m of page.values()) {
-      if (m.organization.id !== orgId || !m.publicUserData?.userId || !m.updatedAt) {
-        throw new Error("Incomplete membership");
-      }
-      active.push({
-        id: m.id,
-        orgId,
-        clerkUserId: m.publicUserData.userId,
-        role: m.role,
-        clerkUpdatedAt: new Date(m.updatedAt),
-        deletedAt: null,
-      });
-    }
-    for (const row of roster) {
-      if (row.orgId === orgId && !page.has(row.id)) {
-        // Clerk exposes memberships as a collection. Confirm the exact user and organization a second time.
-        const exact = await complete((offset) => list(offset, [row.clerkUserId]));
-        if (exact.has(row.id)) throw new Error("Missing member in snapshot");
-        removed.push(row);
-      }
-    }
-  }
-  checkRemoval(removed.length, roster.length);
+  const { active, removed } = await stageMemberships(api, groups.keys(), roster);
+  return { people, groups, gone, closed, active, removed };
+}
+
+/** Confirm missing directory records before applying a snapshot. Newer webhook revisions win. */
+export async function reconcile(instanceId: string, api = source()): Promise<void> {
+  const started = new Date();
+  const { people, groups, gone, closed, active, removed } = await stageDirectory(api);
   const profiles = [...people.values()].map(profile);
   const orphaned = await directoryWrite(async (tx) => {
     for (const id of gone) await deleteUser(tx, id, started);
@@ -154,7 +185,7 @@ export async function reconcile(instanceId: string, api = source()) {
   });
 }
 
-export async function dailyDirectory() {
+export async function dailyDirectory(): Promise<void> {
   const id = env.CLERK_INSTANCE_ID;
   if (!id || !env.CLERK_WEBHOOK_SIGNING_SECRET) return;
   const [state] = await db.select().from(clerkDirectory).where(eq(clerkDirectory.instanceId, id));

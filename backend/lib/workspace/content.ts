@@ -15,7 +15,7 @@ export async function contentResponse(request: Request, serve: () => Promise<Res
     "x-robots-tag": "noindex",
     vary: "Origin",
   });
-  const refuse = (status: number) => new Response(null, { status, headers });
+  const refuse = (status: number): Response => new Response(null, { status, headers });
   if (!preview.test(pathname)) return refuse(404);
   if (request.headers.get("origin") !== APP_URL || request.headers.has("cookie")) {
     return refuse(403);

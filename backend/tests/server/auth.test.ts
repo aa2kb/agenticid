@@ -10,8 +10,8 @@ vi.mock("@clerk/backend", async (original) =>
   (await import("../support/clerk-backend")).clerkBackendMock(await original()),
 );
 
-const email = (name: string) => `${uniqueName(name)}@example.com`;
-const me = async (token: string) =>
+const email = (name: string): string => `${uniqueName(name)}@example.com`;
+const me = async (token: string): Promise<Record<string, string>> =>
   ((await (await request("/api/me", { bearer: token })).json()) as { user: Record<string, string> })
     .user;
 

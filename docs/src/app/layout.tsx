@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
+import type { ReactElement } from "react";
 
 import { Provider } from "@/components/provider";
 
-import { HEADER_CSS, HEADER_HTML, HEADER_JS } from "../../shared/site-header";
-
 import "./global.css";
+import { HEADER_CSS, HEADER_HTML, HEADER_JS } from "../../shared/site-header";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     "Guides, setup and the complete command-line reference for AgenticID: identity and email for AI agents.",
 };
 
-export default function Layout({ children }: LayoutProps<"/">) {
+export default function Layout({ children }: LayoutProps<"/">): ReactElement {
   return (
     <html lang="en" className={inter.className} suppressHydrationWarning>
       <head>

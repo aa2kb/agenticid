@@ -63,7 +63,7 @@ async function trail(who: Who, driveId: string, folder: NodeRow | null): Promise
   return withCreators(who.workspaceId, chain);
 }
 
-const likeEscape = (text: string) => text.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
+const likeEscape = (text: string): string => text.replaceAll(/[\\%_]/g, (c) => `\\${c}`);
 
 export type Listing = {
   folder: NodeInfo | null;
@@ -126,7 +126,7 @@ export async function listNodes(
   };
 }
 
-function nameOrThrow(raw: string) {
+function nameOrThrow(raw: string): { ok: true; name: string; key: string } {
   const name = cleanName(raw);
   if (!name.ok) throw new ApiProblem(400, "invalid_input", name.message);
   return name;
@@ -153,7 +153,7 @@ async function taken(
   return Boolean(row);
 }
 
-const isNameConflict = (error: unknown) =>
+const isNameConflict = (error: unknown): boolean =>
   /UNIQUE constraint failed/i.test(String((error as Error)?.message ?? "")) ||
   /UNIQUE constraint failed/i.test(String((error as { cause?: Error })?.cause?.message ?? ""));
 
@@ -334,7 +334,7 @@ export type Delivery = {
 };
 
 /** Types shown in the browser without a download. Everything else is an attachment. */
-const INLINE = (type: string) =>
+const INLINE = (type: string): boolean =>
   type === "image/png" ||
   type === "image/jpeg" ||
   type.startsWith("audio/") ||

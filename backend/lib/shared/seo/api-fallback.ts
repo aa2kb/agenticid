@@ -8,7 +8,7 @@ type Document = { info?: { title?: string; description?: string }; paths?: objec
 
 const METHODS = ["get", "put", "post", "delete", "patch"];
 
-const escapeHtml = (text: string) =>
+const escapeHtml = (text: string): string =>
   text
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
@@ -16,7 +16,7 @@ const escapeHtml = (text: string) =>
     .replaceAll('"', "&quot;");
 
 /** The group of an operation without a tag: the first word of its path after the version (`/v1/agents/{id}` is "Agents"). */
-const group = (path: string) => {
+const group = (path: string): string => {
   const word =
     path
       .split("/")

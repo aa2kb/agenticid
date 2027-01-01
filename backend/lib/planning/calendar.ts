@@ -45,7 +45,7 @@ const RANGE_DEFAULT_DAYS = 62;
 type EventRow = typeof calendarEvents.$inferSelect;
 type GuestRow = typeof calendarGuests.$inferSelect;
 
-const bad = (field: string, message: string) =>
+const bad = (field: string, message: string): ApiProblem =>
   new ApiProblem(400, "invalid_request", `${field}: ${message}`);
 
 /** The event as the API shows it to one subject. */
@@ -70,7 +70,7 @@ async function present(workspaceId: string, subject: Subject, rows: EventRow[]) 
     ...rows.map((r) => r.ownerAgentId),
     ...guests.map((g) => g.agentId ?? ""),
   ]);
-  const ref = (id: string) => {
+  const ref = (id: string): { id: string; slug: string; name: string } | null => {
     const a = people.get(id);
     return a ? { id: a.id, slug: a.slug, name: a.displayName } : null;
   };
@@ -374,7 +374,7 @@ async function inviteOutside(
   eventId: string,
   kind: "invite" | "update",
   only?: (g: GuestRow) => boolean,
-) {
+): Promise<void> {
   const [event] = await db
     .select()
     .from(calendarEvents)

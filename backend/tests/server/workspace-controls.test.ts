@@ -21,7 +21,7 @@ vi.mock("@clerk/backend", async (original) =>
 const address = "/v1/workspace/address";
 const branding = "/v1/workspace/branding";
 const headers = { "content-type": "application/json", origin: TEST_ORIGIN };
-const svg = (markup: string) => `data:image/svg+xml;base64,${btoa(markup)}`;
+const svg = (markup: string): string => `data:image/svg+xml;base64,${btoa(markup)}`;
 
 describe("Workspace controls", () => {
   it("reserves the entire upstream list, extra names, impersonations and deployed DNS labels on all paths", async () => {
@@ -162,7 +162,7 @@ describe("Workspace controls", () => {
     const w = await seedWorld();
     const orgId = `org_${w.suffix}`;
     await db.update(workspaces).set({ clerkOrgId: orgId }).where(eq(workspaces.id, w.workspaceId));
-    const session = (rol: string) =>
+    const session = (rol: string): string =>
       sessionToken({ sub: "user_controls", email: "owner@example.com", o: { id: orgId, rol } });
     for (const path of ["address", "branding", "availability?slug=cedar"]) {
       const anonymous = await request(`/api/workspace/${path}`);

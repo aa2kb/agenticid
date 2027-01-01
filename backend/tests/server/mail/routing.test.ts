@@ -25,7 +25,7 @@ const creator = {
   actorType: "member" as const,
   actorId: "member",
 };
-const create = () =>
+const create = (): Promise<{ id: string; address: string }> =>
   writeAgent(creator, {
     slug: "robin",
     displayName: "Robin",

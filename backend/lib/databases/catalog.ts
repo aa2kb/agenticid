@@ -54,7 +54,7 @@ export type FieldInput = {
   settings?: Record<string, unknown>;
 };
 
-const num = (v: unknown) => Number(v);
+const num = (v: unknown): number => Number(v);
 
 export async function loadCatalog(r: Pick<Ready, "store" | "uuid">): Promise<Catalog> {
   const [meta, tables, fields] = await r.store.batch(r.uuid, [
@@ -177,7 +177,7 @@ export function checkSeen(
   }
 }
 
-export const invalid = (message: string, code = "invalid_input") =>
+export const invalid = (message: string, code = "invalid_input"): ApiProblem =>
   new ApiProblem(422, code, message);
 
 /** Turns a refusal from D1 into the API's answer. */
@@ -330,7 +330,7 @@ export function buildField(
   };
 }
 
-function checkColumnLimit(fields: number) {
+function checkColumnLimit(fields: number): void {
   if (fields > LIMITS.maxFields) {
     throw new ApiProblem(
       409,
@@ -542,7 +542,7 @@ export async function getField(
   return presentField(findField(activeTable(await loadCatalog(r), tableKey), key));
 }
 
-const countRows = async (r: Ready, tableKey: string) =>
+const countRows = async (r: Ready, tableKey: string): Promise<number> =>
   num((await run(r, [{ sql: `SELECT COUNT(*) AS n FROM ${ident(tableKey)}` }]))[0]![0]!.n);
 
 export async function addField(

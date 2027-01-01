@@ -146,7 +146,7 @@ it("closes memberships left open by an organization that was already deleted", a
       deletedAt: null,
     })),
   );
-  const state = async () =>
+  const state = async (): Promise<Record<string, number | null>> =>
     Object.fromEntries(
       (await db.select().from(clerkMemberships)).map((r) => [r.id, r.deletedAt && +r.deletedAt]),
     );

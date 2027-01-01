@@ -19,14 +19,14 @@ import { logFailure } from "./log-failure";
 
 type Event = Awaited<ReturnType<typeof verifyWebhook>>;
 const limit = 256 * 1024;
-const validDate = (n: number) => {
+const validDate = (n: number): Date => {
   if (!Number.isSafeInteger(n) || n <= 0 || n > 8_640_000_000_000_000) {
     throw new Error("Missing event time");
   }
   return new Date(n);
 };
 
-async function apply(event: Event) {
+async function apply(event: Event): Promise<"absent" | "ignored" | "ok"> {
   const id = event.data?.id;
   const deleted = event.type.endsWith(".deleted");
   const at = validDate(event.timestamp);
@@ -109,7 +109,7 @@ async function apply(event: Event) {
   });
 }
 
-async function bounded(request: Request) {
+async function bounded(request: Request): Promise<Request<unknown, CfProperties> | null> {
   if (!request.body || Number(request.headers.get("content-length")) > limit) return null;
   const reader = request.body.getReader();
   const bytes = new Uint8Array(limit);
@@ -132,8 +132,8 @@ async function bounded(request: Request) {
   });
 }
 
-export async function clerkEvent(request: Request) {
-  const respond = (status: number) =>
+export async function clerkEvent(request: Request): Promise<Response> {
+  const respond = (status: number): Response =>
     new Response(null, { status, headers: { "Cache-Control": "no-store" } });
   if (new URL(request.url).origin !== APP_URL || request.method !== "POST") return respond(400);
   const secret = env.CLERK_WEBHOOK_SIGNING_SECRET;

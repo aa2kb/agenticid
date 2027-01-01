@@ -21,8 +21,8 @@ type Colors = Pick<typeof defaults, "accent" | "headerText" | "headerBackground"
 type Settings = Colors & { publicHeader: boolean; logo: string | null };
 type Patch = { [K in keyof Settings]?: Settings[K] | undefined };
 
-function luminance(hex: string) {
-  const channel = (i: number) => {
+function luminance(hex: string): number {
+  const channel = (i: number): number => {
     const v = parseInt(hex.slice(i, i + 2), 16) / 255;
     return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
   };
