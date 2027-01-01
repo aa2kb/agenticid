@@ -1,0 +1,1 @@
+import{t as e}from"./repositories-screen-BTmah110.js";import{C as t,n}from"./index-DMqm4iP-.js";var r=t(n(),1);function i(t){return(0,r.jsx)(e,{console:t.console,repo:null})}export{i as default};

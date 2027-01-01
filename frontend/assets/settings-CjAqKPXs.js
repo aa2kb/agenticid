@@ -1,0 +1,1 @@
+import{t as e}from"./settings-screen-tOv2Y01A.js";import{C as t,n}from"./index-DMqm4iP-.js";var r=t(n(),1);function i(t){return(0,r.jsx)(e,{...t})}export{i as default};
