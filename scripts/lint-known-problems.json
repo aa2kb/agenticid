@@ -1160,11 +1160,6 @@
     "backend/lib/screen-url.ts": {
       "typescript/explicit-function-return-type": 1
     },
-    "backend/lib/search/backend.ts": {
-      "standard/documented-exports": 1,
-      "standard/no-global-state": 1,
-      "standard/one-main-export": 1
-    },
     "backend/lib/search/cloudflare.ts": {
       "max-lines-per-function cloudflareBackend": 6,
       "no-console": 2,
@@ -1203,7 +1198,7 @@
       "complexity resolveScope": 13,
       "complexity retrieve": 19,
       "complexity runSearch": 4,
-      "max-lines": 493,
+      "max-lines": 489,
       "max-lines-per-function eligible": 15,
       "max-lines-per-function open": 22,
       "max-lines-per-function resolveScope": 29,
@@ -1216,7 +1211,7 @@
       "no-magic-numbers": 1,
       "standard/documented-exports": 1,
       "standard/one-main-export": 1,
-      "standard/short-names": 7,
+      "standard/short-names": 6,
       "typescript/explicit-function-return-type": 8,
       "typescript/no-non-null-assertion": 8,
       "typescript/no-unsafe-type-assertion": 4,
@@ -1234,25 +1229,24 @@
       "complexity ensureTableIndexes": 7,
       "complexity provision": 17,
       "complexity provisionConnected": 1,
-      "max-lines": 150,
+      "max-lines": 146,
       "max-lines-per-function ensureTableIndexes": 11,
       "max-lines-per-function provision": 79,
       "max-params provision": 2,
       "max-params provisionConnected": 3,
-      "no-console": 2,
+      "no-console": 1,
       "no-magic-numbers": 2,
-      "promise/prefer-await-to-then": 1,
       "standard/clear-names": 1,
       "standard/documented-exports": 4,
       "standard/no-boolean-flags": 1,
       "standard/one-main-export": 9,
       "standard/short-names": 2,
-      "typescript/explicit-function-return-type": 8,
+      "typescript/explicit-function-return-type": 7,
       "typescript/no-non-null-assertion": 6,
       "typescript/prefer-optional-chain": 3,
-      "typescript/promise-function-async": 3,
+      "typescript/promise-function-async": 2,
       "typescript/unbound-method": 1,
-      "typescript/use-unknown-in-catch-callback-variable": 2,
+      "typescript/use-unknown-in-catch-callback-variable": 1,
       "unicorn/consistent-function-scoping": 1,
       "unicorn/no-array-callback-reference": 1,
       "unicorn/no-await-expression-member": 2
@@ -2794,7 +2788,6 @@
     "scripts/check-workflows.test.ts": {
       "no-template-curly-in-string": 2,
       "typescript/explicit-function-return-type": 3,
-      "typescript/no-floating-promises": 6,
       "typescript/no-unnecessary-condition": 1
     },
     "scripts/check-workflows.ts": {
@@ -2810,5 +2803,5 @@
       "unicorn/no-array-sort": 1
     }
   },
-  "rules": "7c2d9dc28ad7"
+  "rules": "6766bdf4a0bf"
 }

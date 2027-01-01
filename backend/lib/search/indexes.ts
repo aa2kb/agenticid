@@ -17,7 +17,9 @@ import type { TableDef } from "../databases/catalog";
 import { ready } from "../databases/databases";
 import { ident } from "../databases/sqlgen";
 import { newId } from "../ids";
-import { localInstance, searchBackend } from "./backend";
+import { searchBackend } from "./backend";
+import { localInstance } from "./local-instance";
+import { prepareLocalIndex } from "./prepare-local-index";
 import { SEARCHABLE_FIELD_TYPES } from "./types";
 import type { IndexSpec } from "./types";
 
@@ -117,7 +119,7 @@ async function provision(
       sweptAt: null,
       verifyPage: 0,
     };
-    await fallback(build(held.instance));
+    await prepareLocalIndex(build(held.instance));
     return held;
   }
   const backend = await searchBackend(workspaceId);
@@ -157,7 +159,7 @@ async function provision(
       row = await find(workspaceId, kind, sourceId);
       if (row?.signature !== RECORDS) throw new Error("Records registry changed");
     }
-    if (row.status !== "ready") await fallback(build(row.instance));
+    if (row.status !== "ready") await prepareLocalIndex(build(row.instance));
     return row;
   }
   if (backend.connected) {
@@ -165,7 +167,7 @@ async function provision(
   }
   // A workspace that left connected search keeps its mark until the job has stopped the instance's sync (sync.ts); meanwhile the built-in matcher answers.
   if (row?.signature.startsWith(CONNECTED) || row?.signature === RECORDS) {
-    await fallback(build(row.instance));
+    await prepareLocalIndex(build(row.instance));
     return row;
   }
   if (
@@ -238,7 +240,7 @@ async function provisionConnected(
   const instance = mine?.instance ?? instanceId();
   const spec = JSON.stringify(build(instance));
   if (mine && mine.signature === mark && mine.spec === spec) {
-    if (mine.status !== "ready") await fallback(build(instance));
+    if (mine.status !== "ready") await prepareLocalIndex(build(instance));
     return mine;
   }
   const now = new Date();
@@ -261,17 +263,9 @@ async function provisionConnected(
       .onConflictDoNothing();
   }
   const made = (await find(workspaceId, kind, sourceId))!;
-  if (made.status !== "ready") await fallback(build(made.instance));
+  if (made.status !== "ready") await prepareLocalIndex(build(made.instance));
   return made;
 }
-
-/** Until Cloudflare's first sync of an index has completed, the built-in matcher answers for its source; it learns the source here (cheap when nothing changed). */
-const fallback = (spec: IndexSpec) =>
-  localInstance()
-    .ensure(spec)
-    .catch((error) =>
-      console.error("Search could not prepare the built-in matcher for a syncing index", error),
-    );
 
 /** The drives that hold a file and have no index. */
 export async function unindexedDrives(workspaceId: string): Promise<string[]> {

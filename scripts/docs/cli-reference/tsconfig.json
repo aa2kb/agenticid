@@ -1,4 +1,1 @@
-{
-  "extends": ["../../../cli/tsconfig.json"],
-  "include": ["."]
-}
+{ "extends": ["../../../cli/tsconfig.json"], "include": ["."] }

@@ -27,7 +27,7 @@ import { newId } from "../ids";
 import type { ItemContext } from "../items/context";
 import { isMissing } from "../items/context";
 import { resolveGroup, resolveWithText } from "../items/resolve";
-import { localInstance, searchBackend } from "./backend";
+import { searchBackend } from "./backend";
 import { currentText } from "./current";
 import type { LiveText } from "./current";
 import { searchCursor } from "./cursor";
@@ -43,6 +43,7 @@ import {
   unindexedDrives,
 } from "./indexes";
 import type { IndexRow } from "./indexes";
+import { localInstance } from "./local-instance";
 import { pagePassage, sectionNode, verifiedSections } from "./pdf-hits";
 import type { PdfRange } from "./pdf-sections";
 import { excerpt, overlaps, plain } from "./text";
@@ -239,21 +240,16 @@ async function whos(ctx: ItemContext) {
 
 /** The drives the asker may open now: their own private drive and every shared drive they have a role on. */
 async function openableDrives(ctx: ItemContext, ids: string[]): Promise<Set<string>> {
-  const out = new Set<string>();
-  if (ids.length === 0) return out;
+  if (ids.length === 0) return new Set();
   const rows = await db
     .select()
     .from(drives)
     .where(and(eq(drives.workspaceId, ctx.workspaceId), inArray(drives.id, ids)));
   const candidates = await whos(ctx);
   const mine = new Set(candidates.map((w) => w.agentId));
-  let pending = rows.filter((d) => {
-    if (d.kind === "private") {
-      if (mine.has(d.ownerAgentId)) out.add(d.id);
-      return false;
-    }
-    return true;
-  });
+  const own = rows.filter((d) => d.kind === "private" && mine.has(d.ownerAgentId));
+  const out = new Set(own.map((d) => d.id));
+  let pending = rows.filter((d) => d.kind !== "private");
   for (const who of candidates) {
     if (pending.length === 0) break;
     const roles = await driveRoles(who, pending);

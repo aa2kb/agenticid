@@ -23,6 +23,11 @@
   {
     "file": "backend/lib/shared/api/operations.ts",
     "rule": "ignored-files",
-    "reason": "Build output or generated types"
+    "reason": "Generated from the API description; the check makes it again and compares"
+  },
+  {
+    "file": "backend/lib/search/local-instance.ts",
+    "rule": "standard/no-global-state",
+    "reason": "The one place that keeps the built-in matcher's index in memory between requests; it is made again when missing"
   }
 ]
