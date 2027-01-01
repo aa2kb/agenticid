@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{t}from"./repositories-screen--Gr1qgnJ.js";import{t as n}from"./jsx-runtime-DsDUoChv.js";var r=e(n(),1);function i(e){return(0,r.jsx)(t,{console:e.console,repo:e.repo},e.repo)}export{i as default};

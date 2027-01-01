@@ -1,0 +1,1 @@
+var e=e=>typeof e==`object`&&!!e;async function t(){let t=await(await fetch(`/config.json`,{cache:`no-store`})).json();if(!e(t))throw Error(`config.json is not a list of settings`);return Object.freeze(t)}var n=await t();export{n as t};

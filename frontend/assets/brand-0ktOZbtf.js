@@ -1,0 +1,1 @@
+import{t as e}from"./console-settings-BsStb1iy.js";var t=`AgenticID`,n=location.origin,r=e.siteUrl||location.origin;`${r}`,`${r}`;var i=e.mailDomain||location.hostname,a=`/sign-in`,o=`/sign-out`;export{o as a,a as i,i as n,r as o,t as r,n as t};

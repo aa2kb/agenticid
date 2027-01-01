@@ -1,1 +1,0 @@
-var e=`AgenticID`,t=location.origin,n=globalThis.consoleSettings.siteUrl||location.origin;`${n}`,`${n}`;var r=globalThis.consoleSettings.mailDomain||location.hostname,i=`/sign-in`,a=`/sign-out`;export{a,i,r as n,n as o,e as r,t};

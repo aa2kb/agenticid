@@ -1,1 +1,0 @@
-var e=()=>globalThis.consoleSettings.clerkPublishableKey;export{e as t};
