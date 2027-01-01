@@ -2042,29 +2042,12 @@
       "unicorn/no-array-sort": 2
     },
     "backend/tests/server/databases-parity.test.ts": {
-      "complexity": 2,
-      "import/no-duplicates": 1,
-      "max-lines": 2102,
-      "max-lines-per-function": 1236,
-      "max-lines-per-function fixture": 6,
-      "max-lines-per-function normalizer": 2,
-      "max-lines-per-function scenario": 734,
+      "max-lines": 2058,
+      "max-lines-per-function": 1169,
+      "max-lines-per-function scenario": 709,
       "max-params": 1,
-      "no-param-reassign": 1,
-      "standard/clear-names": 5,
-      "standard/short-names": 51,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 19,
-      "typescript/no-base-to-string": 5,
-      "typescript/no-unnecessary-type-conversion": 1,
-      "typescript/no-unsafe-argument": 13,
-      "typescript/no-unsafe-assignment": 14,
-      "typescript/no-unsafe-call": 9,
-      "typescript/no-unsafe-member-access": 126,
-      "typescript/restrict-template-expressions": 4,
-      "typescript/strict-boolean-expressions": 3,
-      "unicorn/no-array-sort": 8,
-      "vitest/prefer-expect-type-of": 1
+      "standard/short-names": 3,
+      "standard/tests-beside-code": 1
     },
     "backend/tests/server/databases-people.test.ts": {
       "max-lines": 55,
@@ -2490,11 +2473,9 @@
     },
     "backend/tests/support/databases-surfaces.ts": {
       "complexity rows": 2,
-      "max-lines": 145,
+      "max-lines": 133,
       "max-params": 66,
-      "standard/short-names": 16,
-      "typescript/explicit-function-return-type": 10,
-      "typescript/no-unnecessary-type-parameters": 1,
+      "standard/short-names": 15,
       "typescript/strict-boolean-expressions": 2,
       "unicorn/no-nested-ternary": 2
     },

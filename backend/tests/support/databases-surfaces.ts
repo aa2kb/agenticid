@@ -1,8 +1,14 @@
 /** Every Databases operation once per interface (HTTP API and CLI), with the same inputs and the same normalized answer. */
-import { api, cli } from "./teams-world";
-import type { Outcome } from "./teams-world";
+import { z } from "@hono/zod-openapi";
 
+import { api, cli } from "./teams-world";
+
+/** An untrusted payload until the parity test decodes the operation-specific schema. */
+export type DatabaseOutcome = { ok: boolean; code: string | null; data: unknown };
+
+type Result = Promise<DatabaseOutcome>;
 type Who = { key: string };
+type DatabaseDetails = { name?: string; description?: string; team?: string };
 type Value = string | number | boolean | null;
 export type FieldIn = {
   name: string;
@@ -21,13 +27,7 @@ export type RowsIn = {
   fields?: string[];
   archived?: boolean;
 };
-export type FieldChange = {
-  name?: string;
-  type?: string;
-  label?: string;
-  required?: boolean;
-  default?: Value;
-  settings?: Record<string, unknown>;
+export type FieldChange = Partial<FieldIn> & {
   clearInvalid?: boolean;
   preview?: boolean;
   updatedAt?: number;
@@ -35,45 +35,33 @@ export type FieldChange = {
 
 export type DatabasesSurface = {
   name: "api" | "cli";
-  navigation: (who: Who, databaseId?: string, limit?: number, cursor?: string) => Promise<Outcome>;
-  list: (who: Who, archived?: boolean) => Promise<Outcome>;
-  create: (who: Who, i: { name?: string; description?: string; team?: string }) => Promise<Outcome>;
-  get: (who: Who, id: string) => Promise<Outcome>;
-  update: (who: Who, id: string, i: { name?: string; description?: string }) => Promise<Outcome>;
-  archive: (who: Who, id: string) => Promise<Outcome>;
-  provision: (who: Who, id: string) => Promise<Outcome>;
-  overview: (who: Who, id: string) => Promise<Outcome>;
-  usage: (who: Who, id: string, refresh?: boolean) => Promise<Outcome>;
-  tables: (who: Who, id: string) => Promise<Outcome>;
-  table: (who: Who, id: string, table: string) => Promise<Outcome>;
+  navigation: (who: Who, databaseId?: string, limit?: number, cursor?: string) => Result;
+  list: (who: Who, archived?: boolean) => Result;
+  create: (who: Who, i: DatabaseDetails) => Result;
+  get: (who: Who, id: string) => Result;
+  update: (who: Who, id: string, i: Omit<DatabaseDetails, "team">) => Result;
+  archive: (who: Who, id: string) => Result;
+  provision: (who: Who, id: string) => Result;
+  overview: (who: Who, id: string) => Result;
+  usage: (who: Who, id: string, refresh?: boolean) => Result;
+  tables: (who: Who, id: string) => Result;
+  table: (who: Who, id: string, table: string) => Result;
   createTable: (
     who: Who,
     id: string,
     i: { key: string; label?: string; fields?: FieldIn[] },
-  ) => Promise<Outcome>;
+  ) => Result;
   /** `updatedAt` is the table's, as read; the API answers 428 without it and the CLI refuses before sending. */
-  updateTable: (
-    who: Who,
-    id: string,
-    table: string,
-    label: string,
-    updatedAt?: number,
-  ) => Promise<Outcome>;
-  archiveTable: (who: Who, id: string, table: string) => Promise<Outcome>;
-  fields: (who: Who, id: string, table: string, archived?: boolean) => Promise<Outcome>;
-  field: (who: Who, id: string, table: string, key: string) => Promise<Outcome>;
-  addField: (who: Who, id: string, table: string, i: FieldIn) => Promise<Outcome>;
-  updateField: (
-    who: Who,
-    id: string,
-    table: string,
-    key: string,
-    i: FieldChange,
-  ) => Promise<Outcome>;
-  archiveField: (who: Who, id: string, table: string, key: string) => Promise<Outcome>;
-  rows: (who: Who, id: string, table: string, i?: RowsIn) => Promise<Outcome>;
-  row: (who: Who, id: string, table: string, row: string) => Promise<Outcome>;
-  addRow: (who: Who, id: string, table: string, data: Record<string, Value>) => Promise<Outcome>;
+  updateTable: (who: Who, id: string, table: string, label: string, updatedAt?: number) => Result;
+  archiveTable: (who: Who, id: string, table: string) => Result;
+  fields: (who: Who, id: string, table: string, archived?: boolean) => Result;
+  field: (who: Who, id: string, table: string, key: string) => Result;
+  addField: (who: Who, id: string, table: string, i: FieldIn) => Result;
+  updateField: (who: Who, id: string, table: string, key: string, i: FieldChange) => Result;
+  archiveField: (who: Who, id: string, table: string, key: string) => Result;
+  rows: (who: Who, id: string, table: string, i?: RowsIn) => Result;
+  row: (who: Who, id: string, table: string, row: string) => Result;
+  addRow: (who: Who, id: string, table: string, data: Record<string, Value>) => Result;
   updateRow: (
     who: Who,
     id: string,
@@ -81,29 +69,29 @@ export type DatabasesSurface = {
     row: string,
     data: Record<string, Value>,
     version?: number,
-  ) => Promise<Outcome>;
-  archiveRow: (who: Who, id: string, table: string, row: string) => Promise<Outcome>;
+  ) => Result;
+  archiveRow: (who: Who, id: string, table: string, row: string) => Result;
   timeline: (
     who: Who,
     id: string,
     table: string,
     row: string,
     i?: { filter?: string; limit?: number; cursor?: string },
-  ) => Promise<Outcome>;
-  addComment: (who: Who, id: string, table: string, row: string, body: string) => Promise<Outcome>;
-  comment: (who: Who, id: string, comment: string) => Promise<Outcome>;
-  editComment: (who: Who, id: string, comment: string, body: string) => Promise<Outcome>;
-  removeComment: (who: Who, id: string, comment: string) => Promise<Outcome>;
-  grants: (who: Who, id: string) => Promise<Outcome>;
+  ) => Result;
+  addComment: (who: Who, id: string, table: string, row: string, body: string) => Result;
+  comment: (who: Who, id: string, comment: string) => Result;
+  editComment: (who: Who, id: string, comment: string, body: string) => Result;
+  removeComment: (who: Who, id: string, comment: string) => Result;
+  grants: (who: Who, id: string) => Result;
   /** One of `agent`, `team`, `user` (us_… id; the CLI also takes an email) or `workspace` (the API sends this workspace id; the CLI sends `--workspace`, which looks the id up itself). */
   grant: (
     who: Who,
     id: string,
     i: { agent?: string; team?: string; user?: string; workspace?: string; role: string },
-  ) => Promise<Outcome>;
-  updateGrant: (who: Who, id: string, grant: string, role: string) => Promise<Outcome>;
-  revoke: (who: Who, id: string, grant: string) => Promise<Outcome>;
-  candidates: (who: Who, id: string) => Promise<Outcome>;
+  ) => Result;
+  updateGrant: (who: Who, id: string, grant: string, role: string) => Result;
+  revoke: (who: Who, id: string, grant: string) => Result;
+  candidates: (who: Who, id: string) => Result;
 };
 
 /** Every operation of the surface, by name: the coverage test checks each one is implemented by both interfaces. */
@@ -145,21 +133,21 @@ export const SURFACE_METHODS = [
 ] as const satisfies readonly (keyof DatabasesSurface)[];
 
 const e = encodeURIComponent;
-const qs = (o: Record<string, string | number | boolean | undefined>) => {
+const qs = (o: Record<string, string | number | boolean | undefined>): string => {
   const q = new URLSearchParams();
   for (const [k, v] of Object.entries(o)) if (v !== undefined) q.set(k, String(v));
   return q.size > 0 ? `?${q}` : "";
 };
-const clean = <T extends Record<string, unknown>>(o: T) =>
+const clean = (o: Record<string, unknown>): Record<string, unknown> =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
-const on = (v: boolean | undefined) => (v ? "true" : undefined);
-const flags = (o: Record<string, string | number | boolean | undefined>) =>
+const on = (v: boolean | undefined): string | undefined => (v === true ? "true" : undefined);
+const flags = (o: Record<string, string | number | boolean | undefined>): string[] =>
   Object.entries(o).flatMap(([k, v]) =>
     v === undefined || v === false ? [] : v === true ? [`--${k}`] : [`--${k}`, String(v)],
   );
-const db = (id: string) => `/v1/databases/${e(id)}`;
-const tb = (id: string, t: string) => `${db(id)}/tables/${e(t)}`;
-const rw = (id: string, t: string, r: string) => `${tb(id, t)}/rows/${e(r)}`;
+const db = (id: string): string => `/v1/databases/${e(id)}`;
+const tb = (id: string, t: string): string => `${db(id)}/tables/${e(t)}`;
+const rw = (id: string, t: string, r: string): string => `${tb(id, t)}/rows/${e(r)}`;
 
 export const apiDatabases: DatabasesSurface = {
   name: "api",
@@ -194,12 +182,13 @@ export const apiDatabases: DatabasesSurface = {
   rows: (who, id, t, i = {}) => {
     const q = new URLSearchParams();
     if (i.limit !== undefined) q.set("limit", String(i.limit));
-    if (i.cursor) q.set("cursor", i.cursor);
-    if (i.q) q.set("q", i.q);
-    if (i.sort) q.set("sort", i.sort);
+    for (const key of ["cursor", "q", "sort"] as const) {
+      const value = i[key];
+      if (value !== undefined && value !== "") q.set(key, value);
+    }
     for (const f of i.filter ?? []) q.append("filter", f);
     if (i.fields?.length) q.set("fields", i.fields.join(","));
-    if (i.archived) q.set("archived", "true");
+    if (i.archived === true) q.set("archived", "true");
     return api(who, "GET", `${tb(id, t)}/rows${q.size > 0 ? `?${q}` : ""}`);
   },
   row: (who, id, t, r) => api(who, "GET", rw(id, t, r)),
@@ -232,22 +221,24 @@ export const apiDatabases: DatabasesSurface = {
 };
 
 /** `--set key=value` for each value: numbers and booleans as text, an empty value as `null`. */
-const sets = (data: Record<string, Value>) =>
+const sets = (data: Record<string, Value>): string[] =>
   Object.entries(data).flatMap(([k, v]) => ["--set", `${k}=${v === null ? "null" : String(v)}`]);
 /** A field's settings as the flags the CLI offers (`--option`, `--table`) or, for everything else, `--settings-json`. */
-const settingsFlags = (s?: Record<string, unknown>) => {
-  if (!s) return [];
-  const { options, table, ...rest } = s as {
-    options?: { key: string; label: string }[];
-    table?: string;
-  };
+const settingsFlags = (settings?: Record<string, unknown>): string[] => {
+  if (settings === undefined) return [];
+  const { options, table, ...rest } = z
+    .looseObject({
+      options: z.array(z.object({ key: z.string(), label: z.string() })).optional(),
+      table: z.string().optional(),
+    })
+    .parse(settings);
   return [
     ...(Object.keys(rest).length > 0 ? ["--settings-json", JSON.stringify(rest)] : []),
     ...(options ?? []).flatMap((o) => ["--option", `${o.key}:${o.label}`]),
-    ...(table ? ["--table", table] : []),
+    ...flags({ table: table === "" ? undefined : table }),
   ];
 };
-const fieldFlags = (i: FieldChange) => [
+const fieldFlags = (i: FieldChange): string[] => [
   ...flags({
     name: i.name,
     type: i.type,
