@@ -1,15 +1,18 @@
 /** The MCP tools: each calls the same service functions as the REST routes, so limits, isolation and audit are identical. */
 import { z } from "@hono/zod-openapi";
 
-import { COMMENT_MAX, parseRef } from "@/lib/items/refs";
+import { COMMENT_MAX } from "@/lib/items/refs";
 
 import { getAgent } from "../agents/read";
 import type { markInput } from "../api/mail-schemas";
 import { replyInput, sendInput } from "../api/mail-schemas";
-import { ApiProblem } from "../api/problem";
 import { decodeUtf8 } from "../decode-utf8";
-import { addComment, deleteComment, listComments, updateComment } from "../items/comments";
-import { keyContext } from "../items/context";
+import { addComment } from "../items/comments/add-comment";
+import { deleteComment } from "../items/comments/delete-comment";
+import { listComments } from "../items/comments/list-comments";
+import { updateComment } from "../items/comments/update-comment";
+import { keyContext } from "../items/key-context";
+import { refOf as itemRef } from "../items/ref-of";
 import { resolveItem } from "../items/resolve";
 import { requireMailSelf } from "../keys/access";
 import type { Actor } from "../keys/actor";
@@ -126,17 +129,6 @@ const itemRefInput = z
     "An item reference such as task/tk_…, row/<database>/<table>/<row> or file/…, or the item's permanent link",
   );
 const itemCtx = (actor: Actor) => keyContext(actor, callerForActor(actor));
-const itemRef = (text: string) => {
-  const ref = parseRef(text);
-  if (!ref) {
-    throw new ApiProblem(
-      400,
-      "invalid_ref",
-      "Not an item reference. Use kind/id, such as task/tk_… or row/<database>/<table>/<row>, or the item's permanent link",
-    );
-  }
-  return ref;
-};
 const searchInput = z.strictObject({
   query: z
     .string()

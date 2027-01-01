@@ -10,7 +10,6 @@ import { db } from "@/server/database";
 import { ApiProblem } from "../api/problem";
 import type { Caller } from "./caller";
 import {
-  agentsById,
   changeable,
   forbid,
   memberRow,
@@ -254,5 +253,3 @@ export async function leaveTeam(caller: Caller, teamId: string): Promise<void> {
     }),
   ]);
 }
-
-export { agentsById };

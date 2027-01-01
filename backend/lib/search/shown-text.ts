@@ -1,4 +1,4 @@
-import type { ResolvedItem } from "../items/resolve";
+import type { ResolvedItem } from "../items/item";
 import type { Candidate } from "./candidate";
 import type { LiveText } from "./current";
 import { RECORDS } from "./index-row";

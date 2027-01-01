@@ -8,11 +8,11 @@ import { db } from "@/server/database";
 
 import { ApiProblem } from "../api/problem";
 import { newId } from "../ids";
+import { agentsById } from "./agents-by-id";
 import type { Caller } from "./caller";
 import {
   abilities,
   activeAgent,
-  agentsById,
   changeable,
   cleanDescription,
   cleanTeamName,

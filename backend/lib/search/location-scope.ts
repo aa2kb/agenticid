@@ -2,10 +2,10 @@ import { parseRef } from "@/lib/items/refs";
 import type { ItemKind, ItemRef } from "@/lib/items/refs";
 
 import { ApiProblem } from "../api/problem";
-import { isMissing } from "../items/context";
 import type { ItemContext } from "../items/context";
+import { isMissing } from "../items/is-missing";
+import type { ResolvedItem } from "../items/item";
 import { resolveItem } from "../items/resolve";
-import type { ResolvedItem } from "../items/resolve";
 import type { Scope } from "./scope";
 
 const LOCATION_KINDS: ReadonlySet<ItemKind> = new Set<ItemKind>([

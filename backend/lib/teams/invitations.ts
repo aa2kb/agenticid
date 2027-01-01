@@ -10,10 +10,10 @@ import { db } from "@/server/database";
 
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
+import { agentsById } from "./agents-by-id";
 import type { Caller } from "./caller";
 import {
   activeAgent,
-  agentsById,
   changeable,
   forbid,
   memberRow,

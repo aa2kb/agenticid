@@ -20,8 +20,8 @@ import type { Actor } from "../keys/actor";
 import { MAIL_SELF } from "../keys/scopes";
 import { senderOf } from "../mail/own";
 import { sendMail } from "../mail/send";
+import { agentsById } from "../teams/agents-by-id";
 import type { Caller } from "../teams/caller";
-import { agentsById } from "../teams/model";
 import { publicBrand } from "../workspace/branding";
 import { invitationHtml } from "../workspace/invitation";
 

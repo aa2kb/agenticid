@@ -5,7 +5,7 @@ import { ApiProblem } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireUser, signedInUser } from "@/server/guards";
 
-import { callerForSession } from "../teams/caller";
+import { callerForSession } from "../teams/caller-for-session";
 import { consolePlanning } from "./console";
 
 export const handleConsolePlanning = defineHandler(requireUser, async (c) => {

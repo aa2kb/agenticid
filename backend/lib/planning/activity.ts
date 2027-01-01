@@ -12,8 +12,8 @@ import { and, desc, eq, inArray } from "void/db";
 import { db } from "@/server/database";
 
 import type { ActivityEvent } from "../agents/profile";
+import { agentsById } from "../teams/agents-by-id";
 import type { Caller } from "../teams/caller";
-import { agentsById } from "../teams/model";
 import { eventExists } from "./calendar";
 import { listVisibleTo, recordsForActivity } from "./tasks";
 

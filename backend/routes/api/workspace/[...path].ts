@@ -4,7 +4,7 @@ import type { CloudContext } from "void";
 import { ApiProblem } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireUser, requireSameOriginJson, signedInUser } from "@/server/guards";
-import { callerForSession } from "@/server/teams/caller";
+import { callerForSession } from "@/server/teams/caller-for-session";
 import { consoleTeams } from "@/server/teams/console";
 import { mayCreateWorkspace } from "@/server/workspace-creators";
 import { availability } from "@/server/workspace/address";

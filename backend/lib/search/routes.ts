@@ -9,7 +9,7 @@ import type { MiddlewareHandler } from "hono";
 import { invalidRequest } from "../api/invalid";
 import { json, routeWith } from "../api/route";
 import type { ApiEnv } from "../api/route";
-import { contextOf } from "../items/routes";
+import { contextOf } from "../items/context-of";
 import { runSearch } from "./engine";
 import { searchPageSchema, searchQuery } from "./schemas";
 

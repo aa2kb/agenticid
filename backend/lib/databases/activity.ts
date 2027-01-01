@@ -10,8 +10,8 @@ import { and, desc, eq } from "void/db";
 import { db } from "@/server/database";
 
 import type { ActivityEvent } from "../agents/profile";
+import { agentsById } from "../teams/agents-by-id";
 import type { Caller } from "../teams/caller";
-import { agentsById } from "../teams/model";
 import type { DatabaseRow } from "./access";
 import { rolesFor } from "./roles-for";
 

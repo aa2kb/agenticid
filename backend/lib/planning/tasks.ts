@@ -6,8 +6,9 @@ import { db } from "@/server/database";
 
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
+import { agentsById } from "../teams/agents-by-id";
 import type { Caller } from "../teams/caller";
-import { agentsById, ensureAllAgents, page, runBatch } from "../teams/model";
+import { ensureAllAgents, page, runBatch } from "../teams/model";
 /**
  * Task lists and tasks. A list is personal (only its owner agent, and operators) or shared with one team (every active
  * member of it). Access is worked out when asked, never copied: a member who is added gains the list, a member who is
@@ -31,17 +32,18 @@ const RANK: Record<Priority, number> = { urgent: 3, high: 2, normal: 1, low: 0 }
 type ListRow = typeof taskLists.$inferSelect;
 type TaskRow = typeof tasks.$inferSelect;
 type TeamRole = "owner" | "manager" | "member";
+type TeamPlace = {
+  id: string;
+  name: string;
+  kind: "custom" | "all_agents";
+  role: TeamRole | null;
+};
 
 const bad = (field: string, message: string): ApiProblem =>
   new ApiProblem(400, "invalid_request", `${field}: ${message}`);
 
 /** The teams an agent may share lists with right now: active teams it belongs to, and All Agents (while the agent is active). */
-async function teamsOf(
-  workspaceId: string,
-  agentId: string,
-): Promise<
-  Map<string, { id: string; name: string; kind: "custom" | "all_agents"; role: TeamRole | null }>
-> {
+async function teamsOf(workspaceId: string, agentId: string): Promise<Map<string, TeamPlace>> {
   await ensureAllAgents(workspaceId);
   const [rows, [me]] = await Promise.all([
     db
@@ -63,10 +65,7 @@ async function teamsOf(
       .where(and(eq(agents.workspaceId, workspaceId), eq(agents.id, agentId)))
       .limit(1),
   ]);
-  const out = new Map<
-    string,
-    { id: string; name: string; kind: "custom" | "all_agents"; role: TeamRole | null }
-  >();
+  const out = new Map<string, TeamPlace>();
   for (const r of rows) {
     if (r.kind === "all_agents" ? me?.status === "active" : r.role !== null) {
       out.set(r.id, {

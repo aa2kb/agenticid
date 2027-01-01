@@ -3,7 +3,7 @@ import { defineHandler } from "void";
 import { ApiProblem } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireUser, signedInUser } from "@/server/guards";
-import { consoleAsker } from "@/server/items/console";
+import { consoleAsker } from "@/server/items/console-asker";
 import { consoleSearch } from "@/server/search/console";
 
 /** Workspace search for the console (/api/search): the same route and rules as /v1/search, for the signed-in person. */

@@ -83,7 +83,7 @@ api.route("/", databaseRoutes("/v1", keyDatabaseIdentity, true));
 api.route("/", repoRoutes("/v1", keyRepoIdentity, true));
 api.route("/", teamRoutes("/v1", keyTeamIdentity, true));
 api.route("/", planningRoutes("/v1", keyTeamIdentity, true));
-api.route("/", itemRoutes("/v1", keyTeamIdentity, true));
+api.route("/", itemRoutes("/v1", keyTeamIdentity));
 api.route("/", searchRoutes("/v1", keyTeamIdentity, true, "api"));
 api.route("/", rsvpRoutes());
 api.route("/", workspaceRoutes("/v1", keyTeamIdentity, true));

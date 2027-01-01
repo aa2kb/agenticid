@@ -1,7 +1,7 @@
 import type { ItemRef } from "@/lib/items/refs";
 
-import { isMissing } from "../items/context";
-import type { ResolvedItem } from "../items/resolve";
+import { isMissing } from "../items/is-missing";
+import type { ResolvedItem } from "../items/item";
 import type { Candidate } from "./candidate";
 import { excerpt } from "./excerpt";
 import { literalLookup } from "./literal-lookup";

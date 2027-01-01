@@ -1,5 +1,5 @@
 import type { ItemContext } from "../items/context";
-import { resolveGroup } from "../items/resolve";
+import { resolveGroup } from "../items/resolve-group";
 import { searchBackend } from "./backend";
 import type { Candidate } from "./candidate";
 import { liveTexts } from "./live-texts";

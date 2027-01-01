@@ -3,7 +3,8 @@ import { defineHandler } from "void";
 import { ApiProblem } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireUser, signedInUser } from "@/server/guards";
-import { consoleAsker, consoleItems } from "@/server/items/console";
+import { consoleItems } from "@/server/items/console";
+import { consoleAsker } from "@/server/items/console-asker";
 
 /**
  * The item links and comments API for the console (/api/items…): the same routes and rules as /v1, for the signed-in person.

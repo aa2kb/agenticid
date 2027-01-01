@@ -1,5 +1,5 @@
 import { agents, agentTeamMembers, agentTeams, teamEvents } from "@schema";
-import { and, eq, inArray, or } from "void/db";
+import { and, eq, or } from "void/db";
 
 import {
   ALL_AGENTS_NAME,
@@ -21,7 +21,8 @@ import { newId } from "../ids";
  * Owner; an archived team keeps its rows but confers nothing; every change writes its team event and audit row in
  * the same batch as the change.
  */
-import { avatarColumn } from "../workspace/sharing";
+import { agentsById } from "./agents-by-id";
+import type { AgentLite } from "./agents-by-id";
 import type { Caller } from "./caller";
 
 export type TeamRow = typeof agentTeams.$inferSelect;
@@ -210,34 +211,6 @@ export function recordTeam(
 export async function runBatch(statements: unknown[]): Promise<void> {
   if (statements.length === 0) return;
   await atomic(statements as Parameters<typeof atomic>[0]);
-}
-
-export type AgentLite = {
-  avatar: import("@/lib/agent/avatar").Avatar;
-  id: string;
-  slug: string;
-  displayName: string;
-  status: "active" | "suspended" | "deactivated";
-};
-
-/** Agents of the workspace by id (unknown ids are simply missing). */
-export async function agentsById(
-  workspaceId: string,
-  ids: string[],
-): Promise<Map<string, AgentLite>> {
-  const wanted = [...new Set(ids.filter(Boolean))];
-  if (wanted.length === 0) return new Map();
-  const rows = await db
-    .select({
-      id: agents.id,
-      slug: agents.slug,
-      displayName: agents.displayName,
-      status: agents.status,
-      avatar: avatarColumn,
-    })
-    .from(agents)
-    .where(and(eq(agents.workspaceId, workspaceId), inArray(agents.id, wanted)));
-  return new Map(rows.map((r) => [r.id, r]));
 }
 
 export async function activeAgent(workspaceId: string, agentId: string): Promise<AgentLite> {

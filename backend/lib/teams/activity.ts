@@ -6,8 +6,9 @@ import { jsonObject } from "@/lib/json-object";
 import { db } from "@/server/database";
 
 import { ApiProblem } from "../api/problem";
+import { agentsById } from "./agents-by-id";
 import type { Caller } from "./caller";
-import { agentsById, forbid, openTeam } from "./model";
+import { forbid, openTeam } from "./model";
 
 export type TeamActivity = {
   id: string;

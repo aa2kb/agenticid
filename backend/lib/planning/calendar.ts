@@ -22,8 +22,9 @@ import { db } from "@/server/database";
 
 import { ApiProblem, notFound } from "../api/problem";
 import { newId } from "../ids";
+import { agentsById } from "../teams/agents-by-id";
 import type { Caller } from "../teams/caller";
-import { agentsById, page, runBatch } from "../teams/model";
+import { page, runBatch } from "../teams/model";
 import { resolveSubject } from "./access";
 import type { Subject } from "./access";
 import { mailGuests, newRsvpToken, recordDelivery } from "./invitations";
@@ -41,6 +42,8 @@ export const GUESTS_MAX = 50;
 const SPAN_MAX_DAYS = 366;
 const RANGE_MAX_DAYS = 400;
 const RANGE_DEFAULT_DAYS = 62;
+const EDGE_HINT =
+  "Use a day (2026-12-14) or a date and time with an offset (2026-12-14T09:00:00+04:00)";
 
 type EventRow = typeof calendarEvents.$inferSelect;
 type GuestRow = typeof calendarGuests.$inferSelect;
@@ -137,19 +140,13 @@ function rangeOf(query: { from?: string | undefined; to?: string | undefined }):
 } {
   const from = query.from ? parseRangeEdge(query.from) : dayStart(dayOf(new Date()));
   if (!from) {
-    throw bad(
-      "from",
-      "Use a day (2026-12-14) or a date and time with an offset (2026-12-14T09:00:00+04:00)",
-    );
+    throw bad("from", EDGE_HINT);
   }
   const to = query.to
     ? parseRangeEdge(query.to)
     : new Date(from.getTime() + RANGE_DEFAULT_DAYS * DAY_MS);
   if (!to) {
-    throw bad(
-      "to",
-      "Use a day (2026-12-14) or a date and time with an offset (2026-12-14T09:00:00+04:00)",
-    );
+    throw bad("to", EDGE_HINT);
   }
   if (to <= from) throw bad("to", "to must be after from");
   if (to.getTime() - from.getTime() > RANGE_MAX_DAYS * DAY_MS) {

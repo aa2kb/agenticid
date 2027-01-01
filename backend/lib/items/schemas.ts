@@ -3,6 +3,8 @@ import { z } from "@hono/zod-openapi";
 
 import { COMMENT_MAX, ITEM_KIND_LIST } from "@/lib/items/refs";
 
+/** Longer than any ref or permanent link. */
+const REF_MAX = 600;
 const REF_HELP =
   "An item reference such as `row/<database id>/<table key>/<row id>`, or its permanent link (`https://app.agenticid.cloud/items/…`). Kinds: agent, team, database, table, row, drive, folder, file, list, task, calendar, event, inbox, thread, message";
 
@@ -10,7 +12,7 @@ export const refQuery = z.object({
   ref: z
     .string()
     .min(1)
-    .max(600)
+    .max(REF_MAX)
     .openapi({ description: REF_HELP, example: "task/tk_0123456789abcdef" }),
 });
 
@@ -33,7 +35,7 @@ export const commentParam = z.object({
   }),
 });
 export const removeQuery = z.object({
-  ref: z.string().min(1).max(600).optional().openapi({
+  ref: z.string().min(1).max(REF_MAX).optional().openapi({
     description:
       "Needed only for a row comment of the database's own timeline (cm_…): the row it belongs to",
   }),
@@ -41,7 +43,7 @@ export const removeQuery = z.object({
 
 export const commentInput = z
   .strictObject({
-    ref: z.string().min(1).max(600).openapi({ description: REF_HELP }),
+    ref: z.string().min(1).max(REF_MAX).openapi({ description: REF_HELP }),
     body: z
       .string()
       .min(1)
@@ -57,7 +59,7 @@ export const commentInput = z
 export const commentPatch = z
   .strictObject({
     body: z.string().min(1).max(COMMENT_MAX),
-    ref: z.string().min(1).max(600).optional().openapi({
+    ref: z.string().min(1).max(REF_MAX).optional().openapi({
       description: "Needed only for a row comment of the database's own timeline (cm_…)",
     }),
   })
@@ -75,7 +77,7 @@ export const itemSchema = z
     ref: z.string().openapi({
       description: "The canonical reference (ids only, so it survives renames and moves)",
     }),
-    kind: z.enum(ITEM_KIND_LIST as [string, ...string[]]),
+    kind: z.enum(ITEM_KIND_LIST),
     id: z.string().openapi({ description: "The last id of the reference" }),
     title: z.string(),
     subtitle: z.string(),
