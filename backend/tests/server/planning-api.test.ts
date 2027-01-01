@@ -3,21 +3,17 @@
  * access (including membership changes), and activity. Every scenario builds its own workspace.
  */
 import { agentTeamMembers } from "@schema";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it as base, vi } from "vitest";
 import { db } from "void/db";
-import { createEmailTestHarness } from "void/email/testing";
 
+import { openOutbox } from "../support/mail-test";
 import { api, seedWorld } from "../support/teams-world";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/storage", async () => (await import("../support/storage")).voidStorageMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 
-let outbox: ReturnType<typeof createEmailTestHarness>;
-beforeEach(() => {
-  outbox = createEmailTestHarness();
-});
-afterEach(() => outbox.dispose());
+const it = base.extend("outbox", { auto: true }, openOutbox);
 
 const event = (extra: Record<string, unknown> = {}) => ({
   title: "Standup",

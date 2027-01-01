@@ -1,8 +1,7 @@
 /** The own-mail API (issue #21): send, reply, threads, isolation, limits and the console's key flow. */
 import { agents, apiKeys, attachments, auditLog, mailboxes, messages, workspaces } from "@schema";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it as base, vi } from "vitest";
 import { db, eq } from "void/db";
-import { createEmailTestHarness } from "void/email/testing";
 
 import { hashKey, newKeySecret, shownPrefix } from "@/server/keys/secret";
 import { ingestRawMessage } from "@/server/mail/ingest";
@@ -10,7 +9,9 @@ import { MAX_SENT_PER_AGENT_PER_DAY } from "@/server/mail/limits";
 
 import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken, signIn, testEnv } from "../support/clerk";
-import { objects } from "../support/storage";
+import { openOutbox } from "../support/mail-test";
+import type { Outbox } from "../support/mail-test";
+import { storedKeys } from "../support/stored-files";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
@@ -55,18 +56,9 @@ async function team(name: string, slugs: string[]) {
   return out;
 }
 
-let alpha: Awaited<ReturnType<typeof team>>;
-let beta: Awaited<ReturnType<typeof team>>;
-beforeAll(async () => {
-  alpha = await team("alpha", ["ada", "bob"]);
-  beta = await team("beta", ["eve"]);
-});
-
-let outbox: ReturnType<typeof createEmailTestHarness>;
-beforeEach(() => {
-  outbox = createEmailTestHarness();
-});
-afterEach(() => outbox.dispose());
+const withMail = base.extend("outbox", { auto: true }, openOutbox);
+const withAlpha = withMail.extend("alpha", { scope: "file" }, () => team("alpha", ["ada", "bob"]));
+const it = withAlpha.extend("beta", { scope: "file", auto: true }, () => team("beta", ["eve"]));
 
 type Call = { key?: string | undefined; body?: unknown };
 async function call(method: "GET" | "POST" | "PATCH", path: string, { key, body }: Call = {}) {
@@ -87,7 +79,7 @@ async function call(method: "GET" | "POST" | "PATCH", path: string, { key, body 
 }
 
 /** Hands the last captured message to the receiving agent's mailbox, as Email Routing would. */
-async function deliverLast(to: string) {
+async function deliverLast(outbox: Outbox, to: string) {
   const sent = outbox.messages.at(-1)!;
   const result = await ingestRawMessage(
     { from: sent.from.email, to },
@@ -98,7 +90,7 @@ async function deliverLast(to: string) {
 }
 
 describe("sending", () => {
-  it("sends from the agent's own address and name, and stores the message as sent", async () => {
+  it("sends from the agent's own address and stores the message", async ({ outbox, alpha }) => {
     const sent = await call("POST", "/v1/me/messages", {
       key: alpha.ada!.key,
       body: { to: ["Someone@Example.com"], subject: "Hello", text: "Hi there" },
@@ -128,7 +120,7 @@ describe("sending", () => {
     ]);
   });
 
-  it("names an @mail.agenticid.cloud address nobody owns instead of sending to it", async () => {
+  it("names a workspace address nobody owns instead of sending", async ({ outbox, alpha }) => {
     const partial = await call("POST", "/v1/me/messages", {
       key: alpha.ada!.key,
       body: {
@@ -161,7 +153,7 @@ describe("sending", () => {
     expect(outbox.messages).toHaveLength(before);
   });
 
-  it("never lets the caller choose the From", async () => {
+  it("never lets the caller choose the From", async ({ outbox, alpha }) => {
     const refused = await call("POST", "/v1/me/messages", {
       key: alpha.ada!.key,
       body: { to: ["x@example.com"], subject: "s", text: "t", from: "boss@mail.agenticid.cloud" },
@@ -170,7 +162,7 @@ describe("sending", () => {
     expect(outbox.messages).toHaveLength(0);
   });
 
-  it("refuses bad input and leaves nothing behind", async () => {
+  it("refuses bad input and leaves nothing behind", async ({ outbox, alpha }) => {
     const before = (await db.select().from(messages)).length;
     const bad = [
       { to: [], subject: "s", text: "t" },
@@ -194,7 +186,7 @@ describe("sending", () => {
     expect(await db.select().from(messages)).toHaveLength(before);
   });
 
-  it("sends attachments and serves them back as opaque downloads", async () => {
+  it("sends attachments and serves them back as opaque downloads", async ({ outbox, alpha }) => {
     const content = btoa("hello file");
     const sent = await call("POST", "/v1/me/messages", {
       key: alpha.ada!.key,
@@ -222,10 +214,10 @@ describe("sending", () => {
       .select()
       .from(attachments)
       .where(eq(attachments.messageId, sent.data.message.id));
-    expect(objects.has(row!.r2Key)).toBe(true);
+    expect(await storedKeys()).toContain(row!.r2Key);
   });
 
-  it("stops at the daily limit", async () => {
+  it("stops at the daily limit", async ({ outbox }) => {
     const limited = (await team("limited", ["zed"])).zed!;
     for (let i = 0; i < MAX_SENT_PER_AGENT_PER_DAY; i++) {
       await db.insert(messages).values({
@@ -253,13 +245,13 @@ describe("sending", () => {
 });
 
 describe("conversations", () => {
-  it("keeps a message, its reply and the answer to the reply in one thread on both sides", async () => {
+  it("keeps a message and its replies in one thread on both sides", async ({ outbox, alpha }) => {
     const first = await call("POST", "/v1/me/messages", {
       key: alpha.ada!.key,
       body: { to: [alpha.bob!.address], cc: [], subject: "Plan", text: "Shall we?" },
     });
     expect(first.status).toBe(201);
-    const sentFirst = await deliverLast(alpha.bob!.address);
+    const sentFirst = await deliverLast(outbox, alpha.bob!.address);
     // Production returns the provider's id, which is the Message-ID header of the delivered copy.
     await db
       .update(messages)
@@ -303,7 +295,7 @@ describe("conversations", () => {
     expect(raw).toMatch(/In-Reply-To: <?.*>?/i);
 
     // The reply reaches ada and joins her own thread of "Plan".
-    await deliverLast(alpha.ada!.address);
+    await deliverLast(outbox, alpha.ada!.address);
     const thread = await call("GET", `/v1/me/threads/${first.data.message.id}`, {
       key: alpha.ada!.key,
     });
@@ -323,22 +315,22 @@ describe("conversations", () => {
     ).toMatchObject({ messageCount: 2, unreadCount: 1, subject: "Plan" });
   });
 
-  it("starts a new thread for mail that answers nothing known", async () => {
+  it("starts a new thread for mail that answers nothing known", async ({ outbox, alpha }) => {
     await call("POST", "/v1/me/messages", {
       key: alpha.ada!.key,
       body: { to: [alpha.bob!.address], subject: "Other", text: "x" },
     });
-    await deliverLast(alpha.bob!.address);
+    await deliverLast(outbox, alpha.bob!.address);
     const list = await call("GET", "/v1/me/messages?direction=in&q=other", { key: alpha.bob!.key });
     expect(list.data.messages[0].threadId).toBe(list.data.messages[0].id);
   });
 
-  it("answers everyone on a message with replyAll, never the agent itself", async () => {
+  it("answers everyone with replyAll, never the agent itself", async ({ outbox, alpha }) => {
     await call("POST", "/v1/me/messages", {
       key: alpha.ada!.key,
       body: { to: [alpha.bob!.address, "carol@example.com"], subject: "Group", text: "all" },
     });
-    await deliverLast(alpha.bob!.address);
+    await deliverLast(outbox, alpha.bob!.address);
     const received = (
       await call("GET", "/v1/me/messages?direction=in&q=group", { key: alpha.bob!.key })
     ).data.messages[0];
@@ -356,7 +348,7 @@ describe("conversations", () => {
 });
 
 describe("isolation and keys", () => {
-  it("shows an agent only its own mail", async () => {
+  it("shows an agent only its own mail", async ({ alpha, beta }) => {
     const mine = (
       await call("POST", "/v1/me/messages", {
         key: alpha.ada!.key,
@@ -406,7 +398,7 @@ describe("isolation and keys", () => {
     ).toBe(401);
   });
 
-  it("still accepts keys that start with ia_test_", async () => {
+  it("still accepts keys that start with ia_test_", async ({ alpha }) => {
     const legacy = `ia_test_${newKeySecret().slice("ia_live_".length)}`;
     await db.insert(apiKeys).values({
       id: "key_legacy",

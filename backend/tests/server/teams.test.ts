@@ -571,7 +571,7 @@ describe("Shared Drive access through teams", () => {
         "drive_grants_suspended",
       );
       expect(await canRead(w.bob, drive)).toBe(true); // the direct grant survives
-      await s.removeMember(w.ann, team, w.bob.slug).catch(() => undefined);
+      await s.removeMember(w.ann, team, w.bob.slug);
       await api(
         w.ann,
         "DELETE",

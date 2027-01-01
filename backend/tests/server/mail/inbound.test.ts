@@ -12,7 +12,7 @@ import {
   MAILBOX_FULL_REASON,
   MAX_MESSAGES_PER_MAILBOX_PER_DAY as LIMIT,
 } from "../../../lib/mail/limits";
-import { objects } from "../../support/storage";
+import { storedKeys, storedText } from "../../support/stored-files";
 
 const switchState = vi.hoisted(() => ({ on: false }));
 vi.mock("../../../lib/cutover", async (original) => ({
@@ -111,7 +111,7 @@ beforeEach(async () => {
   await db.delete(attachments);
   await db.delete(messages);
   await db.delete(auditLog);
-  objects.clear();
+  await storage.delete(await storedKeys());
 });
 
 describe("inbound mail", () => {
@@ -123,7 +123,7 @@ describe("inbound mail", () => {
       ).not.toHaveBeenCalled();
       await drainDeferredMail();
       expect(await db.select().from(messages)).toHaveLength(0);
-      expect([...objects.keys()]).toEqual([expect.stringMatching(/^deferred-mail/)]);
+      expect(await storedKeys()).toEqual([expect.stringMatching(/^deferred-mail/)]);
       vi.spyOn(storage, "put").mockRejectedValueOnce(new Error("storage unavailable"));
       await expect(deliver("test.sampletenant@mail.agenticid.cloud")).rejects.toThrow(
         "storage unavailable",
@@ -139,9 +139,9 @@ describe("inbound mail", () => {
     await drainDeferredMail();
     const rows = await db.select().from(messages);
     expect(rows).toHaveLength(1);
-    expect(new TextDecoder().decode(objects.get(rows[0]!.rawKey))).toBe(withAttachment);
+    expect(await storedText(rows[0]!.rawKey)).toBe(withAttachment);
     expect(await db.select().from(attachments)).toHaveLength(1);
-    expect([...objects.keys()].some((k) => k.startsWith("deferred-mail/"))).toBe(false);
+    expect((await storedKeys()).some((k) => k.startsWith("deferred-mail/"))).toBe(false);
   });
 
   it("stores one row and one raw object for a known recipient", async () => {
@@ -166,8 +166,8 @@ describe("inbound mail", () => {
     expect(row?.rawKey).toMatch(
       new RegExp(`^ws/ws_sampletenant/mail/ag_sampletenant/\\d{4}/\\d{2}/${row?.id}\\.eml$`),
     );
-    expect([...objects.keys()]).toEqual([row?.rawKey]);
-    expect(new TextDecoder().decode(objects.get(row!.rawKey))).toBe(eml());
+    expect(await storedKeys()).toEqual([row?.rawKey]);
+    expect(await storedText(row!.rawKey)).toBe(eml());
     expect(await db.select().from(auditLog)).toMatchObject([
       { workspaceId: "ws_sampletenant", action: "message.received", targetId: row?.id },
     ]);
@@ -197,7 +197,7 @@ describe("inbound mail", () => {
     });
     expect(file?.r2Key).toContain(`/att/${row?.id}/att_`);
     expect(file?.r2Key).not.toContain("notes");
-    expect(objects.size).toBe(2);
+    expect(await storedKeys()).toHaveLength(2);
   });
 
   it("indexes and shows the words of an HTML-only mail, never its markup", async () => {
@@ -244,7 +244,7 @@ describe("inbound mail", () => {
     expect(
       await db.select().from(messages).where(eq(messages.workspaceId, "ws_other")),
     ).toHaveLength(1);
-    expect([...objects.keys()].every((k) => k.startsWith("ws/ws_other/"))).toBe(true);
+    expect((await storedKeys()).every((k) => k.startsWith("ws/ws_other/"))).toBe(true);
   });
 
   it("refuses rows that point into another workspace", async () => {
@@ -273,7 +273,7 @@ describe("inbound mail", () => {
       expect(select).toHaveBeenCalledTimes(1); // the recipient lookup only: nothing is counted
       select.mockRestore();
       expect(await db.select().from(messages)).toEqual([]);
-      expect(objects.size).toBe(0);
+      expect(await storedKeys()).toHaveLength(0);
     },
   );
 
@@ -301,7 +301,7 @@ describe("inbound mail", () => {
     );
     expect(select).toHaveBeenCalledTimes(1);
     select.mockRestore();
-    expect(objects.size).toBe(0);
+    expect(await storedKeys()).toHaveLength(0);
     await on();
   });
 
@@ -310,7 +310,7 @@ describe("inbound mail", () => {
     await expect(deliver("test.sampletenant@mail.agenticid.cloud", withAttachment)).rejects.toThrow(
       "Database down",
     );
-    expect(objects.size).toBe(0);
+    expect(await storedKeys()).toHaveLength(0);
     batch.mockRestore();
   });
 
@@ -334,7 +334,7 @@ describe("inbound mail", () => {
       expect(
         await deliver("test.sampletenant@mail.agenticid.cloud", withAttachment),
       ).toHaveBeenCalledWith(MAILBOX_FULL_REASON);
-      expect(objects.size).toBe(0);
+      expect(await storedKeys()).toHaveLength(0);
       expect(await db.select().from(messages)).toHaveLength(total);
       expect(await db.select().from(attachments)).toEqual([]);
       expect(await db.select().from(auditLog)).toEqual([]);

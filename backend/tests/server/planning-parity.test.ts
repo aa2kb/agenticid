@@ -6,12 +6,13 @@
  * test harness (nothing leaves the test) and both surfaces must send the same mails.
  */
 import { agentTeamMembers } from "@schema";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it as base, vi } from "vitest";
 import { db } from "void/db";
-import { createEmailTestHarness } from "void/email/testing";
 
 import { apiDocument } from "@/server/api/app";
 
+import { openOutbox } from "../support/mail-test";
+import type { Outbox } from "../support/mail-test";
 import { planningSurfaces } from "../support/planning-surfaces";
 import type { PlanningSurface } from "../support/planning-surfaces";
 import { api, cli, seedWorld } from "../support/teams-world";
@@ -21,13 +22,9 @@ vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock()
 vi.mock("void/storage", async () => (await import("../support/storage")).voidStorageMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 
-let outbox: ReturnType<typeof createEmailTestHarness>;
-beforeEach(() => {
-  outbox = createEmailTestHarness();
-});
-afterEach(() => outbox.dispose());
+const it = base.extend("outbox", { auto: true }, openOutbox);
 
-const mailed = () =>
+const mailed = (outbox: Outbox) =>
   outbox.messages.map((m) => `${m.to.map((t) => t.email).join(",")} | ${m.subject}`);
 
 type Step = { step: string; ok: boolean; code: string | null; data: unknown };
@@ -393,13 +390,13 @@ async function tasksScenario(s: PlanningSurface): Promise<Step[]> {
 }
 
 describe("Calendar and Tasks: API and CLI parity", () => {
-  it("calendar: the API and the CLI give the same outcome for every step, denied cases included", async () => {
+  it("calendar: the API and the CLI give the same outcome for every step", async ({ outbox }) => {
     const byApi = await calendarScenario(planningSurfaces[0]!);
-    const apiMail = mailed();
+    const apiMail = mailed(outbox);
     outbox.clear();
     const byCli = await calendarScenario(planningSurfaces[1]!);
     // The same guests are invited, told of the change and released, whichever interface the organizer used.
-    expect(mailed()).toEqual(apiMail);
+    expect(mailed(outbox)).toEqual(apiMail);
     expect(apiMail).toEqual(
       expect.arrayContaining([
         "outside@example.com | Invitation: Standup",

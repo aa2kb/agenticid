@@ -7,6 +7,7 @@ import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken, signIn, testEnv } from "../support/clerk";
 import type { TestUser } from "../support/clerk";
 import { installMemoryDrive } from "../support/stores";
+import { uniqueName } from "../support/unique-name";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
@@ -15,15 +16,14 @@ vi.mock("@clerk/backend", async (original) =>
 );
 
 const JSON_HEADERS = { origin: TEST_ORIGIN, "content-type": "application/json" };
-let n = 0;
-
 async function team() {
-  const who: TestUser = signIn(`drive-owner${++n}@example.com`, "Ada", "Lovelace");
-  const slug = `drive-team-${n}`;
+  const id = uniqueName("");
+  const who: TestUser = signIn(`drive-owner${id}@example.com`, "Ada", "Lovelace");
+  const slug = `drive-team-${id}`;
   const res = await request("/api/workspaces", {
     cookie: who.token,
     method: "POST",
-    body: JSON.stringify({ name: `Team ${n}`, slug }),
+    body: JSON.stringify({ name: `Team ${id}`, slug }),
     headers: JSON_HEADERS,
   });
   const { workspace } = (await res.json()) as { workspace: { id: string; orgId: string } };
@@ -90,7 +90,7 @@ describe("/api/drives", () => {
     expect((await api(undefined, "ann", "")).status).toBe(401);
     expect((await api(t.session, undefined, "")).status).toBe(400);
     expect((await api(t.session, "nobody", "")).status).toBe(404);
-    const noOrg = signIn(`loner${++n}@example.com`, "No", "Org").token;
+    const noOrg = signIn(`${uniqueName("loner")}@example.com`, "No", "Org").token;
     expect((await api(noOrg, "ann", "")).status).toBeGreaterThanOrEqual(400);
   });
 

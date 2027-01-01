@@ -32,14 +32,13 @@ beforeEach(() => {
   installSearch(localBackend(createCollector(), 0));
 });
 
-let n = 0;
 async function mcp(who: Person, args: unknown) {
   const r = await request("/mcp", {
     method: "POST",
     bearer: who.key,
     body: JSON.stringify({
       jsonrpc: "2.0",
-      id: ++n,
+      id: 1,
       method: "tools/call",
       params: { name: "search", arguments: args },
     }),
@@ -165,7 +164,7 @@ describe("search: API, CLI and MCP", () => {
       bearer: w.ann.key,
       body: JSON.stringify({
         jsonrpc: "2.0",
-        id: ++n,
+        id: 1,
         method: "tools/call",
         params: { name: "search", arguments: { query: "budget", limit: 3 } },
       }),

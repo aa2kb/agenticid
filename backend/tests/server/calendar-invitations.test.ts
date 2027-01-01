@@ -4,13 +4,14 @@
  * captured by the test harness: nothing leaves the process and no real address is used (only example.com).
  */
 import { mailboxes } from "@schema";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it as base, vi } from "vitest";
 import { and, db, eq } from "void/db";
-import { createEmailTestHarness } from "void/email/testing";
 
 import { icsFor, whenText } from "@/server/planning/invitations";
 
 import { request, TEST_ORIGIN } from "../support/app";
+import { openOutbox } from "../support/mail-test";
+import type { Outbox } from "../support/mail-test";
 import { planningSurfaces } from "../support/planning-surfaces";
 import type { PlanningSurface } from "../support/planning-surfaces";
 import { api, cli, seedWorld } from "../support/teams-world";
@@ -20,11 +21,7 @@ vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock()
 vi.mock("void/storage", async () => (await import("../support/storage")).voidStorageMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 
-let outbox: ReturnType<typeof createEmailTestHarness>;
-beforeEach(() => {
-  outbox = createEmailTestHarness();
-});
-afterEach(() => outbox.dispose());
+const it = base.extend("outbox", { auto: true }, openOutbox);
 
 const event = (extra: Record<string, unknown> = {}) => ({
   title: "Standup",
@@ -32,7 +29,7 @@ const event = (extra: Record<string, unknown> = {}) => ({
   end: "2026-12-14T09:30:00+04:00",
   ...extra,
 });
-const linkOf = (index: number) =>
+const linkOf = (outbox: Outbox, index: number) =>
   /https:\/\/app\.agenticid\.cloud\/rsvp\/([A-Za-z0-9_-]+)/.exec(
     outbox.messages[index]!.text ?? "",
   )![1]!;
@@ -46,7 +43,7 @@ const rsvp = (token: string, response?: unknown) =>
       });
 
 describe("inviting a guest outside the workspace", () => {
-  it("emails one invitation from the organizer's own address, with the event and the guest's answer link", async () => {
+  it("emails one invitation with the event and the guest's answer link", async ({ outbox }) => {
     const w = await seedWorld();
     const bobAddress = `bob.${w.suffix}-co@mail.agenticid.cloud`;
     const made = await api(
@@ -87,7 +84,7 @@ describe("inviting a guest outside the workspace", () => {
     ]);
   });
 
-  it("lets the guest read and answer on the link, which opens that event only", async () => {
+  it("lets the guest read and answer that one event on the link", async ({ outbox }) => {
     const w = await seedWorld();
     const made = await api(
       w.ann,
@@ -96,7 +93,7 @@ describe("inviting a guest outside the workspace", () => {
       event({ notes: "Private to guests", guests: ["guest@example.com", "other@example.com"] }),
     );
     const other = await api(w.ann, "POST", "/v1/calendar/events", event({ title: "Unrelated" }));
-    const token = linkOf(0);
+    const token = linkOf(outbox, 0);
     const read = await rsvp(token);
     expect(read.status).toBe(200);
     expect(read.headers.get("cache-control")).toBe("no-store");
@@ -136,16 +133,16 @@ describe("inviting a guest outside the workspace", () => {
     expect(other.status).toBe(201);
   });
 
-  it("shows the invitation page, and a friendly one for an unknown link", async () => {
+  it("shows the invitation page, and a friendly one for an unknown link", async ({ outbox }) => {
     const w = await seedWorld();
     await api(w.ann, "POST", "/v1/calendar/events", event({ guests: ["guest@example.com"] }));
-    const page = await request(`/rsvp/${linkOf(0)}`);
+    const page = await request(`/rsvp/${linkOf(outbox, 0)}`);
     expect(page.status).toBe(200);
     expect(page.headers.get("x-robots-tag")).toBe("noindex");
     expect(await request(`/rsvp/${"B".repeat(32)}`)).toMatchObject({ status: 200 });
   });
 
-  it("asks again only when the event changes, and never sends the same state twice", async () => {
+  it("asks again only when the event changes, never twice for one state", async ({ outbox }) => {
     const w = await seedWorld();
     const made = await api(
       w.ann,
@@ -154,7 +151,7 @@ describe("inviting a guest outside the workspace", () => {
       event({ guests: ["guest@example.com"] }),
     );
     const id = made.data.event.id as string;
-    await rsvp(linkOf(0), "accepted");
+    await rsvp(linkOf(outbox, 0), "accepted");
     outbox.clear();
     // The same request again, an untouched guest list and a change guests do not see: no mail.
     await api(w.ann, "PATCH", `/v1/calendar/events/${id}`, { title: "Standup" });
@@ -173,8 +170,8 @@ describe("inviting a guest outside the workspace", () => {
       response: "needs_response",
     });
     // The same link still works after the change.
-    expect(linkOf(0)).toBe(linkOf(0));
-    expect((await rsvp(linkOf(0), "accepted")).status).toBe(200);
+    expect(linkOf(outbox, 0)).toBe(linkOf(outbox, 0));
+    expect((await rsvp(linkOf(outbox, 0), "accepted")).status).toBe(200);
     // Repeating the change sends nothing.
     outbox.clear();
     await api(w.ann, "PATCH", `/v1/calendar/events/${id}`, { start: "2026-12-15T10:00:00+04:00" });
@@ -190,7 +187,7 @@ describe("inviting a guest outside the workspace", () => {
     ]);
   });
 
-  it("cancels for removed guests and when the event is deleted, and the links stop working", async () => {
+  it("cancels for removed guests and deleted events, and ends the links", async ({ outbox }) => {
     const w = await seedWorld();
     const made = await api(
       w.ann,
@@ -199,8 +196,8 @@ describe("inviting a guest outside the workspace", () => {
       event({ guests: ["gone@example.com", "stays@example.com"] }),
     );
     const id = made.data.event.id as string;
-    const goneLink = linkOf(0);
-    const staysLink = linkOf(1);
+    const goneLink = linkOf(outbox, 0);
+    const staysLink = linkOf(outbox, 1);
     outbox.clear();
     await api(w.ann, "PATCH", `/v1/calendar/events/${id}`, { guests: ["stays@example.com"] });
     expect(outbox.messages.map((m) => [m.to[0]!.email, m.subject])).toEqual([
@@ -217,7 +214,7 @@ describe("inviting a guest outside the workspace", () => {
     expect((await rsvp(staysLink)).status).toBe(404);
   });
 
-  it("keeps the event when the mail cannot be sent, says so, and tries again on the next save", async () => {
+  it("keeps the event when mail fails, says so, and retries on next save", async ({ outbox }) => {
     const w = await seedWorld();
     await db
       .update(mailboxes)
@@ -250,7 +247,7 @@ describe("inviting a guest outside the workspace", () => {
     expect(outbox.messages).toHaveLength(0);
   });
 
-  it("does the same through the API and the CLI, and a guest or stranger cannot invite or cancel", async () => {
+  it("does the same in API and CLI, and only the organizer may invite", async ({ outbox }) => {
     const w = await seedWorld();
     const viaApi = await api(
       w.ann,
@@ -435,7 +432,7 @@ const NO_KEY = { key: "" };
 const guestApi: Guest = planningSurfaces[0]!;
 const guestCli: Guest = planningSurfaces[1]!;
 
-async function guestScenario(g: Guest) {
+async function guestScenario(outbox: Outbox, g: Guest) {
   const w = await seedWorld();
   const trace: [string, boolean, string | null, unknown][] = [];
   const step = async (name: string, o: Promise<Outcome>) => {
@@ -496,10 +493,10 @@ async function guestScenario(g: Guest) {
 }
 
 describe("the guest's own link: public API and CLI", () => {
-  it("gives the same outcome for every step on both interfaces, with no key and no workspace membership", async () => {
-    const byApi = await guestScenario(guestApi);
+  it("gives the same outcome on both interfaces, without key or membership", async ({ outbox }) => {
+    const byApi = await guestScenario(outbox, guestApi);
     outbox.clear();
-    const byCli = await guestScenario(guestCli);
+    const byCli = await guestScenario(outbox, guestCli);
     expect(byCli.trace.map((t) => t[0])).toEqual(byApi.trace.map((t) => t[0]));
     for (const [i, row] of byApi.trace.entries()) expect(byCli.trace[i], row[0]).toEqual(row);
     expect(byCli.mail).toEqual(byApi.mail);
@@ -540,10 +537,10 @@ describe("the guest's own link: public API and CLI", () => {
     }
   });
 
-  it("the CLI takes the whole link or just the token, and needs no sign-in", async () => {
+  it("the CLI takes the whole link or just the token, and needs no sign-in", async ({ outbox }) => {
     const w = await seedWorld();
     await api(w.ann, "POST", "/v1/calendar/events", event({ guests: ["guest@example.com"] }));
-    const token = linkOf(0);
+    const token = linkOf(outbox, 0);
     const byLink = await cli(
       NO_KEY,
       "calendar",

@@ -3,18 +3,22 @@ import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
 
 // jsdom lacks matchMedia (used by motion's reduced-motion check).
-if (!window.matchMedia) {
-  window.matchMedia = (query: string) =>
-    ({
-      matches: false,
-      media: query,
-      onchange: null,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-      addListener: () => {},
-      removeListener: () => {},
-      dispatchEvent: () => false,
-    }) as MediaQueryList;
+if (!("matchMedia" in globalThis)) {
+  Object.defineProperty(globalThis, "matchMedia", {
+    configurable: true,
+    writable: true,
+    value: (query: string) =>
+      ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        addListener: () => {},
+        removeListener: () => {},
+        dispatchEvent: () => false,
+      }) as MediaQueryList,
+  });
 }
 
 afterEach(() => cleanup());
@@ -28,8 +32,15 @@ class InertObserver {
     return [];
   }
 }
-globalThis.IntersectionObserver ??= InertObserver as unknown as typeof IntersectionObserver;
-globalThis.ResizeObserver ??= InertObserver as unknown as typeof ResizeObserver;
+for (const name of ["IntersectionObserver", "ResizeObserver"]) {
+  if (!(name in globalThis)) {
+    Object.defineProperty(globalThis, name, {
+      configurable: true,
+      writable: true,
+      value: InertObserver,
+    });
+  }
+}
 
 // jsdom has no layout; the command menu scrolls its highlighted row into view.
 if (typeof Element !== "undefined") Element.prototype.scrollIntoView ??= () => {};

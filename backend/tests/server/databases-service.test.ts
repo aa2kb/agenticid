@@ -1,6 +1,6 @@
 /** The Databases service against an in-memory D1 per database: provisioning, schema, rows, sharing and the timeline. */
 import { agents, databaseEvents, databaseInstances, workspaces } from "@schema";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it as base, vi } from "vitest";
 import { db, eq } from "void/db";
 
 import {
@@ -26,18 +26,16 @@ import { addRow, archiveRow, getRow, listRows, updateRow } from "@/server/databa
 import { addComment, editComment, removeComment, timeline } from "@/server/databases/timeline";
 
 import { memoryD1 } from "../support/memory-d1";
-import type { MemoryD1 } from "../support/memory-d1";
 import { installDatabases } from "../support/stores";
+import { uniqueName } from "../support/unique-name";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 
 const now = new Date();
-let store: MemoryD1;
-let n = 0;
 
 async function seed() {
-  const name = `w${++n}`;
+  const name = uniqueName("w");
   const workspaceId = `ws_${name}`;
   await db.insert(workspaces).values({
     id: workspaceId,
@@ -71,13 +69,14 @@ const problem = async (pending: PromiseLike<unknown>) => {
   return error!;
 };
 
-beforeEach(() => {
-  store = memoryD1();
+const it = base.extend("store", { auto: true }, () => {
+  const store = memoryD1();
   installDatabases(store);
+  return store;
 });
 
 describe("provisioning", () => {
-  it("creates one D1 per database with the fixed prefix, ready with the catalog installed", async () => {
+  it("creates one D1 per database, with the prefix and the catalog", async ({ store }) => {
     const w = await seed();
     const a = await createDatabase(w.ann, { name: "Orders" });
     const b = await createDatabase(w.ann, { name: "Orders 2" });
@@ -110,7 +109,7 @@ describe("provisioning", () => {
     );
   });
 
-  it("recovers after a failed provisioning without a duplicate D1", async () => {
+  it("recovers after a failed provisioning without a duplicate D1", async ({ store }) => {
     const w = await seed();
     store.failCreate.times = 2;
     const failed = await createDatabase(w.ann, { name: "Orders" });
@@ -150,7 +149,7 @@ async function orders(w: Awaited<ReturnType<typeof seed>>) {
 }
 
 describe("schema and rows", () => {
-  it("creates real tables with <name>__<type> columns and rejects bare names", async () => {
+  it("creates tables with <name>__<type> columns and rejects bare names", async ({ store }) => {
     const w = await seed();
     const id = await orders(w);
     const [instance] = await db
@@ -603,7 +602,7 @@ describe("types, limits and safety", () => {
     ).toBe("column_limit");
   });
 
-  it("refuses writes at the storage limit and keeps usage honest when it cannot be measured", async () => {
+  it("refuses writes at the storage limit and keeps usage honest", async ({ store }) => {
     const w = await seed();
     const id = await orders(w);
     const [instance] = await db
@@ -625,7 +624,7 @@ describe("types, limits and safety", () => {
     expect(stale.usedBytes === null || stale.state === "stale").toBe(true);
   });
 
-  it("rolls a failed write back completely (no row, no activity)", async () => {
+  it("rolls a failed write back completely (no row, no activity)", async ({ store }) => {
     const w = await seed();
     const id = await orders(w);
     const [instance] = await db

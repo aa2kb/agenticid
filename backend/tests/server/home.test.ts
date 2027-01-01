@@ -6,6 +6,8 @@ import { db, eq } from "void/db";
 import { DAY_MS } from "@/lib/console/stats";
 import { homeStats, NO_STATS } from "@/server/home";
 
+import { uniqueName } from "../support/unique-name";
+
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 
 const NOW = Date.parse("2026-12-20T15:00:00Z");
@@ -42,9 +44,8 @@ async function team(slug: string, names: string[]) {
   return workspaceId;
 }
 
-let n = 0;
 async function mail(slug: string, name: string, receivedAt: Date, sizeBytes = 100) {
-  const id = `msg_${++n}`;
+  const id = uniqueName("msg_");
   await db.insert(messages).values({
     id,
     workspaceId: `ws_${slug}`,

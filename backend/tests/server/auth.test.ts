@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { request } from "../support/app";
 import { sessionToken, signIn } from "../support/clerk";
+import { uniqueName } from "../support/unique-name";
 
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
@@ -9,8 +10,7 @@ vi.mock("@clerk/backend", async (original) =>
   (await import("../support/clerk-backend")).clerkBackendMock(await original()),
 );
 
-let n = 0;
-const email = (name: string) => `${name}${++n}@example.com`;
+const email = (name: string) => `${uniqueName(name)}@example.com`;
 const me = async (token: string) =>
   ((await (await request("/api/me", { bearer: token })).json()) as { user: Record<string, string> })
     .user;

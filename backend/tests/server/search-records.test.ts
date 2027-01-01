@@ -1,5 +1,5 @@
 import { searchEvents, searchIndexes, searchOutbox, tasks } from "@schema";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it as base, vi } from "vitest";
 import { db, eq } from "void/db";
 
 import { cloudflareBackend } from "@/server/search/cloudflare";
@@ -22,56 +22,65 @@ type Item = {
   status: string;
   metadata: Record<string, string>;
 };
-const stores = new Map<string, Map<string, Item>>();
-const remote = (instance: string) => stores.get(instance)!;
-const effects = { upload: async (_name: string) => {}, remove: async () => {} };
-let time = Date.now();
-const run = () => runSearchSync({ now: (time += 61_000) });
-const client = cloudflareBackend(
-  {
-    create: async (opts) => {
-      stores.set(String(opts.id), new Map());
-    },
-    get: (id) => ({
-      items: {
-        upload: async (key, text, { metadata }) => {
-          await effects.upload(key);
-          const item = { id: `item-${key}`, key, text, status: "queued", metadata };
-          remote(id).set(item.id, item);
-          return item;
-        },
-        get: (item) => ({
-          info: async () => {
-            const found = remote(id).get(item);
-            if (!found) throw new Error("404");
-            return found;
-          },
-        }),
-        delete: async (item) => {
-          await effects.remove();
-          remote(id).delete(item);
-        },
-        list: async () => ({ result: [...remote(id).values()] }),
+/** AI Search as the app's backend, with every instance's items in memory. */
+function remoteSearch() {
+  const stores = new Map<string, Map<string, Item>>();
+  const remote = (instance: string) => stores.get(instance)!;
+  const effects = { upload: async (_name: string) => {}, remove: async () => {} };
+  const client = cloudflareBackend(
+    {
+      create: async (opts) => {
+        stores.set(String(opts.id), new Map());
       },
-    }),
-    search: async (options) => {
-      const ids = (options.ai_search_options as { instance_ids: string[] }).instance_ids;
-      return {
-        chunks: ids.flatMap((id) =>
-          [...remote(id).values()]
-            .filter((r) => r.key.startsWith("task__"))
-            .map((r) => ({ score: 0.82, instance_id: id, text: r.text, item: r })),
-        ),
-      };
+      get: (id) => ({
+        items: {
+          upload: async (key, text, { metadata }) => {
+            await effects.upload(key);
+            const item = { id: `item-${key}`, key, text, status: "queued", metadata };
+            remote(id).set(item.id, item);
+            return item;
+          },
+          get: (item) => ({
+            info: async () => {
+              const found = remote(id).get(item);
+              if (!found) throw new Error("404");
+              return found;
+            },
+          }),
+          delete: async (item) => {
+            await effects.remove();
+            remote(id).delete(item);
+          },
+          list: async () => ({ result: [...remote(id).values()] }),
+        },
+      }),
+      search: async (options) => {
+        const ids = (options.ai_search_options as { instance_ids: string[] }).instance_ids;
+        return {
+          chunks: ids.flatMap((id) =>
+            [...remote(id).values()]
+              .filter((r) => r.key.startsWith("task__"))
+              .map((r) => ({ score: 0.82, instance_id: id, text: r.text, item: r })),
+          ),
+        };
+      },
     },
-  },
-  { tokenId: "fixture" },
-);
-beforeEach(async () => {
+    { tokenId: "fixture" },
+  );
+  return { client, stores, remote, effects };
+}
+
+const withSearch = base.extend("search", { auto: true }, async () => {
   await db.delete(searchIndexes);
   await db.delete(searchOutbox);
-  stores.clear();
-  installSearch(client);
+  const search = remoteSearch();
+  installSearch(search.client);
+  return search;
+});
+// Runs the sync job; each run is later than the waiting time after the one before.
+const it = withSearch.extend("run", () => {
+  let time = Date.now();
+  return () => runSearchSync({ now: (time += 61_000) });
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -90,24 +99,24 @@ async function seed() {
     );
   return { w, task, row, create, lookup };
 }
-const complete = () => {
+const complete = ({ stores }: ReturnType<typeof remoteSearch>) => {
   for (const store of stores.values()) for (const item of store.values()) item.status = "completed";
 };
 
-it("keeps text reads while building, sends only committed changes, and rechecks current access and text", async () => {
+it("sends only committed changes and rechecks access and text", async ({ search, run }) => {
   const { w, task, row, create, lookup } = await seed();
   const other = await seedWorld();
   const otherRow = await ensureRecordsIndex(other.workspaceId);
   expect(await lookup()).toEqual([]);
-  expect(stores.size).toBe(0);
+  expect(search.stores.size).toBe(0);
   expect((await run()).created).toBe(2);
-  expect(remote(row.instance).has(`item-task__${task}.md`)).toBe(true);
-  expect(remote(otherRow.instance).has(`item-task__${task}.md`)).toBe(false);
+  expect(search.remote(row.instance).has(`item-task__${task}.md`)).toBe(true);
+  expect(search.remote(otherRow.instance).has(`item-task__${task}.md`)).toBe(false);
   expect((await run()).ready).toBe(0);
-  complete();
+  complete(search);
   expect((await run()).ready).toBe(2);
   expect(await lookup()).toEqual(["Apple tree pruning"]);
-  const metadata = remote(row.instance).get(`item-task__${task}.md`)!.metadata;
+  const metadata = search.remote(row.instance).get(`item-task__${task}.md`)!.metadata;
   const revision = metadata.revision!;
   metadata.revision = "obsolete";
   expect(await lookup()).toEqual([]);
@@ -122,12 +131,12 @@ it("keeps text reads while building, sends only committed changes, and rechecks 
   expect(await db.select().from(searchOutbox)).toHaveLength(0);
   const second = await create("Planting");
   const key = `item-task__${second}.md`;
-  const store = remote(row.instance);
+  const store = search.remote(row.instance);
   expect(store.has(key)).toBe(false);
-  vi.spyOn(effects, "upload").mockRejectedValueOnce(new Error("temporary"));
+  vi.spyOn(search.effects, "upload").mockRejectedValueOnce(new Error("temporary"));
   expect((await run()).failed).toBe(1);
   expect(store.has(key)).toBe(false);
-  vi.spyOn(effects, "upload").mockImplementationOnce(async () => {
+  vi.spyOn(search.effects, "upload").mockImplementationOnce(async () => {
     await api(w.ann, "PATCH", `/v1/tasks/${second}`, { notes: "newer revision" });
   });
   await run();
@@ -137,7 +146,7 @@ it("keeps text reads while building, sends only committed changes, and rechecks 
   await run();
   expect(store.get(key)?.text).toContain("newer revision");
   await api(w.ann, "DELETE", `/v1/tasks/${second}`);
-  vi.spyOn(effects, "remove").mockRejectedValueOnce(new Error("temporary"));
+  vi.spyOn(search.effects, "remove").mockRejectedValueOnce(new Error("temporary"));
   expect((await run()).failed).toBe(1);
   expect(store.has(key)).toBe(true);
   expect(await lookup()).toEqual(["Apple tree pruning"]);
@@ -147,7 +156,7 @@ it("keeps text reads while building, sends only committed changes, and rechecks 
   expect(await db.select().from(searchOutbox)).toHaveLength(0);
 });
 
-it("never sends a migrated workspace to its old connected instance", async () => {
+it("never sends a migrated workspace to its old connected instance", async ({ search, run }) => {
   const { row } = await seed();
   await db
     .update(searchIndexes)
@@ -158,13 +167,13 @@ it("never sends a migrated workspace to its old connected instance", async () =>
   expect(next!.instance).not.toBe("ix-old");
   expect(next!.status).toBe("building");
   expect(JSON.parse(next!.spec).previous).toBe("ix-old");
-  expect(stores.has("ix-old")).toBe(false);
+  expect(search.stores.has("ix-old")).toBe(false);
 });
 
-it("keeps a verified semantic replacement serving while writes and sync are paused", async () => {
+it("keeps a verified replacement serving while writes are paused", async ({ search, run }) => {
   const { lookup } = await seed();
   await run();
-  complete();
+  complete(search);
   expect((await run()).ready).toBe(1);
   const before = await db.select().from(searchEvents);
   const state = testEnv as typeof testEnv & { CUTOVER_READ_ONLY?: string };

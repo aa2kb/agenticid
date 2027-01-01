@@ -15,9 +15,8 @@ describe("hasProfile", () => {
 });
 
 describe("openOrganization", () => {
-  const global = globalThis as { Clerk?: unknown };
   afterEach(() => {
-    global.Clerk = undefined;
+    vi.unstubAllGlobals();
   });
 
   it("saves the team on Clerk's server too, which setActive skips in a window without focus", async () => {
@@ -28,14 +27,14 @@ describe("openOrganization", () => {
     const setActive = vi.fn(async () => {
       calls.push("setActive");
     });
-    global.Clerk = { loaded: true, session: { touch }, setActive };
+    vi.stubGlobal("Clerk", { loaded: true, session: { touch }, setActive });
     await authClient.openOrganization("org_a");
     expect(setActive).toHaveBeenCalledWith({ organization: "org_a" });
     expect(calls).toEqual(["setActive", "touch"]);
   });
 
   it("fails when the team could not be saved, so the page can say so", async () => {
-    global.Clerk = {
+    vi.stubGlobal("Clerk", {
       loaded: true,
       session: {
         touch: async () => {
@@ -43,7 +42,7 @@ describe("openOrganization", () => {
         },
       },
       setActive: async () => {},
-    };
+    });
     await expect(authClient.openOrganization("org_a")).rejects.toThrow("offline");
   });
 });

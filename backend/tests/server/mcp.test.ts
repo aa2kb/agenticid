@@ -1,12 +1,12 @@
 /** The MCP server (issue #22): handshake, tools, errors and isolation, over the same services as the REST API. */
 import { agents, apiKeys, mailboxes, workspaces } from "@schema";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it as base, vi } from "vitest";
 import { db } from "void/db";
-import { createEmailTestHarness } from "void/email/testing";
 
 import { hashKey, newKeySecret, shownPrefix } from "@/server/keys/secret";
 
 import { request } from "../support/app";
+import { openOutbox } from "../support/mail-test";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
@@ -17,9 +17,9 @@ vi.mock("@clerk/backend", async (original) =>
 
 const now = new Date();
 type Who = { id: string; key: string; address: string };
-const who: Record<string, Who> = {};
 
-beforeAll(async () => {
+async function seedPeople(): Promise<Record<string, Who>> {
+  const who: Record<string, Who> = {};
   await db.insert(workspaces).values({
     id: "ws_mcp",
     slug: "mcp",
@@ -48,15 +48,12 @@ beforeAll(async () => {
     });
     who[slug] = { id, key, address };
   }
-});
+  return who;
+}
 
-let outbox: ReturnType<typeof createEmailTestHarness>;
-beforeEach(() => {
-  outbox = createEmailTestHarness();
-});
-afterEach(() => outbox.dispose());
+const withMail = base.extend("outbox", { auto: true }, openOutbox);
+const it = withMail.extend("who", { scope: "file" }, seedPeople);
 
-let n = 0;
 // The tests read whatever the server answered.
 async function rpc(
   key: string | undefined,
@@ -72,12 +69,12 @@ async function rpc(
   return { status: response.status, body: text ? JSON.parse(text) : null };
 }
 const call = (key: string, name: string, args: unknown = {}) =>
-  rpc(key, { jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name, arguments: args } });
+  rpc(key, { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } });
 // Tool results are JSON of many shapes.
 const data = (r: { body: any }) => r.body.result.structuredContent;
 
 describe("protocol", () => {
-  it("answers the handshake and lists the tools with schemas and hints", async () => {
+  it("answers the handshake and lists the tools with schemas and hints", async ({ who }) => {
     const init = await rpc(who.ann!.key, {
       jsonrpc: "2.0",
       id: 1,
@@ -146,7 +143,7 @@ describe("protocol", () => {
     );
   });
 
-  it("refuses without a valid key, other methods, bad JSON and unknown methods", async () => {
+  it("refuses a missing key, other methods, bad JSON and unknown methods", async ({ who }) => {
     expect((await rpc(undefined, { jsonrpc: "2.0", id: 1, method: "tools/list" })).status).toBe(
       401,
     );
@@ -168,7 +165,7 @@ describe("protocol", () => {
     expect((await rpc(who.ann!.key, [])).body.error.code).toBe(-32_600);
   });
 
-  it("answers a batch with one answer per request and skips notifications", async () => {
+  it("answers a batch with one answer per request and skips notifications", async ({ who }) => {
     const out = await rpc(who.ann!.key, [
       { jsonrpc: "2.0", id: 1, method: "ping" },
       { jsonrpc: "2.0", method: "notifications/initialized" },
@@ -179,7 +176,7 @@ describe("protocol", () => {
 });
 
 describe("tools", () => {
-  it("whoami names the agent and its scopes", async () => {
+  it("whoami names the agent and its scopes", async ({ who }) => {
     const r = await call(who.ann!.key, "whoami");
     expect(data(r)).toMatchObject({
       agent: { slug: "ann", address: who.ann!.address },
@@ -188,7 +185,7 @@ describe("tools", () => {
     expect(r.body.result.isError).toBe(false);
   });
 
-  it("sends, reads, replies and threads through the same services as the API", async () => {
+  it("sends, reads, replies and threads through the API's services", async ({ outbox, who }) => {
     const sent = await call(who.ann!.key, "send_email", {
       to: [who.ben!.address],
       subject: "Hello over MCP",
@@ -232,7 +229,7 @@ describe("tools", () => {
     ]);
   });
 
-  it("returns a file as text or base64, and never beyond its limits", async () => {
+  it("returns a file as text or base64, and never beyond its limits", async ({ who }) => {
     const files = [
       { filename: "note.txt", content: btoa("plain note") },
       { filename: "blob.bin", content: btoa(String.fromCharCode(0xff, 0xfe, 0x00, 0x80)) },
@@ -270,7 +267,7 @@ describe("tools", () => {
     });
   });
 
-  it("opens items and runs the comment lifecycle through the same services as the API", async () => {
+  it("opens items and handles comments through the API's services", async ({ who }) => {
     const calendar = `calendar/${who.ann!.id}`;
     const opened = data(await call(who.ann!.key, "resolve_item", { ref: calendar })).item;
     expect(opened).toMatchObject({
@@ -314,7 +311,7 @@ describe("tools", () => {
     ).toBe(true);
   });
 
-  it("reports errors as tool results with the API's code and message", async () => {
+  it("reports errors as tool results with the API's code and message", async ({ outbox, who }) => {
     const missing = await call(who.ann!.key, "get_message", { id: "msg_nothing" });
     expect(missing.body.result).toMatchObject({ isError: true });
     expect(JSON.parse(missing.body.result.content[0].text)).toEqual({
@@ -347,7 +344,7 @@ describe("tools", () => {
     ).toBe(-32_602);
   });
 
-  it("keeps one agent's mail from another agent", async () => {
+  it("keeps one agent's mail from another agent", async ({ who }) => {
     const mine = data(
       await call(who.ann!.key, "send_email", {
         to: ["x@example.com"],

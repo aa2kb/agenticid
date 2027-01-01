@@ -1,40 +1,44 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { getSessionToken } from "./clerk";
+
 type FakeClerk = { loaded: boolean; session: { getToken: () => Promise<string> } | null };
-const setClerk = (clerk: FakeClerk | undefined) =>
-  ((globalThis as { Clerk?: FakeClerk | undefined }).Clerk = clerk);
-const signedIn = (): FakeClerk => ({ loaded: true, session: { getToken: async () => "tok" } });
+
+const signedIn: FakeClerk = { loaded: true, session: { getToken: async () => "tok" } };
+const loading: FakeClerk = { loaded: false, session: null };
 
 afterEach(() => {
-  setClerk(undefined);
-  vi.resetModules();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("getSessionToken", () => {
-  it("returns null at once when Clerk is not used", async () => {
-    const { getSessionToken } = await import("./clerk");
-    expect(await getSessionToken()).toBeNull();
-  });
-
   it("returns the token of the loaded session", async () => {
-    const { getSessionToken } = await import("./clerk");
-    setClerk(signedIn());
+    vi.stubGlobal("Clerk", signedIn);
     expect(await getSessionToken()).toBe("tok");
   });
 
-  it("waits for clerk-js to load when the app expects Clerk", async () => {
-    const { expectClerk, getSessionToken } = await import("./clerk");
-    expectClerk();
-    setClerk({ loaded: false, session: null });
+  it("waits for clerk-js to load", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("Clerk", loading);
     const pending = getSessionToken();
-    setTimeout(() => setClerk(signedIn()), 120);
+    await vi.advanceTimersByTimeAsync(120);
+    vi.stubGlobal("Clerk", signedIn);
+    await vi.advanceTimersByTimeAsync(50);
     expect(await pending).toBe("tok");
   });
 
+  it("fails with a clear message when Clerk never loads", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("Clerk", loading);
+    await Promise.all([
+      expect(getSessionToken()).rejects.toThrow("Sign-in could not load"),
+      vi.advanceTimersByTimeAsync(10_000),
+    ]);
+  });
+
   it("returns null when signed out", async () => {
-    const { expectClerk, getSessionToken } = await import("./clerk");
-    expectClerk();
-    setClerk({ loaded: true, session: null });
+    vi.stubGlobal("Clerk", { loaded: true, session: null });
     expect(await getSessionToken()).toBeNull();
   });
 });

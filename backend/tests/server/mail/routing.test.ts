@@ -1,5 +1,5 @@
 import { agents, mailboxes, workspaces } from "@schema";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it as base, vi } from "vitest";
 import { db, eq } from "void/db";
 
 import { MAIL_DOMAIN } from "@/lib/brand";
@@ -15,9 +15,8 @@ vi.mock("void/env", () => ({
 }));
 const address = `robin.checks@${MAIL_DOMAIN}`;
 const zone = "1".repeat(32);
-let rules: Rule[];
-let writes: number;
-let failed: number;
+/** The provider's side: its rules, the writes it received and how many of the next ones it refuses. */
+type Provider = { rules: Rule[]; writes: number; failed: number };
 const createdAt = new Date();
 const creator = {
   workspaceId: "ws_check",
@@ -46,7 +45,7 @@ function mockRule(i: number): Rule {
     actions: [{ type: "worker", value: ["agenticid"] }],
   };
 }
-beforeEach(async () => {
+const it = base.extend("provider", { auto: true }, async () => {
   await db.delete(mailboxes);
   await db
     .insert(workspaces)
@@ -58,9 +57,7 @@ beforeEach(async () => {
       createdAt,
     })
     .onConflictDoNothing();
-  writes = 0;
-  failed = 0;
-  rules = [];
+  const provider: Provider = { rules: [], writes: 0, failed: 0 };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init: RequestInit) => {
@@ -77,65 +74,66 @@ beforeEach(async () => {
         const start = (Number(u.searchParams.get("page")) - 1) * 100;
         return Response.json({
           success: true,
-          result: rules.slice(start, start + 100),
-          result_info: { total_count: rules.length },
+          result: provider.rules.slice(start, start + 100),
+          result_info: { total_count: provider.rules.length },
         });
       }
       if (init.method === "DELETE") {
-        rules = rules.filter((r) => !url.endsWith(`/${r.id}`));
+        provider.rules = provider.rules.filter((r) => !url.endsWith(`/${r.id}`));
         return Response.json({ success: true, result: {} });
       }
-      writes++;
-      if (failed-- > 0) return Response.json({ success: false }, { status: 503 });
-      const rule = { ...mockRule(writes), ...JSON.parse(String(init.body)) } as Rule;
-      rules.push(rule);
+      provider.writes++;
+      if (provider.failed-- > 0) return Response.json({ success: false }, { status: 503 });
+      const rule = { ...mockRule(provider.writes), ...JSON.parse(String(init.body)) } as Rule;
+      provider.rules.push(rule);
       return Response.json({ success: true, result: rule });
     }),
   );
+  return provider;
 });
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
-it("refuses full domains before inserting an agent and counts across pages", async () => {
-  rules = Array.from({ length: 200 }, (_, i) => mockRule(i));
+it("refuses full domains before adding an agent, counting all pages", async ({ provider }) => {
+  provider.rules = Array.from({ length: 200 }, (_, i) => mockRule(i));
   const log = vi.spyOn(console, "warn").mockImplementation(() => {});
   await expect(create()).rejects.toMatchObject({ code: "mail_routing_limit", status: 409 });
   expect(log).toHaveBeenCalledWith("Mail routing capacity", { count: 200, limit: 200 });
-  expect(writes).toBe(0);
+  expect(provider.writes).toBe(0);
   expect(await db.select().from(agents)).toHaveLength(0);
 });
-it("does not adopt, overwrite or remove an unrelated matching rule", async () => {
+it("does not adopt, overwrite or remove an unrelated matching rule", async ({ provider }) => {
   const foreign = mockRule(2);
   foreign.matchers[0]!.value = address;
-  rules.push(foreign);
+  provider.rules.push(foreign);
   await expect(create()).rejects.toMatchObject({ code: "mail_routing_unavailable" });
   await reconcileMail();
-  expect(rules).toEqual([foreign]);
-  expect(writes).toBe(0);
+  expect(provider.rules).toEqual([foreign]);
+  expect(provider.writes).toBe(0);
 });
-it("retries an unavailable provider without leaving a new active address", async () => {
-  failed = 3;
+it("retries an unavailable provider without leaving a new active address", async ({ provider }) => {
+  provider.failed = 3;
   await expect(create()).rejects.toMatchObject({ status: 503 });
-  expect(writes).toBe(3);
+  expect(provider.writes).toBe(3);
   expect(await findRecipient(address)).toBeUndefined();
   expect(await db.select().from(agents)).toHaveLength(0);
 });
-it("reserves one literal route, repairs drift, moves the rule and removes only its orphan", async () => {
-  failed = 1;
+it("reserves one route, repairs drift and removes only its own orphan", async ({ provider }) => {
+  provider.failed = 1;
   const created = await create();
   expect(created.address).toBe(address);
-  expect(writes).toBe(2);
-  expect(rules[0]).toMatchObject({
+  expect(provider.writes).toBe(2);
+  expect(provider.rules[0]).toMatchObject({
     enabled: true,
     matchers: [{ type: "literal", field: "to", value: address }],
     actions: [{ type: "worker", value: ["agenticid"] }],
   });
   await reconcileMail();
-  expect(writes).toBe(2);
-  rules = [mockRule(99)];
-  failed = 3;
+  expect(provider.writes).toBe(2);
+  provider.rules = [mockRule(99)];
+  provider.failed = 3;
   vi.spyOn(console, "warn").mockImplementation(() => {});
   await reconcileMail();
   expect(await findRecipient(address)).toBeUndefined();
@@ -146,14 +144,14 @@ it("reserves one literal route, repairs drift, moves the rule and removes only i
   await db.update(mailboxes).set({ address: next }).where(eq(mailboxes.agentId, created.id));
   await retire?.();
   await reconcileMail();
-  expect(rules.some((r) => r.matchers[0]?.value === next)).toBe(true);
-  expect(rules.some((r) => r.matchers[0]?.value === address)).toBe(false);
+  expect(provider.rules.some((r) => r.matchers[0]?.value === next)).toBe(true);
+  expect(provider.rules.some((r) => r.matchers[0]?.value === address)).toBe(false);
   await db.delete(mailboxes);
   await reconcileMail();
-  expect(rules).toHaveLength(2);
-  for (const rule of rules) rule.name = rule.name.replace(/ [0-9]{13}$/, " 1000000000000");
+  expect(provider.rules).toHaveLength(2);
+  for (const rule of provider.rules) rule.name = rule.name.replace(/ [0-9]{13}$/, " 1000000000000");
   await reconcileMail(client(zone, "fixture"));
-  expect(rules).toEqual([mockRule(99)]);
+  expect(provider.rules).toEqual([mockRule(99)]);
 });
 
 it("keeps the routing credential on its configured origin across redirects", async () => {

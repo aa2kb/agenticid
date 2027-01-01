@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken, signIn, testEnv } from "../support/clerk";
 import { installMemoryDrive } from "../support/stores";
+import { uniqueName } from "../support/unique-name";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
@@ -12,14 +13,13 @@ vi.mock("@clerk/backend", async (original) =>
 );
 
 const JSON_HEADERS = { origin: TEST_ORIGIN, "content-type": "application/json" };
-let n = 0;
-
 async function workspace(role: "admin" | "basic_member" = "admin") {
-  const who = signIn(`teams-owner${++n}@example.com`, "Ada", "Lovelace");
+  const id = uniqueName("");
+  const who = signIn(`teams-owner${id}@example.com`, "Ada", "Lovelace");
   const res = await request("/api/workspaces", {
     cookie: who.token,
     method: "POST",
-    body: JSON.stringify({ name: `Teams ${n}`, slug: `orchard-teams-${n}` }),
+    body: JSON.stringify({ name: `Teams ${id}`, slug: `orchard-teams-${id}` }),
     headers: JSON_HEADERS,
   });
   const { workspace } = (await res.json()) as { workspace: { id: string; orgId: string } };

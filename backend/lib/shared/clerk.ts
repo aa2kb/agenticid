@@ -22,20 +22,18 @@ export async function clerk(): Promise<LoadedClerk> {
   throw new Error("Sign-in could not load. Check your connection and try again.");
 }
 
-let clerkExpected = false;
-
-/** Called once by the app's providers: API calls then wait for clerk-js instead of going out without a token. */
+/** Does nothing any more: a token always waits for clerk-js. Kept until the console stops calling it. */
 export function expectClerk(): void {
-  clerkExpected = true;
+  // Nothing to remember: getSessionToken always waits.
 }
 
 /**
- * The current session token for `Authorization: Bearer`, or null when signed out. On a fresh page load the first
- * API calls can start before clerk-js has loaded, so they wait for it (unless Clerk is not used, as in tests).
+ * The current session token for `Authorization: Bearer`, or null when signed out. On a fresh page load a file
+ * preview can start before clerk-js has loaded, so this waits for it and fails when Clerk never loads.
  */
 export async function getSessionToken(): Promise<string | null> {
-  const instance = clerkExpected ? await clerk().catch(() => null) : clerkOrNull();
-  return (await instance?.session?.getToken()) ?? null;
+  const instance = await clerk();
+  return (await instance.session?.getToken()) ?? null;
 }
 
 /** Clerk's own message for an API error, else a generic one. */

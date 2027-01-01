@@ -8,6 +8,7 @@ import { AGENT_LIMIT } from "@/lib/agent/rules";
 import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken, signIn, testEnv } from "../support/clerk";
 import type { TestUser } from "../support/clerk";
+import { uniqueName } from "../support/unique-name";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
@@ -17,15 +18,15 @@ vi.mock("@clerk/backend", async (original) =>
 
 const JSON_HEADERS = { origin: TEST_ORIGIN, "content-type": "application/json" };
 
-let n = 0;
 /** A person with a workspace of their own, and the session token for a role in it. */
 async function owner() {
-  const who: TestUser = signIn(`owner${++n}@example.com`, "Ada", "Lovelace");
-  const slug = `orchard-team-${n}`;
+  const id = uniqueName("");
+  const who: TestUser = signIn(`owner${id}@example.com`, "Ada", "Lovelace");
+  const slug = `orchard-team-${id}`;
   const res = await request("/api/workspaces", {
     cookie: who.token,
     method: "POST",
-    body: JSON.stringify({ name: `Team ${n}`, slug }),
+    body: JSON.stringify({ name: `Team ${id}`, slug }),
     headers: JSON_HEADERS,
   });
   const { workspace } = (await res.json()) as { workspace: { id: string; orgId: string } };

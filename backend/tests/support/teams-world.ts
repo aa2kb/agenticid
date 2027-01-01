@@ -13,6 +13,7 @@ import { ensureAllAgents } from "@/server/teams/model";
 import { runCommandLine as run } from "../../../cli/src/main";
 import type { Io } from "../../../cli/src/types";
 import { request, TEST_ORIGIN } from "./app";
+import { uniqueName } from "./unique-name";
 
 export type Person = { id: string; slug: string; key: string };
 export type World = {
@@ -27,10 +28,9 @@ export type World = {
 };
 
 const now = new Date();
-let counter = 0;
 
 export async function seedWorld(): Promise<World> {
-  const name = `w${++counter}${Math.random().toString(36).slice(2, 6)}`;
+  const name = uniqueName("w");
   const workspaceId = `ws_${name}`;
   await db.insert(workspaces).values({
     id: workspaceId,

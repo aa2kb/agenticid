@@ -6,18 +6,20 @@ import { db, eq } from "void/db";
 import { request, TEST_ORIGIN } from "../support/app";
 import { signIn, sessionToken, testEnv } from "../support/clerk";
 import type { TestUser } from "../support/clerk";
-import { clerkApi, orgs } from "../support/clerk-backend";
+import { uniqueName } from "../support/unique-name";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
+const clerkApi = await vi.hoisted(async () =>
+  (await import("../support/clerk-backend")).clerkApi(),
+);
 vi.mock("@clerk/backend", async (original) =>
-  (await import("../support/clerk-backend")).clerkBackendMock(await original()),
+  (await import("../support/clerk-backend")).clerkBackendMock(await original(), clerkApi),
 );
 
 const JSON_HEADERS = { origin: TEST_ORIGIN, "content-type": "application/json" };
 
-let n = 0;
-const person = () => signIn(`founder${++n}@example.com`, "Ada", "Lovelace");
+const person = (): TestUser => signIn(`${uniqueName("founder")}@example.com`, "Ada", "Lovelace");
 
 function create(who: TestUser, input: unknown, headers: Record<string, string> = JSON_HEADERS) {
   return request("/api/workspaces", {
@@ -30,15 +32,11 @@ function create(who: TestUser, input: unknown, headers: Record<string, string> =
 
 const page = async (path: string, token: string) =>
   (await (await request(path, { cookie: token, document: true })).json()) as Record<string, any>;
-const inOrg = (who: TestUser, orgId: string) =>
-  sessionToken({
-    sub: who.clerkUserId,
-    email: who.email,
-    first_name: "Ada",
-    last_name: "Lovelace",
-    o: { id: orgId },
-  });
+const inOrg = ({ clerkUserId: sub, email }: TestUser, id: string) =>
+  sessionToken({ sub, email, first_name: "Ada", last_name: "Lovelace", o: { id } });
 const rows = () => db.select().from(workspaces);
+const organizationsOf = async ({ clerkUserId: userId }: TestUser) =>
+  (await clerkApi.getOrganizationMembershipList({ userId })).data;
 
 beforeEach(() => {
   testEnv.WORKSPACE_CREATORS = "*";
@@ -126,13 +124,12 @@ describe("POST /api/workspaces", () => {
     for (const slug of ["first-co", "second-co", "third-co"]) {
       expect((await create(ada, { name: slug, slug })).status).toBe(201);
     }
-    const orgsBefore = orgs.size;
     const fourth = await create(ada, { name: "Fourth", slug: "fourth-co" });
     expect(fourth.status).toBe(409);
     expect(await fourth.json()).toEqual({
       error: { code: "workspace_limit", message: "You've created 3 teams, the most allowed" },
     });
-    expect(orgs.size).toBe(orgsBefore);
+    expect(await organizationsOf(ada)).toHaveLength(3);
     const { setup } = (await (await request("/api/workspaces", { cookie: ada.token })).json()) as {
       setup: Record<string, any>;
     };
@@ -149,7 +146,6 @@ describe("POST /api/workspaces", () => {
 
   it("keeps one workspace and one organization when two requests race for an address", async () => {
     const ada = person();
-    const before = orgs.size;
     // Hold both inside Clerk, so both have passed the check before either writes.
     const createOrg = clerkApi.createOrganization.getMockImplementation()!;
     let release!: () => void;
@@ -167,12 +163,12 @@ describe("POST /api/workspaces", () => {
     ]);
     expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
     expect((await rows()).filter((w) => w.slug === "tab-co")).toHaveLength(1);
-    expect(orgs.size).toBe(before + 1);
+    expect(await organizationsOf(ada)).toHaveLength(1);
     expect(clerkApi.deleteOrganization).toHaveBeenCalledTimes(1);
   });
 
   it("deletes the new organization when the rows cannot be written", async () => {
-    const before = { orgs: orgs.size, rows: (await rows()).length };
+    const before = await rows();
     const signed = person();
     expect((await request("/api/me", { cookie: signed.token })).status).toBe(200);
     const batch = vi.spyOn(db, "transaction").mockRejectedValueOnce(new Error("Database is down"));
@@ -180,7 +176,8 @@ describe("POST /api/workspaces", () => {
     batch.mockRestore();
     expect(res.status).toBe(500);
     expect(clerkApi.deleteOrganization).toHaveBeenCalledTimes(1);
-    expect({ orgs: orgs.size, rows: (await rows()).length }).toEqual(before);
+    expect(await organizationsOf(signed)).toEqual([]);
+    expect(await rows()).toHaveLength(before.length);
   });
 
   it("keeps the organization when the rows were written but the answer was lost", async () => {

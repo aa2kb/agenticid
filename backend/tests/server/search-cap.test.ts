@@ -20,17 +20,16 @@ vi.mock("void/storage", async () => (await import("../support/storage")).voidSto
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 vi.mock("@/server/clerk-orgs", () => ({ memberClerkIds: async () => [] }));
 
-let backend: LocalBackend;
 beforeEach(() => {
   installDatabases(memoryD1());
   installMemoryDrive();
-  backend = localBackend(createCollector(), 0);
-  installSearch(backend);
+  installSearch(localBackend(createCollector(), 0));
 });
 /** A matcher whose indexes hold at most this many items of a kind. */
-const capAt = (maxDocs: number): void => {
-  backend = localBackend(createCollector(maxDocs), 0);
+const capAt = (maxDocs: number): LocalBackend => {
+  const backend = localBackend(createCollector(maxDocs), 0);
   installSearch(backend);
+  return backend;
 };
 
 const find = (who: Person, query: string, extra = "") =>
@@ -94,7 +93,7 @@ describe("when an index reaches its cap", () => {
   });
 
   it("still drops a deleted item and a revoked grant at the cap", async () => {
-    capAt(2);
+    const backend = capAt(2);
     const w = await seedWorld();
     const drive = (await api(w.ann, "POST", "/v1/drives", { name: "Legal" })).data.drive
       .id as string;

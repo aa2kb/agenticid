@@ -10,24 +10,19 @@ import { addRow, listRows, archiveRow, getRow, updateRow } from "@/server/databa
 
 import { memoryD1 } from "../support/memory-d1";
 import { installDatabases } from "../support/stores";
+import { uniqueName } from "../support/unique-name";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 
-const orgMembers = new Map<string, string[]>();
-const failing = { on: false };
-vi.mock("@/server/clerk-orgs", () => ({
-  memberClerkIds: async (orgId: string) => {
-    if (failing.on) throw new Error("clerk down");
-    return orgMembers.get(orgId) ?? [];
-  },
+vi.mock("@/server/clerk-orgs", async () => ({
+  memberClerkIds: (await import("../support/members")).memberClerkIds,
 }));
 
 const now = new Date();
-let n = 0;
 
 async function seed() {
-  const name = `p${++n}`;
+  const name = uniqueName("p");
   const workspaceId = `ws_${name}`;
   const orgId = `org_${name}`;
   await db.insert(workspaces).values({
@@ -50,14 +45,13 @@ async function seed() {
     const id = `us_${name}_${slug}`;
     await db.insert(users).values({
       id,
-      clerkUserId: `user_${name}_${slug}`,
+      clerkUserId: `${member ? "user" : "guest"}_${name}_${slug}`,
       email: `${slug}@${name}.test`,
       firstName: slug.toUpperCase(),
       lastName: "Person",
       createdAt: now,
       updatedAt: now,
     });
-    if (member) orgMembers.set(orgId, [...(orgMembers.get(orgId) ?? []), `user_${name}_${slug}`]);
     return id;
   };
   return {
@@ -82,7 +76,6 @@ const problem = async (pending: PromiseLike<unknown>) => {
 
 beforeEach(() => {
   installDatabases(memoryD1());
-  failing.on = false;
 });
 
 describe("two workspaces stay apart", () => {

@@ -3,6 +3,7 @@ import { agents, users, workspaces } from "@schema";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
+import { memberClerkIds } from "@/server/clerk-orgs";
 import { createTable } from "@/server/databases/catalog";
 import { createDatabase, databaseInfo, listDatabases } from "@/server/databases/databases";
 import { candidates, listGrants, putGrant, revokeGrant } from "@/server/databases/grants";
@@ -10,24 +11,20 @@ import { addRow, listRows } from "@/server/databases/rows";
 
 import { memoryD1 } from "../support/memory-d1";
 import { installDatabases } from "../support/stores";
+import { uniqueName } from "../support/unique-name";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 
-const orgMembers = new Map<string, string[]>();
-const failing = { on: false };
-vi.mock("@/server/clerk-orgs", () => ({
-  memberClerkIds: async (orgId: string) => {
-    if (failing.on) throw new Error("clerk down");
-    return orgMembers.get(orgId) ?? [];
-  },
+vi.mock("@/server/clerk-orgs", async () => ({
+  memberClerkIds: vi.fn((await import("../support/members")).memberClerkIds),
 }));
 
 const now = new Date();
-let n = 0;
+const down = new Error("clerk down");
 
 async function seed() {
-  const name = `p${++n}`;
+  const name = uniqueName("p");
   const workspaceId = `ws_${name}`;
   const orgId = `org_${name}`;
   await db.insert(workspaces).values({
@@ -50,14 +47,13 @@ async function seed() {
     const id = `us_${name}_${slug}`;
     await db.insert(users).values({
       id,
-      clerkUserId: `user_${name}_${slug}`,
+      clerkUserId: `${member ? "user" : "guest"}_${name}_${slug}`,
       email: `${slug}@${name}.test`,
       firstName: slug.toUpperCase(),
       lastName: "Person",
       createdAt: now,
       updatedAt: now,
     });
-    if (member) orgMembers.set(orgId, [...(orgMembers.get(orgId) ?? []), `user_${name}_${slug}`]);
     return id;
   };
   return {
@@ -82,7 +78,6 @@ const problem = async (pending: PromiseLike<unknown>) => {
 
 beforeEach(() => {
   installDatabases(memoryD1());
-  failing.on = false;
 });
 
 describe("people and workspace grants", () => {
@@ -271,7 +266,7 @@ describe("people and workspace grants", () => {
   it("answers 503 when the member list cannot be read", async () => {
     const w = await seed();
     const d = await createDatabase(w.ann, { name: "Orders" });
-    failing.on = true;
+    vi.mocked(memberClerkIds).mockRejectedValueOnce(down).mockRejectedValueOnce(down);
     expect((await problem(candidates(w.ann, d.id))).code).toBe("members_unavailable");
     expect(
       (

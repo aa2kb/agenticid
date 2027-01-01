@@ -3,11 +3,10 @@
  * (the same interface as Cloudflare AI Search), so the permission code runs end to end. `pause()` freezes an index to reproduce
  * the lag between a change and the next sync: a revoked or deleted item must be gone on the next query even then.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it as base, vi } from "vitest";
 
 import { createCollector } from "@/server/search/collect";
 import { localBackend } from "@/server/search/local";
-import type { LocalBackend } from "@/server/search/local";
 
 import { request } from "../support/app";
 import { memoryD1 } from "../support/memory-d1";
@@ -20,12 +19,12 @@ vi.mock("void/storage", async () => (await import("../support/storage")).voidSto
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 vi.mock("@/server/clerk-orgs", () => ({ memberClerkIds: async () => [] }));
 
-let backend: LocalBackend;
-beforeEach(() => {
+const it = base.extend("backend", { auto: true }, () => {
   installDatabases(memoryD1());
   installMemoryDrive();
-  backend = localBackend(createCollector(), 0);
+  const backend = localBackend(createCollector(), 0);
   installSearch(backend);
+  return backend;
 });
 
 const find = (who: Person, query: string, extra = "") =>
@@ -200,7 +199,7 @@ describe("who it finds things for", () => {
     expect(refs(await find(w.cy, "contract"))).toEqual([]);
   });
 
-  it("drops a revoked drive and database grant on the next query, even while the index still holds the item", async () => {
+  it("drops a revoked grant on the next query, before the index syncs", async ({ backend }) => {
     const { w } = await world();
     const drive = await sharedDrive(w.ann, "Legal");
     await upload(w.ann, drive, "contract.txt", "Contract renewal terms");
@@ -238,7 +237,7 @@ describe("who it finds things for", () => {
     expect(refs(await find(w.ann, "contract"))).toHaveLength(2); // the owner is unaffected
   });
 
-  it("drops a deleted or archived item on the next query during sync lag", async () => {
+  it("drops a deleted or archived item on the next query during sync lag", async ({ backend }) => {
     const { w, task } = await world();
     const db = await database(w.ann, "Orders");
     const row = await addRow(w.ann, db, { title__text: "Invoice dispute" });
@@ -250,7 +249,7 @@ describe("who it finds things for", () => {
     expect((await find(w.ann, "invoice")).data.results).toEqual([]);
   });
 
-  it("finds new content after the index syncs, and reports the lag separately from permissions", async () => {
+  it("finds new content after the index syncs, and reports the lag", async ({ backend }) => {
     const { w } = await world();
     const drive = await privateDrive(w.ann);
     await upload(w.ann, drive, "first.txt", "alpha notes");
@@ -351,7 +350,7 @@ describe("many sources and pages", () => {
     return ids;
   }
 
-  it("asks Cloudflare for at most 10 instances at a time and merges the batches without duplicates", async () => {
+  it("asks for at most 10 instances at a time and merges the batches", async ({ backend }) => {
     const { w } = await world();
     const files = await many(w, 12);
     backend.calls.length = 0;
@@ -397,7 +396,7 @@ describe("many sources and pages", () => {
     expect((await find(w.ann, "report number", "&cursor=garbage")).code).toBe("invalid_cursor");
   });
 
-  it("keeps the page full when matches the asker may no longer open sit between valid ones", async () => {
+  it("keeps the page full when it holds matches that are now closed", async ({ backend }) => {
     const { w } = await world();
     const drive = await sharedDrive(w.ann, "Shared");
     for (let i = 0; i < 6; i++) await upload(w.ann, drive, `memo-${i}.txt`, "memo text");

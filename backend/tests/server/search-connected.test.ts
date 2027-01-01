@@ -4,7 +4,7 @@
  * and job, so permission checks, the lag between a change and a sync, and the three interfaces are exercised as in production.
  */
 import { searchEvents, searchIndexes } from "@schema";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it as base, vi } from "vitest";
 import { db } from "void/db";
 
 import { actorForKey } from "@/server/keys/actor";
@@ -27,14 +27,14 @@ vi.mock("void/storage", async () => (await import("../support/storage")).voidSto
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 vi.mock("@/server/clerk-orgs", () => ({ memberClerkIds: async () => [] }));
 
-let backend: ConnectedDouble;
-beforeEach(async () => {
+const it = base.extend("backend", { auto: true }, async () => {
   // The test database lives as long as the file: start each test with no index.
   await db.delete(searchIndexes);
   installDatabases(memoryD1());
   installMemoryDrive();
-  backend = connectedBackend();
+  const backend = connectedBackend();
   installSearch(backend);
+  return backend;
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -71,20 +71,20 @@ const addRow = async (who: Person, id: string, data: Record<string, unknown>) =>
     id: string;
     version: number;
   };
-const run = () => runSearchSync({ now: backend.now });
+const run = (backend: ConnectedDouble) => runSearchSync({ now: backend.now });
 /** Creates the waiting instances, completes their first sync and lets the job see it. */
-const firstSync = async () => {
-  await run();
+const firstSync = async (backend: ConnectedDouble) => {
+  await run(backend);
   await backend.finish();
-  await run();
+  await run(backend);
 };
 
-it("serves the ready records index during maintenance without writing usage or changing the registry", async () => {
+it("serves the ready records index in maintenance without any writes", async ({ backend }) => {
   const w = await seedWorld();
   const title = "Quarterly invoice review";
   await api(w.ann, "POST", "/v1/tasks", { list: await list(w.ann), title });
   await find(w.ann, "invoice");
-  await firstSync();
+  await firstSync(backend);
   const registry = await indexes();
   const events = () => db.select().from(searchEvents);
   const original = await events();
@@ -103,7 +103,7 @@ it("serves the ready records index during maintenance without writing usage or c
 });
 
 describe("a new source", () => {
-  it("is created and synced by the job, never by a request, and the built-in matcher answers until the first sync completed", async () => {
+  it("is made by the job, and the built-in matcher answers until then", async ({ backend }) => {
     const w = await seedWorld();
     await api(w.ann, "POST", "/v1/tasks", {
       list: await list(w.ann),
@@ -114,23 +114,23 @@ describe("a new source", () => {
     expect(backend.specs.size).toBe(0);
     expect(backend.searched).toEqual([]);
 
-    expect(await run()).toMatchObject({ enabled: true, created: 2 });
+    expect(await run(backend)).toMatchObject({ enabled: true, created: 2 });
     expect([...backend.specs.values()].map((s) => s.kind).sort()).toEqual(["drive", "records"]);
     expect((await indexes()).every((i) => i.status === "building")).toBe(true);
     expect(titles(await find(w.ann, "invoice"))).toEqual(["Quarterly invoice review", "terms.txt"]);
     expect(backend.searched).toEqual([]);
 
     await backend.finish();
-    expect(await run()).toMatchObject({ ready: 2 });
+    expect(await run(backend)).toMatchObject({ ready: 2 });
     expect(titles(await find(w.ann, "invoice"))).toEqual(["Quarterly invoice review", "terms.txt"]);
     expect(backend.searched.length).toBeGreaterThan(0);
   });
 
-  it("finds a drive file by its name, which a bucket source does not index, only for someone who may open the drive", async () => {
+  it("finds a drive file by its name, only for those who may open it", async ({ backend }) => {
     const w = await seedWorld();
     await upload(w.ann, await privateDrive(w.ann), "harbour-tariff.txt", "fees per metre");
     await find(w.ann, "harbour");
-    await firstSync();
+    await firstSync(backend);
     expect(titles(await find(w.ann, "harbour tariff"))).toEqual(["harbour-tariff.txt"]);
     expect((await find(w.cy, "harbour tariff")).data.results).toEqual([]);
   });
@@ -148,12 +148,12 @@ describe("a new source", () => {
     expect(row!.instance).not.toBe("ix-uploaded-to");
   });
 
-  it("keeps a table's instance and gives it the new query when the table gets another text column", async () => {
+  it("keeps a table's instance when the table gets another text column", async ({ backend }) => {
     const w = await seedWorld();
     const id = await database(w.ann, "Orders");
     await addRow(w.ann, id, { title__text: "Freight" });
     await find(w.ann, "freight", `&scope=table/${id}/requests`);
-    await firstSync();
+    await firstSync(backend);
     const before = (await indexes()).find((i) => i.kind === "table")!;
     await api(w.ann, "POST", `/v1/databases/${id}/tables/requests/fields`, {
       name: "note",
@@ -164,63 +164,63 @@ describe("a new source", () => {
     expect(after.instance).toBe(before.instance);
     expect(after.signature).not.toBe(before.signature);
     expect(after.status).toBe("pending");
-    await firstSync();
+    await firstSync(backend);
     const spec = backend.specs.get(after.instance)!;
     expect(spec.kind === "table" && spec.columns.length).toBe(2);
   });
 });
 
 describe("failures and retries", () => {
-  it("retries a refused creation later and keeps answering meanwhile", async () => {
+  it("retries a refused creation later and keeps answering meanwhile", async ({ backend }) => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const w = await seedWorld();
     await api(w.ann, "POST", "/v1/tasks", { list: await list(w.ann), title: "Harbour permit" });
     await find(w.ann, "harbour");
     backend.refuse = "query returns no rows";
-    await run();
+    await run(backend);
     expect(await indexes()).toMatchObject([
       { status: "pending", lastError: "query returns no rows" },
     ]);
     backend.refuse = null;
     backend.now += 60_000;
-    await run();
+    await run(backend);
     expect(backend.specs.size).toBe(0);
     expect(titles(await find(w.ann, "harbour"))).toEqual(["Harbour permit"]);
     backend.now += RETRY_MS;
-    await firstSync();
+    await firstSync(backend);
     expect(await indexes()).toMatchObject([{ status: "ready", lastError: "" }]);
   });
 
-  it("records a failed sync job, asks for another one later, and reports items that could not be indexed", async () => {
+  it("records a failed sync, retries later and reports skipped items", async ({ backend }) => {
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const w = await seedWorld();
     await api(w.ann, "POST", "/v1/tasks", { list: await list(w.ann), title: "Harbour permit" });
     await find(w.ann, "harbour");
-    await run();
+    await run(backend);
     await backend.finish({ endReason: "d1_invalid_query" });
-    await run();
+    await run(backend);
     expect(await indexes()).toMatchObject([
       { status: "building", lastError: "sync failed: d1_invalid_query" },
     ]);
     expect(titles(await find(w.ann, "harbour"))).toEqual(["Harbour permit"]);
     expect(backend.searched).toEqual([]);
     backend.now += RETRY_MS;
-    expect(await run()).toMatchObject({ synced: 1 });
+    expect(await run(backend)).toMatchObject({ synced: 1 });
     await backend.finish({ failedItems: 2 });
-    await run();
+    await run(backend);
     expect(await indexes()).toMatchObject([
       { status: "ready", lastError: "2 items could not be indexed" },
     ]);
 
     backend.now += CHECK_MS;
     await backend.scheduled();
-    await run();
+    await run(backend);
     expect(await indexes()).toMatchObject([{ status: "ready", lastError: "" }]);
   });
 });
 
 describe("a source that changed since the last sync", () => {
-  it("never shows removed text or a deleted item, and finds new text after the next sync", async () => {
+  it("never shows removed text, and finds new text after the next sync", async ({ backend }) => {
     const w = await seedWorld();
     const l = await list(w.ann);
     const task = (
@@ -234,7 +234,7 @@ describe("a source that changed since the last sync", () => {
     const row = await addRow(w.ann, id, { title__text: "Freight dispute" });
     await find(w.ann, "hunter2");
     await find(w.ann, "freight", `&scope=table/${id}/requests`);
-    await firstSync();
+    await firstSync(backend);
     expect(titles(await find(w.ann, "hunter2"))).toEqual(["Supplier call"]);
 
     await api(w.ann, "PATCH", `/v1/tasks/${task}`, { notes: "Moved to the vault" });
@@ -256,7 +256,7 @@ describe("a source that changed since the last sync", () => {
     expect((await find(w.ann, "vault")).data.results).toEqual([]);
   });
 
-  it("hides a stale semantic result even when no query word occurs in the old passage", async () => {
+  it("hides a stale semantic result without any query word in it", async ({ backend }) => {
     const w = await seedWorld();
     const task = (
       await api(w.ann, "POST", "/v1/tasks", {
@@ -266,7 +266,7 @@ describe("a source that changed since the last sync", () => {
       })
     ).data.task.id as string;
     await find(w.ann, "operators");
-    await firstSync();
+    await firstSync(backend);
     const hits = await backend.search({
       instances: [...backend.specs.keys()],
       query: "operators",
@@ -280,7 +280,7 @@ describe("a source that changed since the last sync", () => {
     expect(titles(await find(w.ann, "forklift certificate"))).toEqual([]);
   });
 
-  it("drops a revoked grant on the next query for that identity and keeps it for the other", async () => {
+  it("drops a revoked grant on the next query, for that identity only", async ({ backend }) => {
     const w = await seedWorld();
     const shared = (await api(w.ann, "POST", "/v1/drives", { name: "Legal" })).data.drive
       .id as string;
@@ -293,7 +293,7 @@ describe("a source that changed since the last sync", () => {
       })
     ).data.grant.id as string;
     await find(w.ann, "lease");
-    await firstSync();
+    await firstSync(backend);
     expect(titles(await find(w.bob, "lease", "&scope=drive"))).toEqual(["contract.txt"]);
     await api(w.ann, "DELETE", `/v1/drives/${shared}/grants/${grant}`);
     expect((await find(w.bob, "lease")).data.results).toEqual([]);
@@ -302,11 +302,11 @@ describe("a source that changed since the last sync", () => {
 });
 
 describe("API, CLI and MCP with connected sources", () => {
-  it("answer the same data and the same refusals", async () => {
+  it("answer the same data and the same refusals", async ({ backend }) => {
     const w = await seedWorld();
     await api(w.ann, "POST", "/v1/tasks", { list: await list(w.ann), title: "Budget review" });
     await find(w.ann, "budget");
-    await firstSync();
+    await firstSync(backend);
     const viaMcp = async (who: Person) => {
       const reply = await request("/mcp", {
         method: "POST",
@@ -345,7 +345,7 @@ describe("connected search scope (AI_SEARCH_WORKSPACES)", () => {
     expect(includesWorkspace("ws_a", "ws_b")).toBe(false);
   });
 
-  it("uses Cloudflare only for the listed workspace", async () => {
+  it("uses Cloudflare only for the listed workspace", async ({ backend }) => {
     const pilot = await seedWorld();
     const other = await seedWorld();
     installSearch(backend, [pilot.workspaceId]);
@@ -354,24 +354,24 @@ describe("connected search scope (AI_SEARCH_WORKSPACES)", () => {
     }
     await find(pilot.ann, "kestrel");
     await find(other.ann, "kestrel");
-    await firstSync();
+    await firstSync(backend);
     expect(titles(await find(other.ann, "kestrel"))).toEqual(["Kestrel task"]);
     expect([...backend.specs.values()].map((s) => s.workspaceId)).toEqual([pilot.workspaceId]);
   });
 
-  it("stops the sync of a workspace taken off the list, and gives it a new instance when it returns", async () => {
+  it("stops an unlisted workspace's sync, and starts anew on its return", async ({ backend }) => {
     const w = await seedWorld();
     installSearch(backend, [w.workspaceId]);
     await api(w.ann, "POST", "/v1/tasks", { list: await list(w.ann), title: "Plover task" });
     await find(w.ann, "plover");
-    await firstSync();
+    await firstSync(backend);
     const [first] = await indexes();
 
     installSearch(backend, []);
     backend.searched.length = 0;
     expect(titles(await find(w.ann, "plover"))).toEqual(["Plover task"]);
     expect(backend.searched).toEqual([]);
-    expect(await run()).toMatchObject({ stopped: 1 });
+    expect(await run(backend)).toMatchObject({ stopped: 1 });
     expect([...backend.paused]).toEqual([first!.instance]);
     expect(titles(await find(w.ann, "plover"))).toEqual(["Plover task"]);
 
@@ -428,7 +428,7 @@ const pdfCases = [
   ],
 ] as const;
 
-it("returns the seven connected PDF passages and permanent links through each interface and respects withdrawal", async () => {
+it("returns the seven PDF passages and links through each interface", async ({ backend }) => {
   const w = await seedWorld();
   const drive = (await api(w.ann, "POST", "/v1/drives", { name: "Test manuals" })).data.drive
     .id as string;
@@ -443,7 +443,7 @@ it("returns the seven connected PDF passages and permanent links through each in
   for (const [q, key] of pdfCases) {
     ids.set(q, await upload(w.ann, drive, `${key.split("/")[1]}.pdf`, "Test"));
   }
-  await firstSync();
+  await firstSync(backend);
   const instance = (await indexes()).find((i) => i.sourceId === drive)!.instance;
   vi.spyOn(backend, "search").mockImplementation(async (input) => {
     const hit = pdfCases.find(([q]) => q === input.query);
@@ -506,14 +506,14 @@ it("returns the seven connected PDF passages and permanent links through each in
   expect((await check(w.ann, pdfCases[6][0])).results).toHaveLength(1);
 });
 
-it("requires literal evidence for standalone numbers and codes across search clients", async () => {
+it("requires literal evidence for numbers and codes in every client", async ({ backend }) => {
   const w = await seedWorld();
   const drive = await privateDrive(w.ann);
   const file = await upload(w.ann, drive, "Receipt-48153.txt", "Delivery tracking ABC19375");
   const dbId = await database(w.ann, "Orders");
   const row = await addRow(w.ann, dbId, { title__text: "Test River Wren 812549" });
   await find(w.ann, "wren");
-  await firstSync();
+  await firstSync(backend);
 
   // Simulate hybrid retrieval returning the nearest neighbours even on a miss.
   // A stronger unrelated chunk must not hide a real match from the same file.
@@ -567,7 +567,7 @@ it("requires literal evidence for standalone numbers and codes across search cli
   );
 });
 
-it("reads a table once per hit group and renews the catalog interval after an unchanged check", async () => {
+it("reads a table once per hit group and renews the catalog interval", async ({ backend }) => {
   const store = memoryD1();
   const queries = vi.spyOn(store, "batch");
   installDatabases(store);
@@ -577,7 +577,7 @@ it("reads a table once per hit group and renews the catalog interval after an un
   for (const title of expected) await addRow(w.ann, id, { title__text: title });
   const search = () => find(w.ann, "freight", "&scope=databases");
   await search();
-  await firstSync();
+  await firstSync(backend);
   queries.mockClear();
   expect(titles(await search())).toEqual(expected);
   expect(queries.mock.calls.map(([, sql]) => sql.length)).toEqual([3, 1]);
@@ -596,7 +596,7 @@ it("reads a table once per hit group and renews the catalog interval after an un
   expect(queries.mock.calls.some(([, statements]) => statements.length === 3)).toBe(true);
 });
 
-it("rechecks the grant after retrieval before reading a group of customer rows", async () => {
+it("rechecks the grant after retrieval, before reading customer rows", async ({ backend }) => {
   const store = memoryD1();
   const queries = vi.spyOn(store, "batch");
   installDatabases(store);
@@ -612,7 +612,7 @@ it("rechecks the grant after retrieval before reading a group of customer rows",
   });
   const search = () => find(w.bob, "freight", "&scope=databases");
   await search();
-  await firstSync();
+  await firstSync(backend);
   expect(titles(await search())).toEqual(["Freight east", "Freight west"]);
   const original = backend.search.bind(backend);
   backend.search = async (input) => {
@@ -632,12 +632,12 @@ it("rechecks the grant after retrieval before reading a group of customer rows",
   expect(queries).not.toHaveBeenCalled();
 });
 
-it("keeps only phase durations in the console search log and keeps stale semantic rows out", async () => {
+it("logs only phase durations and keeps stale semantic rows out", async ({ backend }) => {
   const w = await seedWorld();
   const id = await database(w.ann, "Shipping");
   const row = await addRow(w.ann, id, { title__text: "Freight east" });
   await find(w.ann, "freight");
-  await firstSync();
+  await firstSync(backend);
   const instance = (await indexes()).find((i) => i.kind === "table")!.instance;
   const original = backend.search.bind(backend);
   const hits = await original({ instances: [instance], query: "freight", limit: 10 });

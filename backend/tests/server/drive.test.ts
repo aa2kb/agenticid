@@ -11,27 +11,25 @@ import {
   drives,
   workspaces,
 } from "@schema";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it as base, vi } from "vitest";
 import { and, db, eq } from "void/db";
 
 import { hashKey, newKeySecret, shownPrefix } from "@/server/keys/secret";
 
 import { request } from "../support/app";
-import type { MemoryBucket } from "../support/memory-bucket";
 import { installDrive, installMemoryDrive } from "../support/stores";
+import { uniqueName } from "../support/unique-name";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
 
 const now = new Date();
-let store: MemoryBucket;
-let n = 0;
 
 type Person = { id: string; key: string; slug: string };
 
 /** A workspace with three agents, each holding a key with the drive scope. */
 async function seed() {
-  const name = `w${++n}`;
+  const name = uniqueName("w");
   const workspaceId = `ws_${name}`;
   await db.insert(workspaces).values({
     id: workspaceId,
@@ -136,9 +134,7 @@ const grant = (
     body: { subjectType, subjectId, role },
   });
 
-beforeEach(() => {
-  store = installMemoryDrive();
-});
+const it = base.extend("store", { auto: true }, () => installMemoryDrive());
 
 it("only the owner sees a shared drive roster, with the members’ actual avatars", async () => {
   const { ann, bob, cy } = await seed();
@@ -231,7 +227,7 @@ describe("My Drive", () => {
     ).rejects.toThrow();
   });
 
-  it("gets its bucket with the first file, not before", async () => {
+  it("gets its bucket with the first file, not before", async ({ store }) => {
     const w = await seed();
     const id = await myDrive(w.ann);
     expect(store.creates).toEqual([]);
@@ -243,7 +239,7 @@ describe("My Drive", () => {
 });
 
 describe("storage: one private bucket per drive", () => {
-  it("maps the drive to the workspace team UUID and its own bucket ID, with the physical name stored", async () => {
+  it("maps the drive to the workspace UUID and its own stored bucket name", async ({ store }) => {
     const w = await seed();
     const id = await shared(w.ann);
     const [bucket] = await db.select().from(driveBuckets).where(eq(driveBuckets.driveId, id));
@@ -307,7 +303,7 @@ describe("storage: one private bucket per drive", () => {
     }
   });
 
-  it("keeps each workspace's files in its own bucket and refuses every crossing", async () => {
+  it("keeps each workspace's files in its own bucket, without crossing", async ({ store }) => {
     const [a, b] = [await seed(), await seed()];
     const mine = await shared(a.ann);
     const theirs = await shared(b.ann);
@@ -340,7 +336,7 @@ describe("storage: one private bucket per drive", () => {
 });
 
 describe("provisioning", () => {
-  it("leaves a failed drive visible, never ready, and fixes it by retrying with the same bucket name", async () => {
+  it("leaves a failed drive visible, and a retry uses the same bucket name", async ({ store }) => {
     const w = await seed();
     store.failCreate = { times: 1, error: "R2 refused the bucket (500)" };
     const made = await call(w.ann.key, "/v1/drives", { method: "POST", body: { name: "Flaky" } });
@@ -373,7 +369,7 @@ describe("provisioning", () => {
     expect((await upload(w.ann.key, id, "a.txt", "hello")).status).toBe(201);
   });
 
-  it("treats a bucket an earlier attempt already made as success", async () => {
+  it("treats a bucket an earlier attempt already made as success", async ({ store }) => {
     const w = await seed();
     const id = await shared(w.ann);
     const [row] = await db.select().from(driveBuckets).where(eq(driveBuckets.driveId, id));
@@ -387,7 +383,7 @@ describe("provisioning", () => {
     expect(store.buckets.size).toBe(1);
   });
 
-  it("converges when two attempts run at once", async () => {
+  it("converges when two attempts run at once", async ({ store }) => {
     const w = await seed();
     store.failCreate = { times: 1, error: "R2 refused the bucket (500)" };
     const id = await shared(w.ann, "Race");
@@ -411,7 +407,7 @@ describe("provisioning", () => {
     expect((await call(w.ann.key, `/v1/drives/${id}/nodes`)).status).toBe(200);
   });
 
-  it("does not store an object when the file row cannot be written", async () => {
+  it("does not store an object when the file row cannot be written", async ({ store }) => {
     const w = await seed();
     const id = await shared(w.ann);
     expect((await upload(w.ann.key, id, "dup.txt", "one")).status).toBe(201);
@@ -597,7 +593,7 @@ describe("downloads and previews", () => {
     expect(bad.status).toBe(416);
   });
 
-  it("uses object keys that never come from names", async () => {
+  it("uses object keys that never come from names", async ({ store }) => {
     const w = await seed();
     const id = await shared(w.ann);
     const node = (await upload(w.ann.key, id, "very secret name.txt", "x")).data.node;
@@ -860,7 +856,7 @@ describe("transferring ownership", () => {
   const owners = async (id: string) =>
     (await db.select().from(drives).where(eq(drives.id, id)))[0]!.ownerAgentId;
 
-  it("swaps the single owner in one step: the old owner keeps Editor, grants, storage and files stay", async () => {
+  it("swaps the owner in one step: grants, storage and files stay", async ({ store }) => {
     const w = await seed();
     const id = await shared(w.ann);
     const file = (await upload(w.ann.key, id, "a.txt", "hello")).data.node;
@@ -966,7 +962,7 @@ describe("transferring ownership", () => {
 });
 
 describe("names, slugs and endpoints are free to change", () => {
-  it("renames a drive and changes the workspace slug without touching buckets, keys or contents", async () => {
+  it("renames a drive and a workspace without touching the stored files", async ({ store }) => {
     const w = await seed();
     const id = await shared(w.ann);
     const file = (await upload(w.ann.key, id, "a.txt", "hello")).data.node;

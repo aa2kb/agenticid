@@ -1,6 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import type { Server } from "node:http";
-import { tmpdir } from "node:os";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /**
@@ -9,15 +7,16 @@ import path from "node:path";
  * named by their part (owner, member, stranger), so only real differences in behaviour show.
  */
 import { agents, users, workspaces } from "@schema";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it as base, vi } from "vitest";
 import { db, eq } from "void/db";
 
 import { apiDocument } from "@/server/api/app";
 
 import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken } from "../support/clerk";
-import { artifactsSimulator, git, gitHttpServer } from "../support/git-server";
-import { installRepoStorage } from "../support/stores";
+import { git } from "../support/git-server";
+import { makeGitFolder, startGitServer } from "../support/git-test";
+import type { GitServer } from "../support/git-test";
 import { api, cli, seedWorld } from "../support/teams-world";
 import type { Outcome, World } from "../support/teams-world";
 
@@ -68,14 +67,14 @@ const q = (o: Record<string, string | undefined>) => {
 
 /** The HTTP API and the console API are the same paths under /v1 and /api. */
 function http(
-  base: "/v1" | "/api",
+  prefix: "/v1" | "/api",
   send: (who: Actor, method: string, url: string, body?: unknown) => Promise<Outcome>,
 ): Surface {
-  const repo = (id: string) => `${base}/repos/${id}`;
+  const repo = (id: string) => `${prefix}/repos/${id}`;
   return {
-    list: (who, scope) => send(who, "GET", `${base}/repos${q({ scope })}`),
+    list: (who, scope) => send(who, "GET", `${prefix}/repos${q({ scope })}`),
     create: (who, name, description) =>
-      send(who, "POST", `${base}/repos`, { name, ...(description ? { description } : {}) }),
+      send(who, "POST", `${prefix}/repos`, { name, ...(description ? { description } : {}) }),
     get: (who, id) => send(who, "GET", repo(id)),
     connect: (who, id) => send(who, "GET", `${repo(id)}/connection`),
     branches: (who, id) => send(who, "GET", `${repo(id)}/branches`),
@@ -178,28 +177,13 @@ const viaCli: Surface = {
   activity: (who, id) => cli(who, "repos", "activity", id),
 };
 
-let simulator: Awaited<ReturnType<typeof artifactsSimulator>>;
-let server: { url: string; server: Server };
-let dir: string;
+const withFolder = base.extend("folder", { scope: "file" }, makeGitFolder);
+const it = withFolder.extend("server", { scope: "file", auto: true }, startGitServer);
 
-beforeAll(async () => {
-  simulator = await artifactsSimulator();
-  installRepoStorage(simulator.storage);
-  server = await gitHttpServer();
-  dir = await mkdtemp(path.join(tmpdir(), "agenticid-parity-"));
-}, 60_000);
-
-afterAll(async () => {
-  installRepoStorage(null);
-  server.server.close();
-  await simulator.close();
-  await rm(dir, { recursive: true, force: true });
-});
-
-type Cast = { world: World; owner: Actor; member: Actor; stranger: Actor };
+type Cast = { server: GitServer; world: World; owner: Actor; member: Actor; stranger: Actor };
 
 /** A workspace with three agents and three signed-in people: an owner, a member to share with, and a stranger. */
-async function cast(kind: "agent" | "user"): Promise<Cast> {
+async function cast(server: GitServer, kind: "agent" | "user"): Promise<Cast> {
   const world = await seedWorld();
   const org = `org_${world.suffix}`;
   await db.update(workspaces).set({ clerkOrgId: org }).where(eq(workspaces.id, world.workspaceId));
@@ -228,10 +212,10 @@ async function cast(kind: "agent" | "user"): Promise<Cast> {
       actors.push({ id: user!.id, type: "user", key: "", cookie });
     }
   }
-  return { world, owner: actors[0]!, member: actors[1]!, stranger: actors[2]! };
+  return { server, world, owner: actors[0]!, member: actors[1]!, stranger: actors[2]! };
 }
 
-async function scenario(s: Surface, { world, owner, member, stranger }: Cast) {
+async function scenario(s: Surface, { server, world, owner, member, stranger }: Cast) {
   const trace: { step: string; code: string | null; data: unknown }[] = [];
   const names = new Map<string, string>([
     [owner.id, "<owner>"],
@@ -312,9 +296,9 @@ async function scenario(s: Surface, { world, owner, member, stranger }: Cast) {
   await step("mint: too short", s.mint(owner, id, "read", 59), () => null);
   const made = await step("mint write", s.mint(owner, id, "write", 3600));
   const secret = made.secret as string;
-  const target = path.join(dir, `p-${owner.id}`);
+  const target = path.join(server.folder, `p-${owner.id}`);
   const remote = `${server.url}/git/${id}/warehouse-sync.git`;
-  expect((await git(dir, secret, "clone", remote, target)).ok).toBe(true);
+  expect((await git(server.folder, secret, "clone", remote, target)).ok).toBe(true);
   await writeFile(path.join(target, "README.md"), "# Warehouse sync\n");
   for (const args of [
     ["checkout", "-B", "main"],
@@ -381,10 +365,10 @@ async function scenario(s: Surface, { world, owner, member, stranger }: Cast) {
 }
 
 describe("Repositories behave the same from the API, the CLI and the console", () => {
-  it("gives identical traces", async () => {
-    const byApi = await scenario(viaApi, await cast("agent"));
-    const byCli = await scenario(viaCli, await cast("agent"));
-    const byConsole = await scenario(viaConsole, await cast("user"));
+  it("gives identical traces", async ({ server }) => {
+    const byApi = await scenario(viaApi, await cast(server, "agent"));
+    const byCli = await scenario(viaCli, await cast(server, "agent"));
+    const byConsole = await scenario(viaConsole, await cast(server, "user"));
     expect(byCli).toEqual(byApi);
     expect(byConsole).toEqual(byApi);
     const codes = new Set(byApi.map((s) => s.code));

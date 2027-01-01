@@ -7,6 +7,7 @@ import { getTableName, is, Table } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
+import { storage } from "void/storage";
 
 import { apiDocument } from "@/server/api/app";
 import { tools } from "@/server/mcp/tools";
@@ -18,7 +19,6 @@ import { sessionToken, testEnv } from "../support/clerk";
 import { artifactsSimulator, git, gitHttpServer } from "../support/git-server";
 import { memoryBucket } from "../support/memory-bucket";
 import { memoryD1 } from "../support/memory-d1";
-import { objects } from "../support/storage";
 import { installStores } from "../support/stores";
 import { api, seedWorld } from "../support/teams-world";
 
@@ -139,8 +139,8 @@ it("freezes all 42 tables across every GET, read-only MCP tool and a real git fe
       sizeBytes: 5,
       r2Key: "file",
     });
-    objects.set("file", new TextEncoder().encode("hello"));
-    objects.set("mail", new TextEncoder().encode("Subject: Invoice\r\n\r\nhello"));
+    await storage.put("file", new TextEncoder().encode("hello"));
+    await storage.put("mail", new TextEncoder().encode("Subject: Invoice\r\n\r\nhello"));
     await db.update(schema.apiKeys).set({ lastUsedAt: null });
     await db.update(schema.repoTokens).set({ lastUsedAt: null });
     const before = await snapshot();

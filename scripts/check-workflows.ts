@@ -12,7 +12,7 @@
  * Run locally: `node scripts/check-workflows.ts [repo-root ...]` (default: the current directory).
  * The private AgenticID repos run this same file from their checkout of this repo.
  */
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -117,14 +117,9 @@ export function checkRepo(root: string): {
   problems: (Problem & { file: string })[];
 } {
   const dir = join(root, ".github", "workflows");
-  let names: string[];
-  try {
-    names = readdirSync(dir)
-      .filter((name) => /\.ya?ml$/.test(name))
-      .sort();
-  } catch {
-    return { files: 0, problems: [] };
-  }
+  const names = (existsSync(dir) ? readdirSync(dir) : [])
+    .filter((name) => /\.ya?ml$/u.test(name))
+    .toSorted();
   const problems = names.flatMap((name) =>
     checkWorkflow(readFileSync(join(dir, name), "utf8")).map((problem) => ({
       ...problem,

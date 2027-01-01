@@ -11,12 +11,12 @@ import {
 } from "@schema";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
+import { storage } from "void/storage";
 
 import { newId } from "../../lib/ids";
 import { MAX_QUERY_CHARS, PAGE_SIZE } from "../../lib/inbox/queries";
 import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken, testEnv } from "../support/clerk";
-import { objects } from "../support/storage";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("@clerk/backend", async (original) =>
@@ -83,11 +83,11 @@ async function seed(slug: string) {
     targetId: `msg_${slug}`,
     createdAt,
   });
-  objects.set(
+  await storage.put(
     `raw/${slug}.eml`,
     new TextEncoder().encode(`Subject: Secret ${slug}\r\n\r\nBody of ${slug}.\r\n`),
   );
-  objects.set(`att/${slug}`, new TextEncoder().encode(`<b>${slug}</b>`));
+  await storage.put(`att/${slug}`, new TextEncoder().encode(`<b>${slug}</b>`));
 }
 
 const member = (org: string) =>
@@ -529,7 +529,7 @@ describe("sent mail in the console inbox (issue #32)", () => {
       toJson: JSON.stringify([{ address: "sender@example.com", name: "The Sender" }]),
       receivedAt: new Date(createdAt.getTime() + 60_000),
     });
-    objects.set(
+    await storage.put(
       "sent/sigma.json",
       new TextEncoder().encode(JSON.stringify({ text: "We will pay on Friday." })),
     );
