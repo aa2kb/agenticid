@@ -12,11 +12,8 @@ import { db } from "@/server/database";
 
 import { ApiProblem, notFound } from "../api/problem";
 import { timeCursor } from "../api/time-cursor";
-import {
-  editComment as editRowComment,
-  removeComment as removeRowComment,
-  timeline,
-} from "../databases/timeline";
+import { removeComment as removeRowComment } from "../databases/remove-comment";
+import { editComment as editRowComment, timeline } from "../databases/timeline";
 import { newId } from "../ids";
 import { agentsById } from "../teams/model";
 import { nextCommentTime } from "./comment-time";

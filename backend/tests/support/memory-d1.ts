@@ -1,7 +1,7 @@
 /** An in-memory D1 per database for tests: node:sqlite files in memory, one transaction per batch, like D1's batch. */
 import { DatabaseSync } from "node:sqlite";
 
-import { D1Error } from "../../lib/databases/store";
+import { D1Error } from "../../lib/databases/d1-error";
 import type { DatabaseStore, Row, Statement } from "../../lib/databases/store";
 
 export type MemoryD1 = DatabaseStore & {

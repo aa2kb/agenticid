@@ -15,7 +15,7 @@ it("sends customer SQL only to D1 and application health only to Postgres", asyn
   vi.stubGlobal("fetch", send);
   try {
     const uuid = "efe653ea-1979-4ba5-a722-1b026c940474";
-    const customer = restStore("account", "token", async (id) => id === uuid);
+    const customer = restStore({ account: "account", token: "token" }, async (id) => id === uuid);
     expect(await customer.batch(uuid, [{ sql: "SELECT 11 AS value" }])).toEqual([[{ value: 11 }]]);
     expect(send).toHaveBeenCalledWith(
       expect.stringContaining(`/d1/database/${uuid}/query`),

@@ -12,7 +12,7 @@ import { db, eq } from "void/db";
 
 import { apiDocument } from "@/server/api/app";
 import { consoleDatabases } from "@/server/databases/console";
-import { navigationSchema } from "@/server/databases/schemas";
+import { navigationSchema } from "@/server/databases/navigation-schemas";
 
 import { databaseOutput as output } from "../support/database-output";
 import { ROLES, fixture } from "../support/database-role-fixture";

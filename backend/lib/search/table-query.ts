@@ -1,5 +1,5 @@
-import type { TableDef } from "../databases/catalog";
-import { ident } from "../databases/sqlgen";
+import { ident } from "../databases/ident";
+import type { TableDef } from "../databases/load-catalog";
 import { searchableFields } from "./searchable-fields";
 
 const columnText = (column: string): string => `COALESCE(${ident(column)}, '')`;

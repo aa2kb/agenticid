@@ -2,9 +2,9 @@
 import { vi } from "vitest";
 
 import { databaseStore } from "@/server/databases/current-store";
-import { protectStore } from "@/server/databases/customer-d1";
-import type { DatabaseStore } from "@/server/databases/customer-d1";
 import { pageStore } from "@/server/databases/page-store";
+import { protectStore } from "@/server/databases/protect-store";
+import type { DatabaseStore } from "@/server/databases/store";
 import { bucketStore } from "@/server/drive/current-store";
 import type { BucketStore } from "@/server/drive/store";
 import { configuredRepoStorage } from "@/server/repos/current-storage";

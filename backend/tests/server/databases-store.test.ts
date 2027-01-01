@@ -2,13 +2,10 @@ import { readFileSync } from "node:fs";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import {
-  D1Error,
-  D1_NAME_PREFIX,
-  isCustomerInstance,
-  physicalD1Name,
-  restStore,
-} from "../../lib/databases/customer-d1";
+import { restStore } from "../../lib/databases/customer-d1";
+import { isCustomerInstance } from "../../lib/databases/customer-instance";
+import { D1Error } from "../../lib/databases/d1-error";
+import { D1_NAME_PREFIX, physicalD1Name } from "../../lib/databases/physical-name";
 
 const OURS = "0b5f5e0e-1d5e-4a7e-9d0a-2f6a9d7d6f11";
 const OTHER = "9c1f6d7e-3a4b-4c8d-8e9f-0a1b2c3d4e5f";
@@ -29,7 +26,7 @@ function setup() {
       });
     }),
   );
-  const store = restStore("acct", "tok", async (uuid) => uuid === OURS);
+  const store = restStore({ account: "acct", token: "tok" }, async (uuid) => uuid === OURS);
   return { calls, store };
 }
 
@@ -54,7 +51,7 @@ describe("the D1 REST client guards", () => {
   it("refuses malformed IDs before consulting the mapping or sending a request", async () => {
     vi.stubGlobal("fetch", vi.fn());
     const owns = vi.fn(async () => true);
-    const store = restStore("acct", "tok", owns);
+    const store = restStore({ account: "acct", token: "tok" }, owns);
     for (const uuid of ["", "invalid", `${OURS}/query`, `../${OTHER}`]) {
       await expect(store.batch(uuid, [{ sql: "select 1" }])).rejects.toBeInstanceOf(D1Error);
       await expect(store.size(uuid)).rejects.toBeInstanceOf(D1Error);
@@ -90,7 +87,7 @@ describe("the D1 REST client guards", () => {
       }),
     );
     vi.stubGlobal("fetch", send);
-    const store = restStore("acct", "tok", async () => false);
+    const store = restStore({ account: "acct", token: "tok" }, async () => false);
     await expect(store.create(name)).resolves.toEqual({ uuid: OURS, existed: true });
     expect(send).toHaveBeenCalledTimes(1);
     await expect(store.size(OURS)).rejects.toBeInstanceOf(D1Error);

@@ -4,9 +4,9 @@ import { and, eq } from "void/db";
 import { db } from "@/server/database";
 
 import type { Opened } from "../databases/access";
-import { loadCatalog } from "../databases/catalog";
-import type { TableDef } from "../databases/catalog";
-import { ready } from "../databases/databases";
+import { loadCatalog } from "../databases/load-catalog";
+import type { TableDef } from "../databases/load-catalog";
+import { ready } from "../databases/ready";
 import { searchBackend } from "./backend";
 import { digest } from "./digest";
 import type { IndexRow, IndexSource } from "./index-row";

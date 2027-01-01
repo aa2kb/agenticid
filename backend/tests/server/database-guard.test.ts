@@ -6,7 +6,7 @@ import { sql } from "void/db";
 
 import { db } from "@/server/database";
 import { databaseStore } from "@/server/databases/current-store";
-import { restStore } from "@/server/databases/store";
+import { restStore } from "@/server/databases/customer-d1";
 
 import { testEnv } from "../support/clerk";
 import { memoryD1 } from "../support/memory-d1";
@@ -44,7 +44,7 @@ it("refuses writes at both database boundaries, even outside HTTP", async () => 
   const { uuid } = await storage.create("agenticid-db-frozen");
   installDatabases(storage);
   const memory = databaseStore()!;
-  const remote = restStore("fake", "fake", async () => true);
+  const remote = restStore({ account: "fake", token: "fake" }, async () => true);
   const state = testEnv as typeof testEnv & { CUTOVER_READ_ONLY?: string };
   state.CUTOVER_READ_ONLY = "on";
   try {

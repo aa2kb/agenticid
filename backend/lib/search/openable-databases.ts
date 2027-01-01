@@ -3,8 +3,8 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { rolesFor } from "../databases/access";
 import type { Opened } from "../databases/access";
+import { rolesFor } from "../databases/roles-for";
 import type { ItemContext } from "../items/context";
 import { askingAgents } from "./asking-agents";
 

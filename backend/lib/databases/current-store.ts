@@ -5,8 +5,9 @@ import { env } from "void/env";
 
 import { db } from "@/server/database";
 
-import { isCustomerInstance, restStore } from "./customer-d1";
-import type { DatabaseStore } from "./customer-d1";
+import { restStore } from "./customer-d1";
+import { isCustomerInstance } from "./customer-instance";
+import type { DatabaseStore } from "./store";
 
 /** Whether a D1 UUID belongs to a database AgenticID created for a customer: no other database is ever opened. */
 async function isKnownInstance(uuid: string): Promise<boolean> {
@@ -24,5 +25,5 @@ async function isKnownInstance(uuid: string): Promise<boolean> {
 /** The REST store, or null when this deployment has no D1 account and token. */
 export function databaseStore(): DatabaseStore | null {
   if (!env.D1_ACCOUNT_ID || !env.D1_API_TOKEN) return null;
-  return restStore(env.D1_ACCOUNT_ID, env.D1_API_TOKEN, isKnownInstance);
+  return restStore({ account: env.D1_ACCOUNT_ID, token: env.D1_API_TOKEN }, isKnownInstance);
 }

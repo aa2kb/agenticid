@@ -12,11 +12,14 @@ import { db } from "@/server/database";
 import type { ActivityEvent } from "../agents/profile";
 import type { Caller } from "../teams/caller";
 import { agentsById } from "../teams/model";
-import { rolesFor } from "./access";
+import type { DatabaseRow } from "./access";
+import { rolesFor } from "./roles-for";
+
+type EventRow = typeof databaseEvents.$inferSelect;
 
 const CAP = 1000;
 
-const TITLES: Record<string, string> = {
+const TITLES: Readonly<Record<string, string>> = {
   "database.created": "Created database",
   "database.updated": "Changed database details",
   "database.archived": "Archived database",
@@ -37,67 +40,81 @@ const TITLES: Record<string, string> = {
   "comment.removed": "Removed a comment",
 };
 
-export async function databaseActivity(
-  caller: Caller,
-  agent: { id: string },
-): Promise<ActivityEvent[]> {
-  if (!caller.agentId) return [];
-  const who = { workspaceId: caller.workspaceId, agentId: caller.agentId };
-  const rows = await db
+async function findEvents(workspaceId: string, agentId: string): Promise<EventRow[]> {
+  return db
     .select()
     .from(databaseEvents)
     .where(
       and(
-        eq(databaseEvents.workspaceId, caller.workspaceId),
+        eq(databaseEvents.workspaceId, workspaceId),
         eq(databaseEvents.actorType, "agent"),
-        eq(databaseEvents.actorId, agent.id),
+        eq(databaseEvents.actorId, agentId),
       ),
     )
     .orderBy(desc(databaseEvents.createdAt), desc(databaseEvents.id))
     .limit(CAP);
-  if (rows.length === 0) return [];
-  const ids = [...new Set(rows.map((r) => r.databaseId))];
-  const found = await db
-    .select()
-    .from(databases)
-    .where(eq(databases.workspaceId, caller.workspaceId));
-  const mine = found.filter((d) => ids.includes(d.id));
-  const roles = await rolesFor(who, mine);
-  const byId = new Map(mine.map((d) => [d.id, d]));
-  const people = await agentsById(caller.workspaceId, [agent.id]);
-  const actor = {
-    type: "agent" as const,
-    id: agent.id,
-    name: people.get(agent.id)?.displayName ?? null,
+}
+
+/** The databases of these events that the caller has a role on now, by id. */
+async function findVisible(
+  who: { workspaceId: string; agentId: string },
+  events: readonly EventRow[],
+): Promise<Map<string, DatabaseRow>> {
+  const ids = new Set(events.map((event) => event.databaseId));
+  const found = await db.select().from(databases).where(eq(databases.workspaceId, who.workspaceId));
+  const mentioned = found.filter((database) => ids.has(database.id));
+  const roles = await rolesFor(who, mentioned);
+  return new Map(
+    mentioned.flatMap((database) => (roles.has(database.id) ? [[database.id, database]] : [])),
+  );
+}
+
+/** The API path of what the event changed; none for an archived database. */
+function findSource(event: EventRow, database: DatabaseRow): string | null {
+  if (database.status === "archived") return null;
+  const base = `/v1/databases/${database.id}`;
+  if (!event.tableKey) return base;
+  const table = `${base}/tables/${event.tableKey}`;
+  if (event.recordId) return `${table}/rows/${event.recordId}`;
+  return event.action.startsWith("table.archived") ? base : table;
+}
+
+function present(
+  event: EventRow,
+  database: DatabaseRow,
+  actor: ActivityEvent["actor"],
+): ActivityEvent {
+  return {
+    id: `database:${event.id}`,
+    type: "database",
+    at: event.createdAt.toISOString(),
+    actor,
+    action: event.action,
+    title: `${TITLES[event.action] ?? event.action}: ${database.name}`,
+    source: findSource(event, database),
+    detail: {
+      database: { id: database.id, name: database.name },
+      ...(event.tableKey ? { table: event.tableKey } : {}),
+      ...(event.recordId ? { rowId: event.recordId } : {}),
+      ...(event.detail ? { detail: event.detail } : {}),
+    },
   };
-  const out: ActivityEvent[] = [];
-  for (const r of rows) {
-    const database = byId.get(r.databaseId);
-    if (!database || !roles.has(database.id)) continue;
-    const base = `/v1/databases/${database.id}`;
-    const source =
-      database.status === "archived"
-        ? null
-        : r.recordId && r.tableKey
-          ? `${base}/tables/${r.tableKey}/rows/${r.recordId}`
-          : r.tableKey && !r.action.startsWith("table.archived")
-            ? `${base}/tables/${r.tableKey}`
-            : base;
-    out.push({
-      id: `database:${r.id}`,
-      type: "database",
-      at: r.createdAt.toISOString(),
-      actor,
-      action: r.action,
-      title: `${TITLES[r.action] ?? r.action}: ${database.name}`,
-      source,
-      detail: {
-        database: { id: database.id, name: database.name },
-        ...(r.tableKey ? { table: r.tableKey } : {}),
-        ...(r.recordId ? { rowId: r.recordId } : {}),
-        ...(r.detail ? { detail: r.detail } : {}),
-      },
-    });
-  }
-  return out;
+}
+
+/** What an agent did in databases, newest first, as far as the caller may see it. */
+export async function databaseActivity(
+  caller: Caller,
+  agent: { id: string },
+): Promise<ActivityEvent[]> {
+  const { agentId, workspaceId } = caller;
+  if (!agentId) return [];
+  const events = await findEvents(workspaceId, agent.id);
+  if (events.length === 0) return [];
+  const visible = await findVisible({ workspaceId, agentId }, events);
+  const people = await agentsById(workspaceId, [agent.id]);
+  const name = people.get(agent.id)?.displayName ?? null;
+  return events.flatMap((event) => {
+    const database = visible.get(event.databaseId);
+    return database ? [present(event, database, { type: "agent", id: agent.id, name })] : [];
+  });
 }

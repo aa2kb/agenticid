@@ -1,18 +1,12 @@
 import { z } from "@hono/zod-openapi";
 
-import {
-  candidatesSchema,
-  commentSchema,
-  databaseSchema,
-  fieldSchema,
-  grantSchema,
-  navigationSchema,
-  overviewSchema,
-  rowSchema,
-  rowsSchema,
-  tableSchema,
-  timelineSchema,
-} from "@/server/databases/schemas";
+import { databaseSchema } from "@/server/databases/database-schemas";
+import { fieldSchema } from "@/server/databases/field-schemas";
+import { navigationSchema } from "@/server/databases/navigation-schemas";
+import { rowSchema, rowsSchema } from "@/server/databases/row-schemas";
+import { candidatesSchema, grantSchema } from "@/server/databases/sharing-schemas";
+import { overviewSchema, tableSchema } from "@/server/databases/table-schemas";
+import { commentSchema, timelineSchema } from "@/server/databases/timeline-schemas";
 
 type Result = { readonly data: unknown };
 
