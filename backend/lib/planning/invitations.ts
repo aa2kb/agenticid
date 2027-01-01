@@ -55,7 +55,13 @@ export function whenText(event: Pick<EventRow, "allDay" | "startsAt" | "endsAt" 
 
 const stamp = (instant: Date) => instant.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
 const compact = (day: string) => day.replace(/-/g, "");
-const escape = (text: string) => text.replace(/\\/g, "\\\\").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+/** A text value (RFC 5545, 3.3.11): backslash, semicolon, comma and line break are escaped. */
+const escape = (text: string) => text.replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
+/** A parameter value (RFC 5545, 3.2) has no escapes: separators need quotes around it, and it cannot hold a quote or a line break. */
+const parameter = (text: string) => {
+  const value = text.replace(/"/g, "'").replace(/[\r\n]+/g, " ");
+  return /[:;,]/.test(value) ? `"${value}"` : value;
+};
 
 /** Folds a content line to 75 bytes, as the iCalendar format asks (continuation lines start with a space). */
 function fold(line: string): string[] {
@@ -95,7 +101,7 @@ export function icsFor(event: EventRow, organizer: { name: string; address: stri
     ...(event.repeat === "none" ? [] : [`RRULE:FREQ=${event.repeat.toUpperCase()}`]),
     ...(event.location ? [`LOCATION:${escape(event.location)}`] : []),
     `DESCRIPTION:${escape([event.notes, cancel ? "" : `Answer: ${link}`].filter(Boolean).join("\n\n"))}`,
-    `ORGANIZER;CN=${escape(organizer.name || organizer.address)}:mailto:${organizer.address}`,
+    `ORGANIZER;CN=${parameter(organizer.name || organizer.address)}:mailto:${organizer.address}`,
     ...(cancel ? [`ATTENDEE:mailto:${guestEmail}`] : []),
     `STATUS:${cancel ? "CANCELLED" : "CONFIRMED"}`,
     "END:VEVENT",

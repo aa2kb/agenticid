@@ -188,13 +188,23 @@ describe("the .ics file and the words", () => {
   const row = (extra: Record<string, unknown> = {}) =>
     ({ id: "ce_1", workspaceId: "w", ownerAgentId: "a", title: "Offsite, day; one", notes: "Line 1\nLine 2", location: "Room 4", allDay: false, startsAt: new Date("2026-12-14T05:00:00Z"), endsAt: new Date("2026-12-14T05:30:00Z"), repeat: "none", createdAt: new Date("2026-12-01T00:00:00Z"), updatedAt: new Date("2026-12-02T00:00:00Z"), ...extra }) as never;
 
+  it("escapes text and quotes the organizer's name as iCalendar asks", () => {
+    const file = (name: string, extra = {}) => icsFor(row(extra), { name, address: "ann@mail.agenticid.cloud" }, "invite", "g@example.com", "https://x.test/r");
+    const text = file("Ann", { title: "a\\b;c,d", location: "Floor 2; Room 4", notes: "x;y\r\nz" });
+    expect(text).toContain("SUMMARY:a\\\\b\\;c\\,d\r\n");
+    expect(text).toContain("LOCATION:Floor 2\\; Room 4\r\n");
+    expect(text).toContain("DESCRIPTION:x\\;y\\nz\\n\\nAnswer: https://x.test/r\r\n");
+    expect(file("Lee; Ann")).toContain('ORGANIZER;CN="Lee; Ann":mailto:ann@mail.agenticid.cloud\r\n');
+    expect(file('Ann "A" Lee')).toContain("ORGANIZER;CN=Ann 'A' Lee:mailto:ann@mail.agenticid.cloud\r\n");
+  });
+
   it("writes a timed, a repeating and an all-day event, and a cancellation", () => {
     const timed = icsFor(row(), { name: "Ann", address: "ann@mail.agenticid.cloud" }, "invite", "g@example.com", "https://app.agenticid.cloud/rsvp/t");
     expect(timed).toContain("METHOD:PUBLISH\r\n");
     expect(timed).toContain("UID:ce_1@mail.agenticid.cloud\r\n");
     expect(timed).toContain("DTSTART:20261214T050000Z\r\n");
     expect(timed).toContain("DTEND:20261214T053000Z\r\n");
-    expect(timed).toContain("SUMMARY:Offsite\\, day; one\r\n");
+    expect(timed).toContain("SUMMARY:Offsite\\, day\\; one\r\n");
     expect(timed).toContain("DESCRIPTION:Line 1\\nLine 2\\n\\nAnswer: https://app.agenticid.cloud/rsvp/t\r\n");
     expect(timed).toContain("ORGANIZER;CN=Ann:mailto:ann@mail.agenticid.cloud\r\n");
     expect(timed).not.toContain("RRULE");
