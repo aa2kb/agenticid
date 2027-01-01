@@ -1,30 +1,94 @@
 #!/usr/bin/env node
 
-// cli/src/bin.ts
-import { constants } from "node:fs";
-import { open, chmod, mkdir, readFile, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { dirname, join } from "node:path";
-import { createInterface } from "node:readline";
+// cli/src/can-target.ts
+var GROUPS = /* @__PURE__ */ new Set([
+  "drive",
+  "databases",
+  "repos",
+  "items",
+  "search",
+  "mail"
+]);
+var READS = /* @__PURE__ */ new Set([
+  "list",
+  "get",
+  "connect",
+  "activity",
+  "timeline",
+  "overview",
+  "usage",
+  "candidates",
+  "ls",
+  "info",
+  "download",
+  "resolve",
+  "search",
+  "read",
+  "thread",
+  "threads",
+  "attachment"
+]);
+function canTarget([group = "", ...rest]) {
+  return GROUPS.has(group) && READS.has(rest.at(-1) ?? group);
+}
 
-// backend/lib/shared/is-record.ts
-var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+// cli/src/add-target-flag.ts
+var TARGET_FLAG = {
+  name: "agent",
+  type: "string",
+  description: "Read for agent id or slug (Admin for another agent)"
+};
+function addTargetFlag(command) {
+  return canTarget(command.path) ? { ...command, flags: [...command.flags, TARGET_FLAG] } : command;
+}
 
-// backend/lib/shared/parse-json.ts
-function parseJson(text) {
-  try {
-    return JSON.parse(text);
-  } catch (error) {
-    if (error instanceof SyntaxError) return void 0;
-    throw error;
+// cli/src/api/write-query.ts
+function writeQuery(values) {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries({ ...values })) {
+    const isList = Array.isArray(value);
+    for (const item of Array.isArray(value) ? value : [value]) {
+      if (item !== void 0 && (isList || item !== "")) query.append(name, String(item));
+    }
   }
+  const text2 = query.toString();
+  return text2 === "" ? "" : `?${text2}`;
 }
 
-// backend/lib/shared/json-object.ts
-function jsonObject(text) {
-  const value = parseJson(text);
-  return isRecord(value) ? value : {};
+// cli/src/api/write-operation-request.ts
+function writeOperationRequest(name, input) {
+  const { path: parts = {}, query = {}, body, bytes, key } = input;
+  const values = new Map(Object.entries({ ...parts }));
+  const [method = "", template = ""] = name.split(" ");
+  const path = template.replaceAll(
+    /\{(?<part>\w+)\}/gu,
+    (_, part) => encodeURIComponent(values.get(part) ?? "")
+  );
+  return { method, path: `${path}${writeQuery(query)}`, body, bytes, key };
 }
+
+// cli/src/api/request-unchecked.ts
+async function requestUnchecked(context, name, input) {
+  const response = await context.send(writeOperationRequest(name, input));
+  const answer = await response.json();
+  return answer;
+}
+
+// cli/src/api/request.ts
+async function request(context, name, input) {
+  return requestUnchecked(context, name, input);
+}
+
+// cli/src/flags/page-flags.ts
+var CURSOR_FLAG = {
+  name: "cursor",
+  type: "string",
+  description: "The `next` value of the previous page"
+};
+var PAGE_FLAGS = [
+  { name: "limit", type: "number", description: "How many (default 25)" },
+  CURSOR_FLAG
+];
 
 // cli/src/types.ts
 var CliError = class extends Error {
@@ -40,117 +104,1043 @@ var CliError = class extends Error {
 };
 var EXIT = { ok: 0, usage: 1, signIn: 2, refused: 3, network: 4 };
 
-// cli/src/api-refusal.ts
-var TOO_MANY_REQUESTS = 429;
-var SIGNED_OUT = 401;
-function cooldownOf(response, body) {
-  const { nextAllowedAt, serverTime } = body;
-  if (response.status !== TOO_MANY_REQUESTS) return void 0;
-  if (typeof nextAllowedAt !== "string" || typeof serverTime !== "string") return void 0;
-  return { nextAllowedAt, serverTime, retryAfter: Number(response.headers.get("retry-after")) };
-}
-async function apiRefusal(response) {
-  const body = jsonObject(await response.text());
-  const { code, message } = isRecord(body.error) ? body.error : {};
-  const own = typeof code === "string" && typeof message === "string" && code !== "" && message !== "";
-  return new CliError(
-    own ? code : `http_${response.status}`,
-    own ? message : `The API answered ${response.status}`,
-    response.status === SIGNED_OUT ? EXIT.signIn : EXIT.refused,
-    cooldownOf(response, body)
-  );
+// cli/src/flags/usage-error.ts
+function usageError(message) {
+  return new CliError("usage", message, EXIT.usage);
 }
 
-// cli/src/args.ts
-var GLOBAL_FLAGS = [
-  { name: "json", type: "boolean", description: "Print JSON (the default when output is piped)" },
-  {
-    name: "workspace",
-    type: "string",
-    description: "Which workspace in ~/.agenticid/config.yaml (overrides AGENTICID_WORKSPACE, current .agenticid and default_workspace)"
-  },
-  {
-    name: "agent",
-    type: "string",
-    description: "Act as this agent ID, with its saved key (overrides AGENTICID_AGENT, current .agenticid and default_agent; without one, the workspace's main key)"
-  },
-  {
-    name: "profile",
-    type: "string",
-    description: "Same as --workspace (its older name); use it on commands with their own --workspace"
-  },
-  {
-    name: "api-url",
-    type: "string",
-    description: "API address (default: https://app.agenticid.cloud, or AGENTICID_API_URL)"
-  },
-  { name: "help", type: "boolean", short: "h", description: "Show help for this command" }
-];
-var globalFlags = (own) => GLOBAL_FLAGS.filter((g) => !own.some((f) => f.name === g.name));
-var usage = (message) => new CliError("usage", message, EXIT.usage);
-function parseArgs(args, flags) {
-  const known = new Map(flags.map((f) => [f.name, f]));
-  const shorts = new Map(flags.filter((f) => f.short).map((f) => [f.short, f]));
-  const parsed = { positionals: [], flags: {} };
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === "--") {
-      parsed.positionals.push(...args.slice(i + 1));
-      break;
-    }
-    let flag;
-    let inline;
-    let negated = false;
-    if (arg.startsWith("--")) {
-      const [rawName, ...rest] = arg.slice(2).split("=");
-      let name = rawName;
-      if (rest.length > 0) inline = rest.join("=");
-      if (!known.has(name) && name.startsWith("no-") && known.get(name.slice(3))?.type === "boolean") {
-        name = name.slice(3);
-        negated = true;
-      }
-      flag = known.get(name);
-      if (!flag) throw usage(`Unknown flag --${rawName}`);
-    } else if (arg.length === 2 && arg.startsWith("-") && !/^-\d/.test(arg)) {
-      flag = shorts.get(arg.slice(1));
-      if (!flag) throw usage(`Unknown flag ${arg}`);
-    } else {
-      parsed.positionals.push(arg);
-      continue;
-    }
-    if (flag.type === "boolean") {
-      if (inline !== void 0 && !["true", "false"].includes(inline)) {
-        throw usage(`--${flag.name} takes no value`);
-      }
-      parsed.flags[flag.name] = negated ? false : inline !== "false";
-      continue;
-    }
-    const value = inline ?? args[++i];
-    if (value === void 0 || inline === void 0 && value.startsWith("--")) {
-      throw usage(`--${flag.name} needs a value`);
-    }
-    if (flag.type === "number") {
-      const n = Number(value);
-      if (!Number.isFinite(n) || !Number.isInteger(n)) {
-        throw usage(`--${flag.name} must be a whole number`);
-      }
-      parsed.flags[flag.name] = n;
-    } else if (flag.type === "list") {
-      const list2 = parsed.flags[flag.name] ?? [];
-      parsed.flags[flag.name] = [
-        ...list2,
-        ...value.split(",").map((s) => s.trim()).filter(Boolean)
-      ];
-    } else if (flag.type === "repeat") {
-      parsed.flags[flag.name] = [
-        ...parsed.flags[flag.name] ?? [],
-        value
-      ];
-    } else {
-      parsed.flags[flag.name] = value;
-    }
+// cli/src/flags/read-argument.ts
+function readArgument({ parsed }, place) {
+  const value = parsed.positionals[place];
+  if (value === void 0 || value === "") throw usageError("Missing argument");
+  return value;
+}
+
+// cli/src/flags/read-number.ts
+function readNumber({ parsed }, name) {
+  const value = parsed.flags[name];
+  return typeof value === "number" ? value : void 0;
+}
+
+// cli/src/flags/read-text.ts
+function readText({ parsed }, name) {
+  const value = parsed.flags[name];
+  return typeof value === "string" ? value : void 0;
+}
+
+// cli/src/flags/read-page.ts
+function readPage(context) {
+  return { limit: readNumber(context, "limit"), cursor: readText(context, "cursor") };
+}
+
+// cli/src/output/clip-text.ts
+function clipText(text2, length) {
+  const line = text2.replaceAll(/\s+/gu, " ").trim();
+  return line.length > length ? `${line.slice(0, length - 1)}\u2026` : line;
+}
+
+// cli/src/output/describe-next-page.ts
+function describeNextPage({ next }) {
+  return next === void 0 || next === null || next === "" ? "" : `More: --cursor ${next}
+`;
+}
+
+// cli/src/output/draw-table.ts
+function drawTable(rows, header) {
+  const all = [header, ...rows];
+  const widths = header.map((_, i) => Math.max(...all.map((row) => (row[i] ?? "").length)));
+  const lines = all.map((row) => {
+    const cells = row.map((cell, i) => i === row.length - 1 ? cell : cell.padEnd(widths[i] ?? 0));
+    return cells.join("  ").trimEnd();
+  });
+  return `${lines.join("\n")}
+`;
+}
+
+// cli/src/output/draw-list.ts
+function drawList({ rows, header, empty }) {
+  return rows.length > 0 ? drawTable(rows, header) : `${empty}
+`;
+}
+
+// cli/src/output/write-json.ts
+function writeJson(value) {
+  return `${JSON.stringify(value, null, 2)}
+`;
+}
+
+// cli/src/output/show-answer.ts
+function showAnswer({ io, json }, answer, describe) {
+  io.out(json ? writeJson(answer) : describe());
+}
+
+// cli/src/output/write-time.ts
+function writeTime(time) {
+  return time.replace("T", " ").replace(/:\d\d(?:\.\d+)?Z$/u, "Z");
+}
+
+// cli/src/teams/team-arguments.ts
+var TEAM_ARGUMENT = {
+  name: "team",
+  description: "Team id (tm_\u2026) or its exact name",
+  required: true
+};
+var AGENT_ARGUMENT = {
+  name: "agent",
+  description: "Agent id or slug",
+  required: true
+};
+
+// cli/src/commands/agents/activity.ts
+var TITLE_LENGTH = 70;
+function drawEvent({ id, at, type, title }) {
+  return [id, writeTime(at), type, clipText(title, TITLE_LENGTH)];
+}
+var agentsActivity = {
+  path: ["agents", "activity"],
+  summary: "List an agent's activity (received email, files, team, calendar, task and database actions), newest first, as far as you may see it",
+  example: "agenticid agents activity ada --type email --limit 10",
+  positionals: [AGENT_ARGUMENT],
+  flags: [
+    {
+      name: "type",
+      type: "string",
+      description: "email, file, team, calendar, tasks, database, repo, comment, search, keys or profile (default: all)"
+    },
+    ...PAGE_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/agents/{id}/activity", {
+      path: { id: readArgument(context, 0) },
+      query: { type: readText(context, "type"), ...readPage(context) }
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.events.map((event) => drawEvent(event));
+      const header = ["ID", "WHEN", "TYPE", "WHAT"];
+      return drawList({ rows, header, empty: "No activity" }) + describeNextPage(answer);
+    });
   }
-  return parsed;
+};
+
+// cli/src/agents/write-avatar.ts
+function writeAvatar({ shape, eyes, color }) {
+  return `${shape} / ${eyes} / ${color}`;
+}
+
+// cli/src/commands/agents/avatar/get.ts
+var agentsAvatarGet = {
+  path: ["agents", "avatar", "get"],
+  summary: "Show an agent's avatar",
+  example: "agenticid agents avatar get ada",
+  positionals: [AGENT_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const { agent } = await request(context, "GET /v1/agents/{id}/profile", { path });
+    const { avatar } = agent;
+    showAnswer(context, { avatar }, () => `${writeAvatar(avatar)}
+`);
+  }
+};
+
+// cli/src/commands/agents/avatar/randomize.ts
+var agentsAvatarRandomize = {
+  path: ["agents", "avatar", "randomize"],
+  summary: "Pick and save a random avatar",
+  example: "agenticid agents avatar randomize ada",
+  positionals: [AGENT_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "POST /v1/agents/{id}/avatar/randomize", { path });
+    showAnswer(context, answer, () => `Avatar saved: ${writeAvatar(answer.avatar)}
+`);
+  }
+};
+
+// cli/src/agents/avatar-flags.ts
+var AVATAR_FLAGS = [
+  {
+    name: "avatar-shape",
+    type: "string",
+    description: "round, clover, soft, star, cloud or ripple"
+  },
+  { name: "avatar-eyes", type: "string", description: "oval, round or relaxed" },
+  { name: "avatar-color", type: "string", description: "emerald, blue, violet, amber or rose" }
+];
+
+// cli/src/flags/has-values.ts
+function hasValues(body) {
+  return Object.values(body).some((value) => value !== void 0);
+}
+
+// cli/src/flags/read-filled-text.ts
+function readFilledText(context, name) {
+  const value = readText(context, name);
+  return value === "" ? void 0 : value;
+}
+
+// cli/src/agents/read-avatar.ts
+function readAvatar(context) {
+  const avatar = {
+    shape: readFilledText(context, "avatar-shape"),
+    eyes: readFilledText(context, "avatar-eyes"),
+    color: readFilledText(context, "avatar-color")
+  };
+  return hasValues(avatar) ? avatar : void 0;
+}
+
+// cli/src/commands/agents/avatar/set.ts
+var agentsAvatarSet = {
+  path: ["agents", "avatar", "set"],
+  summary: "Save an agent's avatar (the agent itself or a manager key); what you leave out keeps its value",
+  example: "agenticid agents avatar set ada --avatar-shape clover --avatar-eyes round --avatar-color rose",
+  positionals: [AGENT_ARGUMENT],
+  flags: AVATAR_FLAGS,
+  auth: true,
+  run: async (context) => {
+    const body = readAvatar(context);
+    if (!body) {
+      throw usageError("Give at least one of --avatar-shape, --avatar-eyes, --avatar-color");
+    }
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "PUT /v1/agents/{id}/avatar", { path, body });
+    showAnswer(context, answer, () => `Avatar saved: ${writeAvatar(answer.avatar)}
+`);
+  }
+};
+
+// cli/src/agents/agent-flags.ts
+var ROLE_FLAG = {
+  name: "role",
+  type: "string",
+  description: "Admin only: agent or admin. Changes access for every key of the agent immediately."
+};
+var AGENT_FLAGS = [
+  { name: "name", type: "string", description: "Display name" },
+  { name: "title", type: "string", description: "Job title" },
+  { name: "team", type: "string", description: "Team" },
+  { name: "manager", type: "string", description: "Manager: an agent id or slug, or `none`" },
+  {
+    name: "can-create-teams",
+    type: "boolean",
+    description: "Whether the agent may create teams (--no-can-create-teams switches it off; manager key)"
+  },
+  ...AVATAR_FLAGS
+];
+
+// cli/src/flags/read-switch.ts
+function readSwitch({ parsed }, name) {
+  const value = parsed.flags[name];
+  return typeof value === "boolean" ? value : void 0;
+}
+
+// cli/src/api/not-found.ts
+function notFound(message) {
+  return new CliError("not_found", message, EXIT.refused);
+}
+
+// cli/src/agents/find-agent-id.ts
+var MOST = 200;
+async function findAgentId(context, reference) {
+  if (reference.startsWith("ag_")) return reference;
+  const [slug] = reference.split(/[.@]/u);
+  const { agents } = await request(context, "GET /v1/agents", { query: { q: slug, limit: MOST } });
+  const found = agents.find((agent) => agent.slug === reference || agent.address === reference);
+  if (found) return found.id;
+  throw notFound(`No agent "${reference}" in your workspace`);
+}
+
+// cli/src/agents/read-profile.ts
+async function readManagerId(context) {
+  const manager = readText(context, "manager");
+  if (manager === void 0) return void 0;
+  return manager === "none" ? null : findAgentId(context, manager);
+}
+async function readProfile(context) {
+  return {
+    avatar: readAvatar(context),
+    canCreateTeams: readSwitch(context, "can-create-teams"),
+    displayName: readText(context, "name"),
+    title: readText(context, "title"),
+    team: readText(context, "team"),
+    managerId: await readManagerId(context)
+  };
+}
+
+// cli/src/flags/read-list.ts
+function readList({ parsed }, name) {
+  const value = parsed.flags[name];
+  return Array.isArray(value) ? value : [];
+}
+
+// cli/src/flags/require-text.ts
+function requireText(context, name) {
+  const value = readFilledText(context, name);
+  if (value === void 0) throw usageError(`--${name} is required`);
+  return value;
+}
+
+// cli/src/teams/find-team-id.ts
+var MOST2 = 100;
+async function findTeamId(context, reference) {
+  if (reference.startsWith("tm_")) return reference;
+  const { teams } = await request(context, "GET /v1/teams", {
+    query: { q: reference, status: "all", limit: MOST2 }
+  });
+  const name = reference.toLowerCase();
+  const [found, ...others] = teams.filter((team) => team.name.toLowerCase() === name);
+  if (found && others.length === 0) return found.id;
+  throw notFound(`No single team named "${reference}" (use its id, which starts with tm_)`);
+}
+
+// cli/src/commands/agents/create.ts
+async function readTeamIds(context) {
+  const teams = readList(context, "teams");
+  const ids = await Promise.all(teams.map(async (team) => findTeamId(context, team)));
+  return ids.length > 0 ? ids : void 0;
+}
+var agentsCreate = {
+  path: ["agents", "create"],
+  summary: "Create an agent and its mail address (needs a manager key)",
+  example: 'agenticid agents create --slug billing-bot --name "Billing Bot" --teams Finance,Research',
+  positionals: [],
+  flags: [
+    {
+      name: "slug",
+      type: "string",
+      description: "The address part: <slug>.<workspace>@mail.agenticid.cloud"
+    },
+    {
+      name: "teams",
+      type: "list",
+      description: "Teams to join at creation (ids or names, repeat or separate with commas); every agent is in All Agents anyway. --team is the free-text label"
+    },
+    ...AGENT_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const teamIds = await readTeamIds(context);
+    const names = { slug: requireText(context, "slug"), displayName: requireText(context, "name") };
+    const answer = await request(context, "POST /v1/agents", {
+      body: { ...await readProfile(context), ...names, teamIds }
+    });
+    const { displayName, address } = answer.agent;
+    showAnswer(context, answer, () => `Created ${displayName} <${address ?? ""}>
+`);
+  }
+};
+
+// cli/src/agents/read-agent-id.ts
+async function readAgentId(context) {
+  return findAgentId(context, readArgument(context, 0));
+}
+
+// cli/src/flags/is-on.ts
+function isOn({ parsed }, name) {
+  return parsed.flags[name] === true;
+}
+
+// cli/src/flags/confirm-action.ts
+var YES_FLAG = {
+  name: "yes",
+  type: "boolean",
+  description: "Confirm (needed because this cannot be undone)"
+};
+function confirmAction(context, action) {
+  if (isOn(context, "yes")) return;
+  throw usageError(`${action} cannot be undone. Run it again with --yes to confirm`);
+}
+
+// cli/src/commands/agents/deactivate.ts
+var agentsDeactivate = {
+  path: ["agents", "deactivate"],
+  summary: "Deactivate an agent for good and revoke its keys (needs a manager key)",
+  example: "agenticid agents deactivate billing-bot --yes",
+  positionals: [{ name: "agent", description: "Agent id, slug or address", required: true }],
+  flags: [YES_FLAG],
+  auth: true,
+  run: async (context) => {
+    confirmAction(context, "Deactivating an agent");
+    const path = { id: await readAgentId(context) };
+    const answer = await request(context, "DELETE /v1/agents/{id}", { path });
+    showAnswer(context, answer, () => `Deactivated ${answer.agent.displayName}
+`);
+  }
+};
+
+// cli/src/output/draw-fields.ts
+var WIDTH = 8;
+function drawFields(fields, width = WIDTH) {
+  const lines = fields.map(
+    ([label, value]) => value === void 0 || value === null ? "" : `${label.padEnd(width)} ${value}
+`
+  );
+  return lines.join("");
+}
+
+// cli/src/output/draw-card.ts
+function drawCard({ heading, fields, width, text: text2 = "" }) {
+  const paragraph = text2 === "" ? "" : `
+${text2}
+`;
+  return `${heading}
+${drawFields(fields, width)}${paragraph}`;
+}
+
+// cli/src/commands/agents/event.ts
+function describeEvent(event) {
+  return drawCard({
+    heading: event.title,
+    fields: [
+      ["When", writeTime(event.at)],
+      ["Type", `${event.type} (${event.action})`],
+      ["By", event.actor?.name ?? "system"],
+      ["Source", event.source ?? "not available to you"]
+    ]
+  });
+}
+var agentsEvent = {
+  path: ["agents", "event"],
+  summary: "Show the details of one activity event, with the link to its source when you may open it",
+  example: "agenticid agents event ada email:msg_abc123",
+  positionals: [
+    AGENT_ARGUMENT,
+    { name: "eventId", description: "Event id from `agents activity`", required: true }
+  ],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/agents/{id}/activity/{eventId}", {
+      path: { id: readArgument(context, 0), eventId: readArgument(context, 1) }
+    });
+    const { event } = answer;
+    showAnswer(context, answer, () => describeEvent(event) + writeJson(event.detail));
+  }
+};
+
+// cli/src/commands/agents/get.ts
+function describeAgent(agent) {
+  return drawCard({
+    heading: `${agent.displayName} <${agent.address ?? ""}>`,
+    fields: [
+      ["Id", agent.id],
+      ["Role", agent.role],
+      ["Status", agent.status],
+      ["Title", agent.title],
+      ["Team", agent.team],
+      ["Manager", agent.managerId ?? "none"]
+    ]
+  });
+}
+var agentsGet = {
+  path: ["agents", "get"],
+  summary: "Show one agent",
+  example: "agenticid agents get billing-bot",
+  positionals: [{ name: "agent", description: "Agent id, slug or address", required: true }],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: await readAgentId(context) };
+    const answer = await request(context, "GET /v1/agents/{id}", { path });
+    showAnswer(context, answer, () => describeAgent(answer.agent));
+  }
+};
+
+// cli/src/teams/read-team-flag.ts
+async function readTeamFlag(context) {
+  const team = readFilledText(context, "team");
+  return team === void 0 ? void 0 : findTeamId(context, team);
+}
+
+// cli/src/commands/agents/list.ts
+function drawAgent({ slug, displayName, status, address, title }) {
+  return [slug, displayName, status, address ?? "", title];
+}
+var agentsList = {
+  path: ["agents", "list"],
+  summary: "List the agents of your workspace, with search, a team filter and pages",
+  example: "agenticid agents list --team Research --q ada --limit 10",
+  positionals: [],
+  flags: [
+    { name: "q", type: "string", description: "Name, slug, title or team contains this text" },
+    {
+      name: "team",
+      type: "string",
+      description: "Only members of this team (id or name); All Agents (tm_all_\u2026) lists every active agent"
+    },
+    {
+      name: "status",
+      type: "string",
+      description: "active, suspended, deactivated or all (default all)"
+    },
+    { name: "limit", type: "number", description: "How many (1 to 200, default 100)" },
+    { name: "cursor", type: "string", description: "The `next` value of the previous page" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const teamId = await readTeamFlag(context);
+    const answer = await request(context, "GET /v1/agents", {
+      query: {
+        q: readText(context, "q"),
+        teamId,
+        status: readText(context, "status"),
+        ...readPage(context)
+      }
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.agents.map((agent) => drawAgent(agent));
+      const header = ["SLUG", "NAME", "STATUS", "ADDRESS", "TITLE"];
+      return drawTable(rows, header) + describeNextPage(answer);
+    });
+  }
+};
+
+// cli/src/commands/agents/profile.ts
+function describeCounts({ counts }) {
+  const { all, email, files, teams, calendar, tasks, databases, repositories, profile } = counts;
+  return `${all} (email ${email}, files ${files}, teams ${teams}, calendar ${calendar}, tasks ${tasks}, databases ${databases}, repositories ${repositories}, profile ${profile})`;
+}
+function describeProfile(answer) {
+  const { agent } = answer;
+  const teams = answer.teams.map(({ name, role }) => `${name} (${role})`);
+  return drawCard({
+    heading: `${agent.displayName} <${agent.address ?? ""}>`,
+    fields: [
+      ["Avatar", writeAvatar(agent.avatar)],
+      ["Teams", teams.length > 0 ? teams.join(", ") : "none"],
+      ["Activity", describeCounts(answer)]
+    ]
+  });
+}
+var agentsProfile = {
+  path: ["agents", "profile"],
+  summary: "Show an agent's profile: avatar, teams and what you may see of its activity",
+  example: "agenticid agents profile ada",
+  positionals: [AGENT_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/agents/{id}/profile", { path });
+    showAnswer(context, answer, () => describeProfile(answer));
+  }
+};
+
+// cli/src/commands/agents/reactivate.ts
+var agentsReactivate = {
+  path: ["agents", "reactivate"],
+  summary: "Reactivate a deactivated agent (needs a manager key); it rejoins All Agents, and needs new keys",
+  example: "agenticid agents reactivate billing-bot",
+  positionals: [AGENT_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "POST /v1/agents/{id}/reactivate", { path });
+    showAnswer(context, answer, () => `Reactivated ${answer.agent.displayName}
+`);
+  }
+};
+
+// cli/src/commands/agents/update.ts
+var agentsUpdate = {
+  path: ["agents", "update"],
+  summary: "Change role (Admin) or profile fields (manager)",
+  example: 'agenticid agents update billing-bot --title "Accountant"',
+  positionals: [{ name: "agent", description: "Agent id, slug or address", required: true }],
+  flags: [...AGENT_FLAGS, ROLE_FLAG],
+  auth: true,
+  run: async (context) => {
+    const body = { ...await readProfile(context), role: readText(context, "role") };
+    if (!hasValues(body)) {
+      throw usageError("Give at least one of --name, --title, --team, --manager, --role");
+    }
+    const path = { id: await readAgentId(context) };
+    const answer = await request(context, "PATCH /v1/agents/{id}", { path, body });
+    showAnswer(context, answer, () => `Updated ${answer.agent.displayName}
+`);
+  }
+};
+
+// cli/src/commands/agents/index.ts
+var AGENTS_COMMANDS = [
+  agentsList,
+  agentsGet,
+  agentsCreate,
+  agentsUpdate,
+  agentsDeactivate,
+  agentsProfile,
+  agentsActivity,
+  agentsEvent,
+  agentsAvatarGet,
+  agentsAvatarSet,
+  agentsAvatarRandomize,
+  agentsReactivate
+];
+
+// cli/src/planning/agent-flag.ts
+var AGENT = {
+  name: "agent",
+  type: "string",
+  description: "Whose calendar or tasks: agent id or slug (default: you). Changing someone else's needs a manager key"
+};
+
+// cli/src/planning/read-owner.ts
+function readOwner(context) {
+  return { agent: readText(context, "agent") };
+}
+
+// cli/src/commands/calendar/deadlines.ts
+var TITLE_LENGTH2 = 50;
+function drawDeadline({ date, taskId, title, priority, list }) {
+  return [date, taskId, clipText(title, TITLE_LENGTH2), priority, list.name];
+}
+var calendarDeadlines = {
+  path: ["calendar", "deadlines"],
+  summary: "List open tasks assigned to the agent with a due date (the calendar's task-deadline overlay)",
+  example: "agenticid calendar deadlines --from 2026-12-01 --to 2026-12-31",
+  positionals: [],
+  flags: [
+    AGENT,
+    { name: "from", type: "string", description: "First day, YYYY-MM-DD" },
+    { name: "to", type: "string", description: "Last day, YYYY-MM-DD" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/calendar/task-deadlines", {
+      query: {
+        ...readOwner(context),
+        from: readText(context, "from"),
+        to: readText(context, "to")
+      }
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.deadlines.map((deadline) => drawDeadline(deadline));
+      const header = ["DUE", "TASK ID", "TITLE", "PRIORITY", "LIST"];
+      return drawList({ rows, header, empty: "No task deadlines" });
+    });
+  }
+};
+
+// cli/src/calendar/event-flags.ts
+var EVENT_FLAGS = [
+  { name: "title", type: "string", description: "Event title" },
+  {
+    name: "start",
+    type: "string",
+    description: "Start: 2026-12-14T09:00:00+04:00 (a time without an offset is Dubai time), or a day for an all-day event"
+  },
+  {
+    name: "end",
+    type: "string",
+    description: "End: after the start (timed), or the last day (all-day). Default: one hour after start / the start day"
+  },
+  {
+    name: "all-day",
+    type: "boolean",
+    description: "A whole-day event (--no-all-day for a timed one)"
+  },
+  { name: "repeat", type: "string", description: "none, daily, weekly or monthly" },
+  {
+    name: "guest",
+    type: "list",
+    description: "Guest email address (repeat the flag or comma-separate). Agents of the workspace get an invitation"
+  },
+  { name: "location", type: "string", description: "A place or a meeting link" },
+  { name: "notes", type: "string", description: "Notes" }
+];
+
+// cli/src/calendar/read-event.ts
+function readEvent(context) {
+  const hasGuests = context.parsed.flags.guest !== void 0;
+  return {
+    title: readText(context, "title"),
+    start: readText(context, "start"),
+    end: readText(context, "end"),
+    allDay: readSwitch(context, "all-day"),
+    repeat: readText(context, "repeat"),
+    guests: hasGuests ? readList(context, "guest") : void 0,
+    location: readText(context, "location"),
+    notes: readText(context, "notes")
+  };
+}
+
+// cli/src/commands/calendar/events/create.ts
+var calendarEventsCreate = {
+  path: ["calendar", "events", "create"],
+  summary: "Create an event; you become the organizer",
+  example: 'agenticid calendar events create --title "Standup" --start 2026-12-14T09:00:00+04:00 --end 2026-12-14T09:30:00+04:00 --repeat weekly --guest ada@your-workspace.agenticid.cloud',
+  positionals: [],
+  flags: [AGENT, ...EVENT_FLAGS],
+  auth: true,
+  run: async (context) => {
+    const needed = { title: requireText(context, "title"), start: requireText(context, "start") };
+    const answer = await request(context, "POST /v1/calendar/events", {
+      query: readOwner(context),
+      body: { ...readEvent(context), ...needed }
+    });
+    showAnswer(context, answer, () => `Created ${answer.event.title} (${answer.event.id})
+`);
+  }
+};
+
+// cli/src/calendar/event-arguments.ts
+var EVENT_ARGUMENT = {
+  name: "event",
+  description: "Event id (ce_\u2026)",
+  required: true
+};
+var GUEST_LINK = {
+  name: "link",
+  description: "The answer link from the invitation email (https://app.agenticid.cloud/rsvp/<token>), or just its token",
+  required: true
+};
+
+// cli/src/commands/calendar/events/delete.ts
+var calendarEventsDelete = {
+  path: ["calendar", "events", "delete"],
+  summary: "Delete an event (organizer only); a repeating event loses every occurrence",
+  example: "agenticid calendar events delete ce_abc123",
+  positionals: [EVENT_ARGUMENT],
+  flags: [AGENT],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "DELETE /v1/calendar/events/{id}", {
+      path: { id: readArgument(context, 0) },
+      query: readOwner(context)
+    });
+    showAnswer(
+      context,
+      answer,
+      () => answer.occurrencesRemoved ? "Deleted the event and all its occurrences\n" : "Deleted\n"
+    );
+  }
+};
+
+// cli/src/output/skip-empty.ts
+function skipEmpty(text2) {
+  return text2 === "" ? void 0 : text2;
+}
+
+// cli/src/output/write-agent.ts
+function writeAgent(agent, none = "none") {
+  return agent === null ? none : `${agent.name} (${agent.slug})`;
+}
+
+// cli/src/commands/calendar/events/get.ts
+var WIDTH2 = 9;
+function describeGuests({ guests }) {
+  return guests.map(({ email, response }) => `${email} [${response}]`).join(", ");
+}
+function describeEvent2(event) {
+  const answered = event.response === null ? "" : ` (${event.response})`;
+  return drawCard({
+    heading: event.title,
+    width: WIDTH2,
+    fields: [
+      ["Id", event.id],
+      ["Start", event.start],
+      ["End", `${event.end}${event.allDay ? " (all day, last day)" : ""}`],
+      ["Repeat", event.repeat],
+      ["Organizer", writeAgent(event.organizer, "?")],
+      ["You are", `${event.role}${answered}`],
+      ["Where", skipEmpty(event.location)],
+      ["Guests", skipEmpty(describeGuests(event))]
+    ],
+    text: event.notes
+  });
+}
+var calendarEventsGet = {
+  path: ["calendar", "events", "get"],
+  summary: "Show one event you organize or were invited to",
+  example: "agenticid calendar events get ce_abc123",
+  positionals: [EVENT_ARGUMENT],
+  flags: [AGENT],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/calendar/events/{id}", {
+      path: { id: readArgument(context, 0) },
+      query: readOwner(context)
+    });
+    showAnswer(context, answer, () => describeEvent2(answer.event));
+  }
+};
+
+// cli/src/calendar/draw-event-page.ts
+function drawEvent2({ id, allDay, start, title, repeat, role, response }) {
+  return [
+    id,
+    allDay ? `${start} (all day)` : writeTime(start),
+    title,
+    repeat === "none" ? "" : repeat,
+    role === "guest" ? `guest: ${response ?? "none"}` : "organizer"
+  ];
+}
+function drawEventPage(page) {
+  const rows = page.events.map((event) => drawEvent2(event));
+  const header = ["ID", "WHEN", "TITLE", "REPEAT", "YOU"];
+  return drawList({ rows, header, empty: "No events" }) + describeNextPage(page);
+}
+
+// cli/src/planning/long-page-flags.ts
+var LONG_PAGE_FLAGS = [
+  { name: "limit", type: "number", description: "How many (default 100)" },
+  CURSOR_FLAG
+];
+
+// cli/src/commands/calendar/events/list.ts
+var calendarEventsList = {
+  path: ["calendar", "events", "list"],
+  summary: "List events on a calendar in a range (organized and invited to)",
+  example: "agenticid calendar events list --from 2026-12-01 --to 2027-01-01",
+  positionals: [],
+  flags: [
+    AGENT,
+    {
+      name: "from",
+      type: "string",
+      description: "Start of the range: a day or a time with an offset (default: today)"
+    },
+    {
+      name: "to",
+      type: "string",
+      description: "End of the range, exclusive (default: 62 days after --from; at most 400 days)"
+    },
+    ...LONG_PAGE_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/calendar/events", {
+      query: {
+        ...readOwner(context),
+        from: readText(context, "from"),
+        to: readText(context, "to"),
+        ...readPage(context)
+      }
+    });
+    showAnswer(context, answer, () => drawEventPage(answer));
+  }
+};
+
+// cli/src/commands/calendar/events/respond.ts
+var calendarEventsRespond = {
+  path: ["calendar", "events", "respond"],
+  summary: "Answer an invitation: accepted, tentative or declined",
+  example: "agenticid calendar events respond ce_abc123 --response tentative",
+  positionals: [EVENT_ARGUMENT],
+  flags: [
+    AGENT,
+    { name: "response", type: "string", description: "accepted, tentative or declined" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "POST /v1/calendar/events/{id}/respond", {
+      path: { id: readArgument(context, 0) },
+      query: readOwner(context),
+      body: { response: requireText(context, "response") }
+    });
+    const { title, response } = answer.event;
+    showAnswer(context, answer, () => `You answered ${response ?? "nothing"} to ${title}
+`);
+  }
+};
+
+// cli/src/commands/calendar/events/update.ts
+var calendarEventsUpdate = {
+  path: ["calendar", "events", "update"],
+  summary: "Change an event (organizer only); moving it asks every guest to answer again",
+  example: "agenticid calendar events update ce_abc123 --start 2026-12-15T10:00:00+04:00",
+  positionals: [EVENT_ARGUMENT],
+  flags: [
+    AGENT,
+    ...EVENT_FLAGS,
+    { name: "clear-guests", type: "boolean", description: "Remove every guest" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const noGuests = isOn(context, "clear-guests") ? { guests: [] } : {};
+    const body = { ...readEvent(context), ...noGuests };
+    if (!hasValues(body)) {
+      throw usageError("Give at least one thing to change, such as --title or --start");
+    }
+    const answer = await request(context, "PATCH /v1/calendar/events/{id}", {
+      path: { id: readArgument(context, 0) },
+      query: readOwner(context),
+      body
+    });
+    showAnswer(context, answer, () => `Updated ${answer.event.title} (${answer.event.id})
+`);
+  }
+};
+
+// cli/src/commands/calendar/invitations.ts
+var calendarInvitations = {
+  path: ["calendar", "invitations"],
+  summary: "List the events you were invited to (not the ones you organize)",
+  example: "agenticid calendar invitations --response needs_response",
+  positionals: [],
+  flags: [
+    AGENT,
+    {
+      name: "response",
+      type: "string",
+      description: "needs_response, accepted, tentative or declined"
+    },
+    { name: "from", type: "string", description: "Start of the range (default: today)" },
+    { name: "to", type: "string", description: "End of the range, exclusive" },
+    ...LONG_PAGE_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/calendar/invitations", {
+      query: {
+        ...readOwner(context),
+        response: readText(context, "response"),
+        from: readText(context, "from"),
+        to: readText(context, "to"),
+        ...readPage(context)
+      }
+    });
+    showAnswer(context, answer, () => drawEventPage(answer));
+  }
+};
+
+// cli/src/calendar/read-guest-token.ts
+var LINK = /\/rsvp\/(?<token>[\w-]+)\/?(?:[?#].*)?$/u;
+var TOKEN = /^[\w-]+$/u;
+function readGuestToken({ parsed }) {
+  const given = parsed.positionals[0] ?? "";
+  const token = LINK.exec(given)?.groups?.token;
+  if (token !== void 0) return token;
+  if (TOKEN.test(given)) return given;
+  throw usageError("Give the answer link from the invitation email, or its token");
+}
+
+// cli/src/commands/calendar/rsvp/answer.ts
+var calendarRsvpAnswer = {
+  path: ["calendar", "rsvp", "answer"],
+  summary: "Guest outside the workspace: answer accepted, tentative or declined on your private link (no sign-in, no key)",
+  example: "agenticid calendar rsvp answer https://app.agenticid.cloud/rsvp/<token> --response accepted",
+  positionals: [GUEST_LINK],
+  flags: [{ name: "response", type: "string", description: "accepted, tentative or declined" }],
+  run: async (context) => {
+    const path = { token: readGuestToken(context) };
+    const body = { response: requireText(context, "response") };
+    const answer = await request(context, "POST /v1/calendar/rsvp/{token}", {
+      path,
+      body,
+      key: null
+    });
+    showAnswer(context, answer, () => `You answered ${answer.response} to ${answer.title}
+`);
+  }
+};
+
+// cli/src/commands/calendar/rsvp/view.ts
+var WIDTH3 = 9;
+function describeInvitation(event) {
+  return drawCard({
+    heading: event.title,
+    width: WIDTH3,
+    fields: [
+      ["Organizer", event.organizer],
+      ["When", event.when],
+      ["Where", skipEmpty(event.location)],
+      ["You", `${event.guest} (${event.response})`]
+    ],
+    text: event.notes
+  });
+}
+var calendarRsvpView = {
+  path: ["calendar", "rsvp", "view"],
+  summary: "Guest outside the workspace: read the invitation behind your private link (no sign-in, no key)",
+  example: "agenticid calendar rsvp view https://app.agenticid.cloud/rsvp/<token>",
+  positionals: [GUEST_LINK],
+  flags: [],
+  run: async (context) => {
+    const path = { token: readGuestToken(context) };
+    const answer = await request(context, "GET /v1/calendar/rsvp/{token}", { path, key: null });
+    showAnswer(context, answer, () => describeInvitation(answer));
+  }
+};
+
+// cli/src/commands/calendar/index.ts
+var CALENDAR_COMMANDS = [
+  calendarEventsList,
+  calendarEventsGet,
+  calendarEventsCreate,
+  calendarEventsUpdate,
+  calendarEventsDelete,
+  calendarEventsRespond,
+  calendarRsvpView,
+  calendarRsvpAnswer,
+  calendarInvitations,
+  calendarDeadlines
+];
+
+// cli/src/help/describe-commands.ts
+var EXIT_CODES = { 0: "ok", 1: "usage", 2: "sign-in needed", 3: "API refused", 4: "network" };
+function describeOne({ path, summary, example, positionals, flags, auth }) {
+  return {
+    name: path.join(" "),
+    summary,
+    example,
+    arguments: positionals.map(({ name, description, required }) => ({
+      name,
+      description,
+      required: required === true
+    })),
+    flags: flags.map(({ name, type, description }) => ({ name, type, description })),
+    needsSignIn: auth === true
+  };
+}
+function describeCommands(commands2, version) {
+  return {
+    name: "agenticid",
+    version,
+    summary: "Email and identity for AI agents",
+    exitCodes: EXIT_CODES,
+    commands: commands2.map((command) => describeOne(command))
+  };
+}
+
+// cli/src/commands/commands.ts
+var commandsCommand = {
+  path: ["commands"],
+  summary: "Print every command, flag and example as JSON",
+  example: "agenticid commands | jq '.commands[].name'",
+  positionals: [],
+  flags: [],
+  run: ({ io, commands: commands2, version }) => {
+    io.out(writeJson(describeCommands(commands2, version)));
+  }
+};
+
+// cli/src/config/agent-entry.ts
+function agentEntry(key, name) {
+  return name === "" ? { api_key: key } : { api_key: key, name };
+}
+
+// cli/src/config/config.ts
+var DEFAULT_API_URL = "https://app.agenticid.cloud";
+var DEFAULT_WORKSPACE = "default";
+
+// cli/src/config/main-flag.ts
+var MAIN_FLAG = {
+  name: "main",
+  type: "boolean",
+  description: "The workspace's main (admin) key instead of an agent key"
+};
+
+// cli/src/config/open-workspace.ts
+function openWorkspace(config, name) {
+  const workspace = config.workspaces[name] ?? {};
+  config.workspaces[name] = workspace;
+  return workspace;
 }
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/nodes/identity.js
@@ -478,7 +1468,7 @@ var Directives = class _Directives {
     return tag[0] === "!" ? tag : `!<${tag}>`;
   }
   toString(doc) {
-    const lines6 = this.yaml.explicit ? [`%YAML ${this.yaml.version || "1.2"}`] : [];
+    const lines = this.yaml.explicit ? [`%YAML ${this.yaml.version || "1.2"}`] : [];
     const tagEntries = Object.entries(this.tags);
     let tagNames;
     if (doc && tagEntries.length > 0 && isNode(doc.contents)) {
@@ -494,9 +1484,9 @@ var Directives = class _Directives {
       if (handle === "!!" && prefix === "tag:yaml.org,2002:")
         continue;
       if (!doc || tagNames.some((tn) => tn.startsWith(prefix)))
-        lines6.push(`%TAG ${handle} ${prefix}`);
+        lines.push(`%TAG ${handle} ${prefix}`);
     }
-    return lines6.join("\n");
+    return lines.join("\n");
   }
 };
 Directives.defaultYaml = { explicit: false, version: "1.2" };
@@ -986,26 +1976,26 @@ var Collection = class extends NodeBase {
 };
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/stringify/stringifyComment.js
-var stringifyComment = (str2) => str2.replace(/^(?!$)(?: $)?/gm, "#");
+var stringifyComment = (str) => str.replace(/^(?!$)(?: $)?/gm, "#");
 function indentComment(comment, indent) {
   if (/^\n+$/.test(comment))
     return comment.substring(1);
   return indent ? comment.replace(/^(?! *$)/gm, indent) : comment;
 }
-var lineComment = (str2, indent, comment) => str2.endsWith("\n") ? indentComment(comment, indent) : comment.includes("\n") ? "\n" + indentComment(comment, indent) : (str2.endsWith(" ") ? "" : " ") + comment;
+var lineComment = (str, indent, comment) => str.endsWith("\n") ? indentComment(comment, indent) : comment.includes("\n") ? "\n" + indentComment(comment, indent) : (str.endsWith(" ") ? "" : " ") + comment;
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/stringify/foldFlowLines.js
 var FOLD_FLOW = "flow";
 var FOLD_BLOCK = "block";
 var FOLD_QUOTED = "quoted";
-function foldFlowLines(text, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
+function foldFlowLines(text2, indent, mode = "flow", { indentAtStart, lineWidth = 80, minContentWidth = 20, onFold, onOverflow } = {}) {
   if (!lineWidth || lineWidth < 0)
-    return text;
+    return text2;
   if (lineWidth < minContentWidth)
     minContentWidth = 0;
   const endStep = Math.max(1 + minContentWidth, 1 + lineWidth - indent.length);
-  if (text.length <= endStep)
-    return text;
+  if (text2.length <= endStep)
+    return text2;
   const folds = [];
   const escapedFolds = {};
   let end = lineWidth - indent.length;
@@ -1022,14 +2012,14 @@ function foldFlowLines(text, indent, mode = "flow", { indentAtStart, lineWidth =
   let escStart = -1;
   let escEnd = -1;
   if (mode === FOLD_BLOCK) {
-    i = consumeMoreIndentedLines(text, i, indent.length);
+    i = consumeMoreIndentedLines(text2, i, indent.length);
     if (i !== -1)
       end = i + endStep;
   }
-  for (let ch; ch = text[i += 1]; ) {
+  for (let ch; ch = text2[i += 1]; ) {
     if (mode === FOLD_QUOTED && ch === "\\") {
       escStart = i;
-      switch (text[i + 1]) {
+      switch (text2[i + 1]) {
         case "x":
           i += 3;
           break;
@@ -1046,12 +2036,12 @@ function foldFlowLines(text, indent, mode = "flow", { indentAtStart, lineWidth =
     }
     if (ch === "\n") {
       if (mode === FOLD_BLOCK)
-        i = consumeMoreIndentedLines(text, i, indent.length);
+        i = consumeMoreIndentedLines(text2, i, indent.length);
       end = i + indent.length + endStep;
       split = void 0;
     } else {
       if (ch === " " && prev && prev !== " " && prev !== "\n" && prev !== "	") {
-        const next = text[i + 1];
+        const next = text2[i + 1];
         if (next && next !== " " && next !== "\n" && next !== "	")
           split = i;
       }
@@ -1063,12 +2053,12 @@ function foldFlowLines(text, indent, mode = "flow", { indentAtStart, lineWidth =
         } else if (mode === FOLD_QUOTED) {
           while (prev === " " || prev === "	") {
             prev = ch;
-            ch = text[i += 1];
+            ch = text2[i += 1];
             overflow = true;
           }
           const j = i > escEnd + 1 ? i - 2 : escStart - 1;
           if (escapedFolds[j])
-            return text;
+            return text2;
           folds.push(j);
           escapedFolds[j] = true;
           end = j + endStep;
@@ -1083,39 +2073,39 @@ function foldFlowLines(text, indent, mode = "flow", { indentAtStart, lineWidth =
   if (overflow && onOverflow)
     onOverflow();
   if (folds.length === 0)
-    return text;
+    return text2;
   if (onFold)
     onFold();
-  let res = text.slice(0, folds[0]);
+  let res = text2.slice(0, folds[0]);
   for (let i2 = 0; i2 < folds.length; ++i2) {
     const fold = folds[i2];
-    const end2 = folds[i2 + 1] || text.length;
+    const end2 = folds[i2 + 1] || text2.length;
     if (fold === 0)
       res = `
-${indent}${text.slice(0, end2)}`;
+${indent}${text2.slice(0, end2)}`;
     else {
       if (mode === FOLD_QUOTED && escapedFolds[fold])
-        res += `${text[fold]}\\`;
+        res += `${text2[fold]}\\`;
       res += `
-${indent}${text.slice(fold + 1, end2)}`;
+${indent}${text2.slice(fold + 1, end2)}`;
     }
   }
   return res;
 }
-function consumeMoreIndentedLines(text, i, indent) {
+function consumeMoreIndentedLines(text2, i, indent) {
   let end = i;
   let start = i + 1;
-  let ch = text[start];
+  let ch = text2[start];
   while (ch === " " || ch === "	") {
     if (i < start + indent) {
-      ch = text[++i];
+      ch = text2[++i];
     } else {
       do {
-        ch = text[++i];
+        ch = text2[++i];
       } while (ch && ch !== "\n");
       end = i;
       start = i + 1;
-      ch = text[start];
+      ch = text2[start];
     }
   }
   return end;
@@ -1127,16 +2117,16 @@ var getFoldOptions = (ctx, isBlock2) => ({
   lineWidth: ctx.options.lineWidth,
   minContentWidth: ctx.options.minContentWidth
 });
-var containsDocumentMarker = (str2) => /^(%|---|\.\.\.)/m.test(str2);
-function lineLengthOverLimit(str2, lineWidth, indentLength) {
+var containsDocumentMarker = (str) => /^(%|---|\.\.\.)/m.test(str);
+function lineLengthOverLimit(str, lineWidth, indentLength) {
   if (!lineWidth || lineWidth < 0)
     return false;
   const limit = lineWidth - indentLength;
-  const strLen = str2.length;
+  const strLen = str.length;
   if (strLen <= limit)
     return false;
   for (let i = 0, start = 0; i < strLen; ++i) {
-    if (str2[i] === "\n") {
+    if (str[i] === "\n") {
       if (i - start > limit)
         return true;
       start = i + 1;
@@ -1153,11 +2143,11 @@ function doubleQuotedString(value, ctx) {
   const { implicitKey } = ctx;
   const minMultiLineLength = ctx.options.doubleQuotedMinMultiLineLength;
   const indent = ctx.indent || (containsDocumentMarker(value) ? "  " : "");
-  let str2 = "";
+  let str = "";
   let start = 0;
   for (let i = 0, ch = json[i]; ch; ch = json[++i]) {
     if (ch === " " && json[i + 1] === "\\" && json[i + 2] === "n") {
-      str2 += json.slice(start, i) + "\\ ";
+      str += json.slice(start, i) + "\\ ";
       i += 1;
       start = i;
       ch = "\\";
@@ -1166,38 +2156,38 @@ function doubleQuotedString(value, ctx) {
       switch (json[i + 1]) {
         case "u":
           {
-            str2 += json.slice(start, i);
+            str += json.slice(start, i);
             const code = json.substr(i + 2, 4);
             switch (code) {
               case "0000":
-                str2 += "\\0";
+                str += "\\0";
                 break;
               case "0007":
-                str2 += "\\a";
+                str += "\\a";
                 break;
               case "000b":
-                str2 += "\\v";
+                str += "\\v";
                 break;
               case "001b":
-                str2 += "\\e";
+                str += "\\e";
                 break;
               case "0085":
-                str2 += "\\N";
+                str += "\\N";
                 break;
               case "00a0":
-                str2 += "\\_";
+                str += "\\_";
                 break;
               case "2028":
-                str2 += "\\L";
+                str += "\\L";
                 break;
               case "2029":
-                str2 += "\\P";
+                str += "\\P";
                 break;
               default:
                 if (code.substr(0, 2) === "00")
-                  str2 += "\\x" + code.substr(2);
+                  str += "\\x" + code.substr(2);
                 else
-                  str2 += json.substr(i, 6);
+                  str += json.substr(i, 6);
             }
             i += 5;
             start = i + 1;
@@ -1207,14 +2197,14 @@ function doubleQuotedString(value, ctx) {
           if (implicitKey || json[i + 2] === '"' || json.length < minMultiLineLength) {
             i += 1;
           } else {
-            str2 += json.slice(start, i) + "\n\n";
+            str += json.slice(start, i) + "\n\n";
             while (json[i + 2] === "\\" && json[i + 3] === "n" && json[i + 4] !== '"') {
-              str2 += "\n";
+              str += "\n";
               i += 2;
             }
-            str2 += indent;
+            str += indent;
             if (json[i + 2] === " ")
-              str2 += "\\";
+              str += "\\";
             i += 1;
             start = i + 1;
           }
@@ -1223,8 +2213,8 @@ function doubleQuotedString(value, ctx) {
           i += 1;
       }
   }
-  str2 = start ? str2 + json.slice(start) : json;
-  return implicitKey ? str2 : foldFlowLines(str2, indent, FOLD_QUOTED, getFoldOptions(ctx, false));
+  str = start ? str + json.slice(start) : json;
+  return implicitKey ? str : foldFlowLines(str, indent, FOLD_QUOTED, getFoldOptions(ctx, false));
 }
 function singleQuotedString(value, ctx) {
   if (ctx.options.singleQuote === false || ctx.implicitKey && value.includes("\n") || /[ \t]\n|\n[ \t]/.test(value))
@@ -1352,15 +2342,15 @@ function plainString(item, ctx, onComment, onChompKeep) {
       return quotedString(value, ctx);
     }
   }
-  const str2 = value.replace(/\n+/g, `$&
+  const str = value.replace(/\n+/g, `$&
 ${indent}`);
   if (actualString) {
-    const test = (tag) => tag.default && tag.tag !== "tag:yaml.org,2002:str" && tag.test?.test(str2);
+    const test = (tag) => tag.default && tag.tag !== "tag:yaml.org,2002:str" && tag.test?.test(str);
     const { compat, tags } = ctx.doc.schema;
     if (tags.some(test) || compat?.some(test))
       return quotedString(value, ctx);
   }
-  return implicitKey ? str2 : foldFlowLines(str2, indent, FOLD_FLOW, getFoldOptions(ctx, false));
+  return implicitKey ? str : foldFlowLines(str, indent, FOLD_FLOW, getFoldOptions(ctx, false));
 }
 function stringifyString(item, ctx, onComment, onChompKeep) {
   const { implicitKey, inFlow } = ctx;
@@ -1502,11 +2492,11 @@ function stringify(item, ctx, onComment, onChompKeep) {
   const props = stringifyProps(node, tagObj, ctx);
   if (props.length > 0)
     ctx.indentAtStart = (ctx.indentAtStart ?? 0) + props.length + 1;
-  const str2 = typeof tagObj.stringify === "function" ? tagObj.stringify(node, ctx, onComment, onChompKeep) : isScalar(node) ? stringifyString(node, ctx, onComment, onChompKeep) : node.toString(ctx, onComment, onChompKeep);
+  const str = typeof tagObj.stringify === "function" ? tagObj.stringify(node, ctx, onComment, onChompKeep) : isScalar(node) ? stringifyString(node, ctx, onComment, onChompKeep) : node.toString(ctx, onComment, onChompKeep);
   if (!props)
-    return str2;
-  return isScalar(node) || str2[0] === "{" || str2[0] === "[" ? `${props} ${str2}` : `${props}
-${ctx.indent}${str2}`;
+    return str;
+  return isScalar(node) || str[0] === "{" || str[0] === "[" ? `${props} ${str}` : `${props}
+${ctx.indent}${str}`;
 }
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/stringify/stringifyPair.js
@@ -1530,8 +2520,8 @@ function stringifyPair({ key, value }, ctx, onComment, onChompKeep) {
   });
   let keyCommentDone = false;
   let chompKeep = false;
-  let str2 = stringify(key, ctx, () => keyCommentDone = true, () => chompKeep = true);
-  if (!explicitKey && !ctx.inFlow && str2.length > 1024) {
+  let str = stringify(key, ctx, () => keyCommentDone = true, () => chompKeep = true);
+  if (!explicitKey && !ctx.inFlow && str.length > 1024) {
     if (simpleKeys)
       throw new Error("With simple keys, single line scalar must not span more than 1024 characters");
     explicitKey = true;
@@ -1540,27 +2530,27 @@ function stringifyPair({ key, value }, ctx, onComment, onChompKeep) {
     if (allNullValues || value == null) {
       if (keyCommentDone && onComment)
         onComment();
-      return str2 === "" ? "?" : explicitKey ? `? ${str2}` : str2;
+      return str === "" ? "?" : explicitKey ? `? ${str}` : str;
     }
   } else if (allNullValues && !simpleKeys || value == null && explicitKey) {
-    str2 = `? ${str2}`;
+    str = `? ${str}`;
     if (keyComment && !keyCommentDone) {
-      str2 += lineComment(str2, ctx.indent, commentString(keyComment));
+      str += lineComment(str, ctx.indent, commentString(keyComment));
     } else if (chompKeep && onChompKeep)
       onChompKeep();
-    return str2;
+    return str;
   }
   if (keyCommentDone)
     keyComment = null;
   if (explicitKey) {
     if (keyComment)
-      str2 += lineComment(str2, ctx.indent, commentString(keyComment));
-    str2 = `? ${str2}
+      str += lineComment(str, ctx.indent, commentString(keyComment));
+    str = `? ${str}
 ${indent}:`;
   } else {
-    str2 = `${str2}:`;
+    str = `${str}:`;
     if (keyComment)
-      str2 += lineComment(str2, ctx.indent, commentString(keyComment));
+      str += lineComment(str, ctx.indent, commentString(keyComment));
   }
   let vsb, vcb, valueComment;
   if (isNode(value)) {
@@ -1576,7 +2566,7 @@ ${indent}:`;
   }
   ctx.implicitKey = false;
   if (!explicitKey && !keyComment && isScalar(value))
-    ctx.indentAtStart = str2.length + 1;
+    ctx.indentAtStart = str.length + 1;
   chompKeep = false;
   if (!indentSeq && indentStep.length >= 2 && !ctx.inFlow && !explicitKey && isSeq(value) && !value.flow && !value.tag && !value.anchor) {
     ctx.indent = ctx.indent.substring(2);
@@ -1620,16 +2610,16 @@ ${ctx.indent}`;
   } else if (valueStr === "" || valueStr[0] === "\n") {
     ws = "";
   }
-  str2 += ws + valueStr;
+  str += ws + valueStr;
   if (ctx.inFlow) {
     if (valueCommentDone && onComment)
       onComment();
   } else if (valueComment && !valueCommentDone) {
-    str2 += lineComment(str2, ctx.indent, commentString(valueComment));
+    str += lineComment(str, ctx.indent, commentString(valueComment));
   } else if (chompKeep && onChompKeep) {
     onChompKeep();
   }
-  return str2;
+  return str;
 }
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/log.js
@@ -1781,50 +2771,50 @@ function stringifyBlockCollection({ comment, items }, ctx, { blockItemPrefix, fl
   const { indent, options: { commentString } } = ctx;
   const itemCtx = Object.assign({}, ctx, { indent: itemIndent, type: null });
   let chompKeep = false;
-  const lines6 = [];
+  const lines = [];
   for (let i = 0; i < items.length; ++i) {
     const item = items[i];
     let comment2 = null;
     if (isNode(item)) {
       if (!chompKeep && item.spaceBefore)
-        lines6.push("");
-      addCommentBefore(ctx, lines6, item.commentBefore, chompKeep);
+        lines.push("");
+      addCommentBefore(ctx, lines, item.commentBefore, chompKeep);
       if (item.comment)
         comment2 = item.comment;
     } else if (isPair(item)) {
       const ik = isNode(item.key) ? item.key : null;
       if (ik) {
         if (!chompKeep && ik.spaceBefore)
-          lines6.push("");
-        addCommentBefore(ctx, lines6, ik.commentBefore, chompKeep);
+          lines.push("");
+        addCommentBefore(ctx, lines, ik.commentBefore, chompKeep);
       }
     }
     chompKeep = false;
-    let str3 = stringify(item, itemCtx, () => comment2 = null, () => chompKeep = true);
+    let str2 = stringify(item, itemCtx, () => comment2 = null, () => chompKeep = true);
     if (comment2)
-      str3 += lineComment(str3, itemIndent, commentString(comment2));
+      str2 += lineComment(str2, itemIndent, commentString(comment2));
     if (chompKeep && comment2)
       chompKeep = false;
-    lines6.push(blockItemPrefix + str3);
+    lines.push(blockItemPrefix + str2);
   }
-  let str2;
-  if (lines6.length === 0) {
-    str2 = flowChars.start + flowChars.end;
+  let str;
+  if (lines.length === 0) {
+    str = flowChars.start + flowChars.end;
   } else {
-    str2 = lines6[0];
-    for (let i = 1; i < lines6.length; ++i) {
-      const line = lines6[i];
-      str2 += line ? `
+    str = lines[0];
+    for (let i = 1; i < lines.length; ++i) {
+      const line = lines[i];
+      str += line ? `
 ${indent}${line}` : "\n";
     }
   }
   if (comment) {
-    str2 += "\n" + indentComment(commentString(comment), indent);
+    str += "\n" + indentComment(commentString(comment), indent);
     if (onComment)
       onComment();
   } else if (chompKeep && onChompKeep)
     onChompKeep();
-  return str2;
+  return str;
 }
 function stringifyFlowCollection({ items }, ctx, { flowChars, itemIndent }) {
   const { indent, indentStep, flowCollectionPadding: fcPadding, options: { commentString } } = ctx;
@@ -1836,22 +2826,22 @@ function stringifyFlowCollection({ items }, ctx, { flowChars, itemIndent }) {
   });
   let reqNewline = false;
   let linesAtValue = 0;
-  const lines6 = [];
+  const lines = [];
   for (let i = 0; i < items.length; ++i) {
     const item = items[i];
     let comment = null;
     if (isNode(item)) {
       if (item.spaceBefore)
-        lines6.push("");
-      addCommentBefore(ctx, lines6, item.commentBefore, false);
+        lines.push("");
+      addCommentBefore(ctx, lines, item.commentBefore, false);
       if (item.comment)
         comment = item.comment;
     } else if (isPair(item)) {
       const ik = isNode(item.key) ? item.key : null;
       if (ik) {
         if (ik.spaceBefore)
-          lines6.push("");
-        addCommentBefore(ctx, lines6, ik.commentBefore, false);
+          lines.push("");
+        addCommentBefore(ctx, lines, ik.commentBefore, false);
         if (ik.comment)
           reqNewline = true;
       }
@@ -1867,49 +2857,49 @@ function stringifyFlowCollection({ items }, ctx, { flowChars, itemIndent }) {
     }
     if (comment)
       reqNewline = true;
-    let str2 = stringify(item, itemCtx, () => comment = null);
-    reqNewline || (reqNewline = lines6.length > linesAtValue || str2.includes("\n"));
+    let str = stringify(item, itemCtx, () => comment = null);
+    reqNewline || (reqNewline = lines.length > linesAtValue || str.includes("\n"));
     if (i < items.length - 1) {
-      str2 += ",";
+      str += ",";
     } else if (ctx.options.trailingComma) {
       if (ctx.options.lineWidth > 0) {
-        reqNewline || (reqNewline = lines6.reduce((sum, line) => sum + line.length + 2, 2) + (str2.length + 2) > ctx.options.lineWidth);
+        reqNewline || (reqNewline = lines.reduce((sum, line) => sum + line.length + 2, 2) + (str.length + 2) > ctx.options.lineWidth);
       }
       if (reqNewline) {
-        str2 += ",";
+        str += ",";
       }
     }
     if (comment)
-      str2 += lineComment(str2, itemIndent, commentString(comment));
-    lines6.push(str2);
-    linesAtValue = lines6.length;
+      str += lineComment(str, itemIndent, commentString(comment));
+    lines.push(str);
+    linesAtValue = lines.length;
   }
   const { start, end } = flowChars;
-  if (lines6.length === 0) {
+  if (lines.length === 0) {
     return start + end;
   } else {
     if (!reqNewline) {
-      const len = lines6.reduce((sum, line) => sum + line.length + 2, 2);
+      const len = lines.reduce((sum, line) => sum + line.length + 2, 2);
       reqNewline = ctx.options.lineWidth > 0 && len > ctx.options.lineWidth;
     }
     if (reqNewline) {
-      let str2 = start;
-      for (const line of lines6)
-        str2 += line ? `
+      let str = start;
+      for (const line of lines)
+        str += line ? `
 ${indentStep}${indent}${line}` : "\n";
-      return `${str2}
+      return `${str}
 ${indent}${end}`;
     } else {
-      return `${start}${fcPadding}${lines6.join(" ")}${fcPadding}${end}`;
+      return `${start}${fcPadding}${lines.join(" ")}${fcPadding}${end}`;
     }
   }
 }
-function addCommentBefore({ indent, options: { commentString } }, lines6, comment, chompKeep) {
+function addCommentBefore({ indent, options: { commentString } }, lines, comment, chompKeep) {
   if (comment && chompKeep)
     comment = comment.replace(/^\n+/, "");
   if (comment) {
     const ic = indentComment(commentString(comment), indent);
-    lines6.push(ic.trimStart());
+    lines.push(ic.trimStart());
   }
 }
 
@@ -2181,7 +3171,7 @@ var string = {
   identify: (value) => typeof value === "string",
   default: true,
   tag: "tag:yaml.org,2002:str",
-  resolve: (str2) => str2,
+  resolve: (str) => str,
   stringify(item, ctx, onComment, onChompKeep) {
     ctx = Object.assign({ actualString: true }, ctx);
     return stringifyString(item, ctx, onComment, onChompKeep);
@@ -2205,7 +3195,7 @@ var boolTag = {
   default: true,
   tag: "tag:yaml.org,2002:bool",
   test: /^(?:[Tt]rue|TRUE|[Ff]alse|FALSE)$/,
-  resolve: (str2) => new Scalar(str2[0] === "t" || str2[0] === "T"),
+  resolve: (str) => new Scalar(str[0] === "t" || str[0] === "T"),
   stringify({ source, value }, ctx) {
     if (source && boolTag.test.test(source)) {
       const sv = source[0] === "t" || source[0] === "T";
@@ -2220,9 +3210,9 @@ var boolTag = {
 function stringifyNumber({ format, minFractionDigits, tag, value }) {
   if (typeof value === "bigint")
     return String(value);
-  const num2 = typeof value === "number" ? value : Number(value);
-  if (!isFinite(num2))
-    return isNaN(num2) ? ".nan" : num2 < 0 ? "-.inf" : ".inf";
+  const num = typeof value === "number" ? value : Number(value);
+  if (!isFinite(num))
+    return isNaN(num) ? ".nan" : num < 0 ? "-.inf" : ".inf";
   let n = Object.is(value, -0) ? "-0" : JSON.stringify(value);
   if (!format && minFractionDigits && (!tag || tag === "tag:yaml.org,2002:float") && /^-?\d/.test(n) && !n.includes("e")) {
     let i = n.indexOf(".");
@@ -2243,7 +3233,7 @@ var floatNaN = {
   default: true,
   tag: "tag:yaml.org,2002:float",
   test: /^(?:[-+]?\.(?:inf|Inf|INF)|\.nan|\.NaN|\.NAN)$/,
-  resolve: (str2) => str2.slice(-3).toLowerCase() === "nan" ? NaN : str2[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
+  resolve: (str) => str.slice(-3).toLowerCase() === "nan" ? NaN : str[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
   stringify: stringifyNumber
 };
 var floatExp = {
@@ -2252,10 +3242,10 @@ var floatExp = {
   tag: "tag:yaml.org,2002:float",
   format: "EXP",
   test: /^[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)[eE][-+]?[0-9]+$/,
-  resolve: (str2) => parseFloat(str2),
+  resolve: (str) => parseFloat(str),
   stringify(node) {
-    const num2 = Number(node.value);
-    return isFinite(num2) ? num2.toExponential() : stringifyNumber(node);
+    const num = Number(node.value);
+    return isFinite(num) ? num.toExponential() : stringifyNumber(node);
   }
 };
 var float = {
@@ -2263,11 +3253,11 @@ var float = {
   default: true,
   tag: "tag:yaml.org,2002:float",
   test: /^[-+]?(?:\.[0-9]+|[0-9]+\.[0-9]*)$/,
-  resolve(str2) {
-    const node = new Scalar(parseFloat(str2));
-    const dot = str2.indexOf(".");
-    if (dot !== -1 && str2[str2.length - 1] === "0")
-      node.minFractionDigits = str2.length - dot - 1;
+  resolve(str) {
+    const node = new Scalar(parseFloat(str));
+    const dot = str.indexOf(".");
+    if (dot !== -1 && str[str.length - 1] === "0")
+      node.minFractionDigits = str.length - dot - 1;
     return node;
   },
   stringify: stringifyNumber
@@ -2275,7 +3265,7 @@ var float = {
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/schema/core/int.js
 var intIdentify = (value) => typeof value === "bigint" || Number.isInteger(value);
-var intResolve = (str2, offset, radix, { intAsBigInt }) => intAsBigInt ? BigInt(str2) : parseInt(str2.substring(offset), radix);
+var intResolve = (str, offset, radix, { intAsBigInt }) => intAsBigInt ? BigInt(str) : parseInt(str.substring(offset), radix);
 function intStringify(node, radix, prefix) {
   const { value } = node;
   if (intIdentify(value) && value >= 0)
@@ -2288,7 +3278,7 @@ var intOct = {
   tag: "tag:yaml.org,2002:int",
   format: "OCT",
   test: /^0o[0-7]+$/,
-  resolve: (str2, _onError, opt) => intResolve(str2, 2, 8, opt),
+  resolve: (str, _onError, opt) => intResolve(str, 2, 8, opt),
   stringify: (node) => intStringify(node, 8, "0o")
 };
 var int = {
@@ -2296,7 +3286,7 @@ var int = {
   default: true,
   tag: "tag:yaml.org,2002:int",
   test: /^[-+]?[0-9]+$/,
-  resolve: (str2, _onError, opt) => intResolve(str2, 0, 10, opt),
+  resolve: (str, _onError, opt) => intResolve(str, 0, 10, opt),
   stringify: stringifyNumber
 };
 var intHex = {
@@ -2305,7 +3295,7 @@ var intHex = {
   tag: "tag:yaml.org,2002:int",
   format: "HEX",
   test: /^0x[0-9a-fA-F]+$/,
-  resolve: (str2, _onError, opt) => intResolve(str2, 2, 16, opt),
+  resolve: (str, _onError, opt) => intResolve(str, 2, 16, opt),
   stringify: (node) => intStringify(node, 16, "0x")
 };
 
@@ -2334,7 +3324,7 @@ var jsonScalars = [
     identify: (value) => typeof value === "string",
     default: true,
     tag: "tag:yaml.org,2002:str",
-    resolve: (str2) => str2,
+    resolve: (str) => str,
     stringify: stringifyJSON
   },
   {
@@ -2351,7 +3341,7 @@ var jsonScalars = [
     default: true,
     tag: "tag:yaml.org,2002:bool",
     test: /^true$|^false$/,
-    resolve: (str2) => str2 === "true",
+    resolve: (str) => str === "true",
     stringify: stringifyJSON
   },
   {
@@ -2359,7 +3349,7 @@ var jsonScalars = [
     default: true,
     tag: "tag:yaml.org,2002:int",
     test: /^-?(?:0|[1-9][0-9]*)$/,
-    resolve: (str2, _onError, { intAsBigInt }) => intAsBigInt ? BigInt(str2) : parseInt(str2, 10),
+    resolve: (str, _onError, { intAsBigInt }) => intAsBigInt ? BigInt(str) : parseInt(str, 10),
     stringify: ({ value }) => intIdentify2(value) ? value.toString() : JSON.stringify(value)
   },
   {
@@ -2367,7 +3357,7 @@ var jsonScalars = [
     default: true,
     tag: "tag:yaml.org,2002:float",
     test: /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]*)?(?:[eE][-+]?[0-9]+)?$/,
-    resolve: (str2) => parseFloat(str2),
+    resolve: (str) => parseFloat(str),
     stringify: stringifyJSON
   }
 ];
@@ -2375,9 +3365,9 @@ var jsonError = {
   default: true,
   tag: "",
   test: /^/,
-  resolve(str2, onError) {
-    onError(`Unresolved plain scalar ${JSON.stringify(str2)}`);
-    return str2;
+  resolve(str, onError) {
+    onError(`Unresolved plain scalar ${JSON.stringify(str)}`);
+    return str;
   }
 };
 var schema2 = [map, seq].concat(jsonScalars, jsonError);
@@ -2398,10 +3388,10 @@ var binary = {
    */
   resolve(src, onError) {
     if (typeof atob === "function") {
-      const str2 = atob(src.replace(/[\n\r]/g, ""));
-      const buffer = new Uint8Array(str2.length);
-      for (let i = 0; i < str2.length; ++i)
-        buffer[i] = str2.charCodeAt(i);
+      const str = atob(src.replace(/[\n\r]/g, ""));
+      const buffer = new Uint8Array(str.length);
+      for (let i = 0; i < str.length; ++i)
+        buffer[i] = str.charCodeAt(i);
       return buffer;
     } else {
       onError("This environment does not support reading binary tags; either Buffer or atob is required");
@@ -2412,26 +3402,26 @@ var binary = {
     if (!value)
       return "";
     const buf = value;
-    let str2;
+    let str;
     if (typeof btoa === "function") {
       let s = "";
       for (let i = 0; i < buf.length; ++i)
         s += String.fromCharCode(buf[i]);
-      str2 = btoa(s);
+      str = btoa(s);
     } else {
       throw new Error("This environment does not support writing binary tags; either Buffer or btoa is required");
     }
     type ?? (type = Scalar.BLOCK_LITERAL);
     if (type !== Scalar.QUOTE_DOUBLE) {
       const lineWidth = Math.max(ctx.options.lineWidth - ctx.indent.length, ctx.options.minContentWidth);
-      const n = Math.ceil(str2.length / lineWidth);
-      const lines6 = new Array(n);
+      const n = Math.ceil(str.length / lineWidth);
+      const lines = new Array(n);
       for (let i = 0, o = 0; i < n; ++i, o += lineWidth) {
-        lines6[i] = str2.substr(o, lineWidth);
+        lines[i] = str.substr(o, lineWidth);
       }
-      str2 = lines6.join(type === Scalar.BLOCK_LITERAL ? "\n" : " ");
+      str = lines.join(type === Scalar.BLOCK_LITERAL ? "\n" : " ");
     }
-    return stringifyString({ comment, type, value: str2 }, ctx, onComment, onChompKeep);
+    return stringifyString({ comment, type, value: str }, ctx, onComment, onChompKeep);
   }
 };
 
@@ -2597,7 +3587,7 @@ var floatNaN2 = {
   default: true,
   tag: "tag:yaml.org,2002:float",
   test: /^(?:[-+]?\.(?:inf|Inf|INF)|\.nan|\.NaN|\.NAN)$/,
-  resolve: (str2) => str2.slice(-3).toLowerCase() === "nan" ? NaN : str2[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
+  resolve: (str) => str.slice(-3).toLowerCase() === "nan" ? NaN : str[0] === "-" ? Number.NEGATIVE_INFINITY : Number.POSITIVE_INFINITY,
   stringify: stringifyNumber
 };
 var floatExp2 = {
@@ -2606,10 +3596,10 @@ var floatExp2 = {
   tag: "tag:yaml.org,2002:float",
   format: "EXP",
   test: /^[-+]?(?:[0-9][0-9_]*)?(?:\.[0-9_]*)?[eE][-+]?[0-9]+$/,
-  resolve: (str2) => parseFloat(str2.replace(/_/g, "")),
+  resolve: (str) => parseFloat(str.replace(/_/g, "")),
   stringify(node) {
-    const num2 = Number(node.value);
-    return isFinite(num2) ? num2.toExponential() : stringifyNumber(node);
+    const num = Number(node.value);
+    return isFinite(num) ? num.toExponential() : stringifyNumber(node);
   }
 };
 var float2 = {
@@ -2617,11 +3607,11 @@ var float2 = {
   default: true,
   tag: "tag:yaml.org,2002:float",
   test: /^[-+]?(?:[0-9][0-9_]*)?\.[0-9_]*$/,
-  resolve(str2) {
-    const node = new Scalar(parseFloat(str2.replace(/_/g, "")));
-    const dot = str2.indexOf(".");
+  resolve(str) {
+    const node = new Scalar(parseFloat(str.replace(/_/g, "")));
+    const dot = str.indexOf(".");
     if (dot !== -1) {
-      const f = str2.substring(dot + 1).replace(/_/g, "");
+      const f = str.substring(dot + 1).replace(/_/g, "");
       if (f[f.length - 1] === "0")
         node.minFractionDigits = f.length;
     }
@@ -2632,34 +3622,34 @@ var float2 = {
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/schema/yaml-1.1/int.js
 var intIdentify3 = (value) => typeof value === "bigint" || Number.isInteger(value);
-function intResolve2(str2, offset, radix, { intAsBigInt }) {
-  const sign = str2[0];
+function intResolve2(str, offset, radix, { intAsBigInt }) {
+  const sign = str[0];
   if (sign === "-" || sign === "+")
     offset += 1;
-  str2 = str2.substring(offset).replace(/_/g, "");
+  str = str.substring(offset).replace(/_/g, "");
   if (intAsBigInt) {
     switch (radix) {
       case 2:
-        str2 = `0b${str2}`;
+        str = `0b${str}`;
         break;
       case 8:
-        str2 = `0o${str2}`;
+        str = `0o${str}`;
         break;
       case 16:
-        str2 = `0x${str2}`;
+        str = `0x${str}`;
         break;
     }
-    const n2 = BigInt(str2);
+    const n2 = BigInt(str);
     return sign === "-" ? BigInt(-1) * n2 : n2;
   }
-  const n = parseInt(str2, radix);
+  const n = parseInt(str, radix);
   return sign === "-" ? -1 * n : n;
 }
 function intStringify2(node, radix, prefix) {
   const { value } = node;
   if (intIdentify3(value)) {
-    const str2 = value.toString(radix);
-    return value < 0 ? "-" + prefix + str2.substr(1) : prefix + str2;
+    const str = value.toString(radix);
+    return value < 0 ? "-" + prefix + str.substr(1) : prefix + str;
   }
   return stringifyNumber(node);
 }
@@ -2669,7 +3659,7 @@ var intBin = {
   tag: "tag:yaml.org,2002:int",
   format: "BIN",
   test: /^[-+]?0b[0-1_]+$/,
-  resolve: (str2, _onError, opt) => intResolve2(str2, 2, 2, opt),
+  resolve: (str, _onError, opt) => intResolve2(str, 2, 2, opt),
   stringify: (node) => intStringify2(node, 2, "0b")
 };
 var intOct2 = {
@@ -2678,7 +3668,7 @@ var intOct2 = {
   tag: "tag:yaml.org,2002:int",
   format: "OCT",
   test: /^[-+]?0[0-7_]+$/,
-  resolve: (str2, _onError, opt) => intResolve2(str2, 1, 8, opt),
+  resolve: (str, _onError, opt) => intResolve2(str, 1, 8, opt),
   stringify: (node) => intStringify2(node, 8, "0")
 };
 var int2 = {
@@ -2686,7 +3676,7 @@ var int2 = {
   default: true,
   tag: "tag:yaml.org,2002:int",
   test: /^[-+]?[0-9][0-9_]*$/,
-  resolve: (str2, _onError, opt) => intResolve2(str2, 0, 10, opt),
+  resolve: (str, _onError, opt) => intResolve2(str, 0, 10, opt),
   stringify: stringifyNumber
 };
 var intHex2 = {
@@ -2695,7 +3685,7 @@ var intHex2 = {
   tag: "tag:yaml.org,2002:int",
   format: "HEX",
   test: /^[-+]?0x[0-9a-fA-F_]+$/,
-  resolve: (str2, _onError, opt) => intResolve2(str2, 2, 16, opt),
+  resolve: (str, _onError, opt) => intResolve2(str, 2, 16, opt),
   stringify: (node) => intStringify2(node, 16, "0x")
 };
 
@@ -2779,26 +3769,26 @@ var set = {
 };
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/schema/yaml-1.1/timestamp.js
-function parseSexagesimal(str2, asBigInt) {
-  const sign = str2[0];
-  const parts = sign === "-" || sign === "+" ? str2.substring(1) : str2;
-  const num2 = (n) => asBigInt ? BigInt(n) : Number(n);
-  const res = parts.replace(/_/g, "").split(":").reduce((res2, p) => res2 * num2(60) + num2(p), num2(0));
-  return sign === "-" ? num2(-1) * res : res;
+function parseSexagesimal(str, asBigInt) {
+  const sign = str[0];
+  const parts = sign === "-" || sign === "+" ? str.substring(1) : str;
+  const num = (n) => asBigInt ? BigInt(n) : Number(n);
+  const res = parts.replace(/_/g, "").split(":").reduce((res2, p) => res2 * num(60) + num(p), num(0));
+  return sign === "-" ? num(-1) * res : res;
 }
 function stringifySexagesimal(node) {
   let { value } = node;
-  let num2 = (n) => n;
+  let num = (n) => n;
   if (typeof value === "bigint")
-    num2 = (n) => BigInt(n);
+    num = (n) => BigInt(n);
   else if (isNaN(value) || !isFinite(value))
     return stringifyNumber(node);
   let sign = "";
   if (value < 0) {
     sign = "-";
-    value *= num2(-1);
+    value *= num(-1);
   }
-  const _60 = num2(60);
+  const _60 = num(60);
   const parts = [value % _60];
   if (value < 60) {
     parts.unshift(0);
@@ -2818,7 +3808,7 @@ var intTime = {
   tag: "tag:yaml.org,2002:int",
   format: "TIME",
   test: /^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+$/,
-  resolve: (str2, _onError, { intAsBigInt }) => parseSexagesimal(str2, intAsBigInt),
+  resolve: (str, _onError, { intAsBigInt }) => parseSexagesimal(str, intAsBigInt),
   stringify: stringifySexagesimal
 };
 var floatTime = {
@@ -2827,7 +3817,7 @@ var floatTime = {
   tag: "tag:yaml.org,2002:float",
   format: "TIME",
   test: /^[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*$/,
-  resolve: (str2) => parseSexagesimal(str2, false),
+  resolve: (str) => parseSexagesimal(str, false),
   stringify: stringifySexagesimal
 };
 var timestamp = {
@@ -2838,8 +3828,8 @@ var timestamp = {
   // may be omitted altogether, resulting in a date format. In such a case, the time part is
   // assumed to be 00:00:00Z (start of day, UTC).
   test: RegExp("^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})(?:(?:t|T|[ \\t]+)([0-9]{1,2}):([0-9]{1,2}):([0-9]{1,2}(\\.[0-9]+)?)(?:[ \\t]*(Z|[-+][012]?[0-9](?::[0-9]{2})?))?)?$"),
-  resolve(str2) {
-    const match = str2.match(timestamp.test);
+  resolve(str) {
+    const match = str.match(timestamp.test);
     if (!match)
       throw new Error("!!timestamp expects a date, starting with yyyy-mm-dd");
     const [, year, month, day, hour, minute, second] = match.map(Number);
@@ -2976,35 +3966,35 @@ var Schema = class _Schema {
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/stringify/stringifyDocument.js
 function stringifyDocument(doc, options) {
-  const lines6 = [];
+  const lines = [];
   let hasDirectives = options.directives === true;
   if (options.directives !== false && doc.directives) {
     const dir = doc.directives.toString(doc);
     if (dir) {
-      lines6.push(dir);
+      lines.push(dir);
       hasDirectives = true;
     } else if (doc.directives.docStart)
       hasDirectives = true;
   }
   if (hasDirectives)
-    lines6.push("---");
+    lines.push("---");
   const ctx = createStringifyContext(doc, options);
   const { commentString } = ctx.options;
   if (doc.commentBefore) {
-    if (lines6.length !== 1)
-      lines6.unshift("");
+    if (lines.length !== 1)
+      lines.unshift("");
     const cs = commentString(doc.commentBefore);
-    lines6.unshift(indentComment(cs, ""));
+    lines.unshift(indentComment(cs, ""));
   }
   let chompKeep = false;
   let contentComment = null;
   if (doc.contents) {
     if (isNode(doc.contents)) {
       if (doc.contents.spaceBefore && hasDirectives)
-        lines6.push("");
+        lines.push("");
       if (doc.contents.commentBefore) {
         const cs = commentString(doc.contents.commentBefore);
-        lines6.push(indentComment(cs, ""));
+        lines.push(indentComment(cs, ""));
       }
       ctx.forceBlockIndent = !!doc.comment;
       contentComment = doc.contents.comment;
@@ -3013,36 +4003,36 @@ function stringifyDocument(doc, options) {
     let body = stringify(doc.contents, ctx, () => contentComment = null, onChompKeep);
     if (contentComment)
       body += lineComment(body, "", commentString(contentComment));
-    if ((body[0] === "|" || body[0] === ">") && lines6[lines6.length - 1] === "---") {
-      lines6[lines6.length - 1] = `--- ${body}`;
+    if ((body[0] === "|" || body[0] === ">") && lines[lines.length - 1] === "---") {
+      lines[lines.length - 1] = `--- ${body}`;
     } else
-      lines6.push(body);
+      lines.push(body);
   } else {
-    lines6.push(stringify(doc.contents, ctx));
+    lines.push(stringify(doc.contents, ctx));
   }
   if (doc.directives?.docEnd) {
     if (doc.comment) {
       const cs = commentString(doc.comment);
       if (cs.includes("\n")) {
-        lines6.push("...");
-        lines6.push(indentComment(cs, ""));
+        lines.push("...");
+        lines.push(indentComment(cs, ""));
       } else {
-        lines6.push(`... ${cs}`);
+        lines.push(`... ${cs}`);
       }
     } else {
-      lines6.push("...");
+      lines.push("...");
     }
   } else {
     let dc = doc.comment;
     if (dc && chompKeep)
       dc = dc.replace(/^\n+/, "");
     if (dc) {
-      if ((!chompKeep || contentComment) && lines6[lines6.length - 1] !== "")
-        lines6.push("");
-      lines6.push(indentComment(commentString(dc), ""));
+      if ((!chompKeep || contentComment) && lines[lines.length - 1] !== "")
+        lines.push("");
+      lines.push(indentComment(commentString(dc), ""));
     }
   }
-  return lines6.join("\n") + "\n";
+  return lines.join("\n") + "\n";
 }
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/doc/Document.js
@@ -3339,28 +4329,28 @@ function assertCollection(contents) {
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/errors.js
 var YAMLError = class extends Error {
-  constructor(name, pos2, code, message) {
+  constructor(name, pos, code, message) {
     super();
     this.name = name;
     this.code = code;
     this.message = message;
-    this.pos = pos2;
+    this.pos = pos;
   }
 };
 var YAMLParseError = class extends YAMLError {
-  constructor(pos2, code, message) {
-    super("YAMLParseError", pos2, code, message);
+  constructor(pos, code, message) {
+    super("YAMLParseError", pos, code, message);
   }
 };
 var YAMLWarning = class extends YAMLError {
-  constructor(pos2, code, message) {
-    super("YAMLWarning", pos2, code, message);
+  constructor(pos, code, message) {
+    super("YAMLWarning", pos, code, message);
   }
 };
 var prettifyError = (src, lc) => (error) => {
   if (error.pos[0] === -1)
     return;
-  error.linePos = error.pos.map((pos2) => lc.linePos(pos2));
+  error.linePos = error.pos.map((pos) => lc.linePos(pos));
   const { line, col } = error.linePos[0];
   error.message += ` at line ${line}, column ${col}`;
   let ci = col - 1;
@@ -3991,17 +4981,17 @@ function resolveBlockScalar(ctx, scalar, onError) {
   if (!header)
     return { value: "", type: null, comment: "", range: [start, start, start] };
   const type = header.mode === ">" ? Scalar.BLOCK_FOLDED : Scalar.BLOCK_LITERAL;
-  const lines6 = scalar.source ? splitLines(scalar.source) : [];
-  let chompStart = lines6.length;
-  for (let i = lines6.length - 1; i >= 0; --i) {
-    const content = lines6[i][1];
+  const lines = scalar.source ? splitLines(scalar.source) : [];
+  let chompStart = lines.length;
+  for (let i = lines.length - 1; i >= 0; --i) {
+    const content = lines[i][1];
     if (content === "" || content === "\r")
       chompStart = i;
     else
       break;
   }
   if (chompStart === 0) {
-    const value2 = header.chomp === "+" && lines6.length > 0 ? "\n".repeat(Math.max(1, lines6.length - 1)) : "";
+    const value2 = header.chomp === "+" && lines.length > 0 ? "\n".repeat(Math.max(1, lines.length - 1)) : "";
     let end2 = start + header.length;
     if (scalar.source)
       end2 += scalar.source.length;
@@ -4011,7 +5001,7 @@ function resolveBlockScalar(ctx, scalar, onError) {
   let offset = scalar.offset + header.length;
   let contentStart = 0;
   for (let i = 0; i < chompStart; ++i) {
-    const [indent, content] = lines6[i];
+    const [indent, content] = lines[i];
     if (content === "" || content === "\r") {
       if (header.indent === 0 && indent.length > trimIndent)
         trimIndent = indent.length;
@@ -4031,17 +5021,17 @@ function resolveBlockScalar(ctx, scalar, onError) {
     }
     offset += indent.length + content.length + 1;
   }
-  for (let i = lines6.length - 1; i >= chompStart; --i) {
-    if (lines6[i][0].length > trimIndent)
+  for (let i = lines.length - 1; i >= chompStart; --i) {
+    if (lines[i][0].length > trimIndent)
       chompStart = i + 1;
   }
   let value = "";
   let sep = "";
   let prevMoreIndented = false;
   for (let i = 0; i < contentStart; ++i)
-    value += lines6[i][0].slice(trimIndent) + "\n";
+    value += lines[i][0].slice(trimIndent) + "\n";
   for (let i = contentStart; i < chompStart; ++i) {
-    let [indent, content] = lines6[i];
+    let [indent, content] = lines[i];
     offset += indent.length + content.length + 1;
     const crlf = content[content.length - 1] === "\r";
     if (crlf)
@@ -4078,8 +5068,8 @@ function resolveBlockScalar(ctx, scalar, onError) {
     case "-":
       break;
     case "+":
-      for (let i = chompStart; i < lines6.length; ++i)
-        value += "\n" + lines6[i][0].slice(trimIndent);
+      for (let i = chompStart; i < lines.length; ++i)
+        value += "\n" + lines[i][0].slice(trimIndent);
       if (value[value.length - 1] !== "\n")
         value += "\n";
       break;
@@ -4154,10 +5144,10 @@ function splitLines(source) {
   const first = split[0];
   const m = first.match(/^( *)/);
   const line0 = m?.[1] ? [m[1], first.slice(m[1].length)] : ["", first];
-  const lines6 = [line0];
+  const lines = [line0];
   for (let i = 1; i < split.length; i += 2)
-    lines6.push([split[i], split[i + 1]]);
-  return lines6;
+    lines.push([split[i], split[i + 1]]);
+  return lines;
 }
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/compose/resolve-flow-scalar.js
@@ -4246,7 +5236,7 @@ function unfoldLines(source) {
   }
   let res = match[1].replace(trimEnd, "");
   let sep = " ";
-  let pos2 = line.lastIndex;
+  let pos = line.lastIndex;
   while (match = line.exec(source)) {
     const lm = match[1].replace(trimBoth, "");
     if (lm === "") {
@@ -4258,10 +5248,10 @@ function unfoldLines(source) {
       res += sep + lm;
       sep = " ";
     }
-    pos2 = line.lastIndex;
+    pos = line.lastIndex;
   }
   const last = /[ \t]*(.*)/sy;
-  last.lastIndex = pos2;
+  last.lastIndex = pos;
   match = last.exec(source);
   return res + sep + (match?.[1] ?? "");
 }
@@ -4445,10 +5435,10 @@ function findScalarTagByTest({ atKey, directives, schema: schema4 }, value, toke
 }
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/compose/util-empty-scalar-position.js
-function emptyScalarPosition(offset, before, pos2) {
+function emptyScalarPosition(offset, before, pos) {
   if (before) {
-    pos2 ?? (pos2 = before.length);
-    for (let i = pos2 - 1; i >= 0; --i) {
+    pos ?? (pos = before.length);
+    for (let i = pos - 1; i >= 0; --i) {
       let st = before[i];
       switch (st.type) {
         case "space":
@@ -4526,10 +5516,10 @@ function composeNode(ctx, token, props, onError) {
     node.srcToken = token;
   return node;
 }
-function composeEmptyNode(ctx, offset, before, pos2, { spaceBefore, comment, anchor, tag, end }, onError) {
+function composeEmptyNode(ctx, offset, before, pos, { spaceBefore, comment, anchor, tag, end }, onError) {
   const token = {
     type: "scalar",
-    offset: emptyScalarPosition(offset, before, pos2),
+    offset: emptyScalarPosition(offset, before, pos),
     indent: -1,
     source: ""
   };
@@ -4636,11 +5626,11 @@ var Composer = class {
     this.errors = [];
     this.warnings = [];
     this.onError = (source, code, message, warning) => {
-      const pos2 = getErrorPos(source);
+      const pos = getErrorPos(source);
       if (warning)
-        this.warnings.push(new YAMLWarning(pos2, code, message));
+        this.warnings.push(new YAMLWarning(pos, code, message));
       else
-        this.errors.push(new YAMLParseError(pos2, code, message));
+        this.errors.push(new YAMLParseError(pos, code, message));
     };
     this.directives = new Directives({ version: options.version || "1.2" });
     this.options = options;
@@ -4709,9 +5699,9 @@ ${cb}` : comment;
     switch (token.type) {
       case "directive":
         this.directives.add(token.source, (offset, message, warning) => {
-          const pos2 = getErrorPos(token);
-          pos2[0] += offset;
-          this.onError(pos2, "BAD_DIRECTIVE", message, warning);
+          const pos = getErrorPos(token);
+          pos[0] += offset;
+          this.onError(pos, "BAD_DIRECTIVE", message, warning);
         });
         this.prelude.push(token.source);
         this.atDirectives = true;
@@ -4801,8 +5791,8 @@ visit2.SKIP = SKIP2;
 visit2.REMOVE = REMOVE2;
 visit2.itemAtPath = (cst, path) => {
   let item = cst;
-  for (const [field2, index] of path) {
-    const tok = item?.[field2];
+  for (const [field, index] of path) {
+    const tok = item?.[field];
     if (tok && "items" in tok) {
       item = tok.items[index];
     } else
@@ -4812,8 +5802,8 @@ visit2.itemAtPath = (cst, path) => {
 };
 visit2.parentCollection = (cst, path) => {
   const parent = visit2.itemAtPath(cst, path.slice(0, -1));
-  const field2 = path[path.length - 1][0];
-  const coll = parent?.[field2];
+  const field = path[path.length - 1][0];
+  const coll = parent?.[field];
   if (coll && "items" in coll)
     return coll;
   throw new Error("Parent collection not found");
@@ -4822,11 +5812,11 @@ function _visit(path, item, visitor) {
   let ctrl = visitor(item, path);
   if (typeof ctrl === "symbol")
     return ctrl;
-  for (const field2 of ["key", "value"]) {
-    const token = item[field2];
+  for (const field of ["key", "value"]) {
+    const token = item[field];
     if (token && "items" in token) {
       for (let i = 0; i < token.items.length; ++i) {
-        const ci = _visit(Object.freeze(path.concat([[field2, i]])), token.items[i], visitor);
+        const ci = _visit(Object.freeze(path.concat([[field, i]])), token.items[i], visitor);
         if (typeof ci === "number")
           i = ci - 1;
         else if (ci === BREAK2)
@@ -4836,7 +5826,7 @@ function _visit(path, item, visitor) {
           i -= 1;
         }
       }
-      if (typeof ctrl === "function" && field2 === "key")
+      if (typeof ctrl === "function" && field === "key")
         ctrl = ctrl(item, path);
     }
   }
@@ -5516,15 +6506,15 @@ var LineCounter = class {
 };
 
 // cli/node_modules/.pnpm/yaml@2.9.1/node_modules/yaml/browser/dist/parse/parser.js
-function includesToken(list2, type) {
-  for (let i = 0; i < list2.length; ++i)
-    if (list2[i].type === type)
+function includesToken(list, type) {
+  for (let i = 0; i < list.length; ++i)
+    if (list[i].type === type)
       return true;
   return false;
 }
-function findNonEmptyIndex(list2) {
-  for (let i = 0; i < list2.length; ++i) {
-    switch (list2[i].type) {
+function findNonEmptyIndex(list) {
+  for (let i = 0; i < list.length; ++i) {
+    switch (list[i].type) {
       case "space":
       case "comment":
       case "newline":
@@ -6445,452 +7435,720 @@ function stringify3(value, replacer, options) {
   return new Document(value, _replacer, options).toString(options);
 }
 
+// backend/lib/shared/is-record.ts
+var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+
 // cli/src/read-if-present.ts
 var isMissing = (error) => error instanceof Error && "code" in error && error.code === "ENOENT";
-async function readIfPresent(io2, path) {
+async function readIfPresent(io, path) {
   try {
-    return new TextDecoder().decode(await io2.readFile(path));
+    return new TextDecoder().decode(await io.readFile(path));
   } catch (error) {
     if (isMissing(error)) return null;
     throw new CliError("usage", `Cannot read ${path}`, EXIT.usage);
   }
 }
 
-// cli/src/config.ts
-var DEFAULT_API_URL = "https://app.agenticid.cloud";
+// cli/src/config/config-path.ts
 var CONFIG_FILE = "config.yaml";
-var DEFAULT_WORKSPACE = "default";
-var HEADER = "# AgenticID CLI sign-ins. Keep this file private: it holds keys.\n# Docs: https://agenticid.cloud/docs/setup/authentication\n";
-var configPath = (io2) => `${io2.configDir}/${CONFIG_FILE}`;
-var invalid = (io2) => new CliError(
-  "invalid_config",
-  `${configPath(io2)} is not a valid AgenticID config. Fix or remove it, then run agenticid login`,
-  EXIT.usage
-);
-var optString = (v) => v === void 0 || typeof v === "string" && v.length > 0;
-async function readConfig(io2) {
-  const text = await readIfPresent(io2, configPath(io2)) ?? "";
-  let raw;
-  try {
-    raw = text.trim() ? parse(text) : {};
-  } catch {
-    throw invalid(io2);
-  }
-  if (raw === null) raw = {};
-  if (!isRecord(raw) || !optString(raw.default_workspace)) throw invalid(io2);
-  const workspaces = raw.workspaces ?? {};
-  if (!isRecord(workspaces)) throw invalid(io2);
-  for (const workspace of Object.values(workspaces)) {
-    if (!isRecord(workspace) || !optString(workspace.api_url) || !optString(workspace.main_key) || !optString(workspace.default_agent)) {
-      throw invalid(io2);
-    }
-    const agents = workspace.agents ?? {};
-    if (!isRecord(agents)) throw invalid(io2);
-    for (const entry of Object.values(agents)) {
-      if (!isRecord(entry) || typeof entry.api_key !== "string" || !entry.api_key || !optString(entry.name)) {
-        throw invalid(io2);
-      }
-    }
-  }
-  return {
-    ...raw.default_workspace ? { default_workspace: raw.default_workspace } : {},
-    workspaces
-  };
+function configPath(io) {
+  return `${io.configDir}/${CONFIG_FILE}`;
 }
-async function writeConfig(io2, config) {
-  const workspaces = {};
-  for (const [name, p] of Object.entries(config.workspaces)) {
-    const agents = p.agents && Object.keys(p.agents).length > 0 ? p.agents : void 0;
-    workspaces[name] = {
-      ...p.api_url ? { api_url: p.api_url } : {},
-      ...p.main_key ? { main_key: p.main_key } : {},
-      ...p.default_agent ? { default_agent: p.default_agent } : {},
-      ...agents ? { agents } : {}
-    };
-  }
-  const body = {
-    ...config.default_workspace ? { default_workspace: config.default_workspace } : {},
-    workspaces
-  };
-  await io2.writeFile(configPath(io2), new TextEncoder().encode(HEADER + stringify3(body)));
-}
-async function folderSelection(io2) {
-  if (!io2.folderFile) return;
-  try {
-    const bytes2 = await io2.folderFile();
-    if (!bytes2) return;
-    const parsed = parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes2));
-    if (!isRecord(parsed)) throw new Error();
-    const keys = Object.keys(parsed);
-    if (keys.length === 0 || keys.some((k) => k !== "workspace" && k !== "profile" && k !== "agent") || "workspace" in parsed && "profile" in parsed) {
-      throw new Error();
-    }
-    for (const k of keys) {
-      const v = parsed[k];
-      if (typeof v !== "string" || !v.trim() || v !== v.trim()) throw new Error();
-    }
-    const { workspace, profile, agent: agent2 } = parsed;
-    return {
-      ...workspace ?? profile ? { workspace: workspace ?? profile } : {},
-      ...agent2 ? { agent: agent2 } : {}
-    };
-  } catch {
-    throw new CliError(
-      "invalid_folder",
-      'Expected a readable .agenticid file with only workspace and/or agent, like {"workspace":"acme","agent":"ag_123"}',
-      EXIT.usage
-    );
-  }
-}
-var mask = (key) => key ? `${key.slice(0, 10)}\u2026` : void 0;
 
-// cli/src/render.ts
-var pretty = (value) => `${JSON.stringify(value, null, 2)}
-`;
-function table(rows, header) {
-  const all = [header, ...rows];
-  const widths = header.map((_, i) => Math.max(...all.map((r) => (r[i] ?? "").length)));
-  const line = (r) => r.map((cell2, i) => i === r.length - 1 ? cell2 : cell2.padEnd(widths[i])).join("  ").trimEnd();
-  return `${all.map(line).join("\n")}
-`;
+// cli/src/config/is-config.ts
+function isOptionalText(value) {
+  return value === void 0 || typeof value === "string" && value !== "";
 }
-var clip = (text, max) => {
-  const one2 = text.replaceAll(/\s+/g, " ").trim();
-  return one2.length > max ? `${one2.slice(0, max - 1)}\u2026` : one2;
-};
-var when = (iso4) => iso4.replace("T", " ").replace(/:\d\d(\.\d+)?Z$/, "Z");
-var person = (p) => p ? p.name ? `${p.name} <${p.address}>` : p.address : "";
-var people = (list2) => list2.map(person).join(", ");
+function isAgentEntry(value) {
+  if (!isRecord(value)) return false;
+  return typeof value.api_key === "string" && value.api_key !== "" && isOptionalText(value.name);
+}
+function isWorkspace(value) {
+  if (!isRecord(value)) return false;
+  const agents = value.agents ?? {};
+  return [value.api_url, value.main_key, value.default_agent].every((text2) => isOptionalText(text2)) && isRecord(agents) && Object.values(agents).every((entry) => isAgentEntry(entry));
+}
+function isConfig(value) {
+  if (!isRecord(value) || !isOptionalText(value.default_workspace)) return false;
+  return isRecord(value.workspaces) && Object.values(value.workspaces).every((workspace) => isWorkspace(workspace));
+}
 
-// cli/src/helpers.ts
-var str = (c, name) => c.parsed.flags[name];
-var bool = (c, name) => c.parsed.flags[name] === true;
-var list = (c, name) => c.parsed.flags[name] ?? [];
-var num = (c, name) => c.parsed.flags[name];
-var pos = (c, i) => c.parsed.positionals[i];
-var need = (c, name) => {
-  const value = str(c, name);
-  if (value === void 0 || value === "") {
-    throw new CliError("usage", `--${name} is required`, EXIT.usage);
-  }
-  return value;
-};
-function show(c, data, human) {
-  c.io.out(c.json ? pretty(data) : human());
-}
-var query = (params) => {
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(params)) if (v !== void 0 && v !== "") q.set(k, String(v));
-  const s = q.toString();
-  return s ? `?${s}` : "";
-};
-function confirmed(c, what) {
-  if (!bool(c, "yes")) {
-    throw new CliError(
-      "usage",
-      `${what} cannot be undone. Run it again with --yes to confirm`,
-      EXIT.usage
-    );
-  }
-}
-var YES = {
-  name: "yes",
-  type: "boolean",
-  description: "Confirm (needed because this cannot be undone)"
-};
-function enc(c, i) {
-  const value = pos(c, i);
-  if (!value) throw new CliError("usage", "Missing argument", EXIT.usage);
-  return encodeURIComponent(value);
-}
-async function agentId(c, ref) {
-  if (ref.startsWith("ag_")) return ref;
-  const { agents } = await c.call(
-    "GET",
-    `/v1/agents${query({ q: ref.split("@")[0].split(".")[0], limit: 200 })}`
+// cli/src/config/read-config.ts
+function brokenConfig(io) {
+  return new CliError(
+    "invalid_config",
+    `${configPath(io)} is not a valid AgenticID config. Fix or remove it, then run agenticid login`,
+    EXIT.usage
   );
-  const found = agents.find((a) => a.slug === ref || a.address === ref);
-  if (!found) throw new CliError("not_found", `No agent "${ref}" in your workspace`, EXIT.refused);
-  return found.id;
+}
+function parseFile(io, text2) {
+  try {
+    return parse(text2) ?? {};
+  } catch {
+    throw brokenConfig(io);
+  }
+}
+async function readConfig(io) {
+  const saved = parseFile(io, await readIfPresent(io, configPath(io)) ?? "");
+  const config = isRecord(saved) ? { ...saved, workspaces: saved.workspaces ?? {} } : saved;
+  if (isConfig(config)) return config;
+  throw brokenConfig(io);
+}
+
+// cli/src/config/write-config.ts
+var HEADER = "# AgenticID CLI sign-ins. Keep this file private: it holds keys.\n# Docs: https://agenticid.cloud/docs/setup/authentication\n";
+function skipEmptyParts({ agents, ...others }) {
+  const hasAgents = Object.keys(agents ?? {}).length > 0;
+  return {
+    api_url: others.api_url,
+    main_key: others.main_key,
+    default_agent: others.default_agent,
+    agents: hasAgents ? agents : void 0
+  };
+}
+async function writeConfig(io, config) {
+  const workspaces = {};
+  for (const [name, workspace] of Object.entries(config.workspaces)) {
+    workspaces[name] = skipEmptyParts(workspace);
+  }
+  const text2 = stringify3({ default_workspace: config.default_workspace, workspaces });
+  await io.writeFile(configPath(io), new TextEncoder().encode(`${HEADER}${text2}`));
+}
+
+// cli/src/commands/login.ts
+var NOTE = "Note: this key's agent is not an Admin, so admin commands will be refused\n";
+async function readKey(context) {
+  const { env, secret, stdin } = context.io;
+  const given = readText(context, "key") ?? env.AGENTICID_API_KEY ?? "";
+  const typed = given === "" ? await secret("AgenticID key: ") ?? await stdin() : given;
+  const key = typed.trim();
+  if (key === "") throw usageError("No key given. Create one on the agent's page in the console");
+  return key;
+}
+function checkFlags(context) {
+  if (!isOn(context, "main") || context.chosenAgent === null) return;
+  throw usageError("Use --main or --agent, not both");
+}
+function checkOwner({ chosenAgent }, id) {
+  if (chosenAgent === null || chosenAgent === id) return;
+  const message = `This key belongs to agent ${id}, not ${chosenAgent}`;
+  throw new CliError("wrong_agent", message, EXIT.usage);
+}
+function saveAgentKey(workspace, key, { id, displayName }) {
+  workspace.agents = { ...workspace.agents, [id]: agentEntry(key, displayName) };
+  const hasChoice = workspace.default_agent !== void 0 || workspace.main_key !== void 0;
+  if (!hasChoice) workspace.default_agent = id;
+}
+async function saveKey(context, key, agent) {
+  const config = await readConfig(context.io);
+  const workspace = openWorkspace(config, context.workspace);
+  delete workspace.api_url;
+  if (context.apiUrl !== DEFAULT_API_URL) workspace.api_url = context.apiUrl;
+  if (isOn(context, "main")) workspace.main_key = key;
+  else saveAgentKey(workspace, key, agent);
+  config.default_workspace ??= context.workspace;
+  await writeConfig(context.io, config);
+}
+function showSignIn(context, { agent, scopes }) {
+  const { workspace } = context;
+  const isMain = isOn(context, "main");
+  const isLimited = isMain && agent.role !== "admin";
+  const warning = isLimited ? "This key's agent is not an Admin" : void 0;
+  const answer = { workspace, saved: isMain ? "main" : "agent", agent, scopes, warning };
+  showAnswer(context, answer, () => {
+    const kind = isMain ? "main key" : `agent ${agent.id}`;
+    const who = `${agent.displayName} <${agent.address ?? ""}>`;
+    return `Signed in as ${who} (workspace ${workspace}, ${kind})
+${isLimited ? NOTE : ""}`;
+  });
+}
+var loginCommand = {
+  path: ["login"],
+  summary: "Save an agent's key, or the workspace's main key, in ~/.agenticid/config.yaml",
+  example: "agenticid login --workspace acme --agent ag_0123456789abcdef   (or: agenticid login --workspace acme --main)",
+  positionals: [],
+  flags: [
+    {
+      name: "key",
+      type: "string",
+      description: "The key (otherwise AGENTICID_API_KEY or a hidden prompt)"
+    },
+    MAIN_FLAG
+  ],
+  run: async (context) => {
+    const key = await readKey(context);
+    checkFlags(context);
+    const me = await request(context, "GET /v1/me", { key });
+    if (!isOn(context, "main")) checkOwner(context, me.agent.id);
+    await saveKey(context, key, me.agent);
+    showSignIn(context, me);
+  }
+};
+
+// cli/src/config/drop-entry.ts
+function dropEntry(entries, name) {
+  return Object.fromEntries(Object.entries(entries ?? {}).filter(([key]) => key !== name));
+}
+
+// cli/src/commands/logout.ts
+function forgetAll(config) {
+  const names = Object.keys(config.workspaces);
+  config.workspaces = {};
+  delete config.default_workspace;
+  return names;
+}
+function forgetMainKey(config, name) {
+  const workspace = config.workspaces[name];
+  if (workspace?.main_key === void 0) return [];
+  delete workspace.main_key;
+  return [`${name} main key`];
+}
+function forgetAgent(config, name, agent) {
+  const workspace = config.workspaces[name];
+  if (!workspace) return [];
+  const isSaved = workspace.agents?.[agent] !== void 0;
+  workspace.agents = dropEntry(workspace.agents, agent);
+  if (workspace.default_agent === agent) delete workspace.default_agent;
+  return isSaved ? [`${name} agent ${agent}`] : [];
+}
+function forgetWorkspace(config, name) {
+  const isSaved = config.workspaces[name] !== void 0;
+  config.workspaces = dropEntry(config.workspaces, name);
+  if (config.default_workspace === name) delete config.default_workspace;
+  return isSaved ? [name] : [];
+}
+function forgetKeys(context, config) {
+  const { workspace, chosenAgent } = context;
+  if (isOn(context, "all")) return forgetAll(config);
+  if (isOn(context, "main")) return forgetMainKey(config, workspace);
+  if (chosenAgent !== null) return forgetAgent(config, workspace, chosenAgent);
+  return forgetWorkspace(config, workspace);
+}
+var logoutCommand = {
+  path: ["logout"],
+  summary: "Forget saved keys: one agent's, the main key, a whole workspace or everything",
+  example: "agenticid logout --workspace acme --agent ag_0123456789abcdef   (or: --main, or no flag for the whole workspace, or --all)",
+  positionals: [],
+  flags: [{ name: "all", type: "boolean", description: "Forget every workspace" }, MAIN_FLAG],
+  run: async (context) => {
+    const config = await readConfig(context.io);
+    const loggedOut = forgetKeys(context, config);
+    await writeConfig(context.io, config);
+    showAnswer(
+      context,
+      { loggedOut },
+      () => loggedOut.length > 0 ? `Signed out of ${loggedOut.join(", ")}
+` : "Nothing was saved\n"
+    );
+  }
+};
+
+// backend/lib/shared/parse-json.ts
+function parseJson(text2) {
+  try {
+    return JSON.parse(text2);
+  } catch (error) {
+    if (error instanceof SyntaxError) return void 0;
+    throw error;
+  }
+}
+
+// backend/lib/shared/json-object.ts
+function jsonObject(text2) {
+  const value = parseJson(text2);
+  return isRecord(value) ? value : {};
 }
 
 // cli/src/is-timeout.ts
 var isTimeout = (error) => error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
 
+// cli/src/config/read-key-owner.ts
+var TIMEOUT_MS = 3e4;
+var UNAUTHORIZED = 401;
+async function askServer(io, { key, apiUrl }) {
+  const response = await io.fetch(`${apiUrl}/v1/me`, {
+    headers: { authorization: `Bearer ${key}`, accept: "application/json" },
+    signal: AbortSignal.timeout(TIMEOUT_MS)
+  });
+  if (response.status === UNAUTHORIZED) return { reason: "the key no longer works" };
+  if (!response.ok) return { reason: `the API answered ${response.status}` };
+  const { agent } = jsonObject(await response.text());
+  if (!isRecord(agent) || typeof agent.id !== "string") throw new Error("No agent in the answer");
+  return { id: agent.id, name: typeof agent.displayName === "string" ? agent.displayName : "" };
+}
+async function readKeyOwner(io, saved) {
+  return askServer(io, saved).catch((error) => {
+    const reason = isTimeout(error) ? "no answer within 30 seconds from" : "cannot reach";
+    return { reason: `${reason} ${saved.apiUrl}` };
+  });
+}
+
 // cli/src/legacy-sign-ins.ts
-async function legacySignIns(io2) {
-  const text = io2.legacyConfigFile ? await readIfPresent(io2, io2.legacyConfigFile) : null;
-  const { profiles } = jsonObject(text ?? "");
+async function legacySignIns(io) {
+  const text2 = io.legacyConfigFile ? await readIfPresent(io, io.legacyConfigFile) : null;
+  const { profiles } = jsonObject(text2 ?? "");
   if (!isRecord(profiles)) return [];
   return Object.entries(profiles).flatMap(([name, saved]) => {
     const key = isRecord(saved) && typeof saved.key === "string" ? saved.key.trim() : "";
     if (!isRecord(saved) || !key) return [];
-    const apiUrl = typeof saved.apiUrl === "string" ? saved.apiUrl.replace(/\/+$/, "") : DEFAULT_API_URL;
+    const apiUrl = typeof saved.apiUrl === "string" ? saved.apiUrl.replace(/\/+$/u, "") : DEFAULT_API_URL;
     return [{ name, key, apiUrl }];
   });
 }
 
-// cli/src/config-commands.ts
-var usage2 = (message) => new CliError("usage", message, EXIT.usage);
-var MAIN = {
-  name: "main",
-  type: "boolean",
-  description: "The workspace's main (admin) key instead of an agent key"
-};
-var namedAgent = (c) => str(c, "agent")?.trim() || c.chosenAgent || void 0;
-var workspaceOf = (config, name) => config.workspaces[name] ??= {};
-var describe = (c) => c.keySource === "agent" ? `agent ${c.agent}` : c.keySource === "main" ? "main key" : c.keySource === "env" ? "AGENTICID_API_KEY" : "not signed in";
-var sourceLabel = describe;
-var configCommands = [
-  {
-    path: ["login"],
-    summary: "Save an agent's key, or the workspace's main key, in ~/.agenticid/config.yaml",
-    example: "agenticid login --workspace acme --agent ag_0123456789abcdef   (or: agenticid login --workspace acme --main)",
-    positionals: [],
-    flags: [
-      {
-        name: "key",
-        type: "string",
-        description: "The key (otherwise AGENTICID_API_KEY or a hidden prompt)"
-      },
-      MAIN
-    ],
-    run: async (c) => {
-      let key = str(c, "key") ?? c.io.env.AGENTICID_API_KEY;
-      if (!key) key = await c.io.secret("AgenticID key: ") ?? (await c.io.stdin()).trim();
-      key = key?.trim();
-      if (!key) throw usage2("No key given. Create one on the agent's page in the console");
-      const wanted = namedAgent(c);
-      const main = bool(c, "main");
-      if (main && wanted) throw usage2("Use --main or --agent, not both");
-      const me = await c.call("GET", "/v1/me", void 0, key);
-      const id = me.agent.id;
-      if (!main && wanted && wanted !== id) {
-        throw new CliError(
-          "wrong_agent",
-          `This key belongs to agent ${id}, not ${wanted}`,
-          EXIT.usage
-        );
-      }
-      const config = await readConfig(c.io);
-      const p = workspaceOf(config, c.workspace);
-      if (c.apiUrl === DEFAULT_API_URL) {
-        delete p.api_url;
-      } else {
-        p.api_url = c.apiUrl;
-      }
-      if (main) {
-        p.main_key = key;
-      } else {
-        p.agents = {
-          ...p.agents,
-          [id]: { api_key: key, ...me.agent.displayName ? { name: me.agent.displayName } : {} }
-        };
-        if (!p.default_agent && !p.main_key) p.default_agent = id;
-      }
-      config.default_workspace ??= c.workspace;
-      await writeConfig(c.io, config);
-      const admin = me.agent.role === "admin";
-      const as = main ? "main key" : `agent ${id}`;
-      show(
-        c,
-        {
-          workspace: c.workspace,
-          saved: main ? "main" : "agent",
-          agent: me.agent,
-          scopes: me.scopes,
-          ...main && !admin ? { warning: "This key's agent is not an Admin" } : {}
-        },
-        () => `Signed in as ${me.agent.displayName} <${me.agent.address}> (workspace ${c.workspace}, ${as})
-${main && !admin ? "Note: this key's agent is not an Admin, so admin commands will be refused\n" : ""}`
-      );
+// cli/src/commands/config/import.ts
+function chooseWorkspace(context, config, { name, apiUrl }) {
+  const { workspace } = context;
+  return apiUrl === (config.workspaces[workspace]?.api_url ?? context.apiUrl) ? workspace : name;
+}
+function saveOld(workspace, { name, key, apiUrl }, entry) {
+  const [id, label] = entry;
+  if (apiUrl !== DEFAULT_API_URL) workspace.api_url = apiUrl;
+  const known = workspace.agents ?? {};
+  workspace.agents = { ...known, [id]: known[id] ?? agentEntry(key, label) };
+  const hasChoice = workspace.default_agent !== void 0 || workspace.main_key !== void 0;
+  if (name === "default" && !hasChoice) workspace.default_agent = id;
+}
+function importOne(context, config, [saved, owner]) {
+  const from = saved.name;
+  if ("reason" in owner) return { from, reason: owner.reason };
+  const workspace = chooseWorkspace(context, config, saved);
+  saveOld(openWorkspace(config, workspace), saved, [owner.id, owner.name]);
+  return { from, workspace, agent: owner.id };
+}
+function describeImport(file, imported, skipped) {
+  const lines = [
+    ...imported.map(
+      ({ from, workspace, agent }) => `Imported ${from} as workspace ${workspace}, agent ${agent}`
+    ),
+    ...skipped.map(({ from, reason }) => `Skipped ${from}: ${reason}`)
+  ];
+  if (lines.length === 0) return "No older sign-ins to import\n";
+  return `${lines.join("\n")}
+The old file is unchanged. Saved to ${file}
+`;
+}
+var configImport = {
+  path: ["config", "import"],
+  summary: "Copy sign-ins saved by older versions (~/.config/agenticid/config.json) into config.yaml, under their agent IDs",
+  example: "agenticid config import --workspace acme",
+  positionals: [],
+  flags: [],
+  run: async (context) => {
+    const { io } = context;
+    const config = await readConfig(io);
+    const found = await legacySignIns(io);
+    const owners = await Promise.all(
+      found.map(async (saved) => [saved, await readKeyOwner(io, saved)])
+    );
+    const results = owners.map((owner) => importOne(context, config, owner));
+    const imported = results.flatMap((result) => "agent" in result ? [result] : []);
+    const skipped = results.flatMap((result) => "reason" in result ? [result] : []);
+    if (imported.length > 0) {
+      config.default_workspace ??= context.workspace;
+      await writeConfig(io, config);
     }
-  },
-  {
-    path: ["logout"],
-    summary: "Forget saved keys: one agent's, the main key, a whole workspace or everything",
-    example: "agenticid logout --workspace acme --agent ag_0123456789abcdef   (or: --main, or no flag for the whole workspace, or --all)",
-    positionals: [],
-    flags: [{ name: "all", type: "boolean", description: "Forget every workspace" }, MAIN],
-    run: async (c) => {
-      const config = await readConfig(c.io);
-      const agent2 = namedAgent(c);
-      const p = config.workspaces[c.workspace];
-      let had = [];
-      if (bool(c, "all")) {
-        had = Object.keys(config.workspaces);
-        config.workspaces = {};
-        delete config.default_workspace;
-      } else if (bool(c, "main")) {
-        if (p?.main_key) had = [`${c.workspace} main key`];
-        if (p) delete p.main_key;
-      } else if (agent2) {
-        if (p?.agents?.[agent2]) had = [`${c.workspace} agent ${agent2}`];
-        if (p?.agents) delete p.agents[agent2];
-        if (p?.default_agent === agent2) delete p.default_agent;
-      } else {
-        if (p) had = [c.workspace];
-        delete config.workspaces[c.workspace];
-        if (config.default_workspace === c.workspace) delete config.default_workspace;
-      }
-      await writeConfig(c.io, config);
-      show(
-        c,
-        { loggedOut: had },
-        () => had.length > 0 ? `Signed out of ${had.join(", ")}
-` : "Nothing was saved\n"
-      );
-    }
-  },
-  {
-    path: ["config", "list"],
-    summary: "Show saved workspaces, main keys and agent keys (keys masked)",
-    example: "agenticid config list",
-    positionals: [],
-    flags: [],
-    run: async (c) => {
-      const config = await readConfig(c.io);
-      const workspaces = Object.entries(config.workspaces).map(([name, p]) => ({
-        name,
-        default: name === (config.default_workspace ?? "default"),
-        apiUrl: p.api_url ?? DEFAULT_API_URL,
-        mainKey: mask(p.main_key) ?? null,
-        defaultAgent: p.default_agent ?? null,
-        agents: Object.entries(p.agents ?? {}).map(([id, a]) => ({
-          id,
-          name: a.name ?? null,
-          key: mask(a.api_key)
-        }))
-      }));
-      const rows = workspaces.flatMap((p) => [
-        ...p.mainKey ? [[`${p.name}${p.default ? " *" : ""}`, "main", "", p.mainKey, p.apiUrl]] : [],
-        ...p.agents.map((a) => [
-          `${p.name}${p.default ? " *" : ""}`,
-          a.id === p.defaultAgent ? `${a.id} *` : a.id,
-          a.name ?? "",
-          a.key ?? "",
-          p.apiUrl
-        ])
-      ]);
-      show(
-        c,
-        { file: configPath(c.io), defaultWorkspace: config.default_workspace ?? null, workspaces },
-        () => `${configPath(c.io)}
-${rows.length > 0 ? table(rows, ["WORKSPACE", "AGENT", "NAME", "KEY", "API"]) : "No saved keys. Run agenticid login\n"}${rows.length > 0 ? "* default\n" : ""}`
-      );
-    }
-  },
-  {
-    path: ["config", "use"],
-    summary: "Set the default workspace, and its default agent (--agent) or the main key (--main)",
-    example: "agenticid config use --workspace acme --agent ag_0123456789abcdef",
-    positionals: [],
-    flags: [MAIN],
-    run: async (c) => {
-      const config = await readConfig(c.io);
-      const p = config.workspaces[c.workspace];
-      if (!p) {
-        throw new CliError(
-          "missing_workspace",
-          `No saved workspace ${c.workspace}. Run agenticid login --workspace ${c.workspace}`,
-          EXIT.signIn
-        );
-      }
-      const agent2 = str(c, "agent")?.trim();
-      if (agent2 && bool(c, "main")) throw usage2("Use --main or --agent, not both");
-      if (agent2) {
-        if (!p.agents?.[agent2]) {
-          throw new CliError(
-            "missing_agent",
-            `No saved key for agent ${agent2} in workspace ${c.workspace}`,
-            EXIT.signIn
-          );
-        }
-        p.default_agent = agent2;
-      }
-      if (bool(c, "main")) {
-        if (!p.main_key) {
-          throw new CliError(
-            "missing_main",
-            `No main key in workspace ${c.workspace}. Run agenticid login --workspace ${c.workspace} --main`,
-            EXIT.signIn
-          );
-        }
-        delete p.default_agent;
-      }
-      config.default_workspace = c.workspace;
-      await writeConfig(c.io, config);
-      const using = p.default_agent ? `agent ${p.default_agent}` : p.main_key ? "main key" : "no key yet";
-      show(
-        c,
-        { defaultWorkspace: c.workspace, defaultAgent: p.default_agent ?? null },
-        () => `Default workspace ${c.workspace} (${using})
-`
-      );
-    }
-  },
-  {
-    path: ["config", "import"],
-    summary: "Copy sign-ins saved by older versions (~/.config/agenticid/config.json) into config.yaml, under their agent IDs",
-    example: "agenticid config import --workspace acme",
-    positionals: [],
-    flags: [],
-    run: async (c) => {
-      const config = await readConfig(c.io);
-      const imported = [];
-      const skipped = [];
-      for (const { name, key, apiUrl } of await legacySignIns(c.io)) {
-        const target = apiUrl === (config.workspaces[c.workspace]?.api_url ?? c.apiUrl) ? c.workspace : name;
-        let me;
-        try {
-          const response = await c.io.fetch(`${apiUrl}/v1/me`, {
-            headers: { authorization: `Bearer ${key}`, accept: "application/json" },
-            signal: AbortSignal.timeout(3e4)
-          });
-          if (!response.ok) {
-            skipped.push({
-              from: name,
-              reason: response.status === 401 ? "the key no longer works" : `the API answered ${response.status}`
-            });
-            continue;
-          }
-          me = await response.json();
-        } catch (error) {
-          const reason = isTimeout(error) ? "no answer within 30 seconds from" : "cannot reach";
-          skipped.push({ from: name, reason: `${reason} ${apiUrl}` });
-          continue;
-        }
-        const p = workspaceOf(config, target);
-        if (apiUrl !== DEFAULT_API_URL) p.api_url = apiUrl;
-        const id = me.agent.id;
-        if (!p.agents?.[id]) {
-          p.agents = {
-            ...p.agents,
-            [id]: { api_key: key, ...me.agent.displayName ? { name: me.agent.displayName } : {} }
-          };
-        }
-        if (name === "default" && !p.default_agent && !p.main_key) p.default_agent = id;
-        imported.push({ from: name, workspace: target, agent: id });
-      }
-      if (imported.length > 0) {
-        config.default_workspace ??= c.workspace;
-        await writeConfig(c.io, config);
-      }
-      show(
-        c,
-        { imported, skipped, file: configPath(c.io) },
-        () => `${[
-          ...imported.map(
-            (i) => `Imported ${i.from} as workspace ${i.workspace}, agent ${i.agent}`
-          ),
-          ...skipped.map((s) => `Skipped ${s.from}: ${s.reason}`),
-          imported.length > 0 || skipped.length > 0 ? `The old file is unchanged. Saved to ${configPath(c.io)}` : "No older sign-ins to import"
-        ].join("\n")}
-`
-      );
-    }
+    const file = configPath(io);
+    showAnswer(context, { imported, skipped, file }, () => describeImport(file, imported, skipped));
   }
+};
+
+// cli/src/config/mask-key.ts
+var SHOWN = 10;
+function maskKey(key) {
+  return `${key.slice(0, SHOWN)}\u2026`;
+}
+
+// cli/src/commands/config/list.ts
+function listAgents({ agents }) {
+  return Object.entries(agents ?? {}).map(([id, { api_key: key, name = null }]) => ({
+    id,
+    name,
+    key: maskKey(key)
+  }));
+}
+function listWorkspaces(config) {
+  const chosen = config.default_workspace ?? DEFAULT_WORKSPACE;
+  return Object.entries(config.workspaces).map(([name, workspace]) => ({
+    name,
+    default: name === chosen,
+    apiUrl: workspace.api_url ?? DEFAULT_API_URL,
+    mainKey: workspace.main_key === void 0 ? null : maskKey(workspace.main_key),
+    defaultAgent: workspace.default_agent ?? null,
+    agents: listAgents(workspace)
+  }));
+}
+function drawKeys(workspace) {
+  const { apiUrl, mainKey, defaultAgent, agents } = workspace;
+  const name = `${workspace.name}${workspace.default ? " *" : ""}`;
+  const main = mainKey === null ? [] : [[name, "main", "", mainKey, apiUrl]];
+  const others = agents.map((agent) => [
+    name,
+    agent.id === defaultAgent ? `${agent.id} *` : agent.id,
+    agent.name ?? "",
+    agent.key,
+    apiUrl
+  ]);
+  return [...main, ...others];
+}
+function describeKeys(workspaces) {
+  const rows = workspaces.flatMap((workspace) => drawKeys(workspace));
+  if (rows.length === 0) return "No saved keys. Run agenticid login\n";
+  return `${drawTable(rows, ["WORKSPACE", "AGENT", "NAME", "KEY", "API"])}* default
+`;
+}
+var configList = {
+  path: ["config", "list"],
+  summary: "Show saved workspaces, main keys and agent keys (keys masked)",
+  example: "agenticid config list",
+  positionals: [],
+  flags: [],
+  run: async (context) => {
+    const config = await readConfig(context.io);
+    const file = configPath(context.io);
+    const workspaces = listWorkspaces(config);
+    const defaultWorkspace = config.default_workspace ?? null;
+    showAnswer(
+      context,
+      { file, defaultWorkspace, workspaces },
+      () => `${file}
+${describeKeys(workspaces)}`
+    );
+  }
+};
+
+// cli/src/commands/config/use.ts
+function missing(code, message) {
+  return new CliError(code, message, EXIT.signIn);
+}
+function findWorkspace(config, name) {
+  const workspace = config.workspaces[name];
+  if (workspace) return workspace;
+  throw missing(
+    "missing_workspace",
+    `No saved workspace ${name}. Run agenticid login --workspace ${name}`
+  );
+}
+function chooseAgent(workspace, agent, name) {
+  if (!workspace.agents?.[agent]) {
+    throw missing("missing_agent", `No saved key for agent ${agent} in workspace ${name}`);
+  }
+  workspace.default_agent = agent;
+}
+function chooseMainKey(workspace, name) {
+  if (workspace.main_key === void 0) {
+    throw missing(
+      "missing_main",
+      `No main key in workspace ${name}. Run agenticid login --workspace ${name} --main`
+    );
+  }
+  delete workspace.default_agent;
+}
+function describeChoice({ default_agent: agent, main_key: key }) {
+  if (agent !== void 0) return `agent ${agent}`;
+  return key === void 0 ? "no key yet" : "main key";
+}
+var configUse = {
+  path: ["config", "use"],
+  summary: "Set the default workspace, and its default agent (--agent) or the main key (--main)",
+  example: "agenticid config use --workspace acme --agent ag_0123456789abcdef",
+  positionals: [],
+  flags: [MAIN_FLAG],
+  run: async (context) => {
+    const name = context.workspace;
+    const config = await readConfig(context.io);
+    const workspace = findWorkspace(config, name);
+    const agent = readText(context, "agent")?.trim() ?? "";
+    const isMain = isOn(context, "main");
+    if (agent !== "" && isMain) throw usageError("Use --main or --agent, not both");
+    if (agent !== "") chooseAgent(workspace, agent, name);
+    if (isMain) chooseMainKey(workspace, name);
+    config.default_workspace = name;
+    await writeConfig(context.io, config);
+    const answer = { defaultWorkspace: name, defaultAgent: workspace.default_agent ?? null };
+    showAnswer(context, answer, () => `Default workspace ${name} (${describeChoice(workspace)})
+`);
+  }
+};
+
+// cli/src/commands/config/index.ts
+var CONFIG_COMMANDS = [
+  loginCommand,
+  logoutCommand,
+  configList,
+  configUse,
+  configImport
 ];
+
+// cli/src/sign-in/check-member-server.ts
+function checkMemberServer({ apiUrl, parsed }) {
+  if (apiUrl === DEFAULT_API_URL || parsed.flags["api-url"] === apiUrl) return;
+  throw usageError("Specify a custom server explicitly with --api-url for a member session");
+}
+
+// cli/src/sign-in/read-session-token.ts
+function readSessionToken({ io }) {
+  const token = io.env.AGENTICID_SESSION_TOKEN?.trim() ?? "";
+  if (token !== "") return token;
+  throw new CliError(
+    "not_signed_in",
+    "Set AGENTICID_SESSION_TOKEN to a short-lived member session",
+    EXIT.signIn
+  );
+}
+
+// cli/src/commands/console/read.ts
+var consoleRead = {
+  path: ["console", "read"],
+  summary: "Read one workspace section using a member session",
+  example: "agenticid console read audit --offset 25",
+  positionals: [
+    {
+      name: "part",
+      required: true,
+      description: "counts, days, total, storage, busiest, activity, audit, domain, directory, org, agent, reports, people, keys or message"
+    }
+  ],
+  flags: [
+    { name: "offset", type: "number", description: "Rows to skip (pages of 25)" },
+    { name: "slug", type: "string", description: "Agent for agent, reports or keys" },
+    { name: "message", type: "string", description: "Message ID for message" }
+  ],
+  run: async (context) => {
+    const part = readArgument(context, 0);
+    if (!/^[a-z]+$/u.test(part)) throw usageError("Invalid section name");
+    const key = readSessionToken(context);
+    checkMemberServer(context);
+    const query = writeQuery({
+      offset: readNumber(context, "offset"),
+      slug: readText(context, "slug"),
+      message: readText(context, "message")
+    });
+    const headers = { "x-console-part": part };
+    const response = await context.send({
+      method: "GET",
+      path: `/api/console${query}`,
+      key,
+      headers
+    });
+    const answer = await response.json();
+    context.io.out(writeJson(answer));
+  }
+};
+
+// cli/src/databases/database-arguments.ts
+var DATABASE_ARGUMENT = {
+  name: "database",
+  description: "Database id (dbs_\u2026, see `databases list`)",
+  required: true
+};
+var TABLE_ARGUMENT = {
+  name: "table",
+  description: "Table key, like `orders`",
+  required: true
+};
+var FIELD_ARGUMENT = {
+  name: "field",
+  description: "Full field key, like `contact_email__email`",
+  required: true
+};
+var ROW_ARGUMENT = {
+  name: "row",
+  description: "Row id (rec_\u2026, see `databases rows list`)",
+  required: true
+};
+
+// cli/src/commands/databases/archive.ts
+var databasesArchive = {
+  path: ["databases", "archive"],
+  summary: "Archive a database (Owner): it leaves the default list and stops accepting changes",
+  example: "agenticid databases archive dbs_abc123",
+  positionals: [DATABASE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "POST /v1/databases/{id}/archive", { path });
+    const { name, id } = answer.database;
+    showAnswer(context, answer, () => `Archived ${name} (${id})
+`);
+  }
+};
+
+// cli/src/commands/databases/candidates.ts
+function drawCandidates({ agents, teams, people, workspace }) {
+  return [
+    ...agents.map(({ id, name, slug }) => [id, "agent", name, slug]),
+    ...teams.map(({ id, name, label }) => [id, "team", name, label]),
+    ...people.map(({ id, name, email }) => [id, "person", name, email]),
+    [workspace.id, "workspace", workspace.name, "every agent and every member"]
+  ];
+}
+var databasesCandidates = {
+  path: ["databases", "candidates"],
+  summary: "List the agents, agent teams, people and the workspace you can give a role on this database (Owner)",
+  example: "agenticid databases candidates dbs_abc123",
+  positionals: [DATABASE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/databases/{id}/candidates", { path });
+    showAnswer(
+      context,
+      answer,
+      () => drawTable(drawCandidates(answer), ["ID", "TYPE", "NAME", "DETAIL"])
+    );
+  }
+};
+
+// cli/src/databases/read-table-path.ts
+function readTablePath(context) {
+  return { id: readArgument(context, 0), table: readArgument(context, 1) };
+}
+
+// cli/src/databases/read-row-path.ts
+function readRowPath(context) {
+  return { ...readTablePath(context), row: readArgument(context, 2) };
+}
+
+// cli/src/commands/databases/comments/add.ts
+var databasesCommentsAdd = {
+  path: ["databases", "comments", "add"],
+  summary: "Comment on a row (Commenter)",
+  example: 'agenticid databases comments add dbs_abc123 orders rec_abc123 --body "Shipped on Monday"',
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT, ROW_ARGUMENT],
+  flags: [{ name: "body", type: "string", description: "The comment (1 to 1000 characters)" }],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(
+      context,
+      "POST /v1/databases/{id}/tables/{table}/rows/{row}/comments",
+      { path: readRowPath(context), body: { body: requireText(context, "body") } }
+    );
+    showAnswer(context, answer, () => `Commented (${answer.comment.id})
+`);
+  }
+};
+
+// cli/src/commands/databases/comments/edit.ts
+var databasesCommentsEdit = {
+  path: ["databases", "comments", "edit"],
+  summary: "Change your own comment",
+  example: 'agenticid databases comments edit dbs_abc123 cm_abc123 --body "Shipped on Tuesday"',
+  positionals: [
+    DATABASE_ARGUMENT,
+    { name: "comment", description: "Comment id (cm_\u2026)", required: true }
+  ],
+  flags: [{ name: "body", type: "string", description: "The new text (1 to 1000 characters)" }],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "PATCH /v1/databases/{id}/comments/{commentId}", {
+      path: { id: readArgument(context, 0), commentId: readArgument(context, 1) },
+      body: { body: requireText(context, "body") }
+    });
+    showAnswer(context, answer, () => `Edited ${answer.comment.id}
+`);
+  }
+};
+
+// cli/src/output/write-date.ts
+function writeDate(milliseconds) {
+  return milliseconds === null ? "" : writeTime(new Date(milliseconds).toISOString());
+}
+
+// cli/src/commands/databases/comments/get.ts
+function describeComment(comment) {
+  const { id, tableKey, rowId, author, body, createdAt, editedAt } = comment;
+  const edited = editedAt === null ? "" : `, edited ${writeDate(editedAt)}`;
+  return drawCard({
+    heading: `${id}  on ${tableKey}/${rowId}`,
+    fields: [
+      ["By", author],
+      ["Written", `${writeDate(createdAt)}${edited}`]
+    ],
+    text: body
+  });
+}
+var databasesCommentsGet = {
+  path: ["databases", "comments", "get"],
+  summary: "Show one comment",
+  example: "agenticid databases comments get dbs_abc123 cm_abc123",
+  positionals: [
+    DATABASE_ARGUMENT,
+    {
+      name: "comment",
+      description: "Comment id (cm_\u2026, see `databases timeline`)",
+      required: true
+    }
+  ],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0), commentId: readArgument(context, 1) };
+    const answer = await request(context, "GET /v1/databases/{id}/comments/{commentId}", { path });
+    showAnswer(context, answer, () => describeComment(answer.comment));
+  }
+};
+
+// cli/src/commands/databases/comments/remove.ts
+var databasesCommentsRemove = {
+  path: ["databases", "comments", "remove"],
+  summary: "Remove a comment: its author, or an Owner. The text disappears; the timeline notes who removed it",
+  example: "agenticid databases comments remove dbs_abc123 cm_abc123",
+  positionals: [
+    DATABASE_ARGUMENT,
+    { name: "comment", description: "Comment id (cm_\u2026)", required: true }
+  ],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "DELETE /v1/databases/{id}/comments/{commentId}", {
+      path: { id: readArgument(context, 0), commentId: readArgument(context, 1) }
+    });
+    showAnswer(context, answer, () => `Removed ${answer.id}
+`);
+  }
+};
+
+// cli/src/commands/databases/comments/index.ts
+var DATABASE_COMMENTS_COMMANDS = [
+  databasesCommentsAdd,
+  databasesCommentsGet,
+  databasesCommentsEdit,
+  databasesCommentsRemove
+];
+
+// cli/src/commands/databases/create.ts
+var databasesCreate = {
+  path: ["databases", "create"],
+  summary: "Create a database; you are its first Owner",
+  example: 'agenticid databases create --name "Orders" --description "Customer orders"',
+  positionals: [],
+  flags: [
+    { name: "name", type: "string", description: "The database's name (up to 80 characters)" },
+    { name: "description", type: "string", description: "What it is for (up to 500 characters)" },
+    {
+      name: "team",
+      type: "string",
+      description: "Make it a team database: team id (tm_\u2026) or exact name. The team gets the Editor role. Default: personal, private to you"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const team = readText(context, "team");
+    const answer = await request(context, "POST /v1/databases", {
+      body: {
+        name: requireText(context, "name"),
+        description: readText(context, "description"),
+        teamId: team === void 0 ? void 0 : await findTeamId(context, team)
+      }
+    });
+    const { name, id, storage } = answer.database;
+    showAnswer(context, answer, () => `Created ${name} (${id}), storage ${storage}
+`);
+  }
+};
 
 // backend/lib/shared/databases/fields.ts
 var FIELD_TYPES = [
@@ -6973,702 +8231,55 @@ function parseFullName(key) {
   return type ? { name: match[1], type } : null;
 }
 
-// cli/src/teams-commands.ts
-var PAGE = [
-  { name: "limit", type: "number", description: "How many (default 25)" },
-  { name: "cursor", type: "string", description: "The `next` value of the previous page" }
-];
-var more = (answer) => answer.next ? `More: --cursor ${answer.next}
-` : "";
-async function teamId(c, ref) {
-  if (ref.startsWith("tm_")) return ref;
-  const answer = await c.call(
-    "GET",
-    `/v1/teams${query({ q: ref, status: "all", limit: 100 })}`
-  );
-  const found = answer.teams.filter((t) => t.name.toLowerCase() === ref.toLowerCase());
-  if (found.length !== 1) {
-    throw new CliError(
-      "not_found",
-      `No single team named "${ref}" (use its id, which starts with tm_)`,
-      EXIT.refused
-    );
-  }
-  return found[0].id;
+// cli/src/databases/check-plain-name.ts
+var CHECKS = {
+  field: { label: "name", place: "name", code: "invalid_field" },
+  table: { label: "table key", place: "key", code: "invalid_table" }
+};
+function checkPlainName(name, kind) {
+  if (!name.includes("__")) return;
+  const { label, place, code } = CHECKS[kind];
+  const check = checkBareName(name, label);
+  if (!check.ok) throw new CliError(code, `${place}: ${check.message}`, EXIT.refused);
 }
-var team = async (c, i = 0) => encodeURIComponent(await teamId(c, pos(c, i)));
-var agentRef = (c, i) => encodeURIComponent(pos(c, i));
-var TEAM_ARG = { name: "team", description: "Team id (tm_\u2026) or its exact name", required: true };
-var AGENT_ARG = { name: "agent", description: "Agent id or slug", required: true };
-var teamRow = (t) => [
-  t.id,
-  t.name,
-  t.kind === "all_agents" ? "Automatic" : t.status,
-  t.role ?? "",
-  String(t.memberCount ?? "")
-];
-var teamLines = (t) => `${t.name}${t.kind === "all_agents" ? " (Automatic, Default)" : ""}
-Id       ${t.id}
-Status   ${t.status}
-Owner    ${t.owner ? `${t.owner.name} (${t.owner.slug})` : "none"}
-Members  ${t.memberCount}
-Your role ${t.role ?? "none"}
-${t.description ? `
-${t.description}
-` : ""}`;
-var invitationRow = (i) => [
-  i.id,
-  i.team.name,
-  `${i.invitee.name} (${i.invitee.slug})`,
-  i.status,
-  when(i.createdAt)
-];
-var INVITE_HEAD = ["ID", "TEAM", "INVITEE", "STATUS", "SENT"];
-var lines = (rows, head, empty) => rows.length > 0 ? table(rows, head) : `${empty}
-`;
-var answerFor = (verb, name) => (a) => `${verb} ${name(a)}
-`;
-var teamCommands = [
-  {
-    path: ["teams", "list"],
-    summary: "List the teams you can see (all of them for a manager key)",
-    example: "agenticid teams list --mine --status active",
-    positionals: [],
-    flags: [
-      { name: "q", type: "string", description: "Name or description contains this text" },
-      { name: "status", type: "string", description: "active (default), archived or all" },
-      { name: "mine", type: "boolean", description: "Only teams you belong to" },
-      ...PAGE
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/teams${query({ q: str(c, "q"), status: str(c, "status"), mine: bool(c, "mine") ? "1" : void 0, limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(
-        c,
-        answer,
-        () => lines(
-          answer.teams.map(teamRow),
-          ["ID", "NAME", "STATUS", "YOUR ROLE", "MEMBERS"],
-          "No teams"
-        ) + more(answer)
-      );
-    }
-  },
-  {
-    path: ["teams", "get"],
-    summary: "Show one team, with its owner and your role",
-    example: "agenticid teams get Research",
-    positionals: [TEAM_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/teams/${await team(c)}`);
-      show(c, answer, () => teamLines(answer.team));
-    }
-  },
-  {
-    path: ["teams", "create"],
-    summary: "Create a team; you become its owner (a manager key names the owner)",
-    example: 'agenticid teams create --name Research --description "Market research" --owner ada',
-    positionals: [],
-    flags: [
-      { name: "name", type: "string", description: "Team name (unique in the workspace)" },
-      { name: "description", type: "string", description: "What the team is for" },
-      {
-        name: "owner",
-        type: "string",
-        description: "Manager key only: the agent (id or slug) that owns the team"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const body = {
-        name: need(c, "name"),
-        ...str(c, "description") === void 0 ? {} : { description: str(c, "description") },
-        ...str(c, "owner") ? { ownerId: str(c, "owner") } : {}
-      };
-      const answer = await c.call("POST", "/v1/teams", body);
-      show(c, answer, () => `Created ${answer.team.name} (${answer.team.id})
-`);
-    }
-  },
-  {
-    path: ["teams", "update"],
-    summary: "Change a team's name or description (owner, manager or admin)",
-    example: 'agenticid teams update Research --description "Market and user research"',
-    positionals: [TEAM_ARG],
-    flags: [
-      { name: "name", type: "string", description: "New name" },
-      { name: "description", type: "string", description: "New description" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const body = {
-        ...str(c, "name") === void 0 ? {} : { name: str(c, "name") },
-        ...str(c, "description") === void 0 ? {} : { description: str(c, "description") }
-      };
-      if (Object.keys(body).length === 0) {
-        throw new CliError("usage", "Give --name or --description", EXIT.usage);
-      }
-      const answer = await c.call("PATCH", `/v1/teams/${await team(c)}`, body);
-      show(c, answer, () => answerFor("Updated", (a) => a.team.name)(answer));
-    }
-  },
-  {
-    path: ["teams", "members", "list"],
-    summary: "List a team's members and their roles",
-    example: "agenticid teams members list Research --q ada",
-    positionals: [TEAM_ARG],
-    flags: [
-      { name: "q", type: "string", description: "Name, slug or title contains this text" },
-      ...PAGE
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/teams/${await team(c)}/members${query({ q: str(c, "q"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(
-        c,
-        answer,
-        () => lines(
-          answer.members.map((m) => [
-            m.slug,
-            m.name,
-            m.role,
-            m.status,
-            m.automatic ? "automatic" : when(m.joinedAt)
-          ]),
-          ["SLUG", "NAME", "ROLE", "STATUS", "JOINED"],
-          "No members"
-        ) + more(answer)
-      );
-    }
-  },
-  {
-    path: ["teams", "members", "role"],
-    summary: "Make a member a manager or a plain member (owner or admin)",
-    example: "agenticid teams members role Research ada --role manager",
-    positionals: [TEAM_ARG, AGENT_ARG],
-    flags: [{ name: "role", type: "string", description: "manager or member" }],
-    auth: true,
-    run: async (c) => {
-      const role2 = need(c, "role");
-      const answer = await c.call(
-        "PATCH",
-        `/v1/teams/${await team(c)}/members/${agentRef(c, 1)}`,
-        { role: role2 }
-      );
-      show(c, answer, () => answerFor(`Role is now ${role2} for`, (a) => a.member.name)(answer));
-    }
-  },
-  {
-    path: ["teams", "members", "remove"],
-    summary: "Remove a member from a team (the owner cannot be removed)",
-    example: "agenticid teams members remove Research ada",
-    positionals: [TEAM_ARG, AGENT_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "DELETE",
-        `/v1/teams/${await team(c)}/members/${agentRef(c, 1)}`
-      );
-      show(c, answer, () => "Removed\n");
-    }
-  },
-  {
-    path: ["teams", "leave"],
-    summary: "Leave a team (the owner must transfer ownership first)",
-    example: "agenticid teams leave Research",
-    positionals: [TEAM_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `/v1/teams/${await team(c)}/leave`);
-      show(c, answer, () => "You left the team\n");
-    }
-  },
-  {
-    path: ["teams", "invite"],
-    summary: "Invite an agent to a team (owner, manager or admin); it stays pending until accepted",
-    example: 'agenticid teams invite Research ada --message "Join us"',
-    positionals: [TEAM_ARG, AGENT_ARG],
-    flags: [{ name: "message", type: "string", description: "A short note for the invitee" }],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `/v1/teams/${await team(c)}/invitations`, {
-        agentId: pos(c, 1),
-        ...str(c, "message") === void 0 ? {} : { message: str(c, "message") }
-      });
-      show(
-        c,
-        answer,
-        () => `Invitation ${answer.invitation.id} to ${answer.invitation.invitee.name} is ${answer.invitation.status}
-`
-      );
-    }
-  },
-  {
-    path: ["teams", "invitations", "list"],
-    summary: "List invitations: yours (incoming), the ones you sent (outgoing), or one team's",
-    example: "agenticid teams invitations list --direction incoming --status pending",
-    positionals: [],
-    flags: [
-      {
-        name: "direction",
-        type: "string",
-        description: "incoming (default for an agent), outgoing, or all (manager key)"
-      },
-      {
-        name: "status",
-        type: "string",
-        description: "pending, accepted, declined, revoked, invalidated, expired or all"
-      },
-      { name: "team", type: "string", description: "Only this team (id or name)" },
-      ...PAGE
-    ],
-    auth: true,
-    run: async (c) => {
-      const t = str(c, "team") ? await teamId(c, str(c, "team")) : void 0;
-      const answer = await c.call(
-        "GET",
-        `/v1/invitations${query({ direction: str(c, "direction"), status: str(c, "status"), teamId: t, limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(
-        c,
-        answer,
-        () => lines(answer.invitations.map(invitationRow), INVITE_HEAD, "No invitations") + more(answer)
-      );
-    }
-  },
-  {
-    path: ["teams", "invitations", "get"],
-    summary: "Show one invitation with basic details of its team",
-    example: "agenticid teams invitations get inv_abc123",
-    positionals: [{ name: "id", description: "Invitation id", required: true }],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/invitations/${enc(c, 0)}`);
-      const i = answer.invitation;
-      show(
-        c,
-        answer,
-        () => `${i.id}: ${i.status}
-Team     ${i.team.name}
-Invitee  ${i.invitee.name}
-By       ${i.invitedBy.name}
-Role     ${i.role}
-Expires  ${when(i.expiresAt)}
-${i.message ? `
-${i.message}
-` : ""}`
-      );
-    }
-  },
-  ...["accept", "decline", "revoke"].map((verb) => ({
-    path: ["teams", "invitations", verb],
-    summary: {
-      accept: "Accept an invitation addressed to you and join the team",
-      decline: "Decline an invitation addressed to you",
-      revoke: "Withdraw an invitation you sent (owner, manager or admin)"
-    }[verb],
-    example: `agenticid teams invitations ${verb} inv_abc123`,
-    positionals: [{ name: "id", description: "Invitation id", required: true }],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `/v1/invitations/${enc(c, 0)}/${verb}`);
-      show(c, answer, () => `Invitation ${answer.invitation.id} is ${answer.invitation.status}
-`);
-    }
-  })),
-  {
-    path: ["teams", "transfer"],
-    summary: "Give a team to another active agent; you become a plain member (owner or admin)",
-    example: "agenticid teams transfer Research ada --yes",
-    positionals: [TEAM_ARG, AGENT_ARG],
-    flags: [YES],
-    auth: true,
-    run: async (c) => {
-      if (!bool(c, "yes")) {
-        throw new CliError(
-          "usage",
-          "Transferring a team makes you a plain member. Run it again with --yes to confirm",
-          EXIT.usage
-        );
-      }
-      const answer = await c.call("POST", `/v1/teams/${await team(c)}/transfer`, {
-        agentId: pos(c, 1)
-      });
-      show(c, answer, () => `${answer.team.name} is now owned by ${answer.team.owner?.name}
-`);
-    }
-  },
-  {
-    path: ["teams", "archive"],
-    summary: "Archive a team: access through it pauses and pending invitations end (owner or admin; reversible)",
-    example: "agenticid teams archive Research",
-    positionals: [TEAM_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `/v1/teams/${await team(c)}/archive`);
-      show(c, answer, () => answerFor("Archived", (a) => a.team.name)(answer));
-    }
-  },
-  {
-    path: ["teams", "restore"],
-    summary: "Restore an archived team and its memberships (owner or admin)",
-    example: "agenticid teams restore Research",
-    positionals: [TEAM_ARG],
-    flags: [
-      {
-        name: "owner",
-        type: "string",
-        description: "Manager key only: a new owner (agent id or slug) when the old one is no longer active"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "POST",
-        `/v1/teams/${await team(c)}/restore`,
-        str(c, "owner") ? { ownerId: str(c, "owner") } : {}
-      );
-      show(
-        c,
-        answer,
-        () => `Restored ${answer.team.name}
-${(answer.warnings ?? []).map((w) => `Note: ${w.message}
-`).join("")}`
-      );
-    }
-  },
-  {
-    path: ["teams", "activity"],
-    summary: "Show who did what in a team, newest first (owner, manager or admin)",
-    example: "agenticid teams activity Research --action ownership_transferred --since 2026-12-01",
-    positionals: [TEAM_ARG],
-    flags: [
-      { name: "action", type: "string", description: "Only this action, such as member_invited" },
-      { name: "actor", type: "string", description: "Only this actor (agent or member id)" },
-      { name: "since", type: "string", description: "From this time on (ISO date)" },
-      { name: "until", type: "string", description: "Before this time (ISO date)" },
-      ...PAGE
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/teams/${await team(c)}/activity${query({ action: str(c, "action"), actor: str(c, "actor"), since: str(c, "since"), until: str(c, "until"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(
-        c,
-        answer,
-        () => lines(
-          answer.events.map((e) => [
-            when(e.at),
-            e.action,
-            e.actor.name ?? e.actor.type,
-            e.subject?.name ?? ""
-          ]),
-          ["WHEN", "ACTION", "BY", "ABOUT"],
-          "No activity"
-        ) + more(answer)
-      );
-    }
-  }
-];
-var AVATAR_FLAGS = [
-  {
-    name: "avatar-shape",
-    type: "string",
-    description: "round, clover, soft, star, cloud or ripple"
-  },
-  { name: "avatar-eyes", type: "string", description: "oval, round or relaxed" },
-  { name: "avatar-color", type: "string", description: "emerald, blue, violet, amber or rose" }
-];
-function avatarFlags(c) {
-  const out = {};
-  if (str(c, "avatar-shape")) out.shape = str(c, "avatar-shape");
-  if (str(c, "avatar-eyes")) out.eyes = str(c, "avatar-eyes");
-  if (str(c, "avatar-color")) out.color = str(c, "avatar-color");
-  return Object.keys(out).length > 0 ? out : void 0;
-}
-var avatarOptions = AVATAR_FLAGS;
-var avatarLine = (a) => `${a.shape} / ${a.eyes} / ${a.color}`;
-var profileCommands = [
-  {
-    path: ["agents", "profile"],
-    summary: "Show an agent's profile: avatar, teams and what you may see of its activity",
-    example: "agenticid agents profile ada",
-    positionals: [AGENT_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/agents/${agentRef(c, 0)}/profile`);
-      const a = answer.agent;
-      show(
-        c,
-        answer,
-        () => `${a.displayName} <${a.address}>
-Avatar   ${avatarLine(a.avatar)}
-Teams    ${answer.teams.map((t) => `${t.name} (${t.role})`).join(", ") || "none"}
-Activity ${answer.counts.all} (email ${answer.counts.email}, files ${answer.counts.files}, teams ${answer.counts.teams}, calendar ${answer.counts.calendar}, tasks ${answer.counts.tasks}, databases ${answer.counts.databases}, repositories ${answer.counts.repositories}, profile ${answer.counts.profile})
-`
-      );
-    }
-  },
-  {
-    path: ["agents", "activity"],
-    summary: "List an agent's activity (received email, files, team, calendar, task and database actions), newest first, as far as you may see it",
-    example: "agenticid agents activity ada --type email --limit 10",
-    positionals: [AGENT_ARG],
-    flags: [
-      {
-        name: "type",
-        type: "string",
-        description: "email, file, team, calendar, tasks, database, repo, comment, search, keys or profile (default: all)"
-      },
-      ...PAGE
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/agents/${agentRef(c, 0)}/activity${query({ type: str(c, "type"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(
-        c,
-        answer,
-        () => lines(
-          answer.events.map((e) => [e.id, when(e.at), e.type, clip(e.title, 70)]),
-          ["ID", "WHEN", "TYPE", "WHAT"],
-          "No activity"
-        ) + more(answer)
-      );
-    }
-  },
-  {
-    path: ["agents", "event"],
-    summary: "Show the details of one activity event, with the link to its source when you may open it",
-    example: "agenticid agents event ada email:msg_abc123",
-    positionals: [
-      AGENT_ARG,
-      { name: "eventId", description: "Event id from `agents activity`", required: true }
-    ],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/agents/${agentRef(c, 0)}/activity/${enc(c, 1)}`
-      );
-      const e = answer.event;
-      show(
-        c,
-        answer,
-        () => `${e.title}
-When     ${when(e.at)}
-Type     ${e.type} (${e.action})
-By       ${e.actor?.name ?? "system"}
-Source   ${e.source ?? "not available to you"}
-${JSON.stringify(e.detail, null, 2)}
-`
-      );
-    }
-  },
-  {
-    path: ["agents", "avatar", "get"],
-    summary: "Show an agent's avatar",
-    example: "agenticid agents avatar get ada",
-    positionals: [AGENT_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/agents/${agentRef(c, 0)}/profile`);
-      show(c, { avatar: answer.agent.avatar }, () => `${avatarLine(answer.agent.avatar)}
-`);
-    }
-  },
-  {
-    path: ["agents", "avatar", "set"],
-    summary: "Save an agent's avatar (the agent itself or a manager key); what you leave out keeps its value",
-    example: "agenticid agents avatar set ada --avatar-shape clover --avatar-eyes round --avatar-color rose",
-    positionals: [AGENT_ARG],
-    flags: AVATAR_FLAGS,
-    auth: true,
-    run: async (c) => {
-      const body = avatarFlags(c);
-      if (!body) {
-        throw new CliError(
-          "usage",
-          "Give at least one of --avatar-shape, --avatar-eyes, --avatar-color",
-          EXIT.usage
-        );
-      }
-      const answer = await c.call("PUT", `/v1/agents/${agentRef(c, 0)}/avatar`, body);
-      show(c, answer, () => `Avatar saved: ${avatarLine(answer.avatar)}
-`);
-    }
-  },
-  {
-    path: ["agents", "avatar", "randomize"],
-    summary: "Pick and save a random avatar",
-    example: "agenticid agents avatar randomize ada",
-    positionals: [AGENT_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "POST",
-        `/v1/agents/${agentRef(c, 0)}/avatar/randomize`
-      );
-      show(c, answer, () => `Avatar saved: ${avatarLine(answer.avatar)}
-`);
-    }
-  },
-  {
-    path: ["agents", "reactivate"],
-    summary: "Reactivate a deactivated agent (needs a manager key); it rejoins All Agents, and needs new keys",
-    example: "agenticid agents reactivate billing-bot",
-    positionals: [AGENT_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `/v1/agents/${agentRef(c, 0)}/reactivate`);
-      show(c, answer, () => answerFor("Reactivated", (a) => a.agent.displayName)(answer));
-    }
-  }
-];
 
-// cli/src/databases-commands.ts
-var PAGE2 = [
-  { name: "limit", type: "number", description: "How many (default 50, at most 200)" },
-  { name: "cursor", type: "string", description: "The `next` value of the previous page" }
-];
-var DB_ARG = {
-  name: "database",
-  description: "Database id (dbs_\u2026, see `databases list`)",
-  required: true
-};
-var TABLE_ARG = { name: "table", description: "Table key, like `orders`", required: true };
-var FIELD_ARG = {
-  name: "field",
-  description: "Full field key, like `contact_email__email`",
-  required: true
-};
-var ROW_ARG = {
-  name: "row",
-  description: "Row id (rec_\u2026, see `databases rows list`)",
-  required: true
-};
-var more2 = (answer) => answer.next ? `More: --cursor ${answer.next}
-` : "";
-var lines2 = (rows, head, empty) => rows.length > 0 ? table(rows, head) : `${empty}
-`;
-var iso = (ms) => ms === null ? "" : new Date(ms).toISOString().replace("T", " ").replace(/:\d\d\.\d+Z$/, "Z");
-var clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== void 0));
-var usage3 = (message) => new CliError("usage", message, EXIT.usage);
-function needNumber(c, name, message) {
-  const value = num(c, name);
-  if (value === void 0) throw usage3(`--${name} is required: ${message}`);
-  return value;
+// cli/src/databases/describe-field.ts
+function describeField(field) {
+  return drawCard({
+    heading: field.key,
+    fields: [
+      ["Name", field.name],
+      ["Type", field.type],
+      ["Label", field.label],
+      ["Required", field.required ? "yes" : "no"],
+      ["Default", String(field.default ?? "none")],
+      ["Settings", JSON.stringify(field.settings)],
+      ["Updated-at", field.updatedAt],
+      ["Archived", field.archived ? "yes" : void 0]
+    ]
+  });
 }
-var db = (c) => `/v1/databases/${enc(c, 0)}`;
-var tablePath = (c) => `${db(c)}/tables/${enc(c, 1)}`;
-var fieldPath = (c) => `${tablePath(c)}/fields/${enc(c, 2)}`;
-var rowPath = (c) => `${tablePath(c)}/rows/${enc(c, 2)}`;
-var maybe = (c, name) => {
-  const v = c.parsed.flags[name];
-  return typeof v === "boolean" ? v : void 0;
-};
-var given = (c, name) => c.parsed.flags[name] !== void 0;
-var repeated = (c, name) => c.parsed.flags[name] ?? [];
-function bare(name, what, prefix, code) {
-  if (name === void 0) return;
-  const check = checkBareName(name, what);
-  if (!check.ok && name.includes("__")) {
-    throw new CliError(code, `${prefix}: ${check.message}`, EXIT.refused);
+
+// cli/src/flags/parse-json.ts
+function parseJson2(text2) {
+  try {
+    return JSON.parse(text2);
+  } catch (error) {
+    if (error instanceof SyntaxError) return void 0;
+    throw error;
   }
 }
-function valueFor(key, text) {
-  if (text === "null") return null;
-  const type = parseFullName(key)?.type;
-  if (type === "integer" && /^-?\d+$/.test(text.trim())) return Number(text);
-  if (type === "checkbox" && (text === "true" || text === "false")) return text === "true";
-  return text;
+
+// cli/src/databases/read-json-flag.ts
+function readJsonFlag(context, name, message) {
+  const text2 = readText(context, name);
+  if (text2 === void 0) return void 0;
+  const value = parseJson2(text2);
+  if (isRecord(value)) return value;
+  throw usageError(message);
 }
-function rowData(c) {
-  let data = {};
-  const raw = str(c, "data");
-  if (raw !== void 0) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        throw new Error("not an object");
-      }
-      data = parsed;
-    } catch {
-      throw usage3(
-        `--data must be a JSON object keyed by full field keys, like '{"units__integer": 12}'`
-      );
-    }
-  }
-  for (const pair of repeated(c, "set")) {
-    const at = pair.indexOf("=");
-    if (at < 1) throw usage3(`--set needs <full key>=<value>, got "${pair}"`);
-    const key = pair.slice(0, at).trim();
-    data[key] = valueFor(key, pair.slice(at + 1));
-  }
-  return data;
-}
-var DATA_FLAGS = [
-  {
-    name: "data",
-    type: "string",
-    description: `The row as a JSON object with full field keys, like '{"units__integer": 12}'`
-  },
-  {
-    name: "set",
-    type: "repeat",
-    description: "One value, <full key>=<value> (repeat the flag). Whole numbers and true/false follow the key's type; `null` empties the field"
-  }
-];
-function settingsOf(c) {
-  let settings;
-  const raw = str(c, "settings-json");
-  if (raw !== void 0) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        throw new Error("not an object");
-      }
-      settings = parsed;
-    } catch {
-      throw usage3(`--settings-json must be a JSON object, like '{"maxLength": 100}'`);
-    }
-  }
-  const options = repeated(c, "option");
-  if (options.length > 0) {
-    settings = {
-      ...settings,
-      options: options.map((o) => {
-        const at = o.indexOf(":");
-        if (at < 1) throw usage3(`--option needs <key>:<label>, got "${o}"`);
-        return { key: o.slice(0, at).trim(), label: o.slice(at + 1).trim() };
-      })
-    };
-  }
-  if (str(c, "table") !== void 0) settings = { ...settings, table: str(c, "table") };
-  return settings;
-}
+
+// cli/src/databases/read-settings.ts
 var SETTINGS_FLAGS = [
   {
     name: "settings-json",
@@ -7682,2882 +8293,2073 @@ var SETTINGS_FLAGS = [
   },
   { name: "table", type: "string", description: "For a relation field: the table it points at" }
 ];
-function defaultFor(type, text) {
-  if (text === "null") return null;
-  if (type === "integer" && /^-?\d+$/.test(text.trim())) return Number(text);
-  if (type === "checkbox" && (text === "true" || text === "false")) return text === "true";
-  return text;
+function readChoice(text2) {
+  const at = text2.indexOf(":");
+  if (at < 1) throw usageError(`--option needs <key>:<label>, got "${text2}"`);
+  return { key: text2.slice(0, at).trim(), label: text2.slice(at + 1).trim() };
 }
-function initialFields(c) {
-  const raw = str(c, "fields-json");
-  const specs = repeated(c, "field");
-  if (raw !== void 0 && specs.length > 0) throw usage3("Give --fields-json or --field, not both");
-  if (raw !== void 0) {
-    try {
-      const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) throw new Error("not a list");
-      for (const f of parsed) bare(f?.name, "name", "name", "invalid_field");
-      return parsed;
-    } catch (error) {
-      if (error instanceof CliError) throw error;
-      throw usage3(
-        `--fields-json must be a JSON list of fields, like '[{"name":"customer","type":"short_text"}]'`
-      );
-    }
-  }
-  if (specs.length === 0) return void 0;
-  return specs.map((spec) => {
-    const [name, type, flag, ...extra] = spec.split(":");
-    if (!name || !type || extra.length > 0 || flag !== void 0 && flag !== "required") {
-      throw usage3(`--field needs <name>:<type>[:required], got "${spec}"`);
-    }
-    bare(name, "name", "name", "invalid_field");
-    return clean({ name, type, required: flag === "required" ? true : void 0 });
-  });
-}
-var scopeOf = (d) => d.scope.type === "team" ? `team ${d.scope.teamName ?? ""}`.trim() : "personal";
-var dbRow = (d) => [d.id, d.name, scopeOf(d), d.role, d.storage, d.status];
-var DB_HEAD = ["ID", "NAME", "SCOPE", "YOUR ROLE", "STORAGE", "STATUS"];
-var bytes = (n) => n === null ? "unknown" : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KiB` : n < 1073741824 ? `${(n / 1048576).toFixed(1)} MiB` : `${(n / 1073741824).toFixed(2)} GiB`;
-var usageLine = (u) => `${bytes(u.usedBytes)} of ${bytes(u.limitBytes)} (${u.state}${u.measuredAt ? `, measured ${iso(u.measuredAt)}` : ""})`;
-var dbLines = (d) => `${d.name}
-Id       ${d.id}
-Status   ${d.status}
-Scope    ${scopeOf(d)}
-Your role ${d.role}
-Creator  ${d.creator.name}
-Storage  ${d.storage}
-Usage    ${usageLine(d.usage)}
-${d.description ? `
-${d.description}
-` : ""}`;
-var stamp = (ms) => ms === void 0 ? "" : String(ms);
-var fieldRow = (f) => [
-  f.key,
-  f.type,
-  f.label,
-  f.required ? "yes" : "",
-  f.default === null ? "" : String(f.default),
-  stamp(f.updatedAt),
-  f.archived ? "archived" : ""
-];
-var FIELD_HEAD = ["KEY", "TYPE", "LABEL", "REQUIRED", "DEFAULT", "UPDATED-AT", ""];
-var fieldLines = (f) => `${f.key}
-Name     ${f.name}
-Type     ${f.type}
-Label    ${f.label}
-Required ${f.required ? "yes" : "no"}
-Default  ${f.default === null ? "none" : f.default}
-Settings ${JSON.stringify(f.settings)}
-Updated-at ${stamp(f.updatedAt)}${f.archived ? "\nArchived yes" : ""}
-`;
-var tableRow = (t) => [
-  t.key,
-  t.label,
-  String(t.fields.filter((f) => !f.archived).length),
-  stamp(t.updatedAt),
-  t.archived ? "archived" : ""
-];
-var TABLE_HEAD = ["KEY", "LABEL", "FIELDS", "UPDATED-AT", ""];
-var tableLines = (t) => `${t.label} (${t.key})${t.archived ? " archived" : ""}
-Updated-at ${stamp(t.updatedAt)}
-${table(t.fields.map(fieldRow), FIELD_HEAD)}`;
-var cell = (v) => v === null || v === void 0 ? "" : clip(String(v), 30);
-function rowsTable(rows) {
-  if (rows.length === 0) return "No rows\n";
-  const keys = [...new Set(rows.flatMap((r) => Object.keys(r.data)))];
-  return table(
-    rows.map((r) => [r.id, String(r.version), ...keys.map((k) => cell(r.data[k]))]),
-    ["ID", "VER", ...keys]
-  );
-}
-var rowLines = (r) => `${r.id}  (version ${r.version}${r.archivedAt ? ", archived" : ""})
-${Object.entries(r.data).map(([k, v]) => `${k.padEnd(30)}${v === null ? "" : String(v)}`).join("\n")}
-`;
-var entryRow = (e) => e.kind === "comment" ? [
-  e.id,
-  iso(e.createdAt),
-  "comment",
-  e.author,
-  clip(e.body, 70) + (e.editedAt ? " (edited)" : "")
-] : [
-  e.id,
-  iso(e.createdAt),
-  "activity",
-  e.actor,
-  `${e.action}${e.changes.length > 0 ? ` ${clip(JSON.stringify(e.changes), 60)}` : ""}`
-];
-var subjectText = (s) => s.type === "user" ? `${s.name}${s.email ? ` <${s.email}>` : ""}` : s.type === "workspace" ? `${s.name} (every agent and every member)` : s.name + (s.archived ? " (archived)" : "");
-var grantRow = (g) => [
-  g.id,
-  g.subject.type === "user" ? "person" : g.subject.type,
-  subjectText(g.subject),
-  g.role
-];
-var GRANT_HEAD = ["ID", "TYPE", "SUBJECT", "ROLE"];
-var ROLES = "viewer, commenter, editor or owner";
-async function personId(c, ref) {
-  if (!ref.includes("@")) return ref;
-  const { people: people2 } = await c.call("GET", `${db(c)}/candidates`);
-  const found = people2.find(
-    (p) => String(p.email).toLowerCase() === ref.trim().toLowerCase()
-  );
-  if (!found) {
-    throw new CliError(
-      "not_found",
-      `No person "${ref}" to share with. People must be members of this workspace who have signed in to AgenticID (see \`databases candidates\`)`,
-      EXIT.refused
-    );
-  }
-  return found.id;
-}
-async function rowsAnswer(c) {
-  const base2 = (cursor) => {
-    const q = new URLSearchParams();
-    const set2 = (k, v) => v !== void 0 && v !== "" && q.set(k, String(v));
-    set2("limit", num(c, "limit"));
-    set2("cursor", cursor);
-    set2("q", str(c, "search"));
-    set2("sort", str(c, "sort"));
-    for (const f of repeated(c, "filter")) q.append("filter", f);
-    const fields = list(c, "fields");
-    if (fields.length > 0) q.set("fields", fields.join(","));
-    if (bool(c, "archived")) q.set("archived", "true");
-    const s = q.toString();
-    return `${tablePath(c)}/rows${s ? `?${s}` : ""}`;
+function readSettings(context) {
+  const message = `--settings-json must be a JSON object, like '{"maxLength": 100}'`;
+  const given = readJsonFlag(context, "settings-json", message);
+  const options = readList(context, "option").map((text2) => readChoice(text2));
+  const table = readText(context, "table");
+  if (given === void 0 && options.length === 0 && table === void 0) return void 0;
+  return {
+    ...given,
+    ...options.length > 0 ? { options } : {},
+    ...table === void 0 ? {} : { table }
   };
-  const first = await c.call("GET", base2(str(c, "cursor")));
-  if (!bool(c, "all")) return first;
-  const rows = [...first.rows];
-  const labels = { ...first.labels };
-  let next = first.next;
-  for (let pages = 1; next && pages < 1e4; pages++) {
-    const page = await c.call("GET", base2(next));
-    rows.push(...page.rows);
-    for (const [k, v] of Object.entries(page.labels ?? {})) {
-      labels[k] = { ...labels[k], ...v };
-    }
-    next = page.next;
-  }
-  return { rows, next: null, total: first.total, labels };
 }
-var FILTER_HELP = "Keep rows matching <full key>:<operator>[:<value>] (repeat the flag). Operators: eq, neq, gt, gte, lt, lte, contains, in (values separated by commas), empty, notempty";
-var databasesCommands = [
-  // ---- databases ----
-  {
-    path: ["databases", "list"],
-    summary: "List the databases you can open, with your role on each",
-    example: "agenticid databases list",
-    positionals: [],
-    flags: [{ name: "archived", type: "boolean", description: "List archived databases instead" }],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/databases${query({ archived: bool(c, "archived") ? "true" : void 0 })}`
-      );
-      show(c, answer, () => lines2(answer.databases.map(dbRow), DB_HEAD, "No databases"));
-    }
-  },
-  {
-    path: ["databases", "navigation"],
-    summary: "List active table keys and labels across visible databases",
-    example: "agenticid databases navigation --limit 25",
-    positionals: [],
-    flags: [
-      {
-        name: "database",
-        type: "string",
-        description: "Retry one database by id, without a cursor"
-      },
-      {
-        name: "limit",
-        type: "number",
-        description: "Databases per page (default 25, at most 100)"
-      },
-      PAGE2[1]
-    ],
-    auth: true,
-    run: async (c) => {
-      const params = query({
-        databaseId: str(c, "database"),
-        limit: num(c, "limit"),
-        cursor: str(c, "cursor")
-      });
-      const answer = await c.call("GET", `/v1/databases/navigation${params}`);
-      show(
-        c,
-        answer,
-        () => lines2(
-          answer.databases.flatMap(
-            (d) => d.tables.length > 0 ? d.tables.map((t) => [d.id, d.state, t.key, t.label]) : [[d.id, d.state, "", ""]]
-          ),
-          ["Database", "State", "Table", "Label"],
-          "No databases"
-        ) + more2(answer)
-      );
-    }
-  },
-  {
-    path: ["databases", "create"],
-    summary: "Create a database; you are its first Owner",
-    example: 'agenticid databases create --name "Orders" --description "Customer orders"',
-    positionals: [],
-    flags: [
-      { name: "name", type: "string", description: "The database's name (up to 80 characters)" },
-      { name: "description", type: "string", description: "What it is for (up to 500 characters)" },
-      {
-        name: "team",
-        type: "string",
-        description: "Make it a team database: team id (tm_\u2026) or exact name. The team gets the Editor role. Default: personal, private to you"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const team2 = str(c, "team");
-      const body = clean({
-        name: need(c, "name"),
-        description: str(c, "description"),
-        teamId: team2 === void 0 ? void 0 : await teamId(c, team2)
-      });
-      const answer = await c.call("POST", "/v1/databases", body);
-      show(
-        c,
-        answer,
-        () => `Created ${answer.database.name} (${answer.database.id}), storage ${answer.database.storage}
-`
-      );
-    }
-  },
-  {
-    path: ["databases", "get"],
-    summary: "Show one database: your role, storage state and usage",
-    example: "agenticid databases get dbs_abc123",
-    positionals: [DB_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", db(c));
-      show(c, answer, () => dbLines(answer.database));
-    }
-  },
-  {
-    path: ["databases", "update"],
-    summary: "Rename a database or change its description (Owner)",
-    example: 'agenticid databases update dbs_abc123 --name "Customer orders"',
-    positionals: [DB_ARG],
-    flags: [
-      { name: "name", type: "string", description: "The new name" },
-      { name: "description", type: "string", description: "The new description" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "PATCH",
-        db(c),
-        clean({ name: str(c, "name"), description: str(c, "description") })
-      );
-      show(c, answer, () => dbLines(answer.database));
-    }
-  },
-  {
-    path: ["databases", "archive"],
-    summary: "Archive a database (Owner): it leaves the default list and stops accepting changes",
-    example: "agenticid databases archive dbs_abc123",
-    positionals: [DB_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `${db(c)}/archive`);
-      show(c, answer, () => `Archived ${answer.database.name} (${answer.database.id})
-`);
-    }
-  },
-  {
-    path: ["databases", "provision"],
-    summary: "Create the database's own storage again when it did not finish (Owner); safe to repeat",
-    example: "agenticid databases provision dbs_abc123",
-    positionals: [DB_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `${db(c)}/provision`);
-      show(c, answer, () => `${answer.database.name} storage: ${answer.database.storage}
-`);
-    }
-  },
-  {
-    path: ["databases", "overview"],
-    summary: "Show every table with its number of fields and rows",
-    example: "agenticid databases overview dbs_abc123",
-    positionals: [DB_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `${db(c)}/overview`);
-      show(
-        c,
-        answer,
-        () => `${lines2(
-          answer.tables.map((t) => [t.key, t.label, String(t.fields), String(t.rows)]),
-          ["KEY", "LABEL", "FIELDS", "ROWS"],
-          "No tables"
-        )}Total ${answer.totals.tables} tables, ${answer.totals.rows} rows
-`
-      );
-    }
-  },
-  {
-    path: ["databases", "usage"],
-    summary: "Show how much of the database's 10 GiB it uses",
-    example: "agenticid databases usage dbs_abc123 --refresh",
-    positionals: [DB_ARG],
-    flags: [
-      {
-        name: "refresh",
-        type: "boolean",
-        description: "Measure again now instead of using a measurement less than a minute old"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `${db(c)}/usage${query({ refresh: bool(c, "refresh") ? "true" : void 0 })}`
-      );
-      show(c, answer, () => `${usageLine(answer.usage)}
-`);
-    }
-  },
-  // ---- tables ----
-  {
-    path: ["databases", "tables", "list"],
-    summary: "List a database's tables with their fields",
-    example: "agenticid databases tables list dbs_abc123",
-    positionals: [DB_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `${db(c)}/tables`);
-      show(c, answer, () => lines2(answer.tables.map(tableRow), TABLE_HEAD, "No tables"));
-    }
-  },
-  {
-    path: ["databases", "tables", "get"],
-    summary: "Show one table with its fields",
-    example: "agenticid databases tables get dbs_abc123 orders",
-    positionals: [DB_ARG, TABLE_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", tablePath(c));
-      show(c, answer, () => tableLines(answer.table));
-    }
-  },
-  {
-    path: ["databases", "tables", "create"],
-    summary: "Create a table, with its first fields if you like (Owner)",
-    example: "agenticid databases tables create dbs_abc123 --key orders --label Orders --field customer:short_text:required --field units:integer",
-    positionals: [DB_ARG],
-    flags: [
-      {
-        name: "key",
-        type: "string",
-        description: "The table's name: lower case letters, digits and single underscores, never `__`"
-      },
-      {
-        name: "label",
-        type: "string",
-        description: "What the console shows (default: made from the key)"
-      },
-      {
-        name: "field",
-        type: "repeat",
-        description: `A first field, <name>:<type>[:required] (repeat the flag). Types: ${FIELD_TYPES.join(", ")}. For choices or relations use --fields-json`
-      },
-      {
-        name: "fields-json",
-        type: "string",
-        description: `The first fields as a JSON list, like '[{"name":"status","type":"single_select","settings":{"options":[{"key":"new","label":"New"}]}}]'`
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const key = need(c, "key");
-      bare(key, "table key", "key", "invalid_table");
-      const answer = await c.call(
-        "POST",
-        `${db(c)}/tables`,
-        clean({ key, label: str(c, "label"), fields: initialFields(c) })
-      );
-      show(c, answer, () => `Created table ${answer.table.key}
-${tableLines(answer.table)}`);
-    }
-  },
-  {
-    path: ["databases", "tables", "update"],
-    summary: "Change a table's label (Owner). --updated-at (from `tables get`) refuses overwriting a newer change",
-    example: 'agenticid databases tables update dbs_abc123 orders --label "Customer orders" --updated-at 1765540800000',
-    positionals: [DB_ARG, TABLE_ARG],
-    flags: [
-      { name: "label", type: "string", description: "The new label" },
-      {
-        name: "updated-at",
-        type: "number",
-        description: "Required: the table's updated-at you read with `tables get`; a different current value is refused (409 version_conflict)"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const label = need(c, "label");
-      const updatedAt = needNumber(
-        c,
-        "updated-at",
-        "read the table's updated-at with `databases tables get` (shown as `Updated-at`, `updatedAt` in --json) and pass it back, so this change never replaces a newer one"
-      );
-      const answer = await c.call("PATCH", tablePath(c), { label, updatedAt });
-      show(c, answer, () => tableLines(answer.table));
-    }
-  },
-  {
-    path: ["databases", "tables", "archive"],
-    summary: "Archive a table (Owner); its rows are kept",
-    example: "agenticid databases tables archive dbs_abc123 orders",
-    positionals: [DB_ARG, TABLE_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `${tablePath(c)}/archive`);
-      show(c, answer, () => `Archived table ${answer.table.key}
-`);
-    }
-  },
-  // ---- fields ----
-  {
-    path: ["databases", "fields", "list"],
-    summary: "List a table's fields",
-    example: "agenticid databases fields list dbs_abc123 orders",
-    positionals: [DB_ARG, TABLE_ARG],
-    flags: [{ name: "archived", type: "boolean", description: "Include archived fields" }],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `${tablePath(c)}/fields${query({ archived: bool(c, "archived") ? "true" : void 0 })}`
-      );
-      show(c, answer, () => lines2(answer.fields.map(fieldRow), FIELD_HEAD, "No fields"));
-    }
-  },
-  {
-    path: ["databases", "fields", "get"],
-    summary: "Show one field by its full key",
-    example: "agenticid databases fields get dbs_abc123 orders contact_email__email",
-    positionals: [DB_ARG, TABLE_ARG, FIELD_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", fieldPath(c));
-      show(c, answer, () => fieldLines(answer.field));
-    }
-  },
-  {
-    path: ["databases", "fields", "add"],
-    summary: "Add a field from a bare name and a type (Owner); its full key is <name>__<type suffix>",
-    example: "agenticid databases fields add dbs_abc123 orders --name contact_email --type email --required",
-    positionals: [DB_ARG, TABLE_ARG],
-    flags: [
-      {
-        name: "name",
-        type: "string",
-        description: "The bare name: lower case letters, digits and single underscores. Never the type suffix; `__` is refused"
-      },
-      { name: "type", type: "string", description: `The type: ${FIELD_TYPES.join(", ")}` },
-      {
-        name: "label",
-        type: "string",
-        description: "What the console shows (default: made from the name)"
-      },
-      {
-        name: "required",
-        type: "boolean",
-        description: "Every row needs a value (existing rows need a default)"
-      },
-      {
-        name: "default",
-        type: "string",
-        description: "The value new rows take when none is given"
-      },
-      ...SETTINGS_FLAGS
-    ],
-    auth: true,
-    run: async (c) => {
-      const name = need(c, "name");
-      const type = need(c, "type");
-      bare(name, "name", "name", "invalid_field");
-      const body = clean({
+
+// cli/src/databases/read-typed-value.ts
+function readTypedValue(type, text2) {
+  if (text2 === "null") return null;
+  if (type === "integer" && /^-?\d+$/u.test(text2.trim())) return Number(text2);
+  if (type === "checkbox" && (text2 === "true" || text2 === "false")) return text2 === "true";
+  return text2;
+}
+
+// cli/src/commands/databases/fields/add.ts
+function readDefault(context, type) {
+  const text2 = readText(context, "default");
+  return text2 === void 0 ? void 0 : readTypedValue(type, text2);
+}
+var databasesFieldsAdd = {
+  path: ["databases", "fields", "add"],
+  summary: "Add a field from a bare name and a type (Owner); its full key is <name>__<type suffix>",
+  example: "agenticid databases fields add dbs_abc123 orders --name contact_email --type email --required",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT],
+  flags: [
+    {
+      name: "name",
+      type: "string",
+      description: "The bare name: lower case letters, digits and single underscores. Never the type suffix; `__` is refused"
+    },
+    { name: "type", type: "string", description: `The type: ${FIELD_TYPES.join(", ")}` },
+    {
+      name: "label",
+      type: "string",
+      description: "What the console shows (default: made from the name)"
+    },
+    {
+      name: "required",
+      type: "boolean",
+      description: "Every row needs a value (existing rows need a default)"
+    },
+    {
+      name: "default",
+      type: "string",
+      description: "The value new rows take when none is given"
+    },
+    ...SETTINGS_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const name = requireText(context, "name");
+    const type = requireText(context, "type");
+    checkPlainName(name, "field");
+    const answer = await request(context, "POST /v1/databases/{id}/tables/{table}/fields", {
+      path: readTablePath(context),
+      body: {
         name,
         type,
-        label: str(c, "label"),
-        required: maybe(c, "required"),
-        default: str(c, "default") === void 0 ? void 0 : defaultFor(type, str(c, "default")),
-        settings: settingsOf(c)
-      });
-      const answer = await c.call("POST", `${tablePath(c)}/fields`, body);
-      show(c, answer, () => `Added ${answer.field.key}
-${fieldLines(answer.field)}`);
-    }
-  },
-  {
-    path: ["databases", "fields", "update"],
-    summary: "Rename a field, change its type, label, rules or default (Owner); --preview only reports the effect on the rows",
-    example: "agenticid databases fields update dbs_abc123 orders units__integer --type decimal --updated-at 1765540800000",
-    positionals: [DB_ARG, TABLE_ARG, FIELD_ARG],
-    flags: [
-      {
-        name: "name",
-        type: "string",
-        description: "The new bare name (never with `__`); the full key changes with it"
-      },
-      {
-        name: "type",
-        type: "string",
-        description: `The new type: ${FIELD_TYPES.join(", ")}. Values are converted; the ones that cannot be are reported first`
-      },
-      { name: "label", type: "string", description: "The new label" },
-      {
-        name: "required",
-        type: "boolean",
-        description: "Every row needs a value (--optional to allow empty)"
-      },
-      { name: "optional", type: "boolean", description: "Rows may leave the field empty" },
-      { name: "default", type: "string", description: "The new default value (`null` removes it)" },
-      ...SETTINGS_FLAGS,
-      {
-        name: "clear-invalid",
-        type: "boolean",
-        description: "Empty the values that cannot be converted instead of refusing the change"
-      },
-      {
-        name: "preview",
-        type: "boolean",
-        description: "Only report what would change (rows, invalid values, samples); change nothing. Needs no --updated-at"
-      },
-      {
-        name: "updated-at",
-        type: "number",
-        description: "The field's updated-at you read with `fields get`. Required unless --preview; a different current value is refused (409 version_conflict)"
+        label: readText(context, "label"),
+        required: readSwitch(context, "required"),
+        default: readDefault(context, type),
+        settings: readSettings(context)
       }
-    ],
-    auth: true,
-    run: async (c) => {
-      bare(str(c, "name"), "name", "name", "invalid_field");
-      if (bool(c, "required") && bool(c, "optional")) {
-        throw usage3("Give --required or --optional, not both");
-      }
-      const preview = given(c, "preview") ? maybe(c, "preview") : void 0;
-      const updatedAt = preview ? num(c, "updated-at") : needNumber(
-        c,
-        "updated-at",
-        "read the field's updated-at with `databases fields get` (shown as `Updated-at`, `updatedAt` in --json) and pass it back, so this change never replaces a newer one. Only --preview can go without it"
-      );
-      let def;
-      if (str(c, "default") !== void 0) {
-        const type = str(c, "type") ?? (await c.call("GET", fieldPath(c))).field.type;
-        def = defaultFor(type, str(c, "default"));
-      }
-      const body = clean({
-        name: str(c, "name"),
-        type: str(c, "type"),
-        label: str(c, "label"),
-        required: bool(c, "optional") ? false : maybe(c, "required"),
-        default: def,
-        settings: settingsOf(c),
-        clearInvalid: given(c, "clear-invalid") ? maybe(c, "clear-invalid") : void 0,
-        preview,
-        updatedAt
-      });
-      const answer = await c.call("PATCH", fieldPath(c), body);
-      const { impact } = answer;
-      show(
-        c,
-        answer,
-        () => `${answer.applied ? "Changed" : "Preview, nothing changed"}: ${answer.field.key}
-Impact   ${impact.rows} rows, ${impact.invalid} cannot be converted, ${impact.rewrites} rewritten
-${impact.samples.map((s) => `  ${s.id}  ${JSON.stringify(s.value)}  ${s.message}
-`).join("")}${fieldLines(answer.field)}`
-      );
-    }
-  },
-  {
-    path: ["databases", "fields", "archive"],
-    summary: "Archive a field (Owner); its values are kept",
-    example: "agenticid databases fields archive dbs_abc123 orders contact_email__email",
-    positionals: [DB_ARG, TABLE_ARG, FIELD_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `${fieldPath(c)}/archive`);
-      show(c, answer, () => `Archived ${answer.field.key}
-`);
-    }
-  },
-  // ---- rows ----
-  {
-    path: ["databases", "rows", "list"],
-    summary: "List a table's rows, with search, filters, sorting and paging",
-    example: "agenticid databases rows list dbs_abc123 orders --filter units__integer:gte:10 --sort -created_at --limit 20",
-    positionals: [DB_ARG, TABLE_ARG],
-    flags: [
-      ...PAGE2.map(
-        (f) => f.name === "limit" ? { ...f, description: "How many per page (default 50, at most 200)" } : f
-      ),
-      {
-        name: "search",
-        short: "q",
-        type: "string",
-        description: "Keep rows whose text fields contain this (up to 100 characters)"
-      },
-      {
-        name: "sort",
-        type: "string",
-        description: "A full field key, created_at or updated_at; a leading `-` sorts descending"
-      },
-      { name: "filter", type: "repeat", description: FILTER_HELP },
-      { name: "fields", type: "list", description: "Only these full keys (comma-separated)" },
-      { name: "archived", type: "boolean", description: "List archived rows instead" },
-      { name: "all", type: "boolean", description: "Follow the cursors and return every page" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await rowsAnswer(c);
-      show(
-        c,
-        answer,
-        () => rowsTable(answer.rows) + (answer.total !== null && answer.total !== void 0 ? `${answer.total} matching
-` : "") + more2(answer)
-      );
-    }
-  },
-  {
-    path: ["databases", "rows", "get"],
-    summary: "Show one row with its version",
-    example: "agenticid databases rows get dbs_abc123 orders rec_abc123",
-    positionals: [DB_ARG, TABLE_ARG, ROW_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", rowPath(c));
-      show(c, answer, () => rowLines(answer.row));
-    }
-  },
-  {
-    path: ["databases", "rows", "add"],
-    summary: "Add a row (Editor); values are keyed by full field keys, missing ones take their default",
-    example: "agenticid databases rows add dbs_abc123 orders --set customer__text=Acme --set units__integer=12",
-    positionals: [DB_ARG, TABLE_ARG],
-    flags: DATA_FLAGS,
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `${tablePath(c)}/rows`, { data: rowData(c) });
-      show(c, answer, () => `Added ${answer.row.id}
-${rowLines(answer.row)}`);
-    }
-  },
-  {
-    path: ["databases", "rows", "update"],
-    summary: "Change a row (Editor); only the values you give change. --version (from `rows get`) refuses overwriting a newer change",
-    example: "agenticid databases rows update dbs_abc123 orders rec_abc123 --set units__integer=14 --version 1",
-    positionals: [DB_ARG, TABLE_ARG, ROW_ARG],
-    flags: [
-      ...DATA_FLAGS,
-      {
-        name: "version",
-        type: "number",
-        description: "Required: the version you read with `rows get`; a different current version is refused (409 version_conflict)"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const version = needNumber(
-        c,
-        "version",
-        "read the row's version with `databases rows get` (shown as `version`) and pass it back, so this update never replaces a newer edit"
-      );
-      const answer = await c.call("PATCH", rowPath(c), { data: rowData(c), version });
-      show(c, answer, () => `Updated ${answer.row.id}
-${rowLines(answer.row)}`);
-    }
-  },
-  {
-    path: ["databases", "rows", "archive"],
-    summary: "Archive a row (Editor); it leaves the default list and keeps its timeline",
-    example: "agenticid databases rows archive dbs_abc123 orders rec_abc123",
-    positionals: [DB_ARG, TABLE_ARG, ROW_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `${rowPath(c)}/archive`);
-      show(c, answer, () => `Archived ${answer.row.id}
-`);
-    }
-  },
-  // ---- timeline and comments ----
-  {
-    path: ["databases", "timeline"],
-    summary: "Show a row's timeline: its comments and its changes, oldest first, with the counts",
-    example: "agenticid databases timeline dbs_abc123 orders rec_abc123 --filter comments",
-    positionals: [DB_ARG, TABLE_ARG, ROW_ARG],
-    flags: [
-      { name: "filter", type: "string", description: "all, comments or activity (default: all)" },
-      ...PAGE2
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `${rowPath(c)}/timeline${query({ filter: str(c, "filter"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(
-        c,
-        answer,
-        () => `All ${answer.counts.all}, comments ${answer.counts.comments}, activity ${answer.counts.activity}
-${lines2(answer.entries.map(entryRow), ["ID", "WHEN", "KIND", "BY", "WHAT"], "Nothing yet")}${more2(answer)}`
-      );
-    }
-  },
-  {
-    path: ["databases", "comments", "add"],
-    summary: "Comment on a row (Commenter)",
-    example: 'agenticid databases comments add dbs_abc123 orders rec_abc123 --body "Shipped on Monday"',
-    positionals: [DB_ARG, TABLE_ARG, ROW_ARG],
-    flags: [{ name: "body", type: "string", description: "The comment (1 to 1000 characters)" }],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `${rowPath(c)}/comments`, {
-        body: need(c, "body")
-      });
-      show(c, answer, () => `Commented (${answer.comment.id})
-`);
-    }
-  },
-  {
-    path: ["databases", "comments", "get"],
-    summary: "Show one comment",
-    example: "agenticid databases comments get dbs_abc123 cm_abc123",
-    positionals: [
-      DB_ARG,
-      {
-        name: "comment",
-        description: "Comment id (cm_\u2026, see `databases timeline`)",
-        required: true
-      }
-    ],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `${db(c)}/comments/${enc(c, 1)}`);
-      const m = answer.comment;
-      show(
-        c,
-        answer,
-        () => `${m.id}  on ${m.tableKey}/${m.rowId}
-By       ${m.author}
-Written  ${iso(m.createdAt)}${m.editedAt ? `, edited ${iso(m.editedAt)}` : ""}
-
-${m.body}
-`
-      );
-    }
-  },
-  {
-    path: ["databases", "comments", "edit"],
-    summary: "Change your own comment",
-    example: 'agenticid databases comments edit dbs_abc123 cm_abc123 --body "Shipped on Tuesday"',
-    positionals: [DB_ARG, { name: "comment", description: "Comment id (cm_\u2026)", required: true }],
-    flags: [{ name: "body", type: "string", description: "The new text (1 to 1000 characters)" }],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("PATCH", `${db(c)}/comments/${enc(c, 1)}`, {
-        body: need(c, "body")
-      });
-      show(c, answer, () => `Edited ${answer.comment.id}
-`);
-    }
-  },
-  {
-    path: ["databases", "comments", "remove"],
-    summary: "Remove a comment: its author, or an Owner. The text disappears; the timeline notes who removed it",
-    example: "agenticid databases comments remove dbs_abc123 cm_abc123",
-    positionals: [DB_ARG, { name: "comment", description: "Comment id (cm_\u2026)", required: true }],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("DELETE", `${db(c)}/comments/${enc(c, 1)}`);
-      show(c, answer, () => `Removed ${answer.id}
-`);
-    }
-  },
-  // ---- sharing ----
-  {
-    path: ["databases", "grants", "list"],
-    summary: "List who can open a database and with which role (Owner)",
-    example: "agenticid databases grants list dbs_abc123",
-    positionals: [DB_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `${db(c)}/grants`);
-      show(c, answer, () => lines2(answer.grants.map(grantRow), GRANT_HEAD, "No grants"));
-    }
-  },
-  {
-    path: ["databases", "grants", "grant"],
-    summary: `Give an agent, an agent team, a person or the whole workspace a role (${ROLES}) on a database (Owner)`,
-    example: [
-      "agenticid databases grants grant dbs_abc123 --agent ada --role editor",
-      "agenticid databases grants grant dbs_abc123 --team Finance --role viewer",
-      "# All Agents: every active agent",
-      'agenticid databases grants grant dbs_abc123 --team "All Agents" --role viewer',
-      "# A person: they use the console, whatever agent they act as (they must be workspace members who have signed in)",
-      "agenticid databases grants grant dbs_abc123 --user ada@example.com --role commenter",
-      "# The whole workspace: every agent and every member",
-      "agenticid databases grants grant dbs_abc123 --workspace --role viewer"
-    ].join("\n"),
-    positionals: [DB_ARG],
-    flags: [
-      { name: "agent", type: "string", description: "The agent: id (ag_\u2026) or slug" },
-      {
-        name: "team",
-        type: "string",
-        description: "The agent team: id (tm_\u2026) or exact name (All Agents grants every active agent)"
-      },
-      {
-        name: "user",
-        type: "string",
-        description: "A person of the workspace: id (us_\u2026, see `databases candidates`) or email; they must be a workspace member who has signed in"
-      },
-      {
-        name: "workspace",
-        type: "boolean",
-        description: "The whole workspace: every agent and every member"
-      },
-      { name: "role", type: "string", description: `viewer, commenter, editor or owner` }
-    ],
-    auth: true,
-    run: async (c) => {
-      const agent2 = str(c, "agent");
-      const team2 = str(c, "team");
-      const user = str(c, "user");
-      const whole = bool(c, "workspace");
-      if ([agent2 !== void 0, team2 !== void 0, user !== void 0, whole].filter(Boolean).length !== 1) {
-        throw usage3("Give --agent, --team, --user or --workspace (one of them)");
-      }
-      const role2 = need(c, "role");
-      const body = agent2 === void 0 ? team2 === void 0 ? user !== void 0 ? { subjectType: "user", subjectId: await personId(c, user), role: role2 } : {
-        subjectType: "workspace",
-        subjectId: (await c.call("GET", `${db(c)}/candidates`)).workspace.id,
-        role: role2
-      } : { subjectType: "team", subjectId: await teamId(c, team2), role: role2 } : { subjectType: "agent", subjectId: await agentId(c, agent2), role: role2 };
-      const answer = await c.call("POST", `${db(c)}/grants`, body);
-      show(
-        c,
-        answer,
-        () => `${answer.grant.subject.name} is ${answer.grant.role} (${answer.grant.id})
-`
-      );
-    }
-  },
-  {
-    path: ["databases", "grants", "update"],
-    summary: "Change the role of a grant (Owner); the last Owner cannot be demoted",
-    example: "agenticid databases grants update dbs_abc123 dg_abc123 --role viewer",
-    positionals: [
-      DB_ARG,
-      {
-        name: "grant",
-        description: "Grant id (dg_\u2026, see `databases grants list`)",
-        required: true
-      }
-    ],
-    flags: [{ name: "role", type: "string", description: "viewer, commenter, editor or owner" }],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("PATCH", `${db(c)}/grants/${enc(c, 1)}`, {
-        role: need(c, "role")
-      });
-      show(c, answer, () => `${answer.grant.subject.name} is now ${answer.grant.role}
-`);
-    }
-  },
-  {
-    path: ["databases", "grants", "revoke"],
-    summary: "Take a grant away (Owner); the last Owner cannot be removed",
-    example: "agenticid databases grants revoke dbs_abc123 dg_abc123",
-    positionals: [DB_ARG, { name: "grant", description: "Grant id (dg_\u2026)", required: true }],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("DELETE", `${db(c)}/grants/${enc(c, 1)}`);
-      show(c, answer, () => `Revoked ${answer.id}
-`);
-    }
-  },
-  {
-    path: ["databases", "candidates"],
-    summary: "List the agents, agent teams, people and the workspace you can give a role on this database (Owner)",
-    example: "agenticid databases candidates dbs_abc123",
-    positionals: [DB_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `${db(c)}/candidates`);
-      show(
-        c,
-        answer,
-        () => lines2(
-          [
-            ...answer.agents.map((a) => [a.id, "agent", a.name, a.slug]),
-            ...answer.teams.map((t) => [t.id, "team", t.name, t.label]),
-            ...(answer.people ?? []).map((p) => [p.id, "person", p.name, p.email]),
-            ...answer.workspace ? [
-              [
-                answer.workspace.id,
-                "workspace",
-                answer.workspace.name,
-                "every agent and every member"
-              ]
-            ] : []
-          ],
-          ["ID", "TYPE", "NAME", "DETAIL"],
-          "Nobody left to add"
-        )
-      );
-    }
+    });
+    const { field } = answer;
+    showAnswer(context, answer, () => `Added ${field.key}
+${describeField(field)}`);
   }
+};
+
+// cli/src/databases/read-field-path.ts
+function readFieldPath(context) {
+  return { ...readTablePath(context), field: readArgument(context, 2) };
+}
+
+// cli/src/commands/databases/fields/archive.ts
+var databasesFieldsArchive = {
+  path: ["databases", "fields", "archive"],
+  summary: "Archive a field (Owner); its values are kept",
+  example: "agenticid databases fields archive dbs_abc123 orders contact_email__email",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT, FIELD_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(
+      context,
+      "POST /v1/databases/{id}/tables/{table}/fields/{field}/archive",
+      { path: readFieldPath(context) }
+    );
+    showAnswer(context, answer, () => `Archived ${answer.field.key}
+`);
+  }
+};
+
+// cli/src/commands/databases/fields/get.ts
+var databasesFieldsGet = {
+  path: ["databases", "fields", "get"],
+  summary: "Show one field by its full key",
+  example: "agenticid databases fields get dbs_abc123 orders contact_email__email",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT, FIELD_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = readFieldPath(context);
+    const answer = await request(context, "GET /v1/databases/{id}/tables/{table}/fields/{field}", {
+      path
+    });
+    showAnswer(context, answer, () => describeField(answer.field));
+  }
+};
+
+// cli/src/databases/draw-field.ts
+var FIELD_HEADER = ["KEY", "TYPE", "LABEL", "REQUIRED", "DEFAULT", "UPDATED-AT", ""];
+function drawField(field) {
+  return [
+    field.key,
+    field.type,
+    field.label,
+    field.required ? "yes" : "",
+    String(field.default ?? ""),
+    String(field.updatedAt),
+    field.archived ? "archived" : ""
+  ];
+}
+
+// cli/src/commands/databases/fields/list.ts
+var databasesFieldsList = {
+  path: ["databases", "fields", "list"],
+  summary: "List a table's fields",
+  example: "agenticid databases fields list dbs_abc123 orders",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT],
+  flags: [{ name: "archived", type: "boolean", description: "Include archived fields" }],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/databases/{id}/tables/{table}/fields", {
+      path: readTablePath(context),
+      query: { archived: isOn(context, "archived") ? "true" : void 0 }
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.fields.map((field) => drawField(field));
+      return drawList({ rows, header: FIELD_HEADER, empty: "No fields" });
+    });
+  }
+};
+
+// cli/src/flags/require-number.ts
+function requireNumber(context, name, message) {
+  const value = readNumber(context, name);
+  if (value === void 0) throw usageError(`--${name} is required: ${message}`);
+  return value;
+}
+
+// cli/src/commands/databases/fields/update.ts
+var UPDATE = "PATCH /v1/databases/{id}/tables/{table}/fields/{field}";
+var NO_VERSION = "read the field's updated-at with `databases fields get` (shown as `Updated-at`, `updatedAt` in --json) and pass it back, so this change never replaces a newer one. Only --preview can go without it";
+function checkFlags2(context) {
+  checkPlainName(readText(context, "name") ?? "", "field");
+  if (isOn(context, "required") && isOn(context, "optional")) {
+    throw usageError("Give --required or --optional, not both");
+  }
+}
+function readVersion(context) {
+  return isOn(context, "preview") ? readNumber(context, "updated-at") : requireNumber(context, "updated-at", NO_VERSION);
+}
+async function readType(context) {
+  const given = readText(context, "type");
+  if (given !== void 0) return given;
+  const path = readFieldPath(context);
+  const { field } = await request(context, "GET /v1/databases/{id}/tables/{table}/fields/{field}", {
+    path
+  });
+  return field.type;
+}
+async function readDefault2(context) {
+  const text2 = readText(context, "default");
+  return text2 === void 0 ? void 0 : readTypedValue(await readType(context), text2);
+}
+async function readChange(context) {
+  checkFlags2(context);
+  const updatedAt = readVersion(context);
+  return {
+    name: readText(context, "name"),
+    type: readText(context, "type"),
+    label: readText(context, "label"),
+    required: isOn(context, "optional") ? false : readSwitch(context, "required"),
+    default: await readDefault2(context),
+    settings: readSettings(context),
+    clearInvalid: readSwitch(context, "clear-invalid"),
+    preview: readSwitch(context, "preview"),
+    updatedAt
+  };
+}
+function describeChange({ applied, field, impact }) {
+  const { rows, invalid, rewrites, samples } = impact;
+  const listed = samples.map(
+    ({ id, value, message }) => `  ${id}  ${JSON.stringify(value)}  ${message}
+`
+  );
+  return [
+    `${applied ? "Changed" : "Preview, nothing changed"}: ${field.key}
+`,
+    `Impact   ${rows} rows, ${invalid} cannot be converted, ${rewrites} rewritten
+`,
+    ...listed,
+    describeField(field)
+  ].join("");
+}
+var databasesFieldsUpdate = {
+  path: ["databases", "fields", "update"],
+  summary: "Rename a field, change its type, label, rules or default (Owner); --preview only reports the effect on the rows",
+  example: "agenticid databases fields update dbs_abc123 orders units__integer --type decimal --updated-at 1765540800000",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT, FIELD_ARGUMENT],
+  flags: [
+    {
+      name: "name",
+      type: "string",
+      description: "The new bare name (never with `__`); the full key changes with it"
+    },
+    {
+      name: "type",
+      type: "string",
+      description: `The new type: ${FIELD_TYPES.join(", ")}. Values are converted; the ones that cannot be are reported first`
+    },
+    { name: "label", type: "string", description: "The new label" },
+    {
+      name: "required",
+      type: "boolean",
+      description: "Every row needs a value (--optional to allow empty)"
+    },
+    { name: "optional", type: "boolean", description: "Rows may leave the field empty" },
+    { name: "default", type: "string", description: "The new default value (`null` removes it)" },
+    ...SETTINGS_FLAGS,
+    {
+      name: "clear-invalid",
+      type: "boolean",
+      description: "Empty the values that cannot be converted instead of refusing the change"
+    },
+    {
+      name: "preview",
+      type: "boolean",
+      description: "Only report what would change (rows, invalid values, samples); change nothing. Needs no --updated-at"
+    },
+    {
+      name: "updated-at",
+      type: "number",
+      description: "The field's updated-at you read with `fields get`. Required unless --preview; a different current value is refused (409 version_conflict)"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const body = await readChange(context);
+    const answer = await request(context, UPDATE, { path: readFieldPath(context), body });
+    showAnswer(context, answer, () => describeChange(answer));
+  }
+};
+
+// cli/src/commands/databases/fields/index.ts
+var DATABASE_FIELDS_COMMANDS = [
+  databasesFieldsList,
+  databasesFieldsGet,
+  databasesFieldsAdd,
+  databasesFieldsUpdate,
+  databasesFieldsArchive
 ];
 
+// cli/src/output/write-size.ts
+var KIB = 1024;
+var MIB = 1048576;
+function writeSize(bytes) {
+  if (bytes === null) return "";
+  if (bytes < KIB) return `${bytes} B`;
+  if (bytes < MIB) return `${(bytes / KIB).toFixed(1)} KiB`;
+  return `${(bytes / MIB).toFixed(1)} MiB`;
+}
+
+// cli/src/databases/describe-usage.ts
+var GIB = 1073741824;
+function writeStorage(bytes) {
+  if (bytes === null) return "unknown";
+  return bytes < GIB ? writeSize(bytes) : `${(bytes / GIB).toFixed(2)} GiB`;
+}
+function describeUsage(usage) {
+  const { usedBytes, limitBytes, state, measuredAt } = usage;
+  const measured = measuredAt === null ? "" : `, measured ${writeDate(measuredAt)}`;
+  return `${writeStorage(usedBytes)} of ${writeStorage(limitBytes)} (${state}${measured})`;
+}
+
+// cli/src/databases/write-scope.ts
+function writeScope({ scope }) {
+  return scope.type === "team" ? `team ${scope.teamName ?? ""}`.trim() : "personal";
+}
+
+// cli/src/databases/describe-database.ts
+function describeDatabase(database) {
+  return drawCard({
+    heading: database.name,
+    fields: [
+      ["Id", database.id],
+      ["Status", database.status],
+      ["Scope", writeScope(database)],
+      ["Your role", database.role],
+      ["Creator", database.creator.name],
+      ["Storage", database.storage],
+      ["Usage", describeUsage(database.usage)]
+    ],
+    text: database.description
+  });
+}
+
+// cli/src/commands/databases/get.ts
+var databasesGet = {
+  path: ["databases", "get"],
+  summary: "Show one database: your role, storage state and usage",
+  example: "agenticid databases get dbs_abc123",
+  positionals: [DATABASE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/databases/{id}", { path });
+    showAnswer(context, answer, () => describeDatabase(answer.database));
+  }
+};
+
+// cli/src/teams/read-subject.ts
+async function readSubject(context) {
+  const agent = readFilledText(context, "agent");
+  if (agent !== void 0) {
+    return { subjectType: "agent", subjectId: await findAgentId(context, agent) };
+  }
+  const team = readFilledText(context, "team");
+  if (team === void 0) return void 0;
+  return { subjectType: "team", subjectId: await findTeamId(context, team) };
+}
+
+// cli/src/commands/databases/grants/grant.ts
+var WHO = "Give --agent, --team, --user or --workspace (one of them)";
+function checkReceiver(context) {
+  const named = ["agent", "team", "user"].filter((name) => readText(context, name) !== void 0);
+  if (named.length + (isOn(context, "workspace") ? 1 : 0) === 1) return;
+  throw usageError(WHO);
+}
+async function findPersonId(context, person) {
+  if (!person.includes("@")) return person;
+  const path = { id: readArgument(context, 0) };
+  const { people } = await request(context, "GET /v1/databases/{id}/candidates", { path });
+  const email = person.trim().toLowerCase();
+  const found = people.find((candidate) => candidate.email.toLowerCase() === email);
+  if (found) return found.id;
+  throw notFound(
+    `No person "${person}" to share with. People must be members of this workspace who have signed in to AgenticID (see \`databases candidates\`)`
+  );
+}
+async function readReceiver(context) {
+  const subject = await readSubject(context);
+  if (subject) return subject;
+  const person = readFilledText(context, "user");
+  if (person !== void 0) {
+    return { subjectType: "user", subjectId: await findPersonId(context, person) };
+  }
+  if (!isOn(context, "workspace")) throw usageError(WHO);
+  const path = { id: readArgument(context, 0) };
+  const { workspace } = await request(context, "GET /v1/databases/{id}/candidates", { path });
+  return { subjectType: "workspace", subjectId: workspace.id };
+}
+var databasesGrantsGrant = {
+  path: ["databases", "grants", "grant"],
+  summary: "Give an agent, an agent team, a person or the whole workspace a role (viewer, commenter, editor or owner) on a database (Owner)",
+  example: [
+    "agenticid databases grants grant dbs_abc123 --agent ada --role editor",
+    "agenticid databases grants grant dbs_abc123 --team Finance --role viewer",
+    "# All Agents: every active agent",
+    'agenticid databases grants grant dbs_abc123 --team "All Agents" --role viewer',
+    "# A person: they use the console, whatever agent they act as (they must be workspace members who have signed in)",
+    "agenticid databases grants grant dbs_abc123 --user ada@example.com --role commenter",
+    "# The whole workspace: every agent and every member",
+    "agenticid databases grants grant dbs_abc123 --workspace --role viewer"
+  ].join("\n"),
+  positionals: [DATABASE_ARGUMENT],
+  flags: [
+    { name: "agent", type: "string", description: "The agent: id (ag_\u2026) or slug" },
+    {
+      name: "team",
+      type: "string",
+      description: "The agent team: id (tm_\u2026) or exact name (All Agents grants every active agent)"
+    },
+    {
+      name: "user",
+      type: "string",
+      description: "A person of the workspace: id (us_\u2026, see `databases candidates`) or email; they must be a workspace member who has signed in"
+    },
+    {
+      name: "workspace",
+      type: "boolean",
+      description: "The whole workspace: every agent and every member"
+    },
+    { name: "role", type: "string", description: "viewer, commenter, editor or owner" }
+  ],
+  auth: true,
+  run: async (context) => {
+    checkReceiver(context);
+    const role = requireText(context, "role");
+    const answer = await request(context, "POST /v1/databases/{id}/grants", {
+      path: { id: readArgument(context, 0) },
+      body: { ...await readReceiver(context), role }
+    });
+    const { grant } = answer;
+    showAnswer(context, answer, () => `${grant.subject.name} is ${grant.role} (${grant.id})
+`);
+  }
+};
+
+// cli/src/commands/databases/grants/list.ts
+function writeSubject({ type, name, email = "", archived = false }) {
+  if (type === "user") return email === "" ? name : `${name} <${email}>`;
+  if (type === "workspace") return `${name} (every agent and every member)`;
+  return archived ? `${name} (archived)` : name;
+}
+function drawGrant({ id, subject, role }) {
+  const type = subject.type === "user" ? "person" : subject.type;
+  return [id, type, writeSubject(subject), role];
+}
+var databasesGrantsList = {
+  path: ["databases", "grants", "list"],
+  summary: "List who can open a database and with which role (Owner)",
+  example: "agenticid databases grants list dbs_abc123",
+  positionals: [DATABASE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/databases/{id}/grants", { path });
+    showAnswer(context, answer, () => {
+      const rows = answer.grants.map((grant) => drawGrant(grant));
+      const header = ["ID", "TYPE", "SUBJECT", "ROLE"];
+      return drawList({ rows, header, empty: "No grants" });
+    });
+  }
+};
+
+// cli/src/commands/databases/grants/revoke.ts
+var databasesGrantsRevoke = {
+  path: ["databases", "grants", "revoke"],
+  summary: "Take a grant away (Owner); the last Owner cannot be removed",
+  example: "agenticid databases grants revoke dbs_abc123 dg_abc123",
+  positionals: [
+    DATABASE_ARGUMENT,
+    { name: "grant", description: "Grant id (dg_\u2026)", required: true }
+  ],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "DELETE /v1/databases/{id}/grants/{grantId}", {
+      path: { id: readArgument(context, 0), grantId: readArgument(context, 1) }
+    });
+    showAnswer(context, answer, () => `Revoked ${answer.id}
+`);
+  }
+};
+
+// cli/src/commands/databases/grants/update.ts
+var databasesGrantsUpdate = {
+  path: ["databases", "grants", "update"],
+  summary: "Change the role of a grant (Owner); the last Owner cannot be demoted",
+  example: "agenticid databases grants update dbs_abc123 dg_abc123 --role viewer",
+  positionals: [
+    DATABASE_ARGUMENT,
+    {
+      name: "grant",
+      description: "Grant id (dg_\u2026, see `databases grants list`)",
+      required: true
+    }
+  ],
+  flags: [{ name: "role", type: "string", description: "viewer, commenter, editor or owner" }],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "PATCH /v1/databases/{id}/grants/{grantId}", {
+      path: { id: readArgument(context, 0), grantId: readArgument(context, 1) },
+      body: { role: requireText(context, "role") }
+    });
+    const { subject, role } = answer.grant;
+    showAnswer(context, answer, () => `${subject.name} is now ${role}
+`);
+  }
+};
+
+// cli/src/commands/databases/grants/index.ts
+var DATABASE_GRANTS_COMMANDS = [
+  databasesGrantsList,
+  databasesGrantsGrant,
+  databasesGrantsUpdate,
+  databasesGrantsRevoke
+];
+
+// cli/src/commands/databases/list.ts
+function drawDatabase(database) {
+  const { id, name, role, storage, status } = database;
+  return [id, name, writeScope(database), role, storage, status];
+}
+var databasesList = {
+  path: ["databases", "list"],
+  summary: "List the databases you can open, with your role on each",
+  example: "agenticid databases list",
+  positionals: [],
+  flags: [{ name: "archived", type: "boolean", description: "List archived databases instead" }],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/databases", {
+      query: { archived: isOn(context, "archived") ? "true" : void 0 }
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.databases.map((database) => drawDatabase(database));
+      const header = ["ID", "NAME", "SCOPE", "YOUR ROLE", "STORAGE", "STATUS"];
+      return drawList({ rows, header, empty: "No databases" });
+    });
+  }
+};
+
+// cli/src/commands/databases/navigation.ts
+function drawTables({ id, state, tables }) {
+  if (tables.length === 0) return [[id, state, "", ""]];
+  return tables.map(({ key, label }) => [id, state, key, label]);
+}
+var databasesNavigation = {
+  path: ["databases", "navigation"],
+  summary: "List active table keys and labels across visible databases",
+  example: "agenticid databases navigation --limit 25",
+  positionals: [],
+  flags: [
+    {
+      name: "database",
+      type: "string",
+      description: "Retry one database by id, without a cursor"
+    },
+    {
+      name: "limit",
+      type: "number",
+      description: "Databases per page (default 25, at most 100)"
+    },
+    CURSOR_FLAG
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/databases/navigation", {
+      query: { databaseId: readText(context, "database"), ...readPage(context) }
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.databases.flatMap((database) => drawTables(database));
+      const header = ["Database", "State", "Table", "Label"];
+      return drawList({ rows, header, empty: "No databases" }) + describeNextPage(answer);
+    });
+  }
+};
+
+// cli/src/commands/databases/overview.ts
+var databasesOverview = {
+  path: ["databases", "overview"],
+  summary: "Show every table with its number of fields and rows",
+  example: "agenticid databases overview dbs_abc123",
+  positionals: [DATABASE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/databases/{id}/overview", { path });
+    showAnswer(context, answer, () => {
+      const list = drawList({
+        rows: answer.tables.map(({ key, label, fields, rows }) => [
+          key,
+          label,
+          String(fields),
+          String(rows)
+        ]),
+        header: ["KEY", "LABEL", "FIELDS", "ROWS"],
+        empty: "No tables"
+      });
+      return `${list}Total ${answer.totals.tables} tables, ${answer.totals.rows} rows
+`;
+    });
+  }
+};
+
+// cli/src/commands/databases/provision.ts
+var databasesProvision = {
+  path: ["databases", "provision"],
+  summary: "Create the database's own storage again when it did not finish (Owner); safe to repeat",
+  example: "agenticid databases provision dbs_abc123",
+  positionals: [DATABASE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "POST /v1/databases/{id}/provision", { path });
+    const { name, storage } = answer.database;
+    showAnswer(context, answer, () => `${name} storage: ${storage}
+`);
+  }
+};
+
+// cli/src/databases/describe-row.ts
+var WIDTH4 = 30;
+function describeRow({ id, version, archivedAt, data }) {
+  const values = Object.entries(data).map(
+    ([key, value]) => `${key.padEnd(WIDTH4)}${String(value ?? "")}`
+  );
+  const state = archivedAt === null ? "" : ", archived";
+  return `${id}  (version ${version}${state})
+${values.join("\n")}
+`;
+}
+
+// cli/src/databases/read-row-data.ts
+var DATA_FLAGS = [
+  {
+    name: "data",
+    type: "string",
+    description: `The row as a JSON object with full field keys, like '{"units__integer": 12}'`
+  },
+  {
+    name: "set",
+    type: "repeat",
+    description: "One value, <full key>=<value> (repeat the flag). Whole numbers and true/false follow the key's type; `null` empties the field"
+  }
+];
+var NOT_AN_OBJECT = `--data must be a JSON object keyed by full field keys, like '{"units__integer": 12}'`;
+function readPair(pair) {
+  const at = pair.indexOf("=");
+  if (at < 1) throw usageError(`--set needs <full key>=<value>, got "${pair}"`);
+  const key = pair.slice(0, at).trim();
+  return [key, readTypedValue(parseFullName(key)?.type, pair.slice(at + 1))];
+}
+function readRowData(context) {
+  const data = readJsonFlag(context, "data", NOT_AN_OBJECT);
+  const pairs2 = readList(context, "set").map((pair) => readPair(pair));
+  return { ...data, ...Object.fromEntries(pairs2) };
+}
+
+// cli/src/commands/databases/rows/add.ts
+var databasesRowsAdd = {
+  path: ["databases", "rows", "add"],
+  summary: "Add a row (Editor); values are keyed by full field keys, missing ones take their default",
+  example: "agenticid databases rows add dbs_abc123 orders --set customer__text=Acme --set units__integer=12",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT],
+  flags: DATA_FLAGS,
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "POST /v1/databases/{id}/tables/{table}/rows", {
+      path: readTablePath(context),
+      body: { data: readRowData(context) }
+    });
+    showAnswer(context, answer, () => `Added ${answer.row.id}
+${describeRow(answer.row)}`);
+  }
+};
+
+// cli/src/commands/databases/rows/archive.ts
+var databasesRowsArchive = {
+  path: ["databases", "rows", "archive"],
+  summary: "Archive a row (Editor); it leaves the default list and keeps its timeline",
+  example: "agenticid databases rows archive dbs_abc123 orders rec_abc123",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT, ROW_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(
+      context,
+      "POST /v1/databases/{id}/tables/{table}/rows/{row}/archive",
+      { path: readRowPath(context) }
+    );
+    showAnswer(context, answer, () => `Archived ${answer.row.id}
+`);
+  }
+};
+
+// cli/src/commands/databases/rows/get.ts
+var databasesRowsGet = {
+  path: ["databases", "rows", "get"],
+  summary: "Show one row with its version",
+  example: "agenticid databases rows get dbs_abc123 orders rec_abc123",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT, ROW_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = readRowPath(context);
+    const answer = await request(context, "GET /v1/databases/{id}/tables/{table}/rows/{row}", {
+      path
+    });
+    showAnswer(context, answer, () => describeRow(answer.row));
+  }
+};
+
+// cli/src/databases/draw-rows.ts
+var LENGTH = 30;
+function drawRows(rows) {
+  if (rows.length === 0) return "No rows\n";
+  const keys = [...new Set(rows.flatMap(({ data }) => Object.keys(data)))];
+  const cells = rows.map(({ id, version, data }) => [
+    id,
+    String(version),
+    ...keys.map((key) => clipText(String(data[key] ?? ""), LENGTH))
+  ]);
+  return drawTable(cells, ["ID", "VER", ...keys]);
+}
+
+// cli/src/databases/read-rows.ts
+var MOST_PAGES = 1e4;
+async function readOne(context, cursor) {
+  const fields = readList(context, "fields");
+  return request(context, "GET /v1/databases/{id}/tables/{table}/rows", {
+    path: readTablePath(context),
+    query: {
+      limit: readNumber(context, "limit"),
+      cursor,
+      q: readText(context, "search"),
+      sort: readText(context, "sort"),
+      filter: readList(context, "filter"),
+      fields: fields.join(","),
+      archived: isOn(context, "archived") ? "true" : void 0
+    }
+  });
+}
+async function addPages(context, pages) {
+  const cursor = pages.at(-1)?.next ?? "";
+  if (cursor === "" || pages.length >= MOST_PAGES) return pages;
+  pages.push(await readOne(context, cursor));
+  return addPages(context, pages);
+}
+function joinLabels(pages) {
+  const joined = {};
+  for (const [field, labels] of pages.flatMap((page) => Object.entries(page.labels))) {
+    joined[field] = { ...joined[field], ...labels };
+  }
+  return joined;
+}
+async function readRows(context) {
+  const first = await readOne(context, readText(context, "cursor"));
+  if (!isOn(context, "all")) return first;
+  const pages = await addPages(context, [first]);
+  const rows = pages.flatMap((page) => page.rows);
+  return { rows, next: null, total: first.total, labels: joinLabels(pages) };
+}
+
+// cli/src/commands/databases/rows/list.ts
+var FILTER_HELP = "Keep rows matching <full key>:<operator>[:<value>] (repeat the flag). Operators: eq, neq, gt, gte, lt, lte, contains, in (values separated by commas), empty, notempty";
+var databasesRowsList = {
+  path: ["databases", "rows", "list"],
+  summary: "List a table's rows, with search, filters, sorting and paging",
+  example: "agenticid databases rows list dbs_abc123 orders --filter units__integer:gte:10 --sort -created_at --limit 20",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT],
+  flags: [
+    {
+      name: "limit",
+      type: "number",
+      description: "How many per page (default 50, at most 200)"
+    },
+    CURSOR_FLAG,
+    {
+      name: "search",
+      short: "q",
+      type: "string",
+      description: "Keep rows whose text fields contain this (up to 100 characters)"
+    },
+    {
+      name: "sort",
+      type: "string",
+      description: "A full field key, created_at or updated_at; a leading `-` sorts descending"
+    },
+    { name: "filter", type: "repeat", description: FILTER_HELP },
+    { name: "fields", type: "list", description: "Only these full keys (comma-separated)" },
+    { name: "archived", type: "boolean", description: "List archived rows instead" },
+    { name: "all", type: "boolean", description: "Follow the cursors and return every page" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await readRows(context);
+    showAnswer(context, answer, () => {
+      const total = answer.total === null ? "" : `${answer.total} matching
+`;
+      return drawRows(answer.rows) + total + describeNextPage(answer);
+    });
+  }
+};
+
+// cli/src/commands/databases/rows/update.ts
+var NO_VERSION2 = "read the row's version with `databases rows get` (shown as `version`) and pass it back, so this update never replaces a newer edit";
+var databasesRowsUpdate = {
+  path: ["databases", "rows", "update"],
+  summary: "Change a row (Editor); only the values you give change. --version (from `rows get`) refuses overwriting a newer change",
+  example: "agenticid databases rows update dbs_abc123 orders rec_abc123 --set units__integer=14 --version 1",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT, ROW_ARGUMENT],
+  flags: [
+    ...DATA_FLAGS,
+    {
+      name: "version",
+      type: "number",
+      description: "Required: the version you read with `rows get`; a different current version is refused (409 version_conflict)"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const version = requireNumber(context, "version", NO_VERSION2);
+    const answer = await request(context, "PATCH /v1/databases/{id}/tables/{table}/rows/{row}", {
+      path: readRowPath(context),
+      body: { data: readRowData(context), version }
+    });
+    showAnswer(context, answer, () => `Updated ${answer.row.id}
+${describeRow(answer.row)}`);
+  }
+};
+
+// cli/src/commands/databases/rows/index.ts
+var DATABASE_ROWS_COMMANDS = [
+  databasesRowsList,
+  databasesRowsGet,
+  databasesRowsAdd,
+  databasesRowsUpdate,
+  databasesRowsArchive
+];
+
+// cli/src/commands/databases/tables/archive.ts
+var databasesTablesArchive = {
+  path: ["databases", "tables", "archive"],
+  summary: "Archive a table (Owner); its rows are kept",
+  example: "agenticid databases tables archive dbs_abc123 orders",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = readTablePath(context);
+    const answer = await request(context, "POST /v1/databases/{id}/tables/{table}/archive", {
+      path
+    });
+    showAnswer(context, answer, () => `Archived table ${answer.table.key}
+`);
+  }
+};
+
+// cli/src/databases/describe-table.ts
+function describeTable({ label, key, archived, updatedAt, fields }) {
+  const rows = fields.map((field) => drawField(field));
+  const heading = `${label} (${key})${archived ? " archived" : ""}`;
+  return `${heading}
+Updated-at ${updatedAt}
+${drawTable(rows, FIELD_HEADER)}`;
+}
+
+// cli/src/databases/read-first-fields.ts
+var NOT_A_LIST = `--fields-json must be a JSON list of fields, like '[{"name":"customer","type":"short_text"}]'`;
+function readField(text2) {
+  const [name = "", type = "", rule = "required", ...extra] = text2.split(":");
+  const isRead = name !== "" && type !== "" && rule === "required" && extra.length === 0;
+  if (!isRead) throw usageError(`--field needs <name>:<type>[:required], got "${text2}"`);
+  checkPlainName(name, "field");
+  return { name, type, required: text2.split(":").length > 2 ? true : void 0 };
+}
+function readJsonFields(text2) {
+  const fields = parseJson2(text2);
+  if (!Array.isArray(fields)) throw usageError(NOT_A_LIST);
+  for (const field of fields) {
+    if (isRecord(field) && typeof field.name === "string") checkPlainName(field.name, "field");
+  }
+  return fields;
+}
+function readFirstFields(context) {
+  const json = readText(context, "fields-json");
+  const given = readList(context, "field");
+  if (json !== void 0 && given.length > 0) {
+    throw usageError("Give --fields-json or --field, not both");
+  }
+  if (json !== void 0) return readJsonFields(json);
+  return given.length > 0 ? given.map((text2) => readField(text2)) : void 0;
+}
+
+// cli/src/commands/databases/tables/create.ts
+var databasesTablesCreate = {
+  path: ["databases", "tables", "create"],
+  summary: "Create a table, with its first fields if you like (Owner)",
+  example: "agenticid databases tables create dbs_abc123 --key orders --label Orders --field customer:short_text:required --field units:integer",
+  positionals: [DATABASE_ARGUMENT],
+  flags: [
+    {
+      name: "key",
+      type: "string",
+      description: "The table's name: lower case letters, digits and single underscores, never `__`"
+    },
+    {
+      name: "label",
+      type: "string",
+      description: "What the console shows (default: made from the key)"
+    },
+    {
+      name: "field",
+      type: "repeat",
+      description: `A first field, <name>:<type>[:required] (repeat the flag). Types: ${FIELD_TYPES.join(", ")}. For choices or relations use --fields-json`
+    },
+    {
+      name: "fields-json",
+      type: "string",
+      description: `The first fields as a JSON list, like '[{"name":"status","type":"single_select","settings":{"options":[{"key":"new","label":"New"}]}}]'`
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const key = requireText(context, "key");
+    checkPlainName(key, "table");
+    const answer = await requestUnchecked(context, "POST /v1/databases/{id}/tables", {
+      path: { id: readArgument(context, 0) },
+      body: { key, label: readText(context, "label"), fields: readFirstFields(context) }
+    });
+    const { table } = answer;
+    showAnswer(context, answer, () => `Created table ${table.key}
+${describeTable(table)}`);
+  }
+};
+
+// cli/src/commands/databases/tables/get.ts
+var databasesTablesGet = {
+  path: ["databases", "tables", "get"],
+  summary: "Show one table with its fields",
+  example: "agenticid databases tables get dbs_abc123 orders",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = readTablePath(context);
+    const answer = await request(context, "GET /v1/databases/{id}/tables/{table}", { path });
+    showAnswer(context, answer, () => describeTable(answer.table));
+  }
+};
+
+// cli/src/commands/databases/tables/list.ts
+function drawOne({ key, label, fields, updatedAt, archived }) {
+  const active = fields.filter((field) => !field.archived).length;
+  return [key, label, String(active), String(updatedAt), archived ? "archived" : ""];
+}
+var databasesTablesList = {
+  path: ["databases", "tables", "list"],
+  summary: "List a database's tables with their fields",
+  example: "agenticid databases tables list dbs_abc123",
+  positionals: [DATABASE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/databases/{id}/tables", { path });
+    showAnswer(context, answer, () => {
+      const rows = answer.tables.map((table) => drawOne(table));
+      const header = ["KEY", "LABEL", "FIELDS", "UPDATED-AT", ""];
+      return drawList({ rows, header, empty: "No tables" });
+    });
+  }
+};
+
+// cli/src/commands/databases/tables/update.ts
+var NO_VERSION3 = "read the table's updated-at with `databases tables get` (shown as `Updated-at`, `updatedAt` in --json) and pass it back, so this change never replaces a newer one";
+var databasesTablesUpdate = {
+  path: ["databases", "tables", "update"],
+  summary: "Change a table's label (Owner). --updated-at (from `tables get`) refuses overwriting a newer change",
+  example: 'agenticid databases tables update dbs_abc123 orders --label "Customer orders" --updated-at 1765540800000',
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT],
+  flags: [
+    { name: "label", type: "string", description: "The new label" },
+    {
+      name: "updated-at",
+      type: "number",
+      description: "Required: the table's updated-at you read with `tables get`; a different current value is refused (409 version_conflict)"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const label = requireText(context, "label");
+    const updatedAt = requireNumber(context, "updated-at", NO_VERSION3);
+    const answer = await request(context, "PATCH /v1/databases/{id}/tables/{table}", {
+      path: readTablePath(context),
+      body: { label, updatedAt }
+    });
+    showAnswer(context, answer, () => describeTable(answer.table));
+  }
+};
+
+// cli/src/commands/databases/tables/index.ts
+var DATABASE_TABLES_COMMANDS = [
+  databasesTablesList,
+  databasesTablesGet,
+  databasesTablesCreate,
+  databasesTablesUpdate,
+  databasesTablesArchive
+];
+
+// cli/src/databases/database-page-flags.ts
+var DATABASE_PAGE_FLAGS = [
+  { name: "limit", type: "number", description: "How many (default 50, at most 200)" },
+  CURSOR_FLAG
+];
+
+// cli/src/commands/databases/timeline.ts
+var COMMENT_LENGTH = 70;
+var CHANGES_LENGTH = 60;
+function drawEntry(entry) {
+  const when = writeDate(entry.createdAt);
+  if (entry.kind === "comment") {
+    const edited = entry.editedAt === null ? "" : " (edited)";
+    const text2 = `${clipText(entry.body, COMMENT_LENGTH)}${edited}`;
+    return [entry.id, when, "comment", entry.author, text2];
+  }
+  const changes = clipText(JSON.stringify(entry.changes), CHANGES_LENGTH);
+  const what = entry.changes.length > 0 ? `${entry.action} ${changes}` : entry.action;
+  return [entry.id, when, "activity", entry.actor, what];
+}
+var databasesTimeline = {
+  path: ["databases", "timeline"],
+  summary: "Show a row's timeline: its comments and its changes, oldest first, with the counts",
+  example: "agenticid databases timeline dbs_abc123 orders rec_abc123 --filter comments",
+  positionals: [DATABASE_ARGUMENT, TABLE_ARGUMENT, ROW_ARGUMENT],
+  flags: [
+    { name: "filter", type: "string", description: "all, comments or activity (default: all)" },
+    ...DATABASE_PAGE_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(
+      context,
+      "GET /v1/databases/{id}/tables/{table}/rows/{row}/timeline",
+      {
+        path: readRowPath(context),
+        query: { filter: readText(context, "filter"), ...readPage(context) }
+      }
+    );
+    showAnswer(context, answer, () => {
+      const { all, comments, activity } = answer.counts;
+      const rows = answer.entries.map((entry) => drawEntry(entry));
+      const header = ["ID", "WHEN", "KIND", "BY", "WHAT"];
+      const list = drawList({ rows, header, empty: "Nothing yet" });
+      const counts = `All ${all}, comments ${comments}, activity ${activity}`;
+      return `${counts}
+${list}${describeNextPage(answer)}`;
+    });
+  }
+};
+
+// cli/src/commands/databases/update.ts
+var databasesUpdate = {
+  path: ["databases", "update"],
+  summary: "Rename a database or change its description (Owner)",
+  example: 'agenticid databases update dbs_abc123 --name "Customer orders"',
+  positionals: [DATABASE_ARGUMENT],
+  flags: [
+    { name: "name", type: "string", description: "The new name" },
+    { name: "description", type: "string", description: "The new description" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "PATCH /v1/databases/{id}", {
+      path: { id: readArgument(context, 0) },
+      body: {
+        name: readText(context, "name"),
+        description: readText(context, "description")
+      }
+    });
+    showAnswer(context, answer, () => describeDatabase(answer.database));
+  }
+};
+
+// cli/src/commands/databases/usage.ts
+var databasesUsage = {
+  path: ["databases", "usage"],
+  summary: "Show how much of the database's 10 GiB it uses",
+  example: "agenticid databases usage dbs_abc123 --refresh",
+  positionals: [DATABASE_ARGUMENT],
+  flags: [
+    {
+      name: "refresh",
+      type: "boolean",
+      description: "Measure again now instead of using a measurement less than a minute old"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/databases/{id}/usage", {
+      path: { id: readArgument(context, 0) },
+      query: { refresh: isOn(context, "refresh") ? "true" : void 0 }
+    });
+    showAnswer(context, answer, () => `${describeUsage(answer.usage)}
+`);
+  }
+};
+
+// cli/src/commands/databases/index.ts
+var DATABASES_COMMANDS = [
+  databasesList,
+  databasesNavigation,
+  databasesCreate,
+  databasesGet,
+  databasesUpdate,
+  databasesArchive,
+  databasesProvision,
+  databasesOverview,
+  databasesUsage,
+  ...DATABASE_TABLES_COMMANDS,
+  ...DATABASE_FIELDS_COMMANDS,
+  ...DATABASE_ROWS_COMMANDS,
+  databasesTimeline,
+  ...DATABASE_COMMENTS_COMMANDS,
+  ...DATABASE_GRANTS_COMMANDS,
+  databasesCandidates
+];
+
+// cli/src/drive/drive-arguments.ts
+var DRIVE_ARGUMENT = {
+  name: "drive",
+  description: "Drive id (drv_\u2026) or its exact name; `My Drive` is yours",
+  required: true
+};
+var NODE_ARGUMENT = {
+  name: "node",
+  description: "File or folder id (nd_\u2026, see `drive ls`)",
+  required: true
+};
+var FOLDER_PAGE_FLAGS = [
+  { name: "limit", type: "number", description: "How many (1 to 500)" },
+  CURSOR_FLAG
+];
+
+// cli/src/drive/read-drive-id.ts
+async function readDriveId(context) {
+  const reference = readArgument(context, 0);
+  if (reference.startsWith("drv_")) return reference;
+  const { drives } = await request(context, "GET /v1/drives", {});
+  const name = reference.toLowerCase();
+  const [found, ...others] = drives.filter((drive) => drive.name.toLowerCase() === name);
+  if (found && others.length === 0) return found.id;
+  throw notFound(`No single drive named "${reference}" (use its id, which starts with drv_)`);
+}
+
+// cli/src/commands/drive/candidates.ts
+var driveCandidates = {
+  path: ["drive", "candidates"],
+  summary: "List the agents and teams the owner can share the drive with or hand it to",
+  example: "agenticid drive candidates Research",
+  positionals: [DRIVE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: await readDriveId(context) };
+    const answer = await request(context, "GET /v1/drives/{id}/candidates", { path });
+    showAnswer(context, answer, () => {
+      const teams = answer.teams.map(({ id, label }) => ["team", id, label]);
+      const agents = answer.agents.map((agent) => ["agent", agent.id, writeAgent(agent)]);
+      const header = ["TYPE", "ID", "NAME"];
+      return drawList({ rows: [...teams, ...agents], header, empty: "Nobody to share with" });
+    });
+  }
+};
+
+// cli/src/commands/drive/create.ts
+var driveCreate = {
+  path: ["drive", "create"],
+  summary: "Create a Shared Drive you own",
+  example: 'agenticid drive create --name "Research"',
+  positionals: [],
+  flags: [{ name: "name", type: "string", description: "The drive's name" }],
+  auth: true,
+  run: async (context) => {
+    const body = { name: requireText(context, "name") };
+    const answer = await request(context, "POST /v1/drives", { body });
+    const { name, id, storage } = answer.drive;
+    showAnswer(context, answer, () => `Created ${name} (${id}), storage ${storage}
+`);
+  }
+};
+
+// cli/src/api/request-file.ts
+async function requestFile(context, request2) {
+  const response = await context.send({ ...request2, accept: "*/*" });
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+// cli/src/output/save-file.ts
+async function saveFile(context, bytes) {
+  const path = readFilledText(context, "out");
+  if (path === void 0) {
+    context.io.bytes(bytes);
+    return;
+  }
+  await context.io.writeFile(path, bytes);
+  const saved = { path, sizeBytes: bytes.length };
+  showAnswer(context, saved, () => `Saved ${path} (${bytes.length} bytes)
+`);
+}
+
+// cli/src/commands/drive/download.ts
+var driveDownload = {
+  path: ["drive", "download"],
+  summary: "Download a file's bytes",
+  example: "agenticid drive download Research nd_abc123 --out report.pdf",
+  positionals: [DRIVE_ARGUMENT, NODE_ARGUMENT],
+  flags: [
+    {
+      name: "out",
+      type: "string",
+      description: "Save to this path (otherwise the bytes go to standard output)"
+    },
+    {
+      name: "range",
+      type: "string",
+      description: "Only these bytes, as an HTTP range, such as bytes=0-1023"
+    },
+    {
+      name: "attachment",
+      type: "boolean",
+      description: "Ask for the download form instead of the inline preview"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const range = readFilledText(context, "range");
+    const file = writeOperationRequest("GET /v1/drives/{id}/files/{nodeId}/content", {
+      path: { id: await readDriveId(context), nodeId: readArgument(context, 1) },
+      query: { download: isOn(context, "attachment") ? "1" : void 0 }
+    });
+    const headers = range === void 0 ? void 0 : { range };
+    await saveFile(context, await requestFile(context, { ...file, headers }));
+  }
+};
+
+// cli/src/commands/drive/get.ts
+function describeDrive({ name, id, kind, role, owner, storage }) {
+  return drawCard({
+    heading: name,
+    fields: [
+      ["Id", id],
+      ["Kind", kind],
+      ["Your role", role],
+      ["Owner", owner.name],
+      ["Storage", storage]
+    ]
+  });
+}
+var driveGet = {
+  path: ["drive", "get"],
+  summary: "Show one drive you can see, with your role on it",
+  example: 'agenticid drive get "My Drive"',
+  positionals: [DRIVE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: await readDriveId(context) };
+    const answer = await request(context, "GET /v1/drives/{id}", { path });
+    showAnswer(context, answer, () => describeDrive(answer.drive));
+  }
+};
+
+// cli/src/commands/drive/grants/list.ts
+var HEADER2 = ["ID", "TYPE", "SUBJECT", "ROLE"];
+function drawGrant2({ id, subject, role }) {
+  const note = subject.archived === true ? " (archived)" : "";
+  return [id, subject.type, `${subject.name}${note}`, role];
+}
+var driveGrantsList = {
+  path: ["drive", "grants", "list"],
+  summary: "Show who has access to a Shared Drive (owner)",
+  example: "agenticid drive grants list Research",
+  positionals: [DRIVE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: await readDriveId(context) };
+    const answer = await request(context, "GET /v1/drives/{id}/grants", { path });
+    showAnswer(context, answer, () => {
+      const rows = answer.grants.map((grant) => drawGrant2(grant));
+      const list = drawList({ rows, header: HEADER2, empty: "No grants" });
+      return `Owner  ${answer.owner.name}
+${list}`;
+    });
+  }
+};
+
+// cli/src/commands/drive/grants/remove.ts
+var driveGrantsRemove = {
+  path: ["drive", "grants", "remove"],
+  summary: "Remove one grant (owner); the subject's other grants, such as through a team, stay",
+  example: "agenticid drive grants remove Research gr_abc123",
+  positionals: [
+    DRIVE_ARGUMENT,
+    { name: "grant", description: "Grant id (see `drive grants list`)", required: true }
+  ],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "DELETE /v1/drives/{id}/grants/{grantId}", {
+      path: { id: await readDriveId(context), grantId: readArgument(context, 1) }
+    });
+    showAnswer(context, answer, () => "Removed\n");
+  }
+};
+
+// cli/src/commands/drive/grants/set.ts
+var WHO2 = "Give exactly one of --agent or --team";
+function checkSubject(context) {
+  const given = ["agent", "team"].filter((name) => readFilledText(context, name) !== void 0);
+  if (given.length !== 1) throw usageError(WHO2);
+}
+function readRole(context) {
+  const role = requireText(context, "role");
+  if (role === "viewer" || role === "editor") return role;
+  throw usageError("--role is viewer or editor");
+}
+var driveGrantsSet = {
+  path: ["drive", "grants", "set"],
+  summary: "Give an agent or an agent team access, or change its role (owner)",
+  example: "agenticid drive grants set Research --agent ada --role editor",
+  positionals: [DRIVE_ARGUMENT],
+  flags: [
+    { name: "agent", type: "string", description: "The agent: an id, slug or address" },
+    { name: "team", type: "string", description: "The agent team: an id or its exact name" },
+    { name: "role", type: "string", description: "viewer or editor" }
+  ],
+  auth: true,
+  run: async (context) => {
+    checkSubject(context);
+    const role = readRole(context);
+    const subject = await readSubject(context);
+    if (!subject) throw usageError(WHO2);
+    const answer = await request(context, "PUT /v1/drives/{id}/grants", {
+      path: { id: await readDriveId(context) },
+      body: { ...subject, role }
+    });
+    const { grant } = answer;
+    showAnswer(context, answer, () => `${grant.subject.name} is now ${grant.role} (${grant.id})
+`);
+  }
+};
+
+// cli/src/drive/read-node.ts
+function readNode(node) {
+  if (node !== null) return node;
+  throw notFound("The API did not describe the file or folder");
+}
+
+// cli/src/commands/drive/info.ts
+function describeNode({
+  name,
+  id,
+  kind,
+  contentType,
+  size,
+  updatedAt
+}) {
+  return drawCard({
+    heading: name,
+    fields: [
+      ["Id", id],
+      ["Kind", kind],
+      ["Type", contentType ?? ""],
+      ["Size", writeSize(size)],
+      ["Updated", writeDate(updatedAt)]
+    ]
+  });
+}
+var driveInfo = {
+  path: ["drive", "info"],
+  summary: "Show one file's or folder's details",
+  example: "agenticid drive info Research nd_abc123",
+  positionals: [DRIVE_ARGUMENT, NODE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/drives/{id}/files/{nodeId}", {
+      path: { id: await readDriveId(context), nodeId: readArgument(context, 1) }
+    });
+    showAnswer(context, answer, () => describeNode(readNode(answer.node)));
+  }
+};
+
+// cli/src/commands/drive/list.ts
+var HEADER3 = ["ID", "NAME", "KIND", "YOUR ROLE", "OWNER", "STORAGE"];
+function drawDrive({ id, name, kind, role, owner, storage }) {
+  return [id, name, kind, role, owner.name, storage];
+}
+var driveList = {
+  path: ["drive", "list"],
+  summary: "List your drives: My Drive first, then the Shared Drives you own or were given",
+  example: "agenticid drive list",
+  positionals: [],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/drives", {});
+    showAnswer(
+      context,
+      answer,
+      () => drawTable(
+        answer.drives.map((drive) => drawDrive(drive)),
+        HEADER3
+      )
+    );
+  }
+};
+
+// cli/src/commands/drive/ls.ts
+var HEADER4 = ["ID", "KIND", "NAME", "SIZE", "UPDATED"];
+function drawNode(item) {
+  const { id, kind, name, size, updatedAt } = readNode(item);
+  return [id, kind, name, writeSize(size), writeDate(updatedAt)];
+}
+function drawFolder(folder) {
+  const path = folder.path.map((item) => readNode(item).name).join("/");
+  const rows = folder.items.map((item) => drawNode(item));
+  const list = drawList({ rows, header: HEADER4, empty: "Empty" });
+  return `/${path}
+${list}${describeNextPage(folder)}`;
+}
+var driveLs = {
+  path: ["drive", "ls"],
+  summary: "List the folders and files of a folder, or of the drive's root",
+  example: "agenticid drive ls Research --parent nd_abc123 --q report",
+  positionals: [DRIVE_ARGUMENT],
+  flags: [
+    { name: "parent", type: "string", description: "A folder id; leave it out for the root" },
+    {
+      name: "q",
+      type: "string",
+      description: "Keep the names that contain this text, in this folder only"
+    },
+    ...FOLDER_PAGE_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/drives/{id}/nodes", {
+      path: { id: await readDriveId(context) },
+      query: {
+        parent: readText(context, "parent"),
+        q: readText(context, "q"),
+        ...readPage(context)
+      }
+    });
+    showAnswer(context, answer, () => drawFolder(answer));
+  }
+};
+
+// cli/src/commands/drive/mkdir.ts
+var driveMkdir = {
+  path: ["drive", "mkdir"],
+  summary: "Create a folder (owner or editor)",
+  example: 'agenticid drive mkdir Research --name "Reports" --parent nd_abc123',
+  positionals: [DRIVE_ARGUMENT],
+  flags: [
+    { name: "name", type: "string", description: "The folder's name" },
+    { name: "parent", type: "string", description: "A folder id; leave it out for the root" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "POST /v1/drives/{id}/folders", {
+      path: { id: await readDriveId(context) },
+      body: {
+        name: requireText(context, "name"),
+        parentId: readFilledText(context, "parent")
+      }
+    });
+    showAnswer(context, answer, () => {
+      const { name, id } = readNode(answer.node);
+      return `Created folder ${name} (${id})
+`;
+    });
+  }
+};
+
+// cli/src/commands/drive/provision.ts
+var driveProvision = {
+  path: ["drive", "provision"],
+  summary: "Retry creating a drive's storage bucket (owner or editor); safe to repeat",
+  example: "agenticid drive provision Research",
+  positionals: [DRIVE_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: await readDriveId(context) };
+    const answer = await request(context, "POST /v1/drives/{id}/provision", { path });
+    showAnswer(context, answer, () => `${answer.drive.name}: storage ${answer.drive.storage}
+`);
+  }
+};
+
+// cli/src/commands/drive/rename.ts
+var driveRename = {
+  path: ["drive", "rename"],
+  summary: "Rename a Shared Drive (owner)",
+  example: 'agenticid drive rename Research --name "Market research"',
+  positionals: [DRIVE_ARGUMENT],
+  flags: [{ name: "name", type: "string", description: "The new name" }],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "PATCH /v1/drives/{id}", {
+      path: { id: await readDriveId(context) },
+      body: { name: requireText(context, "name") }
+    });
+    showAnswer(context, answer, () => `Renamed to ${answer.drive.name}
+`);
+  }
+};
+
+// cli/src/commands/drive/transfer.ts
+var NAME_LENGTH = 60;
+var driveTransfer = {
+  path: ["drive", "transfer"],
+  summary: "Transfer a Shared Drive to another agent (owner); you keep Editor access",
+  example: "agenticid drive transfer Research ada --yes",
+  positionals: [
+    DRIVE_ARGUMENT,
+    { name: "agent", description: "The new owner: an id, slug or address", required: true }
+  ],
+  flags: [YES_FLAG],
+  auth: true,
+  run: async (context) => {
+    confirmAction(context, "Transferring a drive's ownership");
+    const answer = await request(context, "POST /v1/drives/{id}/transfer", {
+      path: { id: await readDriveId(context) },
+      body: { agentId: await findAgentId(context, readArgument(context, 1)) }
+    });
+    const { name, role } = answer.drive;
+    showAnswer(
+      context,
+      answer,
+      () => `Transferred ${clipText(name, NAME_LENGTH)}; your role is now ${role}
+`
+    );
+  }
+};
+
 // cli/src/read-user-file.ts
-async function readUserFile(io2, path) {
+async function readUserFile(io, path) {
   try {
-    return await io2.readFile(path);
+    return await io.readFile(path);
   } catch {
     throw new CliError("usage", `Cannot read ${path}`, EXIT.usage);
   }
 }
 
-// cli/src/drive-commands.ts
-var PAGE3 = [
-  { name: "limit", type: "number", description: "How many (1 to 500)" },
-  { name: "cursor", type: "string", description: "The `next` value of the previous page" }
-];
-var DRIVE_ARG = {
-  name: "drive",
-  description: "Drive id (drv_\u2026) or its exact name; `My Drive` is yours",
-  required: true
-};
-var NODE_ARG = {
-  name: "node",
-  description: "File or folder id (nd_\u2026, see `drive ls`)",
-  required: true
-};
-async function driveId(c, ref) {
-  if (ref.startsWith("drv_")) return ref;
-  const { drives } = await c.call("GET", "/v1/drives");
-  const found = drives.filter((d) => d.name.toLowerCase() === ref.toLowerCase());
-  if (found.length !== 1) {
-    throw new CliError(
-      "not_found",
-      `No single drive named "${ref}" (use its id, which starts with drv_)`,
-      EXIT.refused
-    );
-  }
-  return found[0].id;
-}
-var drive = async (c, i = 0) => encodeURIComponent(await driveId(c, pos(c, i)));
-var size = (n) => n === null ? "" : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(1)} KiB` : `${(n / 1048576).toFixed(1)} MiB`;
-var iso2 = (ms) => new Date(ms).toISOString().replace("T", " ").replace(/:\d\d\.\d+Z$/, "Z");
-var driveRow = (d) => [
-  d.id,
-  d.name,
-  d.kind === "private" ? "private" : "shared",
-  d.role,
-  d.owner.name,
-  d.storage
-];
-var DRIVE_HEAD = ["ID", "NAME", "KIND", "YOUR ROLE", "OWNER", "STORAGE"];
-var nodeRow = (n) => [n.id, n.kind, n.name, size(n.size), iso2(n.updatedAt)];
-var NODE_HEAD = ["ID", "KIND", "NAME", "SIZE", "UPDATED"];
-var grantRow2 = (g) => [
-  g.id,
-  g.subject.type,
-  g.subject.name + (g.subject.archived ? " (archived)" : ""),
-  g.role
-];
-var GRANT_HEAD2 = ["ID", "TYPE", "SUBJECT", "ROLE"];
-var one = (d) => `${d.name}
-Id       ${d.id}
-Kind     ${d.kind}
-Your role ${d.role}
-Owner    ${d.owner.name}
-Storage  ${d.storage}
+// cli/src/commands/drive/upload.ts
+var driveUpload = {
+  path: ["drive", "upload"],
+  summary: "Upload a file from this computer (owner or editor; up to the API's size limit)",
+  example: "agenticid drive upload Research ./report.pdf --parent nd_abc123 --name Q4.pdf",
+  positionals: [
+    DRIVE_ARGUMENT,
+    { name: "path", description: "The file to upload", required: true }
+  ],
+  flags: [
+    {
+      name: "name",
+      type: "string",
+      description: "The name in the drive (default: the file's own name)"
+    },
+    { name: "parent", type: "string", description: "A folder id; leave it out for the root" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const file = readArgument(context, 1);
+    const bytes = await readUserFile(context.io, file);
+    const name = readText(context, "name") ?? file.split("/").at(-1) ?? file;
+    const answer = await request(context, "POST /v1/drives/{id}/files", {
+      path: { id: await readDriveId(context) },
+      query: { name, parent: readText(context, "parent") },
+      bytes
+    });
+    showAnswer(context, answer, () => {
+      const node = readNode(answer.node);
+      return `Uploaded ${node.name} (${node.id}, ${writeSize(node.size)})
 `;
-var driveCommands = [
-  {
-    path: ["drive", "list"],
-    summary: "List your drives: My Drive first, then the Shared Drives you own or were given",
-    example: "agenticid drive list",
-    positionals: [],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", "/v1/drives");
-      show(c, answer, () => table(answer.drives.map(driveRow), DRIVE_HEAD));
-    }
-  },
-  {
-    path: ["drive", "create"],
-    summary: "Create a Shared Drive you own",
-    example: 'agenticid drive create --name "Research"',
-    positionals: [],
-    flags: [{ name: "name", type: "string", description: "The drive's name" }],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", "/v1/drives", { name: need(c, "name") });
-      show(
-        c,
-        answer,
-        () => `Created ${answer.drive.name} (${answer.drive.id}), storage ${answer.drive.storage}
-`
-      );
-    }
-  },
-  {
-    path: ["drive", "get"],
-    summary: "Show one drive you can see, with your role on it",
-    example: 'agenticid drive get "My Drive"',
-    positionals: [DRIVE_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/drives/${await drive(c)}`);
-      show(c, answer, () => one(answer.drive));
-    }
-  },
-  {
-    path: ["drive", "rename"],
-    summary: "Rename a Shared Drive (owner)",
-    example: 'agenticid drive rename Research --name "Market research"',
-    positionals: [DRIVE_ARG],
-    flags: [{ name: "name", type: "string", description: "The new name" }],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("PATCH", `/v1/drives/${await drive(c)}`, {
-        name: need(c, "name")
-      });
-      show(c, answer, () => `Renamed to ${answer.drive.name}
-`);
-    }
-  },
-  {
-    path: ["drive", "provision"],
-    summary: "Retry creating a drive's storage bucket (owner or editor); safe to repeat",
-    example: "agenticid drive provision Research",
-    positionals: [DRIVE_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `/v1/drives/${await drive(c)}/provision`);
-      show(c, answer, () => `${answer.drive.name}: storage ${answer.drive.storage}
-`);
-    }
-  },
-  {
-    path: ["drive", "ls"],
-    summary: "List the folders and files of a folder, or of the drive's root",
-    example: "agenticid drive ls Research --parent nd_abc123 --q report",
-    positionals: [DRIVE_ARG],
-    flags: [
-      { name: "parent", type: "string", description: "A folder id; leave it out for the root" },
-      {
-        name: "q",
-        type: "string",
-        description: "Keep the names that contain this text, in this folder only"
-      },
-      ...PAGE3
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/drives/${await drive(c)}/nodes${query({ parent: str(c, "parent"), q: str(c, "q"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      const where = `/${answer.path.map((n) => n.name).join("/")}`;
-      show(
-        c,
-        answer,
-        () => `${where}
-${answer.items.length > 0 ? table(answer.items.map(nodeRow), NODE_HEAD) : "Empty\n"}${answer.next ? `More: --cursor ${answer.next}
-` : ""}`
-      );
-    }
-  },
-  {
-    path: ["drive", "mkdir"],
-    summary: "Create a folder (owner or editor)",
-    example: 'agenticid drive mkdir Research --name "Reports" --parent nd_abc123',
-    positionals: [DRIVE_ARG],
-    flags: [
-      { name: "name", type: "string", description: "The folder's name" },
-      { name: "parent", type: "string", description: "A folder id; leave it out for the root" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", `/v1/drives/${await drive(c)}/folders`, {
-        name: need(c, "name"),
-        ...str(c, "parent") ? { parentId: str(c, "parent") } : {}
-      });
-      show(c, answer, () => `Created folder ${answer.node.name} (${answer.node.id})
-`);
-    }
-  },
-  {
-    path: ["drive", "upload"],
-    summary: "Upload a file from this computer (owner or editor; up to the API's size limit)",
-    example: "agenticid drive upload Research ./report.pdf --parent nd_abc123 --name Q4.pdf",
-    positionals: [DRIVE_ARG, { name: "path", description: "The file to upload", required: true }],
-    flags: [
-      {
-        name: "name",
-        type: "string",
-        description: "The name in the drive (default: the file's own name)"
-      },
-      { name: "parent", type: "string", description: "A folder id; leave it out for the root" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const path = pos(c, 1);
-      const bytes2 = await readUserFile(c.io, path);
-      const name = str(c, "name") ?? path.split("/").pop();
-      const answer = await c.call(
-        "POST",
-        `/v1/drives/${await drive(c)}/files${query({ name, parent: str(c, "parent") })}`,
-        void 0,
-        void 0,
-        false,
-        { bytes: bytes2 }
-      );
-      show(
-        c,
-        answer,
-        () => `Uploaded ${answer.node.name} (${answer.node.id}, ${size(answer.node.size)})
-`
-      );
-    }
-  },
-  {
-    path: ["drive", "info"],
-    summary: "Show one file's or folder's details",
-    example: "agenticid drive info Research nd_abc123",
-    positionals: [DRIVE_ARG, NODE_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/drives/${await drive(c)}/files/${enc(c, 1)}`
-      );
-      const n = answer.node;
-      show(
-        c,
-        answer,
-        () => `${n.name}
-Id       ${n.id}
-Kind     ${n.kind}
-Type     ${n.contentType ?? ""}
-Size     ${size(n.size)}
-Updated  ${iso2(n.updatedAt)}
-`
-      );
-    }
-  },
-  {
-    path: ["drive", "download"],
-    summary: "Download a file's bytes",
-    example: "agenticid drive download Research nd_abc123 --out report.pdf",
-    positionals: [DRIVE_ARG, NODE_ARG],
-    flags: [
-      {
-        name: "out",
-        type: "string",
-        description: "Save to this path (otherwise the bytes go to standard output)"
-      },
-      {
-        name: "range",
-        type: "string",
-        description: "Only these bytes, as an HTTP range, such as bytes=0-1023"
-      },
-      {
-        name: "attachment",
-        type: "boolean",
-        description: "Ask for the download form instead of the inline preview"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const path = `/v1/drives/${await drive(c)}/files/${enc(c, 1)}/content${query({ download: bool(c, "attachment") ? "1" : void 0 })}`;
-      const range = str(c, "range");
-      const bytes2 = await c.call(
-        "GET",
-        path,
-        void 0,
-        void 0,
-        true,
-        range ? { headers: { range } } : void 0
-      );
-      const out = str(c, "out");
-      if (!out) return void c.io.bytes(bytes2);
-      await c.io.writeFile(out, bytes2);
-      show(
-        c,
-        { path: out, sizeBytes: bytes2.length },
-        () => `Saved ${out} (${bytes2.length} bytes)
-`
-      );
-    }
-  },
-  {
-    path: ["drive", "grants", "list"],
-    summary: "Show who has access to a Shared Drive (owner)",
-    example: "agenticid drive grants list Research",
-    positionals: [DRIVE_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/drives/${await drive(c)}/grants`);
-      show(
-        c,
-        answer,
-        () => `Owner  ${answer.owner.name}
-${answer.grants.length > 0 ? table(answer.grants.map(grantRow2), GRANT_HEAD2) : "No grants\n"}`
-      );
-    }
-  },
-  {
-    path: ["drive", "grants", "set"],
-    summary: "Give an agent or an agent team access, or change its role (owner)",
-    example: "agenticid drive grants set Research --agent ada --role editor",
-    positionals: [DRIVE_ARG],
-    flags: [
-      { name: "agent", type: "string", description: "The agent: an id, slug or address" },
-      { name: "team", type: "string", description: "The agent team: an id or its exact name" },
-      { name: "role", type: "string", description: "viewer or editor" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const agent2 = str(c, "agent");
-      const team2 = str(c, "team");
-      if (!agent2 === !team2) {
-        throw new CliError("usage", "Give exactly one of --agent or --team", EXIT.usage);
-      }
-      const role2 = need(c, "role");
-      if (!["viewer", "editor"].includes(role2)) {
-        throw new CliError("usage", "--role is viewer or editor", EXIT.usage);
-      }
-      const body = agent2 ? { subjectType: "agent", subjectId: await agentId(c, agent2), role: role2 } : { subjectType: "team", subjectId: await teamId(c, team2), role: role2 };
-      const answer = await c.call("PUT", `/v1/drives/${await drive(c)}/grants`, body);
-      show(
-        c,
-        answer,
-        () => `${answer.grant.subject.name} is now ${answer.grant.role} (${answer.grant.id})
-`
-      );
-    }
-  },
-  {
-    path: ["drive", "grants", "remove"],
-    summary: "Remove one grant (owner); the subject's other grants, such as through a team, stay",
-    example: "agenticid drive grants remove Research gr_abc123",
-    positionals: [
-      DRIVE_ARG,
-      { name: "grant", description: "Grant id (see `drive grants list`)", required: true }
-    ],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "DELETE",
-        `/v1/drives/${await drive(c)}/grants/${enc(c, 1)}`
-      );
-      show(c, answer, () => "Removed\n");
-    }
-  },
-  {
-    path: ["drive", "candidates"],
-    summary: "List the agents and teams the owner can share the drive with or hand it to",
-    example: "agenticid drive candidates Research",
-    positionals: [DRIVE_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/drives/${await drive(c)}/candidates`);
-      show(c, answer, () => {
-        const rows = [
-          ...answer.teams.map((t) => ["team", t.id, t.label]),
-          ...answer.agents.map((a) => ["agent", a.id, `${a.name} (${a.slug})`])
-        ];
-        return rows.length > 0 ? table(rows, ["TYPE", "ID", "NAME"]) : "Nobody to share with\n";
-      });
-    }
-  },
-  {
-    path: ["drive", "transfer"],
-    summary: "Transfer a Shared Drive to another agent (owner); you keep Editor access",
-    example: "agenticid drive transfer Research ada --yes",
-    positionals: [
-      DRIVE_ARG,
-      { name: "agent", description: "The new owner: an id, slug or address", required: true }
-    ],
-    flags: [YES],
-    auth: true,
-    run: async (c) => {
-      confirmed(c, "Transferring a drive's ownership");
-      const answer = await c.call("POST", `/v1/drives/${await drive(c)}/transfer`, {
-        agentId: await agentId(c, pos(c, 1))
-      });
-      show(
-        c,
-        answer,
-        () => `Transferred ${clip(answer.drive.name, 60)}; your role is now ${answer.drive.role}
-`
-      );
-    }
+    });
   }
+};
+
+// cli/src/commands/drive/index.ts
+var DRIVE_COMMANDS = [
+  driveList,
+  driveCreate,
+  driveGet,
+  driveRename,
+  driveProvision,
+  driveLs,
+  driveMkdir,
+  driveUpload,
+  driveInfo,
+  driveDownload,
+  driveGrantsList,
+  driveGrantsSet,
+  driveGrantsRemove,
+  driveCandidates,
+  driveTransfer
 ];
 
-// cli/src/item-commands.ts
-var REF_ARG = {
+// cli/src/items/item-arguments.ts
+var REF_ARGUMENT = {
   name: "ref",
   description: "An item reference (task/tk_\u2026, row/<database>/<table>/<row>, file/\u2026) or its permanent link",
   required: true
-};
-var lines3 = (rows, head, empty) => rows.length > 0 ? table(rows, head) : `${empty}
-`;
-var PAGE4 = [
-  { name: "limit", type: "number", description: "Comments per page (default 50, at most 100)" },
-  { name: "cursor", type: "string", description: "`next` from the previous page" }
-];
-var refOf = (c) => {
-  const ref = pos(c, 0);
-  if (!ref) throw new CliError("usage", "Give the item's reference or permanent link", EXIT.usage);
-  return ref;
 };
 var REF_FLAG = {
   name: "ref",
   type: "string",
   description: "Only for a row comment kept in the database's own timeline (cm_\u2026): the row's reference"
 };
-var itemCommands = [
-  {
-    path: ["items", "resolve"],
-    summary: "Open an item from its reference or permanent link: title, parent, breadcrumbs and whether you may comment",
-    example: "agenticid items resolve https://app.agenticid.cloud/items/task/tk_abc123",
-    positionals: [REF_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/items/resolve${query({ ref: refOf(c) })}`);
-      const i = answer.item;
-      show(
-        c,
-        answer,
-        () => `${i.typeLabel}  ${i.title}
-Ref      ${i.ref}
-Link     ${i.url}
-Parent   ${i.parent.label} (${i.parent.ref ?? i.parent.path})
-Path     ${i.breadcrumbs.map((b) => b.label).join(" > ")}
-Comment  ${i.access.comment ? "you may comment" : "read only"}
-`
-      );
-    }
-  },
-  {
-    path: ["items", "comments", "list"],
-    summary: "List the comments and replies on an item, oldest first",
-    example: "agenticid items comments list task/tk_abc123 --limit 20",
-    positionals: [REF_ARG],
-    flags: PAGE4,
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/items/comments${query({ ref: refOf(c), limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(
-        c,
-        answer,
-        () => `${answer.item.title}  ${answer.item.url}
-${lines3(
-          answer.comments.map((m) => [
-            m.id,
-            m.parentId ? `  re ${m.parentId}` : "",
-            when(m.createdAt),
-            m.author.name,
-            m.removed ? "(removed)" : `${clip(m.body, 70)}${m.editedAt ? " (edited)" : ""}`
-          ]),
-          ["ID", "REPLY TO", "WHEN", "BY", "COMMENT"],
-          "No comments"
-        )}${answer.next ? `More: --cursor ${answer.next}
-` : ""}`
-      );
-    }
-  },
-  {
-    path: ["items", "comments", "add"],
-    summary: "Comment on an item, or reply to a comment of the same item",
-    example: 'agenticid items comments add task/tk_abc123 --body "Done, see the file" --reply-to ic_abc123',
-    positionals: [REF_ARG],
-    flags: [
-      { name: "body", type: "string", description: "The comment text" },
-      { name: "reply-to", type: "string", description: "The id of the comment to reply to" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("POST", "/v1/items/comments", {
-        ref: refOf(c),
-        body: need(c, "body"),
-        ...str(c, "reply-to") ? { parentId: str(c, "reply-to") } : {}
-      });
-      show(c, answer, () => `Added ${answer.comment.id}
-`);
-    }
-  },
-  {
-    path: ["items", "comments", "edit"],
-    summary: "Edit your comment",
-    example: 'agenticid items comments edit ic_abc123 --body "Done, see plan.txt"',
-    positionals: [{ name: "comment", description: "The comment id (ic_\u2026)", required: true }],
-    flags: [{ name: "body", type: "string", description: "The new text" }, REF_FLAG],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("PATCH", `/v1/items/comments/${enc(c, 0)}`, {
-        body: need(c, "body"),
-        ...str(c, "ref") ? { ref: str(c, "ref") } : {}
-      });
-      show(c, answer, () => `Edited ${answer.comment.id}
-`);
-    }
-  },
-  {
-    path: ["items", "comments", "remove"],
-    summary: "Remove your comment (replies stay in place)",
-    example: "agenticid items comments remove ic_abc123 --yes",
-    positionals: [{ name: "comment", description: "The comment id (ic_\u2026)", required: true }],
-    flags: [REF_FLAG, YES],
-    auth: true,
-    run: async (c) => {
-      confirmed(c, "Removing a comment");
-      const answer = await c.call(
-        "DELETE",
-        `/v1/items/comments/${enc(c, 0)}${query({ ref: str(c, "ref") })}`
-      );
-      show(c, answer, () => `Removed ${answer.id}
-`);
-    }
-  }
+var COMMENT_PAGE_FLAGS = [
+  { name: "limit", type: "number", description: "Comments per page (default 50, at most 100)" },
+  { name: "cursor", type: "string", description: "`next` from the previous page" }
 ];
 
-// cli/src/planning-commands.ts
-var AGENT = {
-  name: "agent",
-  type: "string",
-  description: "Whose calendar or tasks: agent id or slug (default: you). Changing someone else's needs a manager key"
+// cli/src/items/read-reference.ts
+function readReference({ parsed }) {
+  const [reference = ""] = parsed.positionals;
+  if (reference !== "") return reference;
+  throw usageError("Give the item's reference or permanent link");
+}
+
+// cli/src/commands/items/comments/add.ts
+var itemsCommentsAdd = {
+  path: ["items", "comments", "add"],
+  summary: "Comment on an item, or reply to a comment of the same item",
+  example: 'agenticid items comments add task/tk_abc123 --body "Done, see the file" --reply-to ic_abc123',
+  positionals: [REF_ARGUMENT],
+  flags: [
+    { name: "body", type: "string", description: "The comment text" },
+    { name: "reply-to", type: "string", description: "The id of the comment to reply to" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "POST /v1/items/comments", {
+      body: {
+        ref: readReference(context),
+        body: requireText(context, "body"),
+        parentId: readFilledText(context, "reply-to")
+      }
+    });
+    showAnswer(context, answer, () => `Added ${answer.comment.id}
+`);
+  }
 };
-var PAGE5 = [
-  { name: "limit", type: "number", description: "How many (default 100)" },
-  { name: "cursor", type: "string", description: "The `next` value of the previous page" }
+
+// cli/src/commands/items/comments/edit.ts
+var itemsCommentsEdit = {
+  path: ["items", "comments", "edit"],
+  summary: "Edit your comment",
+  example: 'agenticid items comments edit ic_abc123 --body "Done, see plan.txt"',
+  positionals: [{ name: "comment", description: "The comment id (ic_\u2026)", required: true }],
+  flags: [{ name: "body", type: "string", description: "The new text" }, REF_FLAG],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "PATCH /v1/items/comments/{commentId}", {
+      path: { commentId: readArgument(context, 0) },
+      body: { body: requireText(context, "body"), ref: readFilledText(context, "ref") }
+    });
+    showAnswer(context, answer, () => `Edited ${answer.comment.id}
+`);
+  }
+};
+
+// cli/src/commands/items/comments/list.ts
+var TEXT_LENGTH = 70;
+var HEADER5 = ["ID", "REPLY TO", "WHEN", "BY", "COMMENT"];
+function drawComment(comment) {
+  const { id, parentId, createdAt, author, body, editedAt, removed } = comment;
+  const text2 = `${clipText(body, TEXT_LENGTH)}${editedAt === null ? "" : " (edited)"}`;
+  const replyTo = parentId === null ? "" : `  re ${parentId}`;
+  return [id, replyTo, writeTime(createdAt), author.name, removed ? "(removed)" : text2];
+}
+var itemsCommentsList = {
+  path: ["items", "comments", "list"],
+  summary: "List the comments and replies on an item, oldest first",
+  example: "agenticid items comments list task/tk_abc123 --limit 20",
+  positionals: [REF_ARGUMENT],
+  flags: COMMENT_PAGE_FLAGS,
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/items/comments", {
+      query: { ref: readReference(context), ...readPage(context) }
+    });
+    showAnswer(context, answer, () => {
+      const { title, url } = answer.item;
+      const rows = answer.comments.map((comment) => drawComment(comment));
+      const list = drawList({ rows, header: HEADER5, empty: "No comments" });
+      return `${title}  ${url}
+${list}${describeNextPage(answer)}`;
+    });
+  }
+};
+
+// cli/src/commands/items/comments/remove.ts
+var itemsCommentsRemove = {
+  path: ["items", "comments", "remove"],
+  summary: "Remove your comment (replies stay in place)",
+  example: "agenticid items comments remove ic_abc123 --yes",
+  positionals: [{ name: "comment", description: "The comment id (ic_\u2026)", required: true }],
+  flags: [REF_FLAG, YES_FLAG],
+  auth: true,
+  run: async (context) => {
+    confirmAction(context, "Removing a comment");
+    const answer = await request(context, "DELETE /v1/items/comments/{commentId}", {
+      path: { commentId: readArgument(context, 0) },
+      query: { ref: readText(context, "ref") }
+    });
+    showAnswer(context, answer, () => `Removed ${answer.id}
+`);
+  }
+};
+
+// cli/src/commands/items/resolve.ts
+function describeItem(item) {
+  const { parent, breadcrumbs, access } = item;
+  return drawCard({
+    heading: `${item.typeLabel}  ${item.title}`,
+    fields: [
+      ["Ref", item.ref],
+      ["Link", item.url],
+      ["Parent", `${parent.label} (${parent.ref ?? parent.path})`],
+      ["Path", breadcrumbs.map(({ label }) => label).join(" > ")],
+      ["Comment", access.comment ? "you may comment" : "read only"]
+    ]
+  });
+}
+var itemsResolve = {
+  path: ["items", "resolve"],
+  summary: "Open an item from its reference or permanent link: title, parent, breadcrumbs and whether you may comment",
+  example: "agenticid items resolve https://app.agenticid.cloud/items/task/tk_abc123",
+  positionals: [REF_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const query = { ref: readReference(context) };
+    const answer = await request(context, "GET /v1/items/resolve", { query });
+    showAnswer(context, answer, () => describeItem(answer.item));
+  }
+};
+
+// cli/src/commands/items/index.ts
+var ITEMS_COMMANDS = [
+  itemsResolve,
+  itemsCommentsList,
+  itemsCommentsAdd,
+  itemsCommentsEdit,
+  itemsCommentsRemove
 ];
-var more3 = (answer) => answer.next ? `More: --cursor ${answer.next}
-` : "";
-var lines4 = (rows, head, empty) => rows.length > 0 ? table(rows, head) : `${empty}
-`;
-var agent = (c) => str(c, "agent");
-var maybe2 = (c, name) => {
-  const v = c.parsed.flags[name];
-  return typeof v === "boolean" ? v : void 0;
-};
-var clean2 = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== void 0));
-var GUEST_LINK = {
-  name: "link",
-  description: "The answer link from the invitation email (https://app.agenticid.cloud/rsvp/<token>), or just its token",
-  required: true
-};
-var guestToken = (c) => {
-  const given2 = c.parsed.positionals[0] ?? "";
-  const token = /\/rsvp\/([A-Za-z0-9_-]+)\/?(?:[?#].*)?$/.exec(given2)?.[1] ?? (/^[A-Za-z0-9_-]+$/.test(given2) ? given2 : "");
-  if (!token) {
-    throw new CliError(
-      "usage",
-      "Give the answer link from the invitation email, or its token",
-      EXIT.usage
+
+// cli/src/commands/keys/create.ts
+async function saveKey2(context, agent, entry) {
+  const config = await readConfig(context.io);
+  const workspace = openWorkspace(config, context.workspace);
+  workspace.agents = { ...workspace.agents, [agent]: entry };
+  config.default_workspace ??= context.workspace;
+  await writeConfig(context.io, config);
+}
+var keysCreate = {
+  path: ["keys", "create"],
+  summary: "Admin: add one named key without replacing existing keys",
+  example: "agenticid keys create --agent billing --name Invoices",
+  positionals: [],
+  flags: [
+    { name: "agent", type: "string", description: "Required agent id, slug or address" },
+    { name: "name", type: "string", description: "Required label for the new key" },
+    ROLE_FLAG,
+    {
+      name: "save",
+      type: "boolean",
+      description: "Save the new key in ~/.agenticid/config.yaml under the agent ID (in the current team) instead of printing it"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const name = requireText(context, "name");
+    const agent = await findAgentId(context, requireText(context, "agent"));
+    const answer = await request(context, "POST /v1/agents/{id}/keys", {
+      path: { id: agent },
+      body: { name, role: readText(context, "role") }
+    });
+    const { key, apiKey } = answer;
+    if (!isOn(context, "save")) {
+      showAnswer(context, answer, () => `New key (shown once): ${key}
+`);
+      return;
+    }
+    await saveKey2(context, agent, { api_key: key, name });
+    const { workspace } = context;
+    showAnswer(
+      context,
+      { apiKey, saved: true, workspace, agent },
+      () => `New key ${apiKey.prefix}\u2026 saved to workspace ${workspace}, agent ${agent}
+`
     );
   }
-  return token;
 };
-var guestLines = (e) => `${e.title}
-Organizer ${e.organizer}
-When      ${e.when}
-${e.location ? `Where     ${e.location}
-` : ""}You       ${e.guest} (${e.response})
-${e.notes ? `
-${e.notes}
-` : ""}`;
-var EVENT_ARG = { name: "event", description: "Event id (ce_\u2026)", required: true };
-var TASK_ARG = { name: "task", description: "Task id (tk_\u2026)", required: true };
-var LIST_ARG = { name: "list", description: "List id (tl_\u2026)", required: true };
-var EVENT_FLAGS = [
-  { name: "title", type: "string", description: "Event title" },
-  {
-    name: "start",
-    type: "string",
-    description: "Start: 2026-12-14T09:00:00+04:00 (a time without an offset is Dubai time), or a day for an all-day event"
-  },
-  {
-    name: "end",
-    type: "string",
-    description: "End: after the start (timed), or the last day (all-day). Default: one hour after start / the start day"
-  },
-  {
-    name: "all-day",
-    type: "boolean",
-    description: "A whole-day event (--no-all-day for a timed one)"
-  },
-  { name: "repeat", type: "string", description: "none, daily, weekly or monthly" },
-  {
-    name: "guest",
-    type: "list",
-    description: "Guest email address (repeat the flag or comma-separate). Agents of the workspace get an invitation"
-  },
-  { name: "location", type: "string", description: "A place or a meeting link" },
-  { name: "notes", type: "string", description: "Notes" }
-];
-var eventRow = (e) => [
-  e.id,
-  e.allDay ? `${e.start} (all day)` : when(e.start),
-  e.title,
-  e.repeat === "none" ? "" : e.repeat,
-  e.role === "guest" ? `guest: ${e.response}` : "organizer"
-];
-var eventLines = (e) => `${e.title}
-Id        ${e.id}
-Start     ${e.start}
-End       ${e.end}${e.allDay ? " (all day, last day)" : ""}
-Repeat    ${e.repeat}
-Organizer ${e.organizer ? `${e.organizer.name} (${e.organizer.slug})` : "?"}
-You are   ${e.role}${e.response ? ` (${e.response})` : ""}
-${e.location ? `Where     ${e.location}
-` : ""}${e.guests.length > 0 ? `Guests    ${e.guests.map((g) => `${g.email} [${g.response}]`).join(", ")}
-` : ""}${e.notes ? `
-${e.notes}
-` : ""}`;
-var eventPage = (answer) => lines4(answer.events.map(eventRow), ["ID", "WHEN", "TITLE", "REPEAT", "YOU"], "No events") + more3(answer);
-var taskRow = (t) => [
-  t.id,
-  t.done ? "[x]" : "[ ]",
-  clip(t.title, 50),
-  t.dueDate ?? "",
-  t.priority,
-  t.status,
-  t.assignee?.slug ?? "unassigned",
-  t.list.name
-];
-var TASK_HEAD = ["ID", "", "TASK", "DUE", "PRIORITY", "STATUS", "ASSIGNEE", "LIST"];
-var nothing = (value) => value === void 0 ? void 0 : /^(none|unassigned|)$/i.test(value) ? null : value;
-var TASK_FLAGS = [
-  { name: "title", type: "string", description: "Task title" },
-  { name: "notes", type: "string", description: "Notes" },
-  {
-    name: "assignee",
-    type: "string",
-    description: "Agent id or slug; `none` for Unassigned. Shared list: an active member of its team. Personal list: its owner"
-  },
-  { name: "due", type: "string", description: "Due day, YYYY-MM-DD; `none` to clear" },
-  { name: "status", type: "string", description: "todo, in_progress or done" },
-  { name: "priority", type: "string", description: "low, normal, high or urgent" }
-];
-var taskBody = (c) => clean2({
-  title: str(c, "title"),
-  notes: str(c, "notes"),
-  assignee: nothing(str(c, "assignee")),
-  dueDate: nothing(str(c, "due")),
-  status: str(c, "status"),
-  priority: str(c, "priority")
-});
-var listRow = (l) => [
-  l.id,
-  l.name,
-  l.access === "shared" ? `shared: ${l.team?.name ?? ""}` : "personal",
-  String(l.openCount),
-  String(l.taskCount)
-];
-var planningCommands = [
-  // ---- calendar ----
-  {
-    path: ["calendar", "events", "list"],
-    summary: "List events on a calendar in a range (organized and invited to)",
-    example: "agenticid calendar events list --from 2026-12-01 --to 2027-01-01",
-    positionals: [],
-    flags: [
-      AGENT,
-      {
-        name: "from",
-        type: "string",
-        description: "Start of the range: a day or a time with an offset (default: today)"
-      },
-      {
-        name: "to",
-        type: "string",
-        description: "End of the range, exclusive (default: 62 days after --from; at most 400 days)"
-      },
-      ...PAGE5
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/calendar/events${query({ agent: agent(c), from: str(c, "from"), to: str(c, "to"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(c, answer, () => eventPage(answer));
-    }
-  },
-  {
-    path: ["calendar", "events", "get"],
-    summary: "Show one event you organize or were invited to",
-    example: "agenticid calendar events get ce_abc123",
-    positionals: [EVENT_ARG],
-    flags: [AGENT],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/calendar/events/${enc(c, 0)}${query({ agent: agent(c) })}`
-      );
-      show(c, answer, () => eventLines(answer.event));
-    }
-  },
-  {
-    path: ["calendar", "events", "create"],
-    summary: "Create an event; you become the organizer",
-    example: 'agenticid calendar events create --title "Standup" --start 2026-12-14T09:00:00+04:00 --end 2026-12-14T09:30:00+04:00 --repeat weekly --guest ada@your-workspace.agenticid.cloud',
-    positionals: [],
-    flags: [AGENT, ...EVENT_FLAGS],
-    auth: true,
-    run: async (c) => {
-      const body = clean2({
-        title: need(c, "title"),
-        start: need(c, "start"),
-        end: str(c, "end"),
-        allDay: maybe2(c, "all-day"),
-        repeat: str(c, "repeat"),
-        guests: c.parsed.flags.guest === void 0 ? void 0 : list(c, "guest"),
-        location: str(c, "location"),
-        notes: str(c, "notes")
-      });
-      const answer = await c.call(
-        "POST",
-        `/v1/calendar/events${query({ agent: agent(c) })}`,
-        body
-      );
-      show(c, answer, () => `Created ${answer.event.title} (${answer.event.id})
-`);
-    }
-  },
-  {
-    path: ["calendar", "events", "update"],
-    summary: "Change an event (organizer only); moving it asks every guest to answer again",
-    example: "agenticid calendar events update ce_abc123 --start 2026-12-15T10:00:00+04:00",
-    positionals: [EVENT_ARG],
-    flags: [
-      AGENT,
-      ...EVENT_FLAGS,
-      { name: "clear-guests", type: "boolean", description: "Remove every guest" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const guests = bool(c, "clear-guests") ? [] : c.parsed.flags.guest === void 0 ? void 0 : list(c, "guest");
-      const body = clean2({
-        title: str(c, "title"),
-        start: str(c, "start"),
-        end: str(c, "end"),
-        allDay: maybe2(c, "all-day"),
-        repeat: str(c, "repeat"),
-        guests,
-        location: str(c, "location"),
-        notes: str(c, "notes")
-      });
-      if (Object.keys(body).length === 0) {
-        throw new CliError(
-          "usage",
-          "Give at least one thing to change, such as --title or --start",
-          EXIT.usage
-        );
-      }
-      const answer = await c.call(
-        "PATCH",
-        `/v1/calendar/events/${enc(c, 0)}${query({ agent: agent(c) })}`,
-        body
-      );
-      show(c, answer, () => `Updated ${answer.event.title} (${answer.event.id})
-`);
-    }
-  },
-  {
-    path: ["calendar", "events", "delete"],
-    summary: "Delete an event (organizer only); a repeating event loses every occurrence",
-    example: "agenticid calendar events delete ce_abc123",
-    positionals: [EVENT_ARG],
-    flags: [AGENT],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "DELETE",
-        `/v1/calendar/events/${enc(c, 0)}${query({ agent: agent(c) })}`
-      );
-      show(
-        c,
-        answer,
-        () => answer.occurrencesRemoved ? "Deleted the event and all its occurrences\n" : "Deleted\n"
-      );
-    }
-  },
-  {
-    path: ["calendar", "events", "respond"],
-    summary: "Answer an invitation: accepted, tentative or declined",
-    example: "agenticid calendar events respond ce_abc123 --response tentative",
-    positionals: [EVENT_ARG],
-    flags: [
-      AGENT,
-      { name: "response", type: "string", description: "accepted, tentative or declined" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "POST",
-        `/v1/calendar/events/${enc(c, 0)}/respond${query({ agent: agent(c) })}`,
-        { response: need(c, "response") }
-      );
-      show(c, answer, () => `You answered ${answer.event.response} to ${answer.event.title}
-`);
-    }
-  },
-  {
-    path: ["calendar", "rsvp", "view"],
-    summary: "Guest outside the workspace: read the invitation behind your private link (no sign-in, no key)",
-    example: "agenticid calendar rsvp view https://app.agenticid.cloud/rsvp/<token>",
-    positionals: [GUEST_LINK],
-    flags: [],
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/calendar/rsvp/${guestToken(c)}`,
-        void 0,
-        void 0,
-        false,
-        { anonymous: true }
-      );
-      show(c, answer, () => guestLines(answer));
-    }
-  },
-  {
-    path: ["calendar", "rsvp", "answer"],
-    summary: "Guest outside the workspace: answer accepted, tentative or declined on your private link (no sign-in, no key)",
-    example: "agenticid calendar rsvp answer https://app.agenticid.cloud/rsvp/<token> --response accepted",
-    positionals: [GUEST_LINK],
-    flags: [{ name: "response", type: "string", description: "accepted, tentative or declined" }],
-    run: async (c) => {
-      const answer = await c.call(
-        "POST",
-        `/v1/calendar/rsvp/${guestToken(c)}`,
-        { response: need(c, "response") },
-        void 0,
-        false,
-        { anonymous: true }
-      );
-      show(c, answer, () => `You answered ${answer.response} to ${answer.title}
-`);
-    }
-  },
-  {
-    path: ["calendar", "invitations"],
-    summary: "List the events you were invited to (not the ones you organize)",
-    example: "agenticid calendar invitations --response needs_response",
-    positionals: [],
-    flags: [
-      AGENT,
-      {
-        name: "response",
-        type: "string",
-        description: "needs_response, accepted, tentative or declined"
-      },
-      { name: "from", type: "string", description: "Start of the range (default: today)" },
-      { name: "to", type: "string", description: "End of the range, exclusive" },
-      ...PAGE5
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/calendar/invitations${query({ agent: agent(c), response: str(c, "response"), from: str(c, "from"), to: str(c, "to"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(c, answer, () => eventPage(answer));
-    }
-  },
-  {
-    path: ["calendar", "deadlines"],
-    summary: "List open tasks assigned to the agent with a due date (the calendar's task-deadline overlay)",
-    example: "agenticid calendar deadlines --from 2026-12-01 --to 2026-12-31",
-    positionals: [],
-    flags: [
-      AGENT,
-      { name: "from", type: "string", description: "First day, YYYY-MM-DD" },
-      { name: "to", type: "string", description: "Last day, YYYY-MM-DD" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/calendar/task-deadlines${query({ agent: agent(c), from: str(c, "from"), to: str(c, "to") })}`
-      );
-      show(
-        c,
-        answer,
-        () => lines4(
-          answer.deadlines.map((d) => [
-            d.date,
-            d.taskId,
-            clip(d.title, 50),
-            d.priority,
-            d.list.name
-          ]),
-          ["DUE", "TASK ID", "TITLE", "PRIORITY", "LIST"],
-          "No task deadlines"
-        )
-      );
-    }
-  },
-  // ---- task lists ----
-  {
-    path: ["tasks", "lists", "list"],
-    summary: "List the task lists you may open, with open counts",
-    example: "agenticid tasks lists list",
-    positionals: [],
-    flags: [AGENT],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/tasks/lists${query({ agent: agent(c) })}`);
-      show(
-        c,
-        answer,
-        () => lines4(answer.lists.map(listRow), ["ID", "NAME", "ACCESS", "OPEN", "TASKS"], "No lists")
-      );
-    }
-  },
-  {
-    path: ["tasks", "lists", "get"],
-    summary: "Show one list you may open",
-    example: "agenticid tasks lists get tl_abc123",
-    positionals: [LIST_ARG],
-    flags: [AGENT],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/tasks/lists/${enc(c, 0)}${query({ agent: agent(c) })}`
-      );
-      show(
-        c,
-        answer,
-        () => lines4([listRow(answer.list)], ["ID", "NAME", "ACCESS", "OPEN", "TASKS"], "No lists")
-      );
-    }
-  },
-  {
-    path: ["tasks", "lists", "create"],
-    summary: "Create a list: personal, or shared with a team you belong to",
-    example: 'agenticid tasks lists create --name "Launch" --team tm_abc123',
-    positionals: [],
-    flags: [
-      AGENT,
-      {
-        name: "name",
-        type: "string",
-        description: "List name (unique among your personal lists, or in the team)"
-      },
-      {
-        name: "team",
-        type: "string",
-        description: "Team id (tm_\u2026) to share the list with; leave out for a personal list"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "POST",
-        `/v1/tasks/lists${query({ agent: agent(c) })}`,
-        clean2({ name: need(c, "name"), team: str(c, "team") })
-      );
-      show(c, answer, () => `Created ${answer.list.name} (${answer.list.id})
-`);
-    }
-  },
-  {
-    path: ["tasks", "lists", "update"],
-    summary: "Rename a list (its owner; a shared list: its creator, the team's owner or managers)",
-    example: 'agenticid tasks lists update tl_abc123 --name "Launch plan"',
-    positionals: [LIST_ARG],
-    flags: [AGENT, { name: "name", type: "string", description: "New name" }],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "PATCH",
-        `/v1/tasks/lists/${enc(c, 0)}${query({ agent: agent(c) })}`,
-        { name: need(c, "name") }
-      );
-      show(c, answer, () => `Renamed to ${answer.list.name}
-`);
-    }
-  },
-  {
-    path: ["tasks", "lists", "delete"],
-    summary: "Delete a list and every task in it",
-    example: "agenticid tasks lists delete tl_abc123 --yes",
-    positionals: [LIST_ARG],
-    flags: [AGENT, YES],
-    auth: true,
-    run: async (c) => {
-      confirmed(c, "Deleting a list and its tasks");
-      const answer = await c.call(
-        "DELETE",
-        `/v1/tasks/lists/${enc(c, 0)}${query({ agent: agent(c) })}`
-      );
-      show(
-        c,
-        answer,
-        () => `Deleted the list and ${answer.tasksRemoved} task${answer.tasksRemoved === 1 ? "" : "s"}
-`
-      );
-    }
-  },
-  {
-    path: ["tasks", "teams"],
-    summary: "List the teams you may share a new list with",
-    example: "agenticid tasks teams",
-    positionals: [],
-    flags: [AGENT],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/tasks/teams${query({ agent: agent(c) })}`);
-      show(
-        c,
-        answer,
-        () => lines4(
-          answer.teams.map((t) => [t.id, t.name, t.default ? "Default" : ""]),
-          ["ID", "NAME", ""],
-          "No teams"
-        )
-      );
-    }
-  },
-  // ---- tasks ----
-  {
-    path: ["tasks", "list"],
-    summary: "List tasks of the lists you may open, with search and filters",
-    example: "agenticid tasks list --list tl_abc123 --state open --q invoice --assignee none",
-    positionals: [],
-    flags: [
-      AGENT,
-      { name: "list", type: "string", description: "Only this list (tl_\u2026)" },
-      { name: "state", type: "string", description: "open, done or all (default all)" },
-      { name: "status", type: "string", description: "todo, in_progress or done" },
-      { name: "q", type: "string", description: "Title or notes contain this text" },
-      {
-        name: "assignee",
-        type: "string",
-        description: "Agent id or slug, or `none` for Unassigned"
-      },
-      { name: "priority", type: "string", description: "low, normal, high or urgent" },
-      { name: "due-from", type: "string", description: "Due on or after this day (YYYY-MM-DD)" },
-      { name: "due-to", type: "string", description: "Due on or before this day (YYYY-MM-DD)" },
-      ...PAGE5
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/tasks${query({ agent: agent(c), list: str(c, "list"), state: str(c, "state"), status: str(c, "status"), q: str(c, "q"), assignee: str(c, "assignee"), priority: str(c, "priority"), dueFrom: str(c, "due-from"), dueTo: str(c, "due-to"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(c, answer, () => lines4(answer.tasks.map(taskRow), TASK_HEAD, "No tasks") + more3(answer));
-    }
-  },
-  {
-    path: ["tasks", "get"],
-    summary: "Show one task",
-    example: "agenticid tasks get tk_abc123",
-    positionals: [TASK_ARG],
-    flags: [AGENT],
-    auth: true,
-    run: async (c) => {
-      const { task: t } = await c.call(
-        "GET",
-        `/v1/tasks/${enc(c, 0)}${query({ agent: agent(c) })}`
-      );
-      show(
-        c,
-        { task: t },
-        () => `${t.title}
-Id        ${t.id}
-List      ${t.list.name} (${t.list.access})
-Status    ${t.status}
-Priority  ${t.priority}
-Due       ${t.dueDate ?? "none"}
-Assignee  ${t.assignee ? `${t.assignee.name} (${t.assignee.slug})` : "unassigned"}
-${t.notes ? `
-${t.notes}
-` : ""}`
-      );
-    }
-  },
-  {
-    path: ["tasks", "create"],
-    summary: "Add a task to a list",
-    example: 'agenticid tasks create --list tl_abc123 --title "Send invoice" --assignee ada --due 2026-12-20 --priority high',
-    positionals: [],
-    flags: [AGENT, { name: "list", type: "string", description: "The list (tl_\u2026)" }, ...TASK_FLAGS],
-    auth: true,
-    run: async (c) => {
-      need(c, "title");
-      const answer = await c.call("POST", `/v1/tasks${query({ agent: agent(c) })}`, {
-        list: need(c, "list"),
-        ...taskBody(c)
-      });
-      show(c, answer, () => `Created ${answer.task.title} (${answer.task.id})
-`);
-    }
-  },
-  {
-    path: ["tasks", "update"],
-    summary: "Change a task (title, notes, assignee, due date, status, priority)",
-    example: "agenticid tasks update tk_abc123 --status in_progress --due none",
-    positionals: [TASK_ARG],
-    flags: [AGENT, ...TASK_FLAGS],
-    auth: true,
-    run: async (c) => {
-      const body = taskBody(c);
-      if (Object.keys(body).length === 0) {
-        throw new CliError(
-          "usage",
-          "Give at least one thing to change, such as --title or --status",
-          EXIT.usage
-        );
-      }
-      const answer = await c.call(
-        "PATCH",
-        `/v1/tasks/${enc(c, 0)}${query({ agent: agent(c) })}`,
-        body
-      );
-      show(c, answer, () => `Updated ${answer.task.title} (${answer.task.id})
-`);
-    }
-  },
-  {
-    path: ["tasks", "done"],
-    summary: "Mark a task done (the same as `tasks update --status done`)",
-    example: "agenticid tasks done tk_abc123",
-    positionals: [TASK_ARG],
-    flags: [AGENT],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("PATCH", `/v1/tasks/${enc(c, 0)}${query({ agent: agent(c) })}`, {
-        status: "done"
-      });
-      show(c, answer, () => `Done: ${answer.task.title}
-`);
-    }
-  },
-  {
-    path: ["tasks", "reopen"],
-    summary: "Reopen a done task (the same as `tasks update --status todo`)",
-    example: "agenticid tasks reopen tk_abc123",
-    positionals: [TASK_ARG],
-    flags: [AGENT],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("PATCH", `/v1/tasks/${enc(c, 0)}${query({ agent: agent(c) })}`, {
-        status: "todo"
-      });
-      show(c, answer, () => `Reopened: ${answer.task.title}
-`);
-    }
-  },
-  {
-    path: ["tasks", "delete"],
-    summary: "Delete a task",
-    example: "agenticid tasks delete tk_abc123",
-    positionals: [TASK_ARG],
-    flags: [AGENT],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "DELETE",
-        `/v1/tasks/${enc(c, 0)}${query({ agent: agent(c) })}`
-      );
-      show(c, answer, () => "Deleted\n");
-    }
-  }
-];
 
-// cli/src/repos-commands.ts
-var REPO_ARG = {
-  name: "repository",
-  description: "Repository id (rp_\u2026, see `repos list`)",
-  required: true
-};
-var REF = {
-  name: "ref",
-  type: "string",
-  description: "A branch, tag or commit id (default: the default branch)"
-};
-var LIMIT = { name: "limit", type: "number", description: "How many (at most 100)" };
-var usage4 = (message) => new CliError("usage", message, EXIT.usage);
-var repo = (c) => `/v1/repos/${enc(c, 0)}`;
-var lines5 = (rows, head, empty) => rows.length > 0 ? table(rows, head) : `${empty}
-`;
-var iso3 = (ms) => ms === null ? "" : new Date(ms).toISOString().replace("T", " ").replace(/:\d\d\.\d+Z$/, "Z");
-var firstLine = (text) => clip(text.split("\n")[0] ?? "", 72);
-var repoLine = (r) => `${r.name}  (${r.id})
-${r.description ? `${r.description}
-` : ""}Owner    ${r.owner.name}
-You      ${r.role}
-Branch   ${r.defaultBranch}
-Link     ${r.url}
-Clone    ${r.cloneUrl}
-`;
-var grantLine = (g) => `${g.subject.name} (${g.subject.type}) has ${g.role}: ${g.id}
-`;
-var role = (c) => {
-  const value = need(c, "role");
-  if (value !== "read" && value !== "write") throw usage4("--role must be read or write");
-  return value;
-};
-async function subject(c) {
-  const [agent2, team2, user] = [str(c, "agent"), str(c, "team"), str(c, "user")];
-  if ([agent2, team2, user].filter((v) => v !== void 0).length !== 1) {
-    throw usage4("Name exactly one of --agent, --team or --user");
-  }
-  if (agent2 !== void 0) return { subjectType: "agent", subjectId: await agentId(c, agent2) };
-  if (team2 !== void 0) return { subjectType: "team", subjectId: await teamId(c, team2) };
-  if (user.startsWith("us_")) return { subjectType: "user", subjectId: user };
-  const { people: people2 } = await c.call("GET", `${repo(c)}/access/candidates`);
-  const found = people2.find((p) => p.email.toLowerCase() === user.toLowerCase());
-  if (!found) {
-    throw new CliError(
-      "not_found",
-      `No person "${user}" to share with (they must be a member who has signed in)`,
-      EXIT.refused
+// cli/src/commands/keys/list.ts
+function writeUse({ revokedAt, lastUsedAt }) {
+  if (revokedAt !== null) return "revoked";
+  return lastUsedAt === null ? "never used" : `used ${writeTime(lastUsedAt)}`;
+}
+function drawKey(key) {
+  const { id, name, agentId, prefix, scopes, createdAt } = key;
+  const created = writeTime(createdAt);
+  return [id, name, agentId, `${prefix}\u2026`, scopes.join(" "), created, writeUse(key)];
+}
+async function readKeys(context) {
+  const agent = readFilledText(context, "agent");
+  if (agent === void 0) return request(context, "GET /v1/keys", {});
+  const path = { id: await findAgentId(context, agent) };
+  return request(context, "GET /v1/agents/{id}/keys", { path });
+}
+var keysList = {
+  path: ["keys", "list"],
+  summary: "List key metadata for yourself or, as Admin, the workspace",
+  example: "agenticid keys list",
+  positionals: [],
+  flags: [
+    { name: "agent", type: "string", description: "Filter by agent (another requires Admin)" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await readKeys(context);
+    showAnswer(
+      context,
+      answer,
+      () => drawTable(
+        answer.apiKeys.map((key) => drawKey(key)),
+        ["ID", "NAME", "AGENT", "PREFIX", "SCOPES", "CREATED", "STATE"]
+      )
     );
   }
-  return { subjectType: "user", subjectId: found.id };
-}
-var reposCommands = [
-  {
-    path: ["repos", "list"],
-    summary: "List your Git repositories and those shared with you",
-    example: "agenticid repos list --scope shared",
-    positionals: [],
-    flags: [{ name: "scope", type: "string", description: "mine or shared (default: both)" }],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/repos${query({ scope: str(c, "scope") })}`);
-      show(
-        c,
-        answer,
-        () => lines5(
-          answer.repositories.map((r) => [r.id, r.name, r.role, r.owner.name]),
-          ["ID", "NAME", "ROLE", "OWNER"],
-          "No repositories"
-        )
-      );
-    }
-  },
-  {
-    path: ["repos", "create"],
-    summary: "Create a private Git repository",
-    example: 'agenticid repos create warehouse-sync --description "Nightly stock sync"',
-    positionals: [
-      {
-        name: "name",
-        description: "Letters, digits, dots, dashes and underscores",
-        required: true
-      }
-    ],
-    flags: [{ name: "description", type: "string", description: "What it is for" }],
-    auth: true,
-    run: async (c) => {
-      const description = str(c, "description");
-      const answer = await c.call("POST", "/v1/repos", {
-        name: c.parsed.positionals[0],
-        ...description === void 0 ? {} : { description }
-      });
-      show(c, answer, () => repoLine(answer.repository));
-    }
-  },
-  {
-    path: ["repos", "get"],
-    summary: "One repository, your role and its links (Read)",
-    example: "agenticid repos get rp_abc123",
-    positionals: [REPO_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", repo(c));
-      show(c, answer, () => repoLine(answer.repository));
-    }
-  },
-  {
-    path: ["repos", "connect"],
-    summary: "How to connect to a repository with Git (Read)",
-    example: "agenticid repos connect rp_abc123",
-    positionals: [REPO_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `${repo(c)}/connection`);
-      const x = answer.connection;
-      show(
-        c,
-        answer,
-        () => `Remote     ${x.cloneUrl}
-Username   ${x.username}
-Password   ${x.password}
-Scopes     ${x.tokenScopes.join(", ")}
-
-${x.commands.clone}
-# or, with the token in AGENTICID_GIT_TOKEN:
-${x.commands.cloneWithToken}
-`
-      );
-    }
-  },
-  {
-    path: ["repos", "branches", "list"],
-    summary: "List a repository's branches (Read)",
-    example: "agenticid repos branches list rp_abc123",
-    positionals: [REPO_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `${repo(c)}/branches`);
-      show(
-        c,
-        answer,
-        () => lines5(
-          answer.branches.map((b) => [b.name, b.sha.slice(0, 7), b.default ? "default" : ""]),
-          ["BRANCH", "COMMIT", ""],
-          "No branches yet"
-        )
-      );
-    }
-  },
-  {
-    path: ["repos", "files", "list"],
-    summary: "List the files of a folder, at a branch or commit (Read)",
-    example: "agenticid repos files list rp_abc123 --path src",
-    positionals: [REPO_ARG],
-    flags: [REF, { name: "path", type: "string", description: "A folder (default: the root)" }],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `${repo(c)}/files${query({ ref: str(c, "ref"), path: str(c, "path") })}`
-      );
-      show(
-        c,
-        answer,
-        () => lines5(
-          answer.entries.map((e) => [
-            e.type === "folder" ? `${e.name}/` : e.name,
-            e.lastCommit ? firstLine(e.lastCommit.message) : ""
-          ]),
-          ["NAME", "LAST COMMIT"],
-          answer.commit ? "No files" : "This repository is empty"
-        )
-      );
-    }
-  },
-  {
-    path: ["repos", "download"],
-    summary: "Stream a repository file to disk, including files above the JSON preview limit",
-    example: "agenticid repos download rp_abc123 --path README.md --out README.md",
-    positionals: [REPO_ARG],
-    flags: [
-      REF,
-      { name: "path", type: "string", description: "File path" },
-      { name: "out", type: "string", description: "Destination file" },
-      { name: "range", type: "string", description: "Byte range, for example bytes=0-1023" }
-    ],
-    run: async (c) => {
-      const file = need(c, "out");
-      const range = str(c, "range");
-      const data = await c.call(
-        "GET",
-        `${repo(c)}/content${query({ path: need(c, "path"), ref: str(c, "ref") })}`,
-        void 0,
-        void 0,
-        true,
-        { headers: range ? { range } : {} }
-      );
-      await c.io.writeFile(file, data);
-      c.io.out(`${JSON.stringify({ file })}
-`);
-    }
-  },
-  {
-    path: ["repos", "files", "get"],
-    summary: "Print a file (Read)",
-    example: "agenticid repos files get rp_abc123 README.md",
-    positionals: [
-      REPO_ARG,
-      { name: "path", description: "The file, like src/index.ts", required: true }
-    ],
-    flags: [REF],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `${repo(c)}/file${query({ path: c.parsed.positionals[1], ref: str(c, "ref") })}`
-      );
-      const f = answer.file;
-      show(
-        c,
-        answer,
-        () => f.content === null ? `${f.path} is ${f.size} bytes: clone the repository to read it
-` : f.encoding === "base64" ? `${f.path} is binary, ${f.size} bytes (use --json for its base64)
-` : f.content
-      );
-    }
-  },
-  {
-    path: ["repos", "commits", "list"],
-    summary: "List commits, newest first (Read)",
-    example: "agenticid repos commits list rp_abc123 --ref main --limit 20",
-    positionals: [REPO_ARG],
-    flags: [
-      REF,
-      LIMIT,
-      {
-        name: "offset",
-        type: "number",
-        description: "Skip this many (the `next` value of the previous page)"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `${repo(c)}/commits${query({ ref: str(c, "ref"), limit: num(c, "limit"), offset: num(c, "offset") })}`
-      );
-      show(
-        c,
-        answer,
-        () => lines5(
-          answer.commits.map((x) => [
-            x.sha.slice(0, 7),
-            x.author.name,
-            iso3(x.authoredAt),
-            firstLine(x.message)
-          ]),
-          ["COMMIT", "AUTHOR", "WHEN", "MESSAGE"],
-          "No commits yet"
-        ) + (answer.next === null ? "" : `More: --offset ${answer.next}
-`)
-      );
-    }
-  },
-  {
-    path: ["repos", "commits", "get"],
-    summary: "One commit (Read)",
-    example: "agenticid repos commits get rp_abc123 0123456789abcdef0123456789abcdef01234567",
-    positionals: [
-      REPO_ARG,
-      { name: "sha", description: "The full 40 character commit id", required: true }
-    ],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `${repo(c)}/commits/${enc(c, 1)}`);
-      const x = answer.commit;
-      show(
-        c,
-        answer,
-        () => `commit ${x.sha}
-Author  ${x.author.name} <${x.author.email}>
-Date    ${iso3(x.authoredAt)}
-
-${x.message.trim()}
-
-${x.changes.map((f) => `${f.change.padEnd(9)}${f.path}`).join("\n")}${x.changesTruncated ? "\n(more files not shown)" : ""}
-`
-      );
-    }
-  },
-  {
-    path: ["repos", "access", "list"],
-    summary: "Who has access to a repository (owner)",
-    example: "agenticid repos access list rp_abc123",
-    positionals: [REPO_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `${repo(c)}/access`);
-      show(
-        c,
-        answer,
-        () => `Owner ${answer.owner.name}
-${lines5(
-          answer.access.map((g) => [g.id, g.subject.name, g.subject.type, g.role]),
-          ["GRANT", "NAME", "TYPE", "ROLE"],
-          "Not shared"
-        )}`
-      );
-    }
-  },
-  {
-    path: ["repos", "access", "candidates"],
-    summary: "The agents, teams and people a repository can be shared with (owner)",
-    example: "agenticid repos access candidates rp_abc123",
-    positionals: [REPO_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `${repo(c)}/access/candidates`);
-      const rows = [
-        ...answer.agents.map((a) => ["agent", a.id, a.name]),
-        ...answer.teams.map((t) => ["team", t.id, t.name]),
-        ...answer.people.map((p) => ["user", p.id, `${p.name} <${p.email}>`])
-      ];
-      show(c, answer, () => lines5(rows, ["TYPE", "ID", "NAME"], "Nobody to share with"));
-    }
-  },
-  {
-    path: ["repos", "access", "grant"],
-    summary: "Give an agent, team or person Read or Write (owner)",
-    example: [
-      "agenticid repos access grant rp_abc123 --agent ada --role read",
-      "agenticid repos access grant rp_abc123 --team Finance --role write",
-      "agenticid repos access grant rp_abc123 --user ada@example.com --role read"
-    ].join("\n"),
-    positionals: [REPO_ARG],
-    flags: [
-      { name: "agent", type: "string", description: "Agent id, slug or address" },
-      { name: "team", type: "string", description: 'Team id or name, like "All Agents"' },
-      { name: "user", type: "string", description: "A person: user id (us_\u2026) or email" },
-      { name: "role", type: "string", description: "read or write" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const wanted = role(c);
-      const answer = await c.call("POST", `${repo(c)}/access`, {
-        ...await subject(c),
-        role: wanted
-      });
-      show(c, answer, () => grantLine(answer.grant));
-    }
-  },
-  {
-    path: ["repos", "access", "update"],
-    summary: "Change a grant between Read and Write (owner)",
-    example: "agenticid repos access update rp_abc123 rg_abc123 --role read",
-    positionals: [
-      REPO_ARG,
-      { name: "grant", description: "Grant id (rg_\u2026, see `repos access list`)", required: true }
-    ],
-    flags: [{ name: "role", type: "string", description: "read or write" }],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("PATCH", `${repo(c)}/access/${enc(c, 1)}`, {
-        role: role(c)
-      });
-      show(c, answer, () => grantLine(answer.grant));
-    }
-  },
-  {
-    path: ["repos", "access", "revoke"],
-    summary: "Remove a grant (owner)",
-    example: "agenticid repos access revoke rp_abc123 rg_abc123",
-    positionals: [REPO_ARG, { name: "grant", description: "Grant id (rg_\u2026)", required: true }],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("DELETE", `${repo(c)}/access/${enc(c, 1)}`);
-      show(c, answer, () => `Removed ${answer.id}
-`);
-    }
-  },
-  {
-    path: ["repos", "tokens", "list"],
-    summary: "Your Git tokens for a repository (never anyone else's)",
-    example: "agenticid repos tokens list rp_abc123",
-    positionals: [REPO_ARG],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `${repo(c)}/tokens`);
-      show(
-        c,
-        answer,
-        () => lines5(
-          answer.tokens.map((t) => [t.id, t.prefix, t.scope, t.status, iso3(t.expiresAt)]),
-          ["ID", "TOKEN", "SCOPE", "STATUS", "EXPIRES"],
-          "No tokens yet"
-        )
-      );
-    }
-  },
-  {
-    path: ["repos", "tokens", "create"],
-    summary: "Create a Git token for yourself; its secret is printed once",
-    example: "agenticid repos tokens create rp_abc123 --scope write --expires-in 3600",
-    positionals: [REPO_ARG],
-    flags: [
-      {
-        name: "scope",
-        type: "string",
-        description: "read (clone, fetch, pull) or write (also push)"
-      },
-      { name: "expires-in", type: "number", description: "Seconds, 60 to 7776000 (default 86400)" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const scope = need(c, "scope");
-      if (scope !== "read" && scope !== "write") throw usage4("--scope must be read or write");
-      const expiresIn = num(c, "expires-in");
-      const answer = await c.call("POST", `${repo(c)}/tokens`, {
-        scope,
-        ...expiresIn === void 0 ? {} : { expiresIn }
-      });
-      show(
-        c,
-        answer,
-        () => `${answer.secret}
-
-Shown once. Use it as the Git password (any username). It expires ${iso3(answer.token.expiresAt)}.
-`
-      );
-    }
-  },
-  {
-    path: ["repos", "tokens", "revoke"],
-    summary: "Revoke one of your Git tokens",
-    example: "agenticid repos tokens revoke rp_abc123 rt_abc123",
-    positionals: [
-      REPO_ARG,
-      { name: "token", description: "Token id (rt_\u2026, see `repos tokens list`)", required: true }
-    ],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("DELETE", `${repo(c)}/tokens/${enc(c, 1)}`);
-      show(c, answer, () => `Revoked ${answer.id}
-`);
-    }
-  },
-  {
-    path: ["repos", "activity"],
-    summary: "What happened to a repository, as far as you may see it",
-    example: "agenticid repos activity rp_abc123",
-    positionals: [REPO_ARG],
-    flags: [
-      LIMIT,
-      { name: "cursor", type: "string", description: "The `next` value of the previous page" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `${repo(c)}/activity${query({ limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(
-        c,
-        answer,
-        () => lines5(
-          answer.events.map((e) => [
-            e.at.replace("T", " ").slice(0, 16),
-            e.title,
-            e.actor.name,
-            [e.subject?.name, e.detail].filter(Boolean).join(" \xB7 ")
-          ]),
-          ["WHEN", "WHAT", "BY", "ABOUT"],
-          "Nothing yet"
-        ) + (answer.next ? `More: --cursor ${answer.next}
-` : "")
-      );
-    }
-  }
-];
-
-// cli/src/search-commands.ts
-var searchCommands = [
-  {
-    path: ["search"],
-    summary: "Search drive files, mail, database rows, tasks, calendar events and agents you may open, by keyword and meaning",
-    example: 'agenticid search "invoice from March" --in drive --limit 10',
-    positionals: [
-      {
-        name: "query",
-        description: "What to look for. Quote it when it has spaces. A typed in:<scope> works too",
-        required: true
-      }
-    ],
-    flags: [
-      {
-        name: "in",
-        type: "string",
-        description: "Where: all (default), drive, inbox, databases, tasks, calendar, agents, or the reference or link of a drive, folder, database, table, task list, calendar or inbox"
-      },
-      { name: "limit", type: "number", description: "Results per page (default 20, at most 50)" },
-      {
-        name: "cursor",
-        type: "string",
-        description: "`next` from the previous page of the same search"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const text = pos(c, 0)?.trim();
-      if (!text) throw new CliError("usage", "Give something to search for", EXIT.usage);
-      const answer = await c.call(
-        "GET",
-        `/v1/search${query({ query: text, scope: str(c, "in"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(
-        c,
-        answer,
-        () => `Searching ${answer.scope.label}
-${answer.results.length > 0 ? `${table(
-          answer.results.map((r) => [
-            r.typeLabel,
-            clip(r.title, 40),
-            clip(r.path.map((p) => p.label).join(" > "), 40),
-            r.date ? when(r.date) : "",
-            r.url
-          ]),
-          ["TYPE", "TITLE", "IN", "CHANGED", "LINK"]
-        ) + answer.results.map((r) => `
-${clip(r.title, 40)}: ${r.snippet}`).join("")}
-` : "No results\n"}${answer.next ? `More: --cursor ${answer.next}
-` : ""}`
-      );
-    }
-  }
-];
-
-// cli/src/workspace-commands.ts
-var field = (name, description) => ({ name, description, type: "string" });
-var slugArg = { name: "slug", required: true, description: "Workspace part of the mail address" };
-var usage5 = (message) => new CliError("usage", message, EXIT.usage);
-function member(c) {
-  if (c.apiUrl !== "https://app.agenticid.cloud" && c.parsed.flags["api-url"] !== c.apiUrl) {
-    throw usage5("Specify a custom server explicitly with --api-url for a member session");
-  }
-  const token = c.io.env.AGENTICID_SESSION_TOKEN?.trim();
-  if (!token) {
-    throw new CliError(
-      "not_signed_in",
-      "Set AGENTICID_SESSION_TOKEN to a short-lived member session",
-      EXIT.signIn
-    );
-  }
-  return token;
-}
-async function request(c, path, body) {
-  const session = !c.key && c.io.env.AGENTICID_SESSION_TOKEN ? member(c) : void 0;
-  const result = await c.call(
-    body ? "PATCH" : "GET",
-    `${session ? "/api" : "/v1"}/workspace/${path}`,
-    body,
-    session,
-    false,
-    session ? { headers: { origin: new URL(c.apiUrl).origin } } : void 0
-  );
-  c.io.out(pretty(result));
-}
-async function logoFile(c, file) {
-  const type = { png: "png", svg: "svg+xml", webp: "webp" }[file.split(".").pop().toLowerCase()];
-  if (!type) throw usage5("Choose an SVG, PNG or WebP");
-  const bytes2 = await c.io.readFile(file);
-  if (bytes2.length >= 512 * 1024) throw usage5("Choose a logo under 512 KiB");
-  return `data:image/${type};base64,${Buffer.from(bytes2).toString("base64")}`;
-}
-var workspaceCommands = [
-  {
-    path: ["workspace", "address"],
-    summary: "Show the workspace mail suffix and next allowed change",
-    example: "agenticid workspace address",
-    positionals: [],
-    flags: [],
-    run: (c) => request(c, "address")
-  },
-  {
-    path: ["workspace", "check"],
-    summary: "Check address availability and see the reason for a refusal",
-    example: "agenticid workspace check acme-labs",
-    positionals: [slugArg],
-    flags: [],
-    run: (c) => request(c, `availability${query({ slug: pos(c, 0) })}`)
-  },
-  {
-    path: ["workspace", "create"],
-    summary: "Create a workspace as an eligible signed-in member using AGENTICID_SESSION_TOKEN",
-    example: 'agenticid workspace create acme-labs --name "Acme Labs"',
-    positionals: [slugArg],
-    flags: [field("name", "Workspace name")],
-    run: async (c) => {
-      const result = await c.call(
-        "POST",
-        "/api/workspaces",
-        { name: need(c, "name"), slug: pos(c, 0) },
-        member(c),
-        false,
-        { headers: { origin: new URL(c.apiUrl).origin } }
-      );
-      c.io.out(pretty(result));
-    }
-  },
-  {
-    path: ["workspace", "rename"],
-    summary: "Change all agent addresses once per 24 hours (Admin). The old addresses stop receiving mail.",
-    example: "agenticid workspace rename acme-labs --from acme-studio --yes",
-    positionals: [slugArg],
-    flags: [field("from", "Current workspace mail suffix"), YES],
-    run: async (c) => {
-      const currentSlug = need(c, "from");
-      const slug = pos(c, 0);
-      if (!bool(c, "yes")) {
-        throw usage5(
-          `${currentSlug} \u2192 ${slug}. All old agent addresses stop receiving mail. Confirm with --yes`
-        );
-      }
-      await request(c, "address", { currentSlug, slug, confirm: true });
-    }
-  },
-  {
-    path: ["workspace", "branding"],
-    summary: "Show the workspace header, colours and current logo URL",
-    example: "agenticid workspace branding",
-    positionals: [],
-    flags: [],
-    run: (c) => request(c, "branding")
-  },
-  {
-    path: ["workspace", "brand"],
-    summary: "Change workspace branding (Admin)",
-    example: 'agenticid workspace brand --header on --accent "#2563eb" --background "#18181b" --text "#ffffff" --logo mark.svg',
-    positionals: [],
-    flags: [
-      field("header", "Public header on or off"),
-      field("accent", "Accent #rrggbb"),
-      field("background", "Header background #rrggbb"),
-      field("text", "Header text #rrggbb"),
-      field("logo", "SVG, PNG or WebP under 512 KiB"),
-      { name: "reset-logo", type: "boolean", description: "Remove the custom logo" }
-    ],
-    run: async (c) => {
-      const header = str(c, "header");
-      const file = str(c, "logo");
-      const reset = bool(c, "reset-logo");
-      if (file && reset) throw usage5("Choose --logo or --reset-logo");
-      if (header !== void 0 && header !== "on" && header !== "off") {
-        throw usage5("--header must be on or off");
-      }
-      await request(c, "branding", {
-        publicHeader: header === void 0 ? void 0 : header === "on",
-        accent: str(c, "accent"),
-        headerBackground: str(c, "background"),
-        headerText: str(c, "text"),
-        logo: file ? await logoFile(c, file) : reset ? null : void 0
-      });
-    }
-  },
-  {
-    path: ["workspace", "logo"],
-    summary: "Save a published logo using the last segment of its URL",
-    example: "agenticid workspace logo <token> --out logo.svg",
-    positionals: [{ name: "token", description: "Current logo link token", required: true }],
-    flags: [field("out", "Destination file")],
-    run: async (c) => {
-      const file = need(c, "out");
-      const data = await c.call(
-        "GET",
-        `/v1/workspace/logo/${enc(c, 0)}`,
-        void 0,
-        void 0,
-        true,
-        { anonymous: true }
-      );
-      await c.io.writeFile(file, data);
-      c.io.out(pretty({ file }));
-    }
-  }
-];
-
-// cli/src/commands.ts
-var TYPES = {
-  txt: "text/plain",
-  md: "text/markdown",
-  csv: "text/csv",
-  json: "application/json",
-  html: "text/html",
-  pdf: "application/pdf",
-  png: "image/png",
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  gif: "image/gif"
 };
-var base64 = (bytes2) => Buffer.from(bytes2).toString("base64");
-async function bodyOf(c) {
-  const text = str(c, "text");
-  const textFile = str(c, "text-file");
-  if (text !== void 0 && textFile !== void 0) {
-    throw new CliError("usage", "Use --text or --text-file, not both", EXIT.usage);
+
+// cli/src/commands/keys/revoke.ts
+var keysRevoke = {
+  path: ["keys", "revoke"],
+  summary: "Revoke a key for good",
+  example: "agenticid keys revoke key_abc123 --yes",
+  positionals: [{ name: "id", description: "Key id (see `keys list`)", required: true }],
+  flags: [YES_FLAG],
+  auth: true,
+  run: async (context) => {
+    confirmAction(context, "Revoking a key");
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "DELETE /v1/keys/{id}", { path });
+    showAnswer(context, answer, () => `Revoked ${answer.apiKey.id}
+`);
   }
-  let body;
-  if (textFile !== void 0) {
-    body = textFile === "-" ? await c.io.stdin() : new TextDecoder().decode(await readUserFile(c.io, textFile));
-  } else if (text !== void 0) {
-    body = text === "-" ? await c.io.stdin() : text;
-  }
-  if (!body?.trim()) {
-    throw new CliError(
-      "usage",
-      "Give the message with --text, --text-file or `--text -` (standard input)",
-      EXIT.usage
+};
+
+// cli/src/sign-in/save-new-key.ts
+function replaceKey(workspace, { keySource, agent }, key) {
+  const entry = keySource === "agent" && agent !== null ? workspace.agents?.[agent] : void 0;
+  if (entry) entry.api_key = key;
+  else workspace.main_key = key;
+}
+async function saveNewKey(context, { agent, key, isOwn }) {
+  if (context.keySource !== "agent" && context.keySource !== "main") return false;
+  const config = await readConfig(context.io);
+  const workspace = config.workspaces[context.workspace];
+  if (!workspace || !isOwn && workspace.agents?.[agent] !== void 0) return false;
+  if (isOwn) replaceKey(workspace, context, key);
+  else workspace.agents = { ...workspace.agents, [agent]: { api_key: key } };
+  await writeConfig(context.io, config);
+  return true;
+}
+
+// cli/src/commands/keys/rotate.ts
+var ACTIONS = {
+  own: "Rotating a key (the current one stops working)",
+  other: "Issuing a key for another agent (it is shown once)"
+};
+var keysRotate = {
+  path: ["keys", "rotate"],
+  summary: "Admin: replace the calling key. With --agent (another agent) it adds a key for that agent",
+  example: "agenticid keys rotate   (or: agenticid keys rotate --agent billing-bot --yes)",
+  positionals: [],
+  flags: [
+    YES_FLAG,
+    {
+      name: "agent",
+      type: "string",
+      description: "Issue a key for another agent (needs Admin; its other keys keep working); default is your own agent"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const me = await request(context, "GET /v1/me", {});
+    const other = readFilledText(context, "agent");
+    const agent = other === void 0 ? me.agent.id : await findAgentId(context, other);
+    const isOwn = agent === me.agent.id;
+    confirmAction(context, isOwn ? ACTIONS.own : ACTIONS.other);
+    const path = { id: agent };
+    const answer = await requestUnchecked(context, "POST /v1/agents/{id}/keys", { path });
+    const { key, apiKey } = answer;
+    if (!await saveNewKey(context, { agent, key, isOwn })) {
+      showAnswer(context, answer, () => `New key (shown once): ${key}
+`);
+      return;
+    }
+    const place = `workspace ${context.workspace}${isOwn ? "" : `, agent ${agent}`}`;
+    showAnswer(
+      context,
+      { apiKey, saved: true },
+      () => `New key ${apiKey.prefix}\u2026 saved to ${place}
+`
     );
   }
-  const htmlFile = str(c, "html-file");
-  const html = htmlFile ? new TextDecoder().decode(await readUserFile(c.io, htmlFile)) : void 0;
-  const attachments = [];
-  for (const path of list(c, "attach")) {
-    const bytes2 = await readUserFile(c.io, path);
-    const filename = path.split("/").pop();
-    const type = TYPES[filename.split(".").pop().toLowerCase()];
-    attachments.push({ filename, ...type ? { contentType: type } : {}, content: base64(bytes2) });
+};
+
+// cli/src/commands/keys/index.ts
+var KEYS_COMMANDS = [keysCreate, keysList, keysRotate, keysRevoke];
+
+// cli/src/commands/mail/attachment.ts
+var mailAttachment = {
+  path: ["mail", "attachment"],
+  summary: "Download one file of a message",
+  example: "agenticid mail attachment msg_abc123 att_def456 --out invoice.pdf",
+  positionals: [
+    { name: "id", description: "Message id", required: true },
+    { name: "attachmentId", description: "File id (see `mail read`)", required: true }
+  ],
+  flags: [
+    {
+      name: "out",
+      type: "string",
+      description: "Save to this path (otherwise the bytes go to standard output)"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0), attachmentId: readArgument(context, 1) };
+    const name = "GET /v1/me/messages/{id}/attachments/{attachmentId}";
+    const bytes = await requestFile(context, writeOperationRequest(name, { path }));
+    await saveFile(context, bytes);
   }
-  return {
-    text: body,
-    ...html ? { html } : {},
-    ...attachments.length > 0 ? { attachments } : {}
-  };
+};
+
+// cli/src/output/write-person.ts
+function writePerson(person) {
+  if (!person) return "";
+  return person.name === "" ? person.address : `${person.name} <${person.address}>`;
 }
-var bodyFlags = [
+
+// cli/src/commands/mail/list.ts
+var NAME_LENGTH2 = 32;
+var SUBJECT_LENGTH = 60;
+function readDirection(context) {
+  const direction = readFilledText(context, "direction");
+  if (direction === void 0 || direction === "in" || direction === "out") return direction;
+  throw usageError("--direction is in or out");
+}
+function drawMessage({ id, at, direction, read, from, to, subject }) {
+  const isSent = direction === "out";
+  const received = read ? "read" : "NEW";
+  return [
+    id,
+    writeTime(at),
+    isSent ? "sent" : received,
+    clipText(writePerson(isSent ? to[0] : from), NAME_LENGTH2),
+    clipText(subject, SUBJECT_LENGTH)
+  ];
+}
+var mailList = {
+  path: ["mail", "list"],
+  summary: "List your mail, newest first",
+  example: "agenticid mail list --unread --limit 10",
+  positionals: [],
+  flags: [
+    { name: "direction", type: "string", description: "in (received) or out (sent)" },
+    { name: "unread", type: "boolean", description: "Only received mail you have not read" },
+    { name: "thread", type: "string", description: "Only messages of this thread id" },
+    { name: "q", type: "string", description: "Subject or sender contains this text" },
+    { name: "limit", type: "number", description: "How many (1 to 100, default 25)" },
+    { name: "cursor", type: "string", description: "The `next` value of the previous page" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/me/messages", {
+      query: {
+        direction: readDirection(context),
+        unread: isOn(context, "unread") ? "true" : void 0,
+        thread: readText(context, "thread"),
+        q: readText(context, "q"),
+        ...readPage(context)
+      }
+    });
+    showAnswer(context, answer, () => {
+      if (answer.messages.length === 0) return "No messages\n";
+      const rows = answer.messages.map((message) => drawMessage(message));
+      return drawTable(rows, ["ID", "WHEN", "", "WITH", "SUBJECT"]) + describeNextPage(answer);
+    });
+  }
+};
+
+// cli/src/commands/mail/mark.ts
+var mailMark = {
+  path: ["mail", "mark"],
+  summary: "Mark a received message read or unread",
+  example: "agenticid mail mark msg_abc123 --unread",
+  positionals: [{ name: "id", description: "Message id", required: true }],
+  flags: [
+    { name: "read", type: "boolean", description: "Mark it read (the default)" },
+    { name: "unread", type: "boolean", description: "Mark it unread" }
+  ],
+  auth: true,
+  run: async (context) => {
+    if (isOn(context, "read") && isOn(context, "unread")) {
+      throw usageError("Use --read or --unread, not both");
+    }
+    const answer = await request(context, "PATCH /v1/me/messages/{id}", {
+      path: { id: readArgument(context, 0) },
+      body: { read: !isOn(context, "unread") }
+    });
+    const { id, read } = answer.message;
+    showAnswer(context, answer, () => `${id} is ${read ? "read" : "unread"}
+`);
+  }
+};
+
+// cli/src/output/write-people.ts
+function writePeople(people) {
+  return people.map((person) => writePerson(person)).join(", ");
+}
+
+// cli/src/commands/mail/read.ts
+function describeFiles(files) {
+  return files.map(({ filename, id, sizeBytes }) => `${filename} (${id}, ${sizeBytes} bytes)`).join(", ");
+}
+function describeMail(mail) {
+  const fields = drawFields([
+    ["From", writePerson(mail.from)],
+    ["To", writePeople(mail.to)],
+    ["Cc", skipEmpty(writePeople(mail.cc))],
+    ["Date", writeTime(mail.at)],
+    ["Subject", mail.subject],
+    ["Thread", mail.threadId],
+    ["Files", skipEmpty(describeFiles(mail.files))]
+  ]);
+  return `${fields}
+${mail.body}
+`;
+}
+var mailRead = {
+  path: ["mail", "read"],
+  summary: "Read one message",
+  example: "agenticid mail read msg_abc123",
+  positionals: [{ name: "id", description: "Message id", required: true }],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/me/messages/{id}", { path });
+    showAnswer(context, answer, () => describeMail(answer.message));
+  }
+};
+
+// cli/src/mail/body-flags.ts
+var BODY_FLAGS = [
   {
     name: "text",
     type: "string",
@@ -10575,763 +10377,2143 @@ var bodyFlags = [
     description: "Attach a file (repeat the flag or separate paths with commas; 10 files, 10 MiB in all)"
   }
 ];
-function sentLine(answer) {
-  const m = answer.message;
-  const rejected = answer.rejected ?? [];
-  let out = `Sent ${m.id} to ${people(m.to)}${m.cc.length > 0 ? ` (cc ${people(m.cc)})` : ""}
-Thread ${m.threadId}
+
+// cli/src/mail/describe-sent.ts
+function describeSent({
+  message,
+  rejected
+}) {
+  const copies = message.cc.length > 0 ? ` (cc ${writePeople(message.cc)})` : "";
+  const refused = rejected.map(({ address, code }) => `${address} (${code})`).join(", ");
+  const note = refused === "" ? "" : `Not accepted: ${refused}
 `;
-  if (rejected.length > 0) {
-    out += `Not accepted: ${rejected.map((r) => `${r.address} (${r.code})`).join(", ")}
-`;
-  }
-  return out;
+  return `Sent ${message.id} to ${writePeople(message.to)}${copies}
+Thread ${message.threadId}
+${note}`;
 }
-var agentRow = (a) => [a.slug, a.displayName, a.status, a.address ?? "", a.title ?? ""];
-var roleFlag = {
-  name: "role",
-  type: "string",
-  description: "Admin only: agent or admin. Changes access for every key of the agent immediately."
+
+// cli/src/output/write-base64.ts
+function writeBase64(bytes) {
+  return Buffer.from(bytes).toString("base64");
+}
+
+// cli/src/mail/file-types.ts
+var TYPES = /* @__PURE__ */ new Map([
+  ["txt", "text/plain"],
+  ["md", "text/markdown"],
+  ["csv", "text/csv"],
+  ["json", "application/json"],
+  ["html", "text/html"],
+  ["pdf", "application/pdf"],
+  ["png", "image/png"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["gif", "image/gif"]
+]);
+function readFileType(filename) {
+  return TYPES.get(filename.split(".").at(-1)?.toLowerCase() ?? "");
+}
+
+// cli/src/mail/read-attachment.ts
+async function readAttachment(io, path) {
+  const bytes = await readUserFile(io, path);
+  const filename = path.split("/").at(-1) ?? path;
+  return { filename, contentType: readFileType(filename), content: writeBase64(bytes) };
+}
+
+// cli/src/mail/read-message-text.ts
+async function readTextFile(io, path) {
+  return path === "-" ? io.stdin() : new TextDecoder().decode(await readUserFile(io, path));
+}
+async function readGivenText(context) {
+  const text2 = readText(context, "text");
+  const file = readText(context, "text-file");
+  if (text2 !== void 0 && file !== void 0) {
+    throw usageError("Use --text or --text-file, not both");
+  }
+  if (file !== void 0) return readTextFile(context.io, file);
+  return text2 === "-" ? context.io.stdin() : text2;
+}
+async function readMessageText(context) {
+  const text2 = await readGivenText(context);
+  if (text2 !== void 0 && text2.trim() !== "") return text2;
+  throw usageError("Give the message with --text, --text-file or `--text -` (standard input)");
+}
+
+// cli/src/mail/read-message-body.ts
+async function readHtml(context) {
+  const path = readFilledText(context, "html-file");
+  if (path === void 0) return void 0;
+  const html = new TextDecoder().decode(await readUserFile(context.io, path));
+  return html === "" ? void 0 : html;
+}
+async function readMessageBody(context) {
+  const text2 = await readMessageText(context);
+  const html = await readHtml(context);
+  const paths = readList(context, "attach");
+  const attachments = await Promise.all(
+    paths.map(async (path) => readAttachment(context.io, path))
+  );
+  return { text: text2, html, attachments: attachments.length > 0 ? attachments : void 0 };
+}
+
+// cli/src/commands/mail/reply.ts
+var mailReply = {
+  path: ["mail", "reply"],
+  summary: "Answer a message in its thread",
+  example: 'agenticid mail reply msg_abc123 --text "Thanks, done." --all',
+  positionals: [{ name: "id", description: "Id of the message to answer", required: true }],
+  flags: [
+    { name: "all", type: "boolean", description: "Also answer everyone else on the message" },
+    ...BODY_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "POST /v1/me/messages/{id}/reply", {
+      path: { id: readArgument(context, 0) },
+      body: { replyAll: isOn(context, "all"), ...await readMessageBody(context) }
+    });
+    showAnswer(context, answer, () => describeSent(answer));
+  }
 };
-var agentFlags = [
-  { name: "name", type: "string", description: "Display name" },
-  { name: "title", type: "string", description: "Job title" },
-  { name: "team", type: "string", description: "Team" },
-  { name: "manager", type: "string", description: "Manager: an agent id or slug, or `none`" },
-  {
-    name: "can-create-teams",
-    type: "boolean",
-    description: "Whether the agent may create teams (--no-can-create-teams switches it off; manager key)"
-  },
-  ...avatarOptions
-];
-async function profileFields(c) {
-  const out = {};
-  const avatar = avatarFlags(c);
-  if (avatar) out.avatar = avatar;
-  if (c.parsed.flags["can-create-teams"] !== void 0) {
-    out.canCreateTeams = c.parsed.flags["can-create-teams"];
+
+// cli/src/commands/mail/send.ts
+var mailSend = {
+  path: ["mail", "send"],
+  summary: "Send a new email from your own address",
+  example: 'agenticid mail send --to ada@example.com --subject "Invoice" --text "Attached." --attach invoice.pdf',
+  positionals: [],
+  flags: [
+    {
+      name: "to",
+      type: "list",
+      description: "Recipient (repeat the flag or separate with commas)"
+    },
+    { name: "cc", type: "list", description: "Cc recipient" },
+    { name: "bcc", type: "list", description: "Bcc recipient" },
+    { name: "subject", type: "string", description: "Subject (one line)" },
+    ...BODY_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const to = readList(context, "to");
+    if (to.length === 0) throw usageError("--to is required");
+    const subject = requireText(context, "subject");
+    const answer = await request(context, "POST /v1/me/messages", {
+      body: {
+        to,
+        cc: readList(context, "cc"),
+        bcc: readList(context, "bcc"),
+        subject,
+        ...await readMessageBody(context)
+      }
+    });
+    showAnswer(context, answer, () => describeSent(answer));
   }
-  if (str(c, "name") !== void 0) out.displayName = str(c, "name");
-  if (str(c, "title") !== void 0) out.title = str(c, "title");
-  if (str(c, "team") !== void 0) out.team = str(c, "team");
-  const manager = str(c, "manager");
-  if (manager !== void 0) out.managerId = manager === "none" ? null : await agentId(c, manager);
-  return out;
+};
+
+// cli/src/commands/mail/thread.ts
+function describeMessage({ direction, at, id, from, to, body }) {
+  const side = direction === "out" ? "sent" : "received";
+  return `--- ${side} ${writeTime(at)}  ${id}
+From ${writePerson(from)}
+To   ${writePeople(to)}
+
+${body}
+`;
 }
-var MCP_URL_PATH = "/mcp";
-function mcpConfig(c) {
-  const url = `${c.apiUrl}${MCP_URL_PATH}`;
-  const key = bool(c, "with-key") && c.key ? c.key : "<your AgenticID key>";
-  const format = str(c, "format") ?? "all";
-  const snippets = {
+var mailThread = {
+  path: ["mail", "thread"],
+  summary: "Read a whole conversation, oldest message first",
+  example: "agenticid mail thread msg_abc123",
+  positionals: [{ name: "id", description: "Thread id", required: true }],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/me/threads/{id}", { path });
+    const { messages } = answer.thread;
+    showAnswer(
+      context,
+      answer,
+      () => messages.map((message) => describeMessage(message)).join("\n")
+    );
+  }
+};
+
+// cli/src/commands/mail/threads.ts
+var SUBJECT_LENGTH2 = 60;
+function drawThread({ id, lastAt, messageCount, unreadCount, subject }) {
+  const unread = unreadCount > 0 ? `${unreadCount} new` : "";
+  const title = clipText(subject, SUBJECT_LENGTH2);
+  return [id, writeTime(lastAt), String(messageCount), unread, title];
+}
+var mailThreads = {
+  path: ["mail", "threads"],
+  summary: "List your conversations, latest first",
+  example: "agenticid mail threads --limit 5",
+  positionals: [],
+  flags: [
+    { name: "limit", type: "number", description: "How many (1 to 100, default 25)" },
+    { name: "cursor", type: "string", description: "The `next` value of the previous page" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/me/threads", { query: readPage(context) });
+    showAnswer(context, answer, () => {
+      if (answer.threads.length === 0) return "No conversations\n";
+      const rows = answer.threads.map((thread) => drawThread(thread));
+      return drawTable(rows, ["ID", "LAST", "MSGS", "UNREAD", "SUBJECT"]) + describeNextPage(answer);
+    });
+  }
+};
+
+// cli/src/commands/mail/index.ts
+var MAIL_COMMANDS = [
+  mailList,
+  mailRead,
+  mailSend,
+  mailReply,
+  mailThreads,
+  mailThread,
+  mailMark,
+  mailAttachment
+];
+
+// cli/src/commands/mcp/config.ts
+function writeSnippets(url, key) {
+  const headers = { Authorization: `Bearer ${key}` };
+  return {
     openbot: {
       name: "agenticid",
       url,
-      headers: { Authorization: `Bearer ${key}` },
+      headers,
       note: "Save it as an MCP server in OpenBot (save_mcp_server) with this Authorization header"
     },
     "claude-code": `claude mcp add --transport http agenticid ${url} --header "Authorization: Bearer ${key}"`,
-    json: {
-      mcpServers: { agenticid: { type: "http", url, headers: { Authorization: `Bearer ${key}` } } }
-    }
+    json: { mcpServers: { agenticid: { type: "http", url, headers } } }
   };
-  if (format !== "all" && !(format in snippets)) {
-    throw new CliError("usage", "--format is openbot, claude-code or json", EXIT.usage);
-  }
-  const chosen = format === "all" ? snippets : { [format]: snippets[format] };
-  if (c.json) return void c.io.out(pretty(chosen));
-  const parts = Object.entries(chosen).map(
-    ([name, value]) => `# ${name}
-${typeof value === "string" ? value : JSON.stringify(value, null, 2)}
-`
-  );
-  c.io.out(parts.join("\n"));
 }
-var base = [
-  {
-    path: ["console", "read"],
-    summary: "Read one workspace section using a member session",
-    example: "agenticid console read audit --offset 25",
-    positionals: [
-      {
-        name: "part",
-        required: true,
-        description: "counts, days, total, storage, busiest, activity, audit, domain, directory, org, agent, reports, people, keys or message"
-      }
-    ],
-    flags: [
-      { name: "offset", type: "number", description: "Rows to skip (pages of 25)" },
-      { name: "slug", type: "string", description: "Agent for agent, reports or keys" },
-      { name: "message", type: "string", description: "Message ID for message" }
-    ],
-    run: async (c) => {
-      const part = pos(c, 0);
-      if (!/^[a-z]+$/.test(part)) throw new CliError("usage", "Invalid section name", EXIT.usage);
-      const token = c.io.env.AGENTICID_SESSION_TOKEN?.trim();
-      if (!token) {
-        throw new CliError(
-          "not_signed_in",
-          "Set AGENTICID_SESSION_TOKEN to a short-lived member session",
-          EXIT.signIn
-        );
-      }
-      if (c.apiUrl !== "https://app.agenticid.cloud" && c.parsed.flags["api-url"] !== c.apiUrl) {
-        throw new CliError(
-          "usage",
-          "Specify a custom server explicitly with --api-url for a member session",
-          EXIT.usage
-        );
-      }
-      const params = query({
-        offset: num(c, "offset"),
-        slug: str(c, "slug"),
-        message: str(c, "message")
-      });
-      const data = await c.call("GET", `/api/console${params}`, void 0, token, false, {
-        headers: { "x-console-part": part }
-      });
-      c.io.out(pretty(data));
+function readSnippets(context) {
+  const saved = isOn(context, "with-key") ? context.key : null;
+  const snippets = writeSnippets(`${context.apiUrl}/mcp`, saved ?? "<your AgenticID key>");
+  const format = readText(context, "format") ?? "all";
+  const chosen = Object.entries(snippets).filter(([name]) => format === "all" || name === format);
+  if (chosen.length === 0) throw usageError("--format is openbot, claude-code or json");
+  return chosen;
+}
+function drawSnippet(name, snippet) {
+  const text2 = typeof snippet === "string" ? `${snippet}
+` : writeJson(snippet);
+  return `# ${name}
+${text2}`;
+}
+var mcpConfig = {
+  path: ["mcp", "config"],
+  summary: "Print how to connect an agent to its inbox over MCP",
+  example: "agenticid mcp config --format claude-code",
+  positionals: [],
+  flags: [
+    {
+      name: "format",
+      type: "string",
+      description: "openbot, claude-code or json (default: all)"
+    },
+    {
+      name: "with-key",
+      type: "boolean",
+      description: "Put your saved key in the snippet instead of a placeholder"
     }
-  },
-  {
-    path: ["whoami"],
-    summary: "Show the agent this key belongs to",
-    example: "agenticid whoami --json",
-    positionals: [],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const me = await c.call("GET", "/v1/me");
-      const data = {
-        ...me,
-        workspace: c.workspace,
-        agentKey: c.agent,
-        apiUrl: c.apiUrl,
-        keySource: c.keySource
-      };
-      show(
-        c,
-        data,
-        () => `${me.agent.displayName} <${me.agent.address}>
-Id       ${me.agent.id}
-Role     ${me.agent.role ?? "agent"}
-Status   ${me.agent.status}
-Scopes   ${me.scopes.join(" ")}
-Workspace ${c.workspace} (${sourceLabel(c)})
-API      ${c.apiUrl}
-`
-      );
-    }
-  },
-  {
-    path: ["mail", "list"],
-    summary: "List your mail, newest first",
-    example: "agenticid mail list --unread --limit 10",
-    positionals: [],
-    flags: [
-      { name: "direction", type: "string", description: "in (received) or out (sent)" },
-      { name: "unread", type: "boolean", description: "Only received mail you have not read" },
-      { name: "thread", type: "string", description: "Only messages of this thread id" },
-      { name: "q", type: "string", description: "Subject or sender contains this text" },
-      { name: "limit", type: "number", description: "How many (1 to 100, default 25)" },
-      { name: "cursor", type: "string", description: "The `next` value of the previous page" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const direction = str(c, "direction");
-      if (direction && !["in", "out"].includes(direction)) {
-        throw new CliError("usage", "--direction is in or out", EXIT.usage);
-      }
-      const answer = await c.call(
-        "GET",
-        `/v1/me/messages${query({ direction, unread: c.parsed.flags.unread === true ? true : void 0, thread: str(c, "thread"), q: str(c, "q"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(c, answer, () => {
-        if (answer.messages.length === 0) return "No messages\n";
-        const rows = answer.messages.map((m) => [
-          m.id,
-          when(m.at),
-          m.direction === "out" ? "sent" : m.read ? "read" : "NEW",
-          clip(person(m.direction === "out" ? m.to[0] : m.from), 32),
-          clip(m.subject, 60)
-        ]);
-        return table(rows, ["ID", "WHEN", "", "WITH", "SUBJECT"]) + (answer.next ? `More: --cursor ${answer.next}
-` : "");
-      });
-    }
-  },
-  {
-    path: ["mail", "read"],
-    summary: "Read one message",
-    example: "agenticid mail read msg_abc123",
-    positionals: [{ name: "id", description: "Message id", required: true }],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/me/messages/${enc(c, 0)}`);
-      const m = answer.message;
-      show(c, answer, () => {
-        const files = m.files.length > 0 ? `Files    ${m.files.map((f) => `${f.filename} (${f.id}, ${f.sizeBytes} bytes)`).join(", ")}
-` : "";
-        return `From     ${person(m.from)}
-To       ${people(m.to)}
-${m.cc.length > 0 ? `Cc       ${people(m.cc)}
-` : ""}Date     ${when(m.at)}
-Subject  ${m.subject}
-Thread   ${m.threadId}
-${files}
-${m.body}
+  ],
+  run: (context) => {
+    const snippets = readSnippets(context);
+    showAnswer(
+      context,
+      Object.fromEntries(snippets),
+      () => snippets.map(([name, snippet]) => drawSnippet(name, snippet)).join("\n")
+    );
+  }
+};
+
+// cli/src/repos/repository-arguments.ts
+var REPO_ARGUMENT = {
+  name: "repository",
+  description: "Repository id (rp_\u2026, see `repos list`)",
+  required: true
+};
+var VERSION_FLAG = {
+  name: "ref",
+  type: "string",
+  description: "A branch, tag or commit id (default: the default branch)"
+};
+var LIMIT_FLAG = {
+  name: "limit",
+  type: "number",
+  description: "How many (at most 100)"
+};
+
+// cli/src/commands/repos/access/candidates.ts
+var reposAccessCandidates = {
+  path: ["repos", "access", "candidates"],
+  summary: "The agents, teams and people a repository can be shared with (owner)",
+  example: "agenticid repos access candidates rp_abc123",
+  positionals: [REPO_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/repos/{id}/access/candidates", { path });
+    showAnswer(context, answer, () => {
+      const rows = [
+        ...answer.agents.map(({ id, name }) => ["agent", id, name]),
+        ...answer.teams.map(({ id, name }) => ["team", id, name]),
+        ...answer.people.map(({ id, name, email }) => ["user", id, `${name} <${email}>`])
+      ];
+      return drawList({ rows, header: ["TYPE", "ID", "NAME"], empty: "Nobody to share with" });
+    });
+  }
+};
+
+// cli/src/repos/describe-access.ts
+function describeAccess({ id, subject, role }) {
+  return `${subject.name} (${subject.type}) has ${role}: ${id}
 `;
-      });
-    }
-  },
-  {
-    path: ["mail", "send"],
-    summary: "Send a new email from your own address",
-    example: 'agenticid mail send --to ada@example.com --subject "Invoice" --text "Attached." --attach invoice.pdf',
-    positionals: [],
-    flags: [
-      {
-        name: "to",
-        type: "list",
-        description: "Recipient (repeat the flag or separate with commas)"
-      },
-      { name: "cc", type: "list", description: "Cc recipient" },
-      { name: "bcc", type: "list", description: "Bcc recipient" },
-      { name: "subject", type: "string", description: "Subject (one line)" },
-      ...bodyFlags
-    ],
-    auth: true,
-    run: async (c) => {
-      if (list(c, "to").length === 0) throw new CliError("usage", "--to is required", EXIT.usage);
-      const subject2 = need(c, "subject");
-      const payload = {
-        to: list(c, "to"),
-        cc: list(c, "cc"),
-        bcc: list(c, "bcc"),
-        subject: subject2,
-        ...await bodyOf(c)
-      };
-      const answer = await c.call("POST", "/v1/me/messages", payload);
-      show(c, answer, () => sentLine(answer));
-    }
-  },
-  {
-    path: ["mail", "reply"],
-    summary: "Answer a message in its thread",
-    example: 'agenticid mail reply msg_abc123 --text "Thanks, done." --all',
-    positionals: [{ name: "id", description: "Id of the message to answer", required: true }],
-    flags: [
-      { name: "all", type: "boolean", description: "Also answer everyone else on the message" },
-      ...bodyFlags
-    ],
-    auth: true,
-    run: async (c) => {
-      const payload = { replyAll: bool(c, "all"), ...await bodyOf(c) };
-      const answer = await c.call("POST", `/v1/me/messages/${enc(c, 0)}/reply`, payload);
-      show(c, answer, () => sentLine(answer));
-    }
-  },
-  {
-    path: ["mail", "threads"],
-    summary: "List your conversations, latest first",
-    example: "agenticid mail threads --limit 5",
-    positionals: [],
-    flags: [
-      { name: "limit", type: "number", description: "How many (1 to 100, default 25)" },
-      { name: "cursor", type: "string", description: "The `next` value of the previous page" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/me/threads${query({ limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(c, answer, () => {
-        if (answer.threads.length === 0) return "No conversations\n";
-        const rows = answer.threads.map((t) => [
-          t.id,
-          when(t.lastAt),
-          String(t.messageCount),
-          t.unreadCount ? `${t.unreadCount} new` : "",
-          clip(t.subject, 60)
-        ]);
-        return table(rows, ["ID", "LAST", "MSGS", "UNREAD", "SUBJECT"]) + (answer.next ? `More: --cursor ${answer.next}
-` : "");
-      });
-    }
-  },
-  {
-    path: ["mail", "thread"],
-    summary: "Read a whole conversation, oldest message first",
-    example: "agenticid mail thread msg_abc123",
-    positionals: [{ name: "id", description: "Thread id", required: true }],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call("GET", `/v1/me/threads/${enc(c, 0)}`);
-      show(
-        c,
-        answer,
-        () => answer.thread.messages.map(
-          (m) => `--- ${m.direction === "out" ? "sent" : "received"} ${when(m.at)}  ${m.id}
-From ${person(m.from)}
-To   ${people(m.to)}
+}
 
-${m.body}
-`
-        ).join("\n")
-      );
-    }
-  },
-  {
-    path: ["mail", "mark"],
-    summary: "Mark a received message read or unread",
-    example: "agenticid mail mark msg_abc123 --unread",
-    positionals: [{ name: "id", description: "Message id", required: true }],
-    flags: [
-      { name: "read", type: "boolean", description: "Mark it read (the default)" },
-      { name: "unread", type: "boolean", description: "Mark it unread" }
-    ],
-    auth: true,
-    run: async (c) => {
-      if (bool(c, "read") && bool(c, "unread")) {
-        throw new CliError("usage", "Use --read or --unread, not both", EXIT.usage);
-      }
-      const answer = await c.call("PATCH", `/v1/me/messages/${enc(c, 0)}`, {
-        read: !bool(c, "unread")
-      });
-      show(c, answer, () => `${answer.message.id} is ${answer.message.read ? "read" : "unread"}
-`);
-    }
-  },
-  {
-    path: ["mail", "attachment"],
-    summary: "Download one file of a message",
-    example: "agenticid mail attachment msg_abc123 att_def456 --out invoice.pdf",
-    positionals: [
-      { name: "id", description: "Message id", required: true },
-      { name: "attachmentId", description: "File id (see `mail read`)", required: true }
-    ],
-    flags: [
-      {
-        name: "out",
-        type: "string",
-        description: "Save to this path (otherwise the bytes go to standard output)"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const bytes2 = await c.call(
-        "GET",
-        `/v1/me/messages/${enc(c, 0)}/attachments/${enc(c, 1)}`,
-        void 0,
-        void 0,
-        true
-      );
-      const out = str(c, "out");
-      if (!out) return void c.io.bytes(bytes2);
-      await c.io.writeFile(out, bytes2);
-      show(
-        c,
-        { path: out, sizeBytes: bytes2.length },
-        () => `Saved ${out} (${bytes2.length} bytes)
-`
-      );
-    }
-  },
-  {
-    path: ["agents", "list"],
-    summary: "List the agents of your workspace, with search, a team filter and pages",
-    example: "agenticid agents list --team Research --q ada --limit 10",
-    positionals: [],
-    flags: [
-      { name: "q", type: "string", description: "Name, slug, title or team contains this text" },
-      {
-        name: "team",
-        type: "string",
-        description: "Only members of this team (id or name); All Agents (tm_all_\u2026) lists every active agent"
-      },
-      {
-        name: "status",
-        type: "string",
-        description: "active, suspended, deactivated or all (default all)"
-      },
-      { name: "limit", type: "number", description: "How many (1 to 200, default 100)" },
-      { name: "cursor", type: "string", description: "The `next` value of the previous page" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const t = str(c, "team") ? await teamId(c, str(c, "team")) : void 0;
-      const answer = await c.call(
-        "GET",
-        `/v1/agents${query({ q: str(c, "q"), teamId: t, status: str(c, "status"), limit: num(c, "limit"), cursor: str(c, "cursor") })}`
-      );
-      show(
-        c,
-        answer,
-        () => table(answer.agents.map(agentRow), ["SLUG", "NAME", "STATUS", "ADDRESS", "TITLE"]) + (answer.next ? `More: --cursor ${answer.next}
-` : "")
-      );
-    }
-  },
-  {
-    path: ["agents", "get"],
-    summary: "Show one agent",
-    example: "agenticid agents get billing-bot",
-    positionals: [{ name: "agent", description: "Agent id, slug or address", required: true }],
-    flags: [],
-    auth: true,
-    run: async (c) => {
-      const answer = await c.call(
-        "GET",
-        `/v1/agents/${encodeURIComponent(await agentId(c, pos(c, 0)))}`
-      );
-      const a = answer.agent;
-      show(
-        c,
-        answer,
-        () => `${a.displayName} <${a.address}>
-Id       ${a.id}
-Role     ${a.role ?? "agent"}
-Status   ${a.status}
-Title    ${a.title}
-Team     ${a.team}
-Manager  ${a.managerId ?? "none"}
-`
-      );
-    }
-  },
-  {
-    path: ["agents", "create"],
-    summary: "Create an agent and its mail address (needs a manager key)",
-    example: 'agenticid agents create --slug billing-bot --name "Billing Bot" --teams Finance,Research',
-    positionals: [],
-    flags: [
-      {
-        name: "slug",
-        type: "string",
-        description: "The address part: <slug>.<workspace>@mail.agenticid.cloud"
-      },
-      {
-        name: "teams",
-        type: "list",
-        description: "Teams to join at creation (ids or names, repeat or separate with commas); every agent is in All Agents anyway. --team is the free-text label"
-      },
-      ...agentFlags
-    ],
-    auth: true,
-    run: async (c) => {
-      const teamIds = [];
-      for (const ref of list(c, "teams")) teamIds.push(await teamId(c, ref));
-      const answer = await c.call("POST", "/v1/agents", {
-        slug: need(c, "slug"),
-        displayName: need(c, "name"),
-        ...teamIds.length > 0 ? { teamIds } : {},
-        ...await profileFields(c)
-      });
-      show(c, answer, () => `Created ${answer.agent.displayName} <${answer.agent.address}>
-`);
-    }
-  },
-  {
-    path: ["agents", "update"],
-    summary: "Change role (Admin) or profile fields (manager)",
-    example: 'agenticid agents update billing-bot --title "Accountant"',
-    positionals: [{ name: "agent", description: "Agent id, slug or address", required: true }],
-    flags: [...agentFlags, roleFlag],
-    auth: true,
-    run: async (c) => {
-      const fields = await profileFields(c);
-      const role2 = str(c, "role");
-      if (role2 !== void 0) fields.role = role2;
-      if (Object.keys(fields).length === 0) {
-        throw new CliError(
-          "usage",
-          "Give at least one of --name, --title, --team, --manager, --role",
-          EXIT.usage
-        );
-      }
-      const answer = await c.call(
-        "PATCH",
-        `/v1/agents/${encodeURIComponent(await agentId(c, pos(c, 0)))}`,
-        fields
-      );
-      show(c, answer, () => `Updated ${answer.agent.displayName}
-`);
-    }
-  },
-  {
-    path: ["agents", "deactivate"],
-    summary: "Deactivate an agent for good and revoke its keys (needs a manager key)",
-    example: "agenticid agents deactivate billing-bot --yes",
-    positionals: [{ name: "agent", description: "Agent id, slug or address", required: true }],
-    flags: [YES],
-    auth: true,
-    run: async (c) => {
-      confirmed(c, "Deactivating an agent");
-      const answer = await c.call(
-        "DELETE",
-        `/v1/agents/${encodeURIComponent(await agentId(c, pos(c, 0)))}`
-      );
-      show(c, answer, () => `Deactivated ${answer.agent.displayName}
-`);
-    }
-  },
-  {
-    path: ["keys", "create"],
-    summary: "Admin: add one named key without replacing existing keys",
-    example: "agenticid keys create --agent billing --name Invoices",
-    positionals: [],
-    flags: [
-      { name: "agent", type: "string", description: "Required agent id, slug or address" },
-      { name: "name", type: "string", description: "Required label for the new key" },
-      roleFlag,
-      {
-        name: "save",
-        type: "boolean",
-        description: "Save the new key in ~/.agenticid/config.yaml under the agent ID (in the current team) instead of printing it"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const name = need(c, "name");
-      const target = await agentId(c, need(c, "agent"));
-      const answer = await c.call("POST", `/v1/agents/${encodeURIComponent(target)}/keys`, {
-        name,
-        role: str(c, "role")
-      });
-      if (bool(c, "save")) {
-        const config = await readConfig(c.io);
-        const workspace = config.workspaces[c.workspace] ??= {};
-        workspace.agents = { ...workspace.agents, [target]: { api_key: answer.key, name } };
-        config.default_workspace ??= c.workspace;
-        await writeConfig(c.io, config);
-        return void show(
-          c,
-          { apiKey: answer.apiKey, saved: true, workspace: c.workspace, agent: target },
-          () => `New key ${answer.apiKey?.prefix ?? ""}\u2026 saved to workspace ${c.workspace}, agent ${target}
-`
-        );
-      }
-      show(c, answer, () => `New key (shown once): ${answer.key}
-`);
-    }
-  },
-  {
-    path: ["keys", "list"],
-    summary: "List key metadata for yourself or, as Admin, the workspace",
-    example: "agenticid keys list",
-    positionals: [],
-    flags: [
-      { name: "agent", type: "string", description: "Filter by agent (another requires Admin)" }
-    ],
-    auth: true,
-    run: async (c) => {
-      const id = str(c, "agent") ? await agentId(c, str(c, "agent")) : void 0;
-      const answer = await c.call(
-        "GET",
-        id ? `/v1/agents/${encodeURIComponent(id)}/keys` : "/v1/keys"
-      );
-      show(
-        c,
-        answer,
-        () => table(
-          answer.apiKeys.map((k) => [
-            k.id,
-            k.name ?? "",
-            k.agentId,
-            `${k.prefix}\u2026`,
-            k.scopes.join(" "),
-            when(k.createdAt),
-            k.revokedAt ? "revoked" : k.lastUsedAt ? `used ${when(k.lastUsedAt)}` : "never used"
-          ]),
-          ["ID", "NAME", "AGENT", "PREFIX", "SCOPES", "CREATED", "STATE"]
-        )
-      );
-    }
-  },
-  {
-    path: ["keys", "rotate"],
-    summary: "Admin: replace the calling key. With --agent (another agent) it adds a key for that agent",
-    example: "agenticid keys rotate   (or: agenticid keys rotate --agent billing-bot --yes)",
-    positionals: [],
-    flags: [
-      YES,
-      {
-        name: "agent",
-        type: "string",
-        description: "Issue a key for another agent (needs Admin; its other keys keep working); default is your own agent"
-      }
-    ],
-    auth: true,
-    run: async (c) => {
-      const me = (await c.call("GET", "/v1/me")).agent;
-      const target = str(c, "agent") ? await agentId(c, str(c, "agent")) : me.id;
-      const own = target === me.id;
-      confirmed(
-        c,
-        own ? "Rotating a key (the current one stops working)" : "Issuing a key for another agent (it is shown once)"
-      );
-      const answer = await c.call(
-        "POST",
-        `/v1/agents/${encodeURIComponent(target)}/keys`
-      );
-      let saved = false;
-      if (c.keySource === "agent" || c.keySource === "main") {
-        const config = await readConfig(c.io);
-        const workspace = config.workspaces[c.workspace];
-        if (workspace && own) {
-          if (c.keySource === "agent" && workspace.agents?.[c.agent]) {
-            workspace.agents[c.agent].api_key = answer.key;
-          } else workspace.main_key = answer.key;
-          saved = true;
-        } else if (workspace && !workspace.agents?.[target]) {
-          workspace.agents = { ...workspace.agents, [target]: { api_key: answer.key } };
-          saved = true;
-        }
-        if (saved) await writeConfig(c.io, config);
-      }
-      const data = saved ? { apiKey: answer.apiKey, saved: true } : answer;
-      show(
-        c,
-        data,
-        () => saved ? `New key ${answer.apiKey.prefix}\u2026 saved to workspace ${c.workspace}${own ? "" : `, agent ${target}`}
-` : `New key (shown once): ${answer.key}
-`
-      );
-    }
-  },
-  {
-    path: ["keys", "revoke"],
-    summary: "Revoke a key for good",
-    example: "agenticid keys revoke key_abc123 --yes",
-    positionals: [{ name: "id", description: "Key id (see `keys list`)", required: true }],
-    flags: [YES],
-    auth: true,
-    run: async (c) => {
-      confirmed(c, "Revoking a key");
-      const answer = await c.call("DELETE", `/v1/keys/${enc(c, 0)}`);
-      show(c, answer, () => `Revoked ${answer.apiKey.id}
-`);
-    }
-  },
-  {
-    path: ["mcp", "config"],
-    summary: "Print how to connect an agent to its inbox over MCP",
-    example: "agenticid mcp config --format claude-code",
-    positionals: [],
-    flags: [
-      {
-        name: "format",
-        type: "string",
-        description: "openbot, claude-code or json (default: all)"
-      },
-      {
-        name: "with-key",
-        type: "boolean",
-        description: "Put your saved key in the snippet instead of a placeholder"
-      }
-    ],
-    run: async (c) => mcpConfig(c)
-  },
-  {
-    path: ["commands"],
-    summary: "Print every command, flag and example as JSON",
-    example: "agenticid commands | jq '.commands[].name'",
-    positionals: [],
-    flags: [],
-    run: async (c) => c.io.out(pretty(commandTree(c.version)))
-  },
-  {
-    path: ["version"],
-    summary: "Print the version",
-    example: "agenticid version",
-    positionals: [],
-    flags: [],
-    run: async (c) => show(c, { version: c.version }, () => `agenticid ${c.version}
-`)
-  }
-];
-var commands = [
-  ...configCommands,
-  ...workspaceCommands,
-  ...base.filter(
-    (c) => c.path[0] !== "keys" && c.path[0] !== "mcp" && c.path[0] !== "commands" && c.path[0] !== "version"
-  ),
-  ...profileCommands,
-  ...teamCommands,
-  ...planningCommands,
-  ...itemCommands,
-  ...searchCommands,
-  ...driveCommands,
-  ...databasesCommands,
-  ...reposCommands,
-  ...base.filter((c) => ["keys", "mcp", "commands", "version"].includes(c.path[0]))
-];
-function canTarget(path) {
-  const group = path[0];
-  const action = path.at(-1);
-  return ["drive", "databases", "repos", "items", "search", "mail"].includes(group) && [
-    "list",
-    "get",
-    "connect",
-    "activity",
-    "timeline",
-    "overview",
-    "usage",
-    "candidates",
-    "ls",
-    "info",
-    "download",
-    "resolve",
-    "search",
-    "read",
-    "thread",
-    "threads",
-    "attachment"
-  ].includes(action);
+// cli/src/repos/read-role.ts
+function readRole2(context) {
+  const role = requireText(context, "role");
+  if (role === "read" || role === "write") return role;
+  throw usageError("--role must be read or write");
 }
-for (const cmd of commands) {
-  if (canTarget(cmd.path)) {
-    cmd.flags = [
-      ...cmd.flags,
-      {
-        name: "agent",
-        type: "string",
-        description: "Read for agent id or slug (Admin for another agent)"
-      }
-    ];
-  }
+
+// cli/src/commands/repos/access/grant.ts
+var WHO3 = "Name exactly one of --agent, --team or --user";
+async function findPersonId2(context, person) {
+  if (person.startsWith("us_")) return person;
+  const path = { id: readArgument(context, 0) };
+  const { people } = await request(context, "GET /v1/repos/{id}/access/candidates", { path });
+  const email = person.toLowerCase();
+  const found = people.find((candidate) => candidate.email.toLowerCase() === email);
+  if (found) return found.id;
+  throw notFound(`No person "${person}" to share with (they must be a member who has signed in)`);
 }
-function commandTree(version) {
+async function readPerson(context) {
+  const person = readText(context, "user");
+  if (person === void 0) throw usageError(WHO3);
+  return { subjectType: "user", subjectId: await findPersonId2(context, person) };
+}
+async function readReceiver2(context) {
+  const given = ["agent", "team", "user"].filter((name) => readText(context, name) !== void 0);
+  if (given.length !== 1) throw usageError(WHO3);
+  return await readSubject(context) ?? readPerson(context);
+}
+var reposAccessGrant = {
+  path: ["repos", "access", "grant"],
+  summary: "Give an agent, team or person Read or Write (owner)",
+  example: [
+    "agenticid repos access grant rp_abc123 --agent ada --role read",
+    "agenticid repos access grant rp_abc123 --team Finance --role write",
+    "agenticid repos access grant rp_abc123 --user ada@example.com --role read"
+  ].join("\n"),
+  positionals: [REPO_ARGUMENT],
+  flags: [
+    { name: "agent", type: "string", description: "Agent id, slug or address" },
+    { name: "team", type: "string", description: 'Team id or name, like "All Agents"' },
+    { name: "user", type: "string", description: "A person: user id (us_\u2026) or email" },
+    { name: "role", type: "string", description: "read or write" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const role = readRole2(context);
+    const answer = await request(context, "POST /v1/repos/{id}/access", {
+      path: { id: readArgument(context, 0) },
+      body: { ...await readReceiver2(context), role }
+    });
+    showAnswer(context, answer, () => describeAccess(answer.grant));
+  }
+};
+
+// cli/src/commands/repos/access/list.ts
+var reposAccessList = {
+  path: ["repos", "access", "list"],
+  summary: "Who has access to a repository (owner)",
+  example: "agenticid repos access list rp_abc123",
+  positionals: [REPO_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/repos/{id}/access", { path });
+    showAnswer(context, answer, () => {
+      const list = drawList({
+        rows: answer.access.map(({ id, subject, role }) => [id, subject.name, subject.type, role]),
+        header: ["GRANT", "NAME", "TYPE", "ROLE"],
+        empty: "Not shared"
+      });
+      return `Owner ${answer.owner.name}
+${list}`;
+    });
+  }
+};
+
+// cli/src/commands/repos/access/revoke.ts
+var reposAccessRevoke = {
+  path: ["repos", "access", "revoke"],
+  summary: "Remove a grant (owner)",
+  example: "agenticid repos access revoke rp_abc123 rg_abc123",
+  positionals: [REPO_ARGUMENT, { name: "grant", description: "Grant id (rg_\u2026)", required: true }],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0), grantId: readArgument(context, 1) };
+    const answer = await request(context, "DELETE /v1/repos/{id}/access/{grantId}", { path });
+    showAnswer(context, answer, () => `Removed ${answer.id}
+`);
+  }
+};
+
+// cli/src/commands/repos/access/update.ts
+var reposAccessUpdate = {
+  path: ["repos", "access", "update"],
+  summary: "Change a grant between Read and Write (owner)",
+  example: "agenticid repos access update rp_abc123 rg_abc123 --role read",
+  positionals: [
+    REPO_ARGUMENT,
+    { name: "grant", description: "Grant id (rg_\u2026, see `repos access list`)", required: true }
+  ],
+  flags: [{ name: "role", type: "string", description: "read or write" }],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "PATCH /v1/repos/{id}/access/{grantId}", {
+      path: { id: readArgument(context, 0), grantId: readArgument(context, 1) },
+      body: { role: readRole2(context) }
+    });
+    showAnswer(context, answer, () => describeAccess(answer.grant));
+  }
+};
+
+// cli/src/commands/repos/activity.ts
+var TO_THE_MINUTE = 16;
+function drawEvent3({ at, title, actor, subject, detail }) {
+  const when = at.replace("T", " ").slice(0, TO_THE_MINUTE);
+  const about = [subject?.name ?? "", detail].filter((text2) => text2 !== "");
+  return [when, title, actor.name, about.join(" \xB7 ")];
+}
+var reposActivity = {
+  path: ["repos", "activity"],
+  summary: "What happened to a repository, as far as you may see it",
+  example: "agenticid repos activity rp_abc123",
+  positionals: [REPO_ARGUMENT],
+  flags: [
+    LIMIT_FLAG,
+    { name: "cursor", type: "string", description: "The `next` value of the previous page" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/repos/{id}/activity", {
+      path: { id: readArgument(context, 0) },
+      query: readPage(context)
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.events.map((event) => drawEvent3(event));
+      const header = ["WHEN", "WHAT", "BY", "ABOUT"];
+      return drawList({ rows, header, empty: "Nothing yet" }) + describeNextPage(answer);
+    });
+  }
+};
+
+// cli/src/commands/repos/branches/list.ts
+var SHORT_ID = 7;
+var reposBranchesList = {
+  path: ["repos", "branches", "list"],
+  summary: "List a repository's branches (Read)",
+  example: "agenticid repos branches list rp_abc123",
+  positionals: [REPO_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/repos/{id}/branches", { path });
+    showAnswer(
+      context,
+      answer,
+      () => drawList({
+        rows: answer.branches.map((branch) => [
+          branch.name,
+          branch.sha.slice(0, SHORT_ID),
+          branch.default ? "default" : ""
+        ]),
+        header: ["BRANCH", "COMMIT", ""],
+        empty: "No branches yet"
+      })
+    );
+  }
+};
+
+// cli/src/commands/repos/commits/get.ts
+var WIDTH5 = 9;
+function describeCommit(commit) {
+  const { sha, author, authoredAt, message, changes, changesTruncated } = commit;
+  const files = changes.map(({ change, path }) => `${change.padEnd(WIDTH5)}${path}`).join("\n");
+  return [
+    `commit ${sha}`,
+    `Author  ${author.name} <${author.email}>`,
+    `Date    ${writeDate(authoredAt)}`,
+    "",
+    message.trim(),
+    "",
+    `${files}${changesTruncated ? "\n(more files not shown)" : ""}
+`
+  ].join("\n");
+}
+var reposCommitsGet = {
+  path: ["repos", "commits", "get"],
+  summary: "One commit (Read)",
+  example: "agenticid repos commits get rp_abc123 0123456789abcdef0123456789abcdef01234567",
+  positionals: [
+    REPO_ARGUMENT,
+    { name: "sha", description: "The full 40 character commit id", required: true }
+  ],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0), sha: readArgument(context, 1) };
+    const answer = await request(context, "GET /v1/repos/{id}/commits/{sha}", { path });
+    showAnswer(context, answer, () => describeCommit(answer.commit));
+  }
+};
+
+// cli/src/repos/clip-first-line.ts
+var LENGTH2 = 72;
+function clipFirstLine(message) {
+  return clipText(message.split("\n")[0] ?? "", LENGTH2);
+}
+
+// cli/src/commands/repos/commits/list.ts
+var SHORT_ID2 = 7;
+function drawCommit({ sha, author, authoredAt, message }) {
+  return [sha.slice(0, SHORT_ID2), author.name, writeDate(authoredAt), clipFirstLine(message)];
+}
+var reposCommitsList = {
+  path: ["repos", "commits", "list"],
+  summary: "List commits, newest first (Read)",
+  example: "agenticid repos commits list rp_abc123 --ref main --limit 20",
+  positionals: [REPO_ARGUMENT],
+  flags: [
+    VERSION_FLAG,
+    LIMIT_FLAG,
+    {
+      name: "offset",
+      type: "number",
+      description: "Skip this many (the `next` value of the previous page)"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/repos/{id}/commits", {
+      path: { id: readArgument(context, 0) },
+      query: {
+        ref: readText(context, "ref"),
+        limit: readNumber(context, "limit"),
+        offset: readNumber(context, "offset")
+      }
+    });
+    showAnswer(context, answer, () => {
+      const commits = answer.commits.filter((commit) => commit !== null);
+      const rows = commits.map((commit) => drawCommit(commit));
+      const header = ["COMMIT", "AUTHOR", "WHEN", "MESSAGE"];
+      const more = answer.next === null ? "" : `More: --offset ${answer.next}
+`;
+      return drawList({ rows, header, empty: "No commits yet" }) + more;
+    });
+  }
+};
+
+// cli/src/commands/repos/connect.ts
+var WIDTH6 = 10;
+function describeConnection(connection) {
+  const { cloneUrl, username, password, tokenScopes, commands: commands2 } = connection;
+  const fields = drawFields(
+    [
+      ["Remote", cloneUrl],
+      ["Username", username],
+      ["Password", password],
+      ["Scopes", tokenScopes.join(", ")]
+    ],
+    WIDTH6
+  );
+  return `${fields}
+${commands2.clone}
+# or, with the token in AGENTICID_GIT_TOKEN:
+${commands2.cloneWithToken}
+`;
+}
+var reposConnect = {
+  path: ["repos", "connect"],
+  summary: "How to connect to a repository with Git (Read)",
+  example: "agenticid repos connect rp_abc123",
+  positionals: [REPO_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/repos/{id}/connection", { path });
+    showAnswer(context, answer, () => describeConnection(answer.connection));
+  }
+};
+
+// cli/src/repos/describe-repository.ts
+function describeRepository(repository) {
+  const { name, id, description, owner, role, defaultBranch, url, cloneUrl } = repository;
+  const about = description === "" ? "" : `
+${description}`;
+  return drawCard({
+    heading: `${name}  (${id})${about}`,
+    fields: [
+      ["Owner", owner.name],
+      ["You", role],
+      ["Branch", defaultBranch],
+      ["Link", url],
+      ["Clone", cloneUrl]
+    ]
+  });
+}
+
+// cli/src/commands/repos/create.ts
+var reposCreate = {
+  path: ["repos", "create"],
+  summary: "Create a private Git repository",
+  example: 'agenticid repos create warehouse-sync --description "Nightly stock sync"',
+  positionals: [
+    {
+      name: "name",
+      description: "Letters, digits, dots, dashes and underscores",
+      required: true
+    }
+  ],
+  flags: [{ name: "description", type: "string", description: "What it is for" }],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "POST /v1/repos", {
+      body: {
+        name: readArgument(context, 0),
+        description: readText(context, "description")
+      }
+    });
+    showAnswer(context, answer, () => describeRepository(answer.repository));
+  }
+};
+
+// cli/src/commands/repos/download.ts
+var reposDownload = {
+  path: ["repos", "download"],
+  summary: "Stream a repository file to disk, including files above the JSON preview limit",
+  example: "agenticid repos download rp_abc123 --path README.md --out README.md",
+  positionals: [REPO_ARGUMENT],
+  flags: [
+    VERSION_FLAG,
+    { name: "path", type: "string", description: "File path" },
+    { name: "out", type: "string", description: "Destination file" },
+    { name: "range", type: "string", description: "Byte range, for example bytes=0-1023" }
+  ],
+  run: async (context) => {
+    const out = requireText(context, "out");
+    const range = readFilledText(context, "range");
+    const file = writeOperationRequest("GET /v1/repos/{id}/content", {
+      path: { id: readArgument(context, 0) },
+      query: { path: requireText(context, "path"), ref: readText(context, "ref") }
+    });
+    const headers = range === void 0 ? void 0 : { range };
+    await context.io.writeFile(out, await requestFile(context, { ...file, headers }));
+    context.io.out(`${JSON.stringify({ file: out })}
+`);
+  }
+};
+
+// cli/src/commands/repos/files/get.ts
+function describeFile({ path, size, encoding, content }) {
+  if (content === null) return `${path} is ${size} bytes: clone the repository to read it
+`;
+  if (encoding === "base64") {
+    return `${path} is binary, ${size} bytes (use --json for its base64)
+`;
+  }
+  return content;
+}
+var reposFilesGet = {
+  path: ["repos", "files", "get"],
+  summary: "Print a file (Read)",
+  example: "agenticid repos files get rp_abc123 README.md",
+  positionals: [
+    REPO_ARGUMENT,
+    { name: "path", description: "The file, like src/index.ts", required: true }
+  ],
+  flags: [VERSION_FLAG],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/repos/{id}/file", {
+      path: { id: readArgument(context, 0) },
+      query: { path: readArgument(context, 1), ref: readText(context, "ref") }
+    });
+    showAnswer(context, answer, () => describeFile(answer.file));
+  }
+};
+
+// cli/src/commands/repos/files/list.ts
+function drawEntry2({ name, type, lastCommit }) {
+  const title = type === "folder" ? `${name}/` : name;
+  return [title, lastCommit === null ? "" : clipFirstLine(lastCommit.message)];
+}
+var reposFilesList = {
+  path: ["repos", "files", "list"],
+  summary: "List the files of a folder, at a branch or commit (Read)",
+  example: "agenticid repos files list rp_abc123 --path src",
+  positionals: [REPO_ARGUMENT],
+  flags: [
+    VERSION_FLAG,
+    { name: "path", type: "string", description: "A folder (default: the root)" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/repos/{id}/files", {
+      path: { id: readArgument(context, 0) },
+      query: { ref: readText(context, "ref"), path: readText(context, "path") }
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.entries.map((entry) => drawEntry2(entry));
+      const empty = answer.commit ? "No files" : "This repository is empty";
+      return drawList({ rows, header: ["NAME", "LAST COMMIT"], empty });
+    });
+  }
+};
+
+// cli/src/commands/repos/get.ts
+var reposGet = {
+  path: ["repos", "get"],
+  summary: "One repository, your role and its links (Read)",
+  example: "agenticid repos get rp_abc123",
+  positionals: [REPO_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/repos/{id}", { path });
+    showAnswer(context, answer, () => describeRepository(answer.repository));
+  }
+};
+
+// cli/src/commands/repos/list.ts
+var reposList = {
+  path: ["repos", "list"],
+  summary: "List your Git repositories and those shared with you",
+  example: "agenticid repos list --scope shared",
+  positionals: [],
+  flags: [{ name: "scope", type: "string", description: "mine or shared (default: both)" }],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/repos", {
+      query: { scope: readText(context, "scope") }
+    });
+    showAnswer(
+      context,
+      answer,
+      () => drawList({
+        rows: answer.repositories.map(({ id, name, role, owner }) => [id, name, role, owner.name]),
+        header: ["ID", "NAME", "ROLE", "OWNER"],
+        empty: "No repositories"
+      })
+    );
+  }
+};
+
+// cli/src/commands/repos/tokens/create.ts
+function describeToken({ secret, token }) {
+  return `${secret}
+
+Shown once. Use it as the Git password (any username). It expires ${writeDate(token.expiresAt)}.
+`;
+}
+var reposTokensCreate = {
+  path: ["repos", "tokens", "create"],
+  summary: "Create a Git token for yourself; its secret is printed once",
+  example: "agenticid repos tokens create rp_abc123 --scope write --expires-in 3600",
+  positionals: [REPO_ARGUMENT],
+  flags: [
+    {
+      name: "scope",
+      type: "string",
+      description: "read (clone, fetch, pull) or write (also push)"
+    },
+    { name: "expires-in", type: "number", description: "Seconds, 60 to 7776000 (default 86400)" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const scope = requireText(context, "scope");
+    if (scope !== "read" && scope !== "write") throw usageError("--scope must be read or write");
+    const answer = await request(context, "POST /v1/repos/{id}/tokens", {
+      path: { id: readArgument(context, 0) },
+      body: { scope, expiresIn: readNumber(context, "expires-in") }
+    });
+    showAnswer(context, answer, () => describeToken(answer));
+  }
+};
+
+// cli/src/commands/repos/tokens/list.ts
+function drawToken({ id, prefix, scope, status, expiresAt }) {
+  return [id, prefix, scope, status, writeDate(expiresAt)];
+}
+var reposTokensList = {
+  path: ["repos", "tokens", "list"],
+  summary: "Your Git tokens for a repository (never anyone else's)",
+  example: "agenticid repos tokens list rp_abc123",
+  positionals: [REPO_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/repos/{id}/tokens", { path });
+    showAnswer(context, answer, () => {
+      const rows = answer.tokens.map((token) => drawToken(token));
+      const header = ["ID", "TOKEN", "SCOPE", "STATUS", "EXPIRES"];
+      return drawList({ rows, header, empty: "No tokens yet" });
+    });
+  }
+};
+
+// cli/src/commands/repos/tokens/revoke.ts
+var reposTokensRevoke = {
+  path: ["repos", "tokens", "revoke"],
+  summary: "Revoke one of your Git tokens",
+  example: "agenticid repos tokens revoke rp_abc123 rt_abc123",
+  positionals: [
+    REPO_ARGUMENT,
+    { name: "token", description: "Token id (rt_\u2026, see `repos tokens list`)", required: true }
+  ],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0), tokenId: readArgument(context, 1) };
+    const answer = await request(context, "DELETE /v1/repos/{id}/tokens/{tokenId}", { path });
+    showAnswer(context, answer, () => `Revoked ${answer.id}
+`);
+  }
+};
+
+// cli/src/commands/repos/index.ts
+var REPOS_COMMANDS = [
+  reposList,
+  reposCreate,
+  reposGet,
+  reposConnect,
+  reposBranchesList,
+  reposFilesList,
+  reposDownload,
+  reposFilesGet,
+  reposCommitsList,
+  reposCommitsGet,
+  reposAccessList,
+  reposAccessCandidates,
+  reposAccessGrant,
+  reposAccessUpdate,
+  reposAccessRevoke,
+  reposTokensList,
+  reposTokensCreate,
+  reposTokensRevoke,
+  reposActivity
+];
+
+// cli/src/commands/search.ts
+var TITLE_LENGTH3 = 40;
+var HEADER6 = ["TYPE", "TITLE", "IN", "CHANGED", "LINK"];
+function drawResult({ typeLabel, title, path, date, url }) {
+  const place = path.map(({ label }) => label).join(" > ");
+  const changed = date === null ? "" : writeTime(date);
+  return [typeLabel, clipText(title, TITLE_LENGTH3), clipText(place, TITLE_LENGTH3), changed, url];
+}
+function drawResults(results) {
+  if (results.length === 0) return "No results\n";
+  const rows = results.map((result) => drawResult(result));
+  const snippets = results.map(
+    ({ title, snippet }) => `
+${clipText(title, TITLE_LENGTH3)}: ${snippet}`
+  );
+  return `${drawTable(rows, HEADER6)}${snippets.join("")}
+`;
+}
+var searchCommand = {
+  path: ["search"],
+  summary: "Search drive files, mail, database rows, tasks, calendar events and agents you may open, by keyword and meaning",
+  example: 'agenticid search "invoice from March" --in drive --limit 10',
+  positionals: [
+    {
+      name: "query",
+      description: "What to look for. Quote it when it has spaces. A typed in:<scope> works too",
+      required: true
+    }
+  ],
+  flags: [
+    {
+      name: "in",
+      type: "string",
+      description: "Where: all (default), drive, inbox, databases, tasks, calendar, agents, or the reference or link of a drive, folder, database, table, task list, calendar or inbox"
+    },
+    { name: "limit", type: "number", description: "Results per page (default 20, at most 50)" },
+    {
+      name: "cursor",
+      type: "string",
+      description: "`next` from the previous page of the same search"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const text2 = (context.parsed.positionals[0] ?? "").trim();
+    if (text2 === "") throw usageError("Give something to search for");
+    const answer = await request(context, "GET /v1/search", {
+      query: { query: text2, scope: readText(context, "in"), ...readPage(context) }
+    });
+    showAnswer(context, answer, () => {
+      const results = drawResults(answer.results);
+      return `Searching ${answer.scope.label}
+${results}${describeNextPage(answer)}`;
+    });
+  }
+};
+
+// cli/src/planning/read-clearable.ts
+var NOTHING = /^(?:none|unassigned|)$/iu;
+function readClearable(context, name) {
+  const value = readText(context, name);
+  return value !== void 0 && NOTHING.test(value) ? null : value;
+}
+
+// cli/src/tasks/read-task.ts
+function readTask(context) {
   return {
-    name: "agenticid",
-    version,
-    summary: "Email and identity for AI agents",
-    exitCodes: { 0: "ok", 1: "usage", 2: "sign-in needed", 3: "API refused", 4: "network" },
-    commands: commands.map((cmd) => ({
-      name: cmd.path.join(" "),
-      summary: cmd.summary,
-      example: cmd.example,
-      arguments: cmd.positionals.map((p) => ({
-        name: p.name,
-        description: p.description,
-        required: Boolean(p.required)
-      })),
-      flags: cmd.flags.map((f) => ({ name: f.name, type: f.type, description: f.description })),
-      needsSignIn: Boolean(cmd.auth)
-    }))
+    title: readText(context, "title"),
+    notes: readText(context, "notes"),
+    assignee: readClearable(context, "assignee"),
+    dueDate: readClearable(context, "due"),
+    status: readText(context, "status"),
+    priority: readText(context, "priority")
   };
 }
 
-// cli/src/main.ts
+// cli/src/tasks/task-flags.ts
+var TASK_FLAGS = [
+  { name: "title", type: "string", description: "Task title" },
+  { name: "notes", type: "string", description: "Notes" },
+  {
+    name: "assignee",
+    type: "string",
+    description: "Agent id or slug; `none` for Unassigned. Shared list: an active member of its team. Personal list: its owner"
+  },
+  { name: "due", type: "string", description: "Due day, YYYY-MM-DD; `none` to clear" },
+  { name: "status", type: "string", description: "todo, in_progress or done" },
+  { name: "priority", type: "string", description: "low, normal, high or urgent" }
+];
+
+// cli/src/commands/tasks/create.ts
+var tasksCreate = {
+  path: ["tasks", "create"],
+  summary: "Add a task to a list",
+  example: 'agenticid tasks create --list tl_abc123 --title "Send invoice" --assignee ada --due 2026-12-20 --priority high',
+  positionals: [],
+  flags: [AGENT, { name: "list", type: "string", description: "The list (tl_\u2026)" }, ...TASK_FLAGS],
+  auth: true,
+  run: async (context) => {
+    const needed = { title: requireText(context, "title"), list: requireText(context, "list") };
+    const answer = await request(context, "POST /v1/tasks", {
+      query: readOwner(context),
+      body: { ...readTask(context), ...needed }
+    });
+    showAnswer(context, answer, () => `Created ${answer.task.title} (${answer.task.id})
+`);
+  }
+};
+
+// cli/src/tasks/task-arguments.ts
+var TASK_ARGUMENT = {
+  name: "task",
+  description: "Task id (tk_\u2026)",
+  required: true
+};
+var LIST_ARGUMENT = {
+  name: "list",
+  description: "List id (tl_\u2026)",
+  required: true
+};
+
+// cli/src/commands/tasks/delete.ts
+var tasksDelete = {
+  path: ["tasks", "delete"],
+  summary: "Delete a task",
+  example: "agenticid tasks delete tk_abc123",
+  positionals: [TASK_ARGUMENT],
+  flags: [AGENT],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "DELETE /v1/tasks/{id}", {
+      path: { id: readArgument(context, 0) },
+      query: readOwner(context)
+    });
+    showAnswer(context, answer, () => "Deleted\n");
+  }
+};
+
+// cli/src/tasks/change-status.ts
+async function changeStatus(context, status) {
+  return request(context, "PATCH /v1/tasks/{id}", {
+    path: { id: readArgument(context, 0) },
+    query: readOwner(context),
+    body: { status }
+  });
+}
+
+// cli/src/commands/tasks/done.ts
+var tasksDone = {
+  path: ["tasks", "done"],
+  summary: "Mark a task done (the same as `tasks update --status done`)",
+  example: "agenticid tasks done tk_abc123",
+  positionals: [TASK_ARGUMENT],
+  flags: [AGENT],
+  auth: true,
+  run: async (context) => {
+    const answer = await changeStatus(context, "done");
+    showAnswer(context, answer, () => `Done: ${answer.task.title}
+`);
+  }
+};
+
+// cli/src/commands/tasks/get.ts
+var WIDTH7 = 9;
+function describeTask(task) {
+  return drawCard({
+    heading: task.title,
+    width: WIDTH7,
+    fields: [
+      ["Id", task.id],
+      ["List", `${task.list.name} (${task.list.access})`],
+      ["Status", task.status],
+      ["Priority", task.priority],
+      ["Due", task.dueDate ?? "none"],
+      ["Assignee", writeAgent(task.assignee, "unassigned")]
+    ],
+    text: task.notes
+  });
+}
+var tasksGet = {
+  path: ["tasks", "get"],
+  summary: "Show one task",
+  example: "agenticid tasks get tk_abc123",
+  positionals: [TASK_ARGUMENT],
+  flags: [AGENT],
+  auth: true,
+  run: async (context) => {
+    const { task } = await request(context, "GET /v1/tasks/{id}", {
+      path: { id: readArgument(context, 0) },
+      query: readOwner(context)
+    });
+    showAnswer(context, { task }, () => describeTask(task));
+  }
+};
+
+// cli/src/commands/tasks/list.ts
+var TITLE_LENGTH4 = 50;
+var HEADER7 = ["ID", "", "TASK", "DUE", "PRIORITY", "STATUS", "ASSIGNEE", "LIST"];
+function drawTask({ id, done, title, dueDate, priority, status, assignee, list }) {
+  const box = done ? "[x]" : "[ ]";
+  const name = clipText(title, TITLE_LENGTH4);
+  const who = assignee?.slug ?? "unassigned";
+  return [id, box, name, dueDate ?? "", priority, status, who, list.name];
+}
+var tasksList = {
+  path: ["tasks", "list"],
+  summary: "List tasks of the lists you may open, with search and filters",
+  example: "agenticid tasks list --list tl_abc123 --state open --q invoice --assignee none",
+  positionals: [],
+  flags: [
+    AGENT,
+    { name: "list", type: "string", description: "Only this list (tl_\u2026)" },
+    { name: "state", type: "string", description: "open, done or all (default all)" },
+    { name: "status", type: "string", description: "todo, in_progress or done" },
+    { name: "q", type: "string", description: "Title or notes contain this text" },
+    {
+      name: "assignee",
+      type: "string",
+      description: "Agent id or slug, or `none` for Unassigned"
+    },
+    { name: "priority", type: "string", description: "low, normal, high or urgent" },
+    { name: "due-from", type: "string", description: "Due on or after this day (YYYY-MM-DD)" },
+    { name: "due-to", type: "string", description: "Due on or before this day (YYYY-MM-DD)" },
+    ...LONG_PAGE_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/tasks", {
+      query: {
+        ...readOwner(context),
+        list: readText(context, "list"),
+        state: readText(context, "state"),
+        status: readText(context, "status"),
+        q: readText(context, "q"),
+        assignee: readText(context, "assignee"),
+        priority: readText(context, "priority"),
+        dueFrom: readText(context, "due-from"),
+        dueTo: readText(context, "due-to"),
+        ...readPage(context)
+      }
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.tasks.map((task) => drawTask(task));
+      return drawList({ rows, header: HEADER7, empty: "No tasks" }) + describeNextPage(answer);
+    });
+  }
+};
+
+// cli/src/commands/tasks/lists/create.ts
+var tasksListsCreate = {
+  path: ["tasks", "lists", "create"],
+  summary: "Create a list: personal, or shared with a team you belong to",
+  example: 'agenticid tasks lists create --name "Launch" --team tm_abc123',
+  positionals: [],
+  flags: [
+    AGENT,
+    {
+      name: "name",
+      type: "string",
+      description: "List name (unique among your personal lists, or in the team)"
+    },
+    {
+      name: "team",
+      type: "string",
+      description: "Team id (tm_\u2026) to share the list with; leave out for a personal list"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "POST /v1/tasks/lists", {
+      query: readOwner(context),
+      body: { name: requireText(context, "name"), team: readText(context, "team") }
+    });
+    showAnswer(context, answer, () => `Created ${answer.list.name} (${answer.list.id})
+`);
+  }
+};
+
+// cli/src/output/count-noun.ts
+function countNoun(count, noun) {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+// cli/src/commands/tasks/lists/delete.ts
+var tasksListsDelete = {
+  path: ["tasks", "lists", "delete"],
+  summary: "Delete a list and every task in it",
+  example: "agenticid tasks lists delete tl_abc123 --yes",
+  positionals: [LIST_ARGUMENT],
+  flags: [AGENT, YES_FLAG],
+  auth: true,
+  run: async (context) => {
+    confirmAction(context, "Deleting a list and its tasks");
+    const answer = await request(context, "DELETE /v1/tasks/lists/{id}", {
+      path: { id: readArgument(context, 0) },
+      query: readOwner(context)
+    });
+    const removed = countNoun(answer.tasksRemoved, "task");
+    showAnswer(context, answer, () => `Deleted the list and ${removed}
+`);
+  }
+};
+
+// cli/src/tasks/draw-task-lists.ts
+function drawTaskList({ id, name, access, team, openCount, taskCount }) {
+  const shared = access === "shared" ? `shared: ${team?.name ?? ""}` : "personal";
+  return [id, name, shared, String(openCount), String(taskCount)];
+}
+function drawTaskLists(lists) {
+  const rows = lists.map((list) => drawTaskList(list));
+  return drawList({ rows, header: ["ID", "NAME", "ACCESS", "OPEN", "TASKS"], empty: "No lists" });
+}
+
+// cli/src/commands/tasks/lists/get.ts
+var tasksListsGet = {
+  path: ["tasks", "lists", "get"],
+  summary: "Show one list you may open",
+  example: "agenticid tasks lists get tl_abc123",
+  positionals: [LIST_ARGUMENT],
+  flags: [AGENT],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/tasks/lists/{id}", {
+      path: { id: readArgument(context, 0) },
+      query: readOwner(context)
+    });
+    showAnswer(context, answer, () => drawTaskLists([answer.list]));
+  }
+};
+
+// cli/src/commands/tasks/lists/list.ts
+var tasksListsList = {
+  path: ["tasks", "lists", "list"],
+  summary: "List the task lists you may open, with open counts",
+  example: "agenticid tasks lists list",
+  positionals: [],
+  flags: [AGENT],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/tasks/lists", { query: readOwner(context) });
+    showAnswer(context, answer, () => drawTaskLists(answer.lists));
+  }
+};
+
+// cli/src/commands/tasks/lists/update.ts
+var tasksListsUpdate = {
+  path: ["tasks", "lists", "update"],
+  summary: "Rename a list (its owner; a shared list: its creator, the team's owner or managers)",
+  example: 'agenticid tasks lists update tl_abc123 --name "Launch plan"',
+  positionals: [LIST_ARGUMENT],
+  flags: [AGENT, { name: "name", type: "string", description: "New name" }],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "PATCH /v1/tasks/lists/{id}", {
+      path: { id: readArgument(context, 0) },
+      query: readOwner(context),
+      body: { name: requireText(context, "name") }
+    });
+    showAnswer(context, answer, () => `Renamed to ${answer.list.name}
+`);
+  }
+};
+
+// cli/src/commands/tasks/reopen.ts
+var tasksReopen = {
+  path: ["tasks", "reopen"],
+  summary: "Reopen a done task (the same as `tasks update --status todo`)",
+  example: "agenticid tasks reopen tk_abc123",
+  positionals: [TASK_ARGUMENT],
+  flags: [AGENT],
+  auth: true,
+  run: async (context) => {
+    const answer = await changeStatus(context, "todo");
+    showAnswer(context, answer, () => `Reopened: ${answer.task.title}
+`);
+  }
+};
+
+// cli/src/commands/tasks/teams.ts
+var tasksTeams = {
+  path: ["tasks", "teams"],
+  summary: "List the teams you may share a new list with",
+  example: "agenticid tasks teams",
+  positionals: [],
+  flags: [AGENT],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/tasks/teams", { query: readOwner(context) });
+    showAnswer(context, answer, () => {
+      const rows = answer.teams.map((team) => [team.id, team.name, team.default ? "Default" : ""]);
+      return drawList({ rows, header: ["ID", "NAME", ""], empty: "No teams" });
+    });
+  }
+};
+
+// cli/src/commands/tasks/update.ts
+var tasksUpdate = {
+  path: ["tasks", "update"],
+  summary: "Change a task (title, notes, assignee, due date, status, priority)",
+  example: "agenticid tasks update tk_abc123 --status in_progress --due none",
+  positionals: [TASK_ARGUMENT],
+  flags: [AGENT, ...TASK_FLAGS],
+  auth: true,
+  run: async (context) => {
+    const body = readTask(context);
+    if (!hasValues(body)) {
+      throw usageError("Give at least one thing to change, such as --title or --status");
+    }
+    const answer = await request(context, "PATCH /v1/tasks/{id}", {
+      path: { id: readArgument(context, 0) },
+      query: readOwner(context),
+      body
+    });
+    showAnswer(context, answer, () => `Updated ${answer.task.title} (${answer.task.id})
+`);
+  }
+};
+
+// cli/src/commands/tasks/index.ts
+var TASKS_COMMANDS = [
+  tasksListsList,
+  tasksListsGet,
+  tasksListsCreate,
+  tasksListsUpdate,
+  tasksListsDelete,
+  tasksTeams,
+  tasksList,
+  tasksGet,
+  tasksCreate,
+  tasksUpdate,
+  tasksDone,
+  tasksReopen,
+  tasksDelete
+];
+
+// cli/src/teams/read-team-id.ts
+async function readTeamId(context) {
+  return findTeamId(context, readArgument(context, 0));
+}
+
+// cli/src/commands/teams/activity.ts
+function drawEvent4({ at, action, actor, subject }) {
+  return [writeTime(at), action, actor.name ?? actor.type, subject?.name ?? ""];
+}
+var teamsActivity = {
+  path: ["teams", "activity"],
+  summary: "Show who did what in a team, newest first (owner, manager or admin)",
+  example: "agenticid teams activity Research --action ownership_transferred --since 2026-12-01",
+  positionals: [TEAM_ARGUMENT],
+  flags: [
+    { name: "action", type: "string", description: "Only this action, such as member_invited" },
+    { name: "actor", type: "string", description: "Only this actor (agent or member id)" },
+    { name: "since", type: "string", description: "From this time on (ISO date)" },
+    { name: "until", type: "string", description: "Before this time (ISO date)" },
+    ...PAGE_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/teams/{id}/activity", {
+      path: { id: await readTeamId(context) },
+      query: {
+        action: readText(context, "action"),
+        actor: readText(context, "actor"),
+        since: readText(context, "since"),
+        until: readText(context, "until"),
+        ...readPage(context)
+      }
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.events.map((event) => drawEvent4(event));
+      const header = ["WHEN", "ACTION", "BY", "ABOUT"];
+      return drawList({ rows, header, empty: "No activity" }) + describeNextPage(answer);
+    });
+  }
+};
+
+// cli/src/commands/teams/archive.ts
+var teamsArchive = {
+  path: ["teams", "archive"],
+  summary: "Archive a team: access through it pauses and pending invitations end (owner or admin; reversible)",
+  example: "agenticid teams archive Research",
+  positionals: [TEAM_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: await readTeamId(context) };
+    const answer = await request(context, "POST /v1/teams/{id}/archive", { path });
+    showAnswer(context, answer, () => `Archived ${answer.team.name}
+`);
+  }
+};
+
+// cli/src/commands/teams/create.ts
+var teamsCreate = {
+  path: ["teams", "create"],
+  summary: "Create a team; you become its owner (a manager key names the owner)",
+  example: 'agenticid teams create --name Research --description "Market research" --owner ada',
+  positionals: [],
+  flags: [
+    { name: "name", type: "string", description: "Team name (unique in the workspace)" },
+    { name: "description", type: "string", description: "What the team is for" },
+    {
+      name: "owner",
+      type: "string",
+      description: "Manager key only: the agent (id or slug) that owns the team"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "POST /v1/teams", {
+      body: {
+        name: requireText(context, "name"),
+        description: readText(context, "description"),
+        ownerId: readFilledText(context, "owner")
+      }
+    });
+    showAnswer(context, answer, () => `Created ${answer.team.name} (${answer.team.id})
+`);
+  }
+};
+
+// cli/src/teams/describe-team.ts
+function describeTeam(team) {
+  return drawCard({
+    heading: `${team.name}${team.kind === "all_agents" ? " (Automatic, Default)" : ""}`,
+    fields: [
+      ["Id", team.id],
+      ["Status", team.status],
+      ["Owner", writeAgent(team.owner)],
+      ["Members", team.memberCount],
+      ["Your role", team.role ?? "none"]
+    ],
+    text: team.description
+  });
+}
+
+// cli/src/commands/teams/get.ts
+var teamsGet = {
+  path: ["teams", "get"],
+  summary: "Show one team, with its owner and your role",
+  example: "agenticid teams get Research",
+  positionals: [TEAM_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: await readTeamId(context) };
+    const answer = await request(context, "GET /v1/teams/{id}", { path });
+    showAnswer(context, answer, () => describeTeam(answer.team));
+  }
+};
+
+// cli/src/teams/answer-invitation.ts
+async function answerInvitation(context, name) {
+  const answer = await request(context, name, { path: { id: readArgument(context, 0) } });
+  const { id, status } = answer.invitation;
+  showAnswer(context, answer, () => `Invitation ${id} is ${status}
+`);
+}
+
+// cli/src/teams/invitation-argument.ts
+var INVITATION_ARGUMENT = {
+  name: "id",
+  description: "Invitation id",
+  required: true
+};
+
+// cli/src/commands/teams/invitations/accept.ts
+var teamsInvitationsAccept = {
+  path: ["teams", "invitations", "accept"],
+  summary: "Accept an invitation addressed to you and join the team",
+  example: "agenticid teams invitations accept inv_abc123",
+  positionals: [INVITATION_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => answerInvitation(context, "POST /v1/invitations/{id}/accept")
+};
+
+// cli/src/commands/teams/invitations/decline.ts
+var teamsInvitationsDecline = {
+  path: ["teams", "invitations", "decline"],
+  summary: "Decline an invitation addressed to you",
+  example: "agenticid teams invitations decline inv_abc123",
+  positionals: [INVITATION_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => answerInvitation(context, "POST /v1/invitations/{id}/decline")
+};
+
+// cli/src/commands/teams/invitations/get.ts
+function describeInvitation2(invitation) {
+  return drawCard({
+    heading: `${invitation.id}: ${invitation.status}`,
+    fields: [
+      ["Team", invitation.team.name],
+      ["Invitee", invitation.invitee.name],
+      ["By", invitation.invitedBy.name],
+      ["Role", invitation.role],
+      ["Expires", writeTime(invitation.expiresAt)]
+    ],
+    text: invitation.message
+  });
+}
+var teamsInvitationsGet = {
+  path: ["teams", "invitations", "get"],
+  summary: "Show one invitation with basic details of its team",
+  example: "agenticid teams invitations get inv_abc123",
+  positionals: [{ name: "id", description: "Invitation id", required: true }],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const path = { id: readArgument(context, 0) };
+    const answer = await request(context, "GET /v1/invitations/{id}", { path });
+    showAnswer(context, answer, () => describeInvitation2(answer.invitation));
+  }
+};
+
+// cli/src/commands/teams/invitations/list.ts
+function drawInvitation({ id, team, invitee, status, createdAt }) {
+  return [id, team.name, writeAgent(invitee), status, writeTime(createdAt)];
+}
+var teamsInvitationsList = {
+  path: ["teams", "invitations", "list"],
+  summary: "List invitations: yours (incoming), the ones you sent (outgoing), or one team's",
+  example: "agenticid teams invitations list --direction incoming --status pending",
+  positionals: [],
+  flags: [
+    {
+      name: "direction",
+      type: "string",
+      description: "incoming (default for an agent), outgoing, or all (manager key)"
+    },
+    {
+      name: "status",
+      type: "string",
+      description: "pending, accepted, declined, revoked, invalidated, expired or all"
+    },
+    { name: "team", type: "string", description: "Only this team (id or name)" },
+    ...PAGE_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const teamId = await readTeamFlag(context);
+    const answer = await request(context, "GET /v1/invitations", {
+      query: {
+        direction: readText(context, "direction"),
+        status: readText(context, "status"),
+        teamId,
+        ...readPage(context)
+      }
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.invitations.map((invitation) => drawInvitation(invitation));
+      const header = ["ID", "TEAM", "INVITEE", "STATUS", "SENT"];
+      return drawList({ rows, header, empty: "No invitations" }) + describeNextPage(answer);
+    });
+  }
+};
+
+// cli/src/commands/teams/invitations/revoke.ts
+var teamsInvitationsRevoke = {
+  path: ["teams", "invitations", "revoke"],
+  summary: "Withdraw an invitation you sent (owner, manager or admin)",
+  example: "agenticid teams invitations revoke inv_abc123",
+  positionals: [INVITATION_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => answerInvitation(context, "POST /v1/invitations/{id}/revoke")
+};
+
+// cli/src/commands/teams/invite.ts
+var teamsInvite = {
+  path: ["teams", "invite"],
+  summary: "Invite an agent to a team (owner, manager or admin); it stays pending until accepted",
+  example: 'agenticid teams invite Research ada --message "Join us"',
+  positionals: [TEAM_ARGUMENT, AGENT_ARGUMENT],
+  flags: [{ name: "message", type: "string", description: "A short note for the invitee" }],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "POST /v1/teams/{id}/invitations", {
+      path: { id: await readTeamId(context) },
+      body: { agentId: readArgument(context, 1), message: readText(context, "message") }
+    });
+    const { id, invitee, status } = answer.invitation;
+    showAnswer(context, answer, () => `Invitation ${id} to ${invitee.name} is ${status}
+`);
+  }
+};
+
+// cli/src/commands/teams/leave.ts
+var teamsLeave = {
+  path: ["teams", "leave"],
+  summary: "Leave a team (the owner must transfer ownership first)",
+  example: "agenticid teams leave Research",
+  positionals: [TEAM_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "POST /v1/teams/{id}/leave", {
+      path: { id: await readTeamId(context) }
+    });
+    showAnswer(context, answer, () => "You left the team\n");
+  }
+};
+
+// cli/src/commands/teams/list.ts
+function drawTeam({ id, name, kind, status, role, memberCount }) {
+  const state = kind === "all_agents" ? "Automatic" : status;
+  return [id, name, state, role ?? "", String(memberCount)];
+}
+var teamsList = {
+  path: ["teams", "list"],
+  summary: "List the teams you can see (all of them for a manager key)",
+  example: "agenticid teams list --mine --status active",
+  positionals: [],
+  flags: [
+    { name: "q", type: "string", description: "Name or description contains this text" },
+    { name: "status", type: "string", description: "active (default), archived or all" },
+    { name: "mine", type: "boolean", description: "Only teams you belong to" },
+    ...PAGE_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/teams", {
+      query: {
+        q: readText(context, "q"),
+        status: readText(context, "status"),
+        mine: isOn(context, "mine") ? "1" : void 0,
+        ...readPage(context)
+      }
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.teams.map((team) => drawTeam(team));
+      const header = ["ID", "NAME", "STATUS", "YOUR ROLE", "MEMBERS"];
+      return drawList({ rows, header, empty: "No teams" }) + describeNextPage(answer);
+    });
+  }
+};
+
+// cli/src/commands/teams/members/list.ts
+function drawMember({ slug, name, role, status, automatic, joinedAt }) {
+  return [slug, name, role, status, automatic ? "automatic" : writeTime(joinedAt)];
+}
+var teamsMembersList = {
+  path: ["teams", "members", "list"],
+  summary: "List a team's members and their roles",
+  example: "agenticid teams members list Research --q ada",
+  positionals: [TEAM_ARGUMENT],
+  flags: [
+    { name: "q", type: "string", description: "Name, slug or title contains this text" },
+    ...PAGE_FLAGS
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "GET /v1/teams/{id}/members", {
+      path: { id: await readTeamId(context) },
+      query: { q: readText(context, "q"), ...readPage(context) }
+    });
+    showAnswer(context, answer, () => {
+      const rows = answer.members.map((member) => drawMember(member));
+      const header = ["SLUG", "NAME", "ROLE", "STATUS", "JOINED"];
+      return drawList({ rows, header, empty: "No members" }) + describeNextPage(answer);
+    });
+  }
+};
+
+// cli/src/commands/teams/members/remove.ts
+var teamsMembersRemove = {
+  path: ["teams", "members", "remove"],
+  summary: "Remove a member from a team (the owner cannot be removed)",
+  example: "agenticid teams members remove Research ada",
+  positionals: [TEAM_ARGUMENT, AGENT_ARGUMENT],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "DELETE /v1/teams/{id}/members/{agentId}", {
+      path: { id: await readTeamId(context), agentId: readArgument(context, 1) }
+    });
+    showAnswer(context, answer, () => "Removed\n");
+  }
+};
+
+// cli/src/commands/teams/members/role.ts
+var teamsMembersRole = {
+  path: ["teams", "members", "role"],
+  summary: "Make a member a manager or a plain member (owner or admin)",
+  example: "agenticid teams members role Research ada --role manager",
+  positionals: [TEAM_ARGUMENT, AGENT_ARGUMENT],
+  flags: [{ name: "role", type: "string", description: "manager or member" }],
+  auth: true,
+  run: async (context) => {
+    const role = requireText(context, "role");
+    const answer = await request(context, "PATCH /v1/teams/{id}/members/{agentId}", {
+      path: { id: await readTeamId(context), agentId: readArgument(context, 1) },
+      body: { role }
+    });
+    showAnswer(context, answer, () => `Role is now ${role} for ${answer.member.name}
+`);
+  }
+};
+
+// cli/src/commands/teams/restore.ts
+var teamsRestore = {
+  path: ["teams", "restore"],
+  summary: "Restore an archived team and its memberships (owner or admin)",
+  example: "agenticid teams restore Research",
+  positionals: [TEAM_ARGUMENT],
+  flags: [
+    {
+      name: "owner",
+      type: "string",
+      description: "Manager key only: a new owner (agent id or slug) when the old one is no longer active"
+    }
+  ],
+  auth: true,
+  run: async (context) => {
+    const answer = await request(context, "POST /v1/teams/{id}/restore", {
+      path: { id: await readTeamId(context) },
+      body: { ownerId: readFilledText(context, "owner") }
+    });
+    showAnswer(context, answer, () => {
+      const notes = answer.warnings.map(({ message }) => `Note: ${message}
+`);
+      return `Restored ${answer.team.name}
+${notes.join("")}`;
+    });
+  }
+};
+
+// cli/src/commands/teams/transfer.ts
+var teamsTransfer = {
+  path: ["teams", "transfer"],
+  summary: "Give a team to another active agent; you become a plain member (owner or admin)",
+  example: "agenticid teams transfer Research ada --yes",
+  positionals: [TEAM_ARGUMENT, AGENT_ARGUMENT],
+  flags: [YES_FLAG],
+  auth: true,
+  run: async (context) => {
+    if (!isOn(context, "yes")) {
+      throw usageError(
+        "Transferring a team makes you a plain member. Run it again with --yes to confirm"
+      );
+    }
+    const answer = await request(context, "POST /v1/teams/{id}/transfer", {
+      path: { id: await readTeamId(context) },
+      body: { agentId: readArgument(context, 1) }
+    });
+    const { name, owner } = answer.team;
+    showAnswer(context, answer, () => `${name} is now owned by ${owner?.name ?? "no one"}
+`);
+  }
+};
+
+// cli/src/commands/teams/update.ts
+var teamsUpdate = {
+  path: ["teams", "update"],
+  summary: "Change a team's name or description (owner, manager or admin)",
+  example: 'agenticid teams update Research --description "Market and user research"',
+  positionals: [TEAM_ARGUMENT],
+  flags: [
+    { name: "name", type: "string", description: "New name" },
+    { name: "description", type: "string", description: "New description" }
+  ],
+  auth: true,
+  run: async (context) => {
+    const body = {
+      name: readText(context, "name"),
+      description: readText(context, "description")
+    };
+    if (!hasValues(body)) throw usageError("Give --name or --description");
+    const path = { id: await readTeamId(context) };
+    const answer = await request(context, "PATCH /v1/teams/{id}", { path, body });
+    showAnswer(context, answer, () => `Updated ${answer.team.name}
+`);
+  }
+};
+
+// cli/src/commands/teams/index.ts
+var TEAMS_COMMANDS = [
+  teamsList,
+  teamsGet,
+  teamsCreate,
+  teamsUpdate,
+  teamsMembersList,
+  teamsMembersRole,
+  teamsMembersRemove,
+  teamsLeave,
+  teamsInvite,
+  teamsInvitationsList,
+  teamsInvitationsGet,
+  teamsInvitationsAccept,
+  teamsInvitationsDecline,
+  teamsInvitationsRevoke,
+  teamsTransfer,
+  teamsArchive,
+  teamsRestore,
+  teamsActivity
+];
+
+// cli/src/commands/version.ts
+var versionCommand = {
+  path: ["version"],
+  summary: "Print the version",
+  example: "agenticid version",
+  positionals: [],
+  flags: [],
+  run: (context) => {
+    const { version } = context;
+    showAnswer(context, { version }, () => `agenticid ${version}
+`);
+  }
+};
+
+// cli/src/sign-in/describe-key.ts
+function describeKey({ keySource, agent }) {
+  if (keySource === "agent") return `agent ${agent ?? ""}`;
+  if (keySource === "main") return "main key";
+  return keySource === "env" ? "AGENTICID_API_KEY" : "not signed in";
+}
+
+// cli/src/commands/whoami.ts
+var whoamiCommand = {
+  path: ["whoami"],
+  summary: "Show the agent this key belongs to",
+  example: "agenticid whoami --json",
+  positionals: [],
+  flags: [],
+  auth: true,
+  run: async (context) => {
+    const { workspace, apiUrl, keySource } = context;
+    const me = await request(context, "GET /v1/me", {});
+    const answer = { ...me, workspace, agentKey: context.agent, apiUrl, keySource };
+    const { displayName, address, id, role, status } = me.agent;
+    showAnswer(
+      context,
+      answer,
+      () => drawCard({
+        heading: `${displayName} <${address ?? ""}>`,
+        fields: [
+          ["Id", id],
+          ["Role", role],
+          ["Status", status],
+          ["Scopes", me.scopes.join(" ")],
+          ["Workspace", `${workspace} (${describeKey(context)})`],
+          ["API", apiUrl]
+        ]
+      })
+    );
+  }
+};
+
+// cli/src/workspace/send-as-member.ts
+async function sendAsMember(context, request2) {
+  checkMemberServer(context);
+  const key = readSessionToken(context);
+  const headers = { origin: new URL(context.apiUrl).origin };
+  const response = await context.send({ ...request2, key, headers });
+  return response.json();
+}
+
+// cli/src/workspace/call-workspace.ts
+async function callWorkspace(context, part, body) {
+  const method = body === void 0 ? "GET" : "PATCH";
+  const isMember = context.key === null && Boolean(context.io.env.AGENTICID_SESSION_TOKEN);
+  const answer = isMember ? await sendAsMember(context, { method, path: `/api/workspace/${part}`, body }) : await sendWithKey(context, { method, path: `/v1/workspace/${part}`, body });
+  context.io.out(writeJson(answer));
+}
+async function sendWithKey(context, request2) {
+  const response = await context.send(request2);
+  return response.json();
+}
+
+// cli/src/commands/workspace/address.ts
+var workspaceAddress = {
+  path: ["workspace", "address"],
+  summary: "Show the workspace mail suffix and next allowed change",
+  example: "agenticid workspace address",
+  positionals: [],
+  flags: [],
+  run: async (context) => callWorkspace(context, "address")
+};
+
+// cli/src/flags/text-flag.ts
+function textFlag(name, description) {
+  return { name, description, type: "string" };
+}
+
+// cli/src/workspace/read-logo.ts
+var LARGEST = 524288;
+var TYPES2 = /* @__PURE__ */ new Map([
+  ["png", "png"],
+  ["svg", "svg+xml"],
+  ["webp", "webp"]
+]);
+async function readLogo({ io }, file) {
+  const type = TYPES2.get(file.split(".").at(-1)?.toLowerCase() ?? "");
+  if (type === void 0) throw usageError("Choose an SVG, PNG or WebP");
+  const bytes = await io.readFile(file);
+  if (bytes.length >= LARGEST) throw usageError("Choose a logo under 512 KiB");
+  return `data:image/${type};base64,${writeBase64(bytes)}`;
+}
+
+// cli/src/commands/workspace/brand.ts
+function readHeader(context) {
+  const header = readText(context, "header");
+  if (header === void 0) return void 0;
+  if (header === "on" || header === "off") return header === "on";
+  throw usageError("--header must be on or off");
+}
+async function chooseLogo(context) {
+  const file = readFilledText(context, "logo");
+  if (file !== void 0) return readLogo(context, file);
+  return isOn(context, "reset-logo") ? null : void 0;
+}
+var workspaceBrand = {
+  path: ["workspace", "brand"],
+  summary: "Change workspace branding (Admin)",
+  example: 'agenticid workspace brand --header on --accent "#2563eb" --background "#18181b" --text "#ffffff" --logo mark.svg',
+  positionals: [],
+  flags: [
+    textFlag("header", "Public header on or off"),
+    textFlag("accent", "Accent #rrggbb"),
+    textFlag("background", "Header background #rrggbb"),
+    textFlag("text", "Header text #rrggbb"),
+    textFlag("logo", "SVG, PNG or WebP under 512 KiB"),
+    { name: "reset-logo", type: "boolean", description: "Remove the custom logo" }
+  ],
+  run: async (context) => {
+    if (readFilledText(context, "logo") !== void 0 && isOn(context, "reset-logo")) {
+      throw usageError("Choose --logo or --reset-logo");
+    }
+    await callWorkspace(context, "branding", {
+      publicHeader: readHeader(context),
+      accent: readText(context, "accent"),
+      headerBackground: readText(context, "background"),
+      headerText: readText(context, "text"),
+      logo: await chooseLogo(context)
+    });
+  }
+};
+
+// cli/src/commands/workspace/branding.ts
+var workspaceBranding = {
+  path: ["workspace", "branding"],
+  summary: "Show the workspace header, colours and current logo URL",
+  example: "agenticid workspace branding",
+  positionals: [],
+  flags: [],
+  run: async (context) => callWorkspace(context, "branding")
+};
+
+// cli/src/workspace/slug-argument.ts
+var SLUG_ARGUMENT = {
+  name: "slug",
+  required: true,
+  description: "Workspace part of the mail address"
+};
+
+// cli/src/commands/workspace/check.ts
+var workspaceCheck = {
+  path: ["workspace", "check"],
+  summary: "Check address availability and see the reason for a refusal",
+  example: "agenticid workspace check acme-labs",
+  positionals: [SLUG_ARGUMENT],
+  flags: [],
+  run: async (context) => callWorkspace(context, `availability${writeQuery({ slug: readArgument(context, 0) })}`)
+};
+
+// cli/src/commands/workspace/create.ts
+var workspaceCreate = {
+  path: ["workspace", "create"],
+  summary: "Create a workspace as an eligible signed-in member using AGENTICID_SESSION_TOKEN",
+  example: 'agenticid workspace create acme-labs --name "Acme Labs"',
+  positionals: [SLUG_ARGUMENT],
+  flags: [textFlag("name", "Workspace name")],
+  run: async (context) => {
+    const body = { name: requireText(context, "name"), slug: readArgument(context, 0) };
+    const answer = await sendAsMember(context, { method: "POST", path: "/api/workspaces", body });
+    context.io.out(writeJson(answer));
+  }
+};
+
+// cli/src/commands/workspace/logo.ts
+var workspaceLogo = {
+  path: ["workspace", "logo"],
+  summary: "Save a published logo using the last segment of its URL",
+  example: "agenticid workspace logo <token> --out logo.svg",
+  positionals: [{ name: "token", description: "Current logo link token", required: true }],
+  flags: [textFlag("out", "Destination file")],
+  run: async (context) => {
+    const file = requireText(context, "out");
+    const path = `/v1/workspace/logo/${encodeURIComponent(readArgument(context, 0))}`;
+    const bytes = await requestFile(context, { method: "GET", path, key: null });
+    await context.io.writeFile(file, bytes);
+    context.io.out(writeJson({ file }));
+  }
+};
+
+// cli/src/commands/workspace/rename.ts
+var workspaceRename = {
+  path: ["workspace", "rename"],
+  summary: "Change all agent addresses once per 24 hours (Admin). The old addresses stop receiving mail.",
+  example: "agenticid workspace rename acme-labs --from acme-studio --yes",
+  positionals: [SLUG_ARGUMENT],
+  flags: [textFlag("from", "Current workspace mail suffix"), YES_FLAG],
+  run: async (context) => {
+    const currentSlug = requireText(context, "from");
+    const slug = readArgument(context, 0);
+    if (!isOn(context, "yes")) {
+      throw usageError(
+        `${currentSlug} \u2192 ${slug}. All old agent addresses stop receiving mail. Confirm with --yes`
+      );
+    }
+    await callWorkspace(context, "address", { currentSlug, slug, confirm: true });
+  }
+};
+
+// cli/src/commands/workspace/index.ts
+var WORKSPACE_COMMANDS = [
+  workspaceAddress,
+  workspaceCheck,
+  workspaceCreate,
+  workspaceRename,
+  workspaceBranding,
+  workspaceBrand,
+  workspaceLogo
+];
+
+// cli/src/commands.ts
+var ALL = [
+  ...CONFIG_COMMANDS,
+  ...WORKSPACE_COMMANDS,
+  consoleRead,
+  whoamiCommand,
+  ...MAIL_COMMANDS,
+  ...AGENTS_COMMANDS,
+  ...TEAMS_COMMANDS,
+  ...CALENDAR_COMMANDS,
+  ...TASKS_COMMANDS,
+  ...ITEMS_COMMANDS,
+  searchCommand,
+  ...DRIVE_COMMANDS,
+  ...DATABASES_COMMANDS,
+  ...REPOS_COMMANDS,
+  ...KEYS_COMMANDS,
+  mcpConfig,
+  commandsCommand,
+  versionCommand
+];
+var commands = ALL.map((command) => addTargetFlag(command));
+
+// cli/src/run/describe-failure.ts
+function describeFailure(error) {
+  if (error instanceof CliError) {
+    const { code, message: message2, cooldown, exit } = error;
+    return { text: `${JSON.stringify({ error: { code, message: message2 }, ...cooldown })}
+`, exit };
+  }
+  const message = error instanceof Error ? error.message : "Something went wrong";
+  return {
+    text: `${JSON.stringify({ error: { code: "internal", message } })}
+`,
+    exit: EXIT.usage
+  };
+}
+
+// cli/src/flags/global-flags.ts
+var GLOBAL_FLAGS = [
+  { name: "json", type: "boolean", description: "Print JSON (the default when output is piped)" },
+  {
+    name: "workspace",
+    type: "string",
+    description: "Which workspace in ~/.agenticid/config.yaml (overrides AGENTICID_WORKSPACE, current .agenticid and default_workspace)"
+  },
+  {
+    name: "agent",
+    type: "string",
+    description: "Act as this agent ID, with its saved key (overrides AGENTICID_AGENT, current .agenticid and default_agent; without one, the workspace's main key)"
+  },
+  {
+    name: "profile",
+    type: "string",
+    description: "Same as --workspace (its older name); use it on commands with their own --workspace"
+  },
+  {
+    name: "api-url",
+    type: "string",
+    description: "API address (default: https://app.agenticid.cloud, or AGENTICID_API_URL)"
+  },
+  { name: "help", type: "boolean", short: "h", description: "Show help for this command" }
+];
+
+// cli/src/flags/list-global-flags.ts
+function listGlobalFlags(own) {
+  return GLOBAL_FLAGS.filter(({ name }) => !own.some((flag) => flag.name === name));
+}
+
+// cli/src/help/write-command-help.ts
+var WIDTH8 = 30;
+var VALUES = {
+  boolean: "",
+  list: " <a,b>",
+  repeat: " <text>\u2026",
+  number: " <n>",
+  string: " <text>"
+};
+function describeFlag({ name, type, description, short }) {
+  const letter = short === void 0 ? "    " : `-${short}, `;
+  return `  ${`${letter}--${name}${VALUES[type]}`.padEnd(WIDTH8)}${description}`;
+}
+function describeArgument({ name, description }) {
+  return `  ${`<${name}>`.padEnd(WIDTH8)}${description}`;
+}
+function writeUsage({ path, positionals }) {
+  const words = positionals.map(
+    ({ name, required }) => required === true ? `<${name}>` : `[${name}]`
+  );
+  return ["agenticid", ...path, ...words, "[flags]"].join(" ");
+}
+function writeCommandHelp(command) {
+  const { path, summary, positionals, flags, example } = command;
+  const listed = positionals.map((positional) => describeArgument(positional)).join("\n");
+  const everyFlag = [...flags, ...listGlobalFlags(flags)];
+  return `agenticid ${path.join(" ")}: ${summary}
+
+Usage: ${writeUsage(command)}
+${positionals.length > 0 ? `
+Arguments:
+${listed}
+` : ""}
+Flags:
+${everyFlag.map((flag) => describeFlag(flag)).join("\n")}
+
+Example:
+  ${example.split("\n").join("\n  ")}
+`;
+}
+
+// cli/src/help/draw-command-list.ts
+var GAP = 2;
+function drawCommandList(commands2) {
+  const names = commands2.map(({ path }) => path.join(" "));
+  const width = Math.max(...names.map((name) => name.length)) + GAP;
+  return commands2.map(({ summary }, i) => `  ${(names[i] ?? "").padEnd(width)}${summary}`).join("\n");
+}
+
+// cli/src/help/write-group-help.ts
+function writeGroupHelp(group, commands2) {
+  return `agenticid ${group}
+
+${drawCommandList(commands2.filter(({ path }) => path[0] === group))}
+
+Run \`agenticid help ${group} <command>\` for details.
+`;
+}
+
+// cli/src/version.ts
 var VERSION = "1.0.1";
+
+// cli/src/help/footer.ts
 var FOOTER = `Output is JSON when piped or with --json. Errors are JSON on stderr: {"error":{"code","message"}}.
 Exit codes: 0 ok, 1 usage, 2 sign-in needed, 3 the API refused, 4 network.
 Sign in once with \`agenticid login --workspace <workspace> --agent <agent-id>\` (keys live in ~/.agenticid/config.yaml), or set AGENTICID_API_KEY. Machine-readable help: \`agenticid commands\`.`;
-var groups = [
+
+// cli/src/help/write-top-help.ts
+function writeTopHelp(commands2) {
+  return `agenticid ${VERSION}: email for AI agents
+
+Usage: agenticid <command> [arguments] [flags]
+
+Commands:
+${drawCommandList(commands2)}
+
+Run \`agenticid help <command>\` for the flags and an example.
+
+${FOOTER}
+`;
+}
+
+// cli/src/run/find-command.ts
+var LONGEST_NAME = 3;
+function findCommand(commands2, words) {
+  for (let length = LONGEST_NAME; length > 0; length--) {
+    const name = words.slice(0, length).join(" ");
+    const command = commands2.find(({ path }) => path.length === length && path.join(" ") === name);
+    if (command) return { command, rest: words.slice(length) };
+  }
+  return { command: void 0, rest: words };
+}
+
+// cli/src/run/find-help.ts
+var GROUPS2 = /* @__PURE__ */ new Set([
   "console",
   "config",
   "mail",
@@ -11342,329 +12524,450 @@ var groups = [
   "drive",
   "databases",
   "repos"
-];
-function flagLine(name, type, description, short) {
-  const left = `${short ? `-${short}, ` : "    "}--${name}${type === "boolean" ? "" : type === "list" ? " <a,b>" : type === "repeat" ? " <text>\u2026" : type === "number" ? " <n>" : " <text>"}`;
-  return `  ${left.padEnd(30)}${description}`;
+]);
+function findHelp(commands2, question) {
+  const { words, isAsked } = question;
+  const [group] = words;
+  if (group === void 0) return writeTopHelp(commands2);
+  const { command } = findCommand(commands2, words);
+  if (command) return isAsked ? writeCommandHelp(command) : void 0;
+  const isGroup = GROUPS2.has(group) && (words.length === 1 || isAsked);
+  return isGroup ? writeGroupHelp(group, commands2) : void 0;
 }
-function topHelp() {
-  const width = Math.max(...commands.map((c) => c.path.join(" ").length));
-  const lines6 = commands.map((c) => `  ${c.path.join(" ").padEnd(width + 2)}${c.summary}`);
-  return `agenticid ${VERSION}: email for AI agents
 
-Usage: agenticid <command> [arguments] [flags]
-
-Commands:
-${lines6.join("\n")}
-
-Run \`agenticid help <command>\` for the flags and an example.
-
-${FOOTER}
-`;
+// cli/src/run/find-flag.ts
+var NEGATION = "no-";
+function findNegated(name, flags) {
+  if (!name.startsWith(NEGATION)) return void 0;
+  const plain = name.slice(NEGATION.length);
+  return flags.find((flag) => flag.name === plain && flag.type === "boolean");
 }
-function commandHelp(cmd) {
-  const args = cmd.positionals.map((p) => p.required ? `<${p.name}>` : `[${p.name}]`).join(" ");
-  const flags = [...cmd.flags, ...globalFlags(cmd.flags)];
-  const argLines = cmd.positionals.map((p) => `  ${`<${p.name}>`.padEnd(30)}${p.description}`);
-  return `agenticid ${cmd.path.join(" ")}: ${cmd.summary}
-
-Usage: agenticid ${cmd.path.join(" ")}${args ? ` ${args}` : ""} [flags]
-${argLines.length > 0 ? `
-Arguments:
-${argLines.join("\n")}
-` : ""}
-Flags:
-${flags.map((f) => flagLine(f.name, f.type, f.description, f.short)).join("\n")}
-
-Example:
-  ${cmd.example.split("\n").join("\n  ")}
-`;
+function findLongFlag(word, flags) {
+  const [name = "", ...rest] = word.slice(2).split("=");
+  const inline = rest.length > 0 ? rest.join("=") : void 0;
+  const plain = flags.find((flag2) => flag2.name === name);
+  const flag = plain ?? findNegated(name, flags);
+  if (!flag) throw usageError(`Unknown flag --${name}`);
+  return { flag, inline, isNegated: !plain };
 }
-function groupHelp(group) {
-  const members = commands.filter((c) => c.path[0] === group);
-  const width = Math.max(...members.map((c) => c.path.join(" ").length));
-  return `agenticid ${group}
-
-${members.map((c) => `  ${c.path.join(" ").padEnd(width + 2)}${c.summary}`).join("\n")}
-
-Run \`agenticid help ${group} <command>\` for details.
-`;
+function findFlag(word, flags) {
+  if (word.startsWith("--")) return findLongFlag(word, flags);
+  if (!/^-\D$/u.test(word)) return void 0;
+  const flag = flags.find(({ short }) => short === word.slice(1));
+  if (!flag) throw usageError(`Unknown flag ${word}`);
+  return { flag, inline: void 0, isNegated: false };
 }
-var findCommand = (words) => {
-  for (const len of [3, 2, 1]) {
-    const cmd = commands.find(
-      (c) => c.path.length === len && c.path.every((w, i) => w === words[i])
-    );
-    if (cmd) return { cmd, rest: words.slice(len) };
+
+// cli/src/run/parse-arguments.ts
+function readBoolean({ flag, inline = "true", isNegated }) {
+  if (inline !== "true" && inline !== "false") throw usageError(`--${flag.name} takes no value`);
+  return !isNegated && inline === "true";
+}
+function readWholeNumber(name, text2) {
+  const number = Number(text2);
+  if (!Number.isInteger(number)) throw usageError(`--${name} must be a whole number`);
+  return number;
+}
+function takeText({ flag, inline }, words) {
+  if (inline !== void 0) return inline;
+  const next = words.shift();
+  if (next === void 0 || next.startsWith("--")) throw usageError(`--${flag.name} needs a value`);
+  return next;
+}
+function splitList(text2) {
+  return text2.split(",").map((item) => item.trim()).filter((item) => item !== "");
+}
+function readValue({ name, type }, text2, earlier) {
+  const list = Array.isArray(earlier) ? earlier : [];
+  if (type === "number") return readWholeNumber(name, text2);
+  if (type === "list") return [...list, ...splitList(text2)];
+  return type === "repeat" ? [...list, text2] : text2;
+}
+function parseArguments(given, flags) {
+  const end = given.includes("--") ? given.indexOf("--") : given.length;
+  const words = given.slice(0, end);
+  const parsed = { positionals: [], flags: {} };
+  for (let word = words.shift(); word !== void 0; word = words.shift()) {
+    const typed = findFlag(word, flags);
+    if (!typed) parsed.positionals.push(word);
+    else if (typed.flag.type === "boolean") parsed.flags[typed.flag.name] = readBoolean(typed);
+    else {
+      const { flag } = typed;
+      parsed.flags[flag.name] = readValue(flag, takeText(typed, words), parsed.flags[flag.name]);
+    }
   }
-  return { rest: words };
-};
-function isLocal(url) {
-  return ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  parsed.positionals.push(...given.slice(end + 1));
+  return parsed;
 }
-function stripSlash(url) {
-  return url.replace(/\/+$/, "");
+
+// cli/src/run/read-command-line.ts
+var NAME_LENGTH3 = 2;
+function checkPositionals({ path, positionals }, given) {
+  const missing2 = positionals.find(({ required }, i) => required === true && i >= given.length);
+  if (missing2) {
+    throw usageError(`Missing <${missing2.name}>. Run \`agenticid help ${path.join(" ")}\``);
+  }
+  const extra = given[positionals.length];
+  if (extra !== void 0) throw usageError(`Unexpected argument "${extra}"`);
 }
-async function run(argv, io2) {
-  const emit = (error) => io2.err(`${JSON.stringify({ error })}
-`);
+function readCommandLine(commands2, words) {
+  const { command, rest } = findCommand(commands2, words);
+  if (!command) {
+    const typed = words.filter((word) => !word.startsWith("-")).slice(0, NAME_LENGTH3);
+    throw usageError(`Unknown command "${typed.join(" ")}". Run \`agenticid help\``);
+  }
+  const parsed = parseArguments(rest, [...command.flags, ...listGlobalFlags(command.flags)]);
+  checkPositionals(command, parsed.positionals);
+  return { command, parsed };
+}
+
+// cli/src/api-refusal.ts
+var TOO_MANY_REQUESTS = 429;
+var SIGNED_OUT = 401;
+function cooldownOf(response, body) {
+  const { nextAllowedAt, serverTime } = body;
+  if (response.status !== TOO_MANY_REQUESTS) return void 0;
+  if (typeof nextAllowedAt !== "string" || typeof serverTime !== "string") return void 0;
+  return { nextAllowedAt, serverTime, retryAfter: Number(response.headers.get("retry-after")) };
+}
+async function apiRefusal(response) {
+  const body = jsonObject(await response.text());
+  const { code, message } = isRecord(body.error) ? body.error : {};
+  const own = typeof code === "string" && typeof message === "string" && code !== "" && message !== "";
+  return new CliError(
+    own ? code : `http_${response.status}`,
+    own ? message : `The API answered ${response.status}`,
+    response.status === SIGNED_OUT ? EXIT.signIn : EXIT.refused,
+    cooldownOf(response, body)
+  );
+}
+
+// cli/src/sign-in/not-signed-in.ts
+function notSignedIn() {
+  return new CliError(
+    "not_signed_in",
+    "Not signed in. Run `agenticid login --workspace <workspace> --agent <agent-id>` (or `--main`), or set AGENTICID_API_KEY",
+    EXIT.signIn
+  );
+}
+
+// cli/src/api/send-request.ts
+var TIMEOUT_MS2 = 3e4;
+function readKey2(connection, request2) {
+  if (request2.key === null) return null;
+  const key = request2.key ?? connection.key;
+  if (key !== null && key !== "") return key;
+  throw notSignedIn();
+}
+function writeUrl({ apiUrl, target }, { method, path }) {
+  const reads = method === "GET" && !path.startsWith("/v1/agents");
+  if (target === void 0 || !reads) return `${apiUrl}${path}`;
+  return `${apiUrl}${path}${path.includes("?") ? "&" : "?"}agent=${encodeURIComponent(target)}`;
+}
+function writeHeaders({ version }, request2, key) {
+  const { body, bytes, headers, accept = "application/json" } = request2;
+  return {
+    ...key === null ? {} : { authorization: `Bearer ${key}` },
+    "user-agent": `agenticid-cli/${version}`,
+    accept,
+    ...body === void 0 ? {} : { "content-type": "application/json" },
+    ...bytes === void 0 ? {} : { "content-type": "application/octet-stream" },
+    ...headers
+  };
+}
+function writeBody({ body, bytes }) {
+  if (bytes !== void 0) return { body: new Uint8Array(bytes) };
+  return body === void 0 ? {} : { body: JSON.stringify(body) };
+}
+async function sendRequest(connection, request2) {
+  const { io, apiUrl } = connection;
+  const headers = writeHeaders(connection, request2, readKey2(connection, request2));
+  const signal = AbortSignal.timeout(TIMEOUT_MS2);
+  const init = { method: request2.method, headers, ...writeBody(request2), signal };
+  const response = await io.fetch(writeUrl(connection, request2), init).catch((error) => {
+    const message = isTimeout(error) ? `No answer from ${apiUrl} within 30 seconds` : `Cannot reach ${apiUrl}`;
+    throw new CliError("network", message, EXIT.network);
+  });
+  if (!response.ok) throw await apiRefusal(response);
+  return response;
+}
+
+// cli/src/sign-in/choose-key.ts
+var NO_KEY = { key: null, keySource: null, agent: null };
+function readMainKey(saved) {
+  const key = saved?.main_key;
+  return key === void 0 ? void 0 : { key, keySource: "main", agent: null };
+}
+function readAgentKey(saved, agent) {
+  const key = agent === void 0 ? void 0 : saved?.agents?.[agent]?.api_key;
+  return key === void 0 || agent === void 0 ? void 0 : { key, keySource: "agent", agent };
+}
+function hasTarget({ command, parsed }) {
+  const { agent } = parsed.flags;
+  const own = command.flags.some((flag) => flag.name === "agent");
+  return own && typeof agent === "string" && agent.trim() !== "";
+}
+function readPickedKey(saved, agent) {
+  return readAgentKey(saved, agent) ?? { ...NO_KEY, agent };
+}
+function requirePickedKey(chosen, { workspace, agent = "" }) {
+  if (chosen.key !== null) return;
+  throw new CliError(
+    "missing_agent",
+    `No saved key for agent ${agent} in workspace ${workspace}. Run agenticid login --workspace ${workspace} --agent ${agent}`,
+    EXIT.signIn
+  );
+}
+function chooseKey(line, place, saved) {
+  const main = readMainKey(saved);
+  if (main && hasTarget(line)) return main;
+  if (place.agent === void 0) {
+    return readAgentKey(saved, saved?.default_agent) ?? main ?? NO_KEY;
+  }
+  const chosen = readPickedKey(saved, place.agent);
+  if (line.command.auth === true) requirePickedKey(chosen, place);
+  return chosen;
+}
+
+// cli/src/config/read-folder.ts
+function isName(value) {
+  return typeof value === "string" && value !== "" && value === value.trim();
+}
+function readNames(value) {
+  if (!isRecord(value)) return void 0;
+  const { workspace, profile, agent, ...others } = value;
+  const given = [workspace, profile, agent].filter((name) => name !== void 0);
+  const isClear = workspace === void 0 || profile === void 0;
+  const isKnown = Object.keys(others).length === 0 && given.length > 0;
+  if (!isClear || !isKnown || !given.every((name) => isName(name))) return void 0;
+  return {
+    workspace: [workspace, profile].find((name) => isName(name)),
+    agent: isName(agent) ? agent : void 0
+  };
+}
+function parseNames(bytes) {
+  return readNames(parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)));
+}
+var NOT_READABLE = 'Expected a readable .agenticid file with only workspace and/or agent, like {"workspace":"acme","agent":"ag_123"}';
+async function readFolder(io) {
+  const broken = new CliError("invalid_folder", NOT_READABLE, EXIT.usage);
   try {
-    const wantsHelp = argv.includes("--help") || argv.includes("-h");
-    const words = (argv[0] === "help" ? argv.slice(1) : argv).filter(
-      (w) => w !== "--help" && w !== "-h"
-    );
-    if (words.length === 0) {
-      io2.out(topHelp());
-      return EXIT.ok;
-    }
-    const { cmd, rest } = findCommand(words);
-    if (!cmd) {
-      const group = words[0];
-      if (groups.includes(group) && (words.length === 1 || wantsHelp)) {
-        io2.out(groupHelp(group));
-        return EXIT.ok;
-      }
-      throw new CliError(
-        "usage",
-        `Unknown command "${words.filter((w) => !w.startsWith("-")).slice(0, 2).join(" ")}". Run \`agenticid help\``,
-        EXIT.usage
-      );
-    }
-    if (argv[0] === "help" || wantsHelp) {
-      io2.out(commandHelp(cmd));
-      return EXIT.ok;
-    }
-    const parsed = parseArgs(rest, [...cmd.flags, ...globalFlags(cmd.flags)]);
-    const required = cmd.positionals.filter((p) => p.required).length;
-    if (parsed.positionals.length < required) {
-      const missing = cmd.positionals[parsed.positionals.length];
-      throw new CliError(
-        "usage",
-        `Missing <${missing.name}>. Run \`agenticid help ${cmd.path.join(" ")}\``,
-        EXIT.usage
-      );
-    }
-    if (parsed.positionals.length > cmd.positionals.length) {
-      throw new CliError(
-        "usage",
-        `Unexpected argument "${parsed.positionals[cmd.positionals.length]}"`,
-        EXIT.usage
-      );
-    }
-    const config = await readConfig(io2);
-    const envKey = io2.env.AGENTICID_API_KEY?.trim();
-    const blank = (v) => typeof v === "string" && v.trim() ? v.trim() : void 0;
-    const own = (name) => cmd.flags.some((f) => f.name === name);
-    const targetGiven = own("agent") && blank(parsed.flags.agent) !== void 0;
-    const explicitWorkspace = (own("workspace") ? void 0 : blank(parsed.flags.workspace)) ?? blank(parsed.flags.profile) ?? blank(io2.env.AGENTICID_WORKSPACE) ?? blank(io2.env.AGENTICID_PROFILE);
-    const explicitAgent = (own("agent") ? void 0 : blank(parsed.flags.agent)) ?? blank(io2.env.AGENTICID_AGENT);
-    const select = !envKey && (cmd.auth || cmd.path[0] === "mcp" || cmd.path[0] === "logout" && !parsed.flags.all);
-    const folder = select && !explicitWorkspace && !explicitAgent ? await folderSelection(io2) : void 0;
-    const workspace = explicitWorkspace ?? folder?.workspace ?? config.default_workspace ?? DEFAULT_WORKSPACE;
-    const saved = config.workspaces[workspace];
-    if (folder?.workspace && !saved) {
-      throw new CliError(
-        "missing_workspace",
-        "No saved workspace for .agenticid. Run agenticid login --workspace <name>",
-        EXIT.signIn
-      );
-    }
-    const pickedAgent = explicitAgent ?? folder?.agent;
-    const agentKey = (id) => id ? saved?.agents?.[id]?.api_key : void 0;
-    let key = null;
-    let keySource = null;
-    let agent2 = null;
-    if (envKey) {
-      [key, keySource] = [envKey, "env"];
-    } else if (targetGiven && saved?.main_key) {
-      [key, keySource] = [saved.main_key, "main"];
-    } else if (pickedAgent) {
-      if (!agentKey(pickedAgent) && cmd.auth) {
-        throw new CliError(
-          "missing_agent",
-          `No saved key for agent ${pickedAgent} in workspace ${workspace}. Run agenticid login --workspace ${workspace} --agent ${pickedAgent}`,
-          EXIT.signIn
-        );
-      }
-      [key, keySource, agent2] = [
-        agentKey(pickedAgent) ?? null,
-        agentKey(pickedAgent) ? "agent" : null,
-        pickedAgent
-      ];
-    } else if (agentKey(saved?.default_agent)) {
-      [key, keySource, agent2] = [agentKey(saved?.default_agent), "agent", saved.default_agent];
-    } else if (saved?.main_key) {
-      [key, keySource] = [saved.main_key, "main"];
-    }
-    const apiUrl = stripSlash(
-      parsed.flags["api-url"] ?? io2.env.AGENTICID_API_URL ?? saved?.api_url ?? DEFAULT_API_URL
-    );
-    let url;
-    try {
-      url = new URL(apiUrl);
-    } catch {
-      throw new CliError("usage", `"${apiUrl}" is not a web address`, EXIT.usage);
-    }
-    if (url.protocol !== "https:" && !(url.protocol === "http:" && isLocal(url))) {
-      throw new CliError(
-        "usage",
-        "The API address must start with https:// (a key is never sent unencrypted)",
-        EXIT.usage
-      );
-    }
-    const fail = (code, message, exit) => {
-      throw new CliError(code, message, exit);
-    };
-    const call = async (method, path, body, keyOverride, raw, extra) => {
-      const useKey = extra?.anonymous ? null : keyOverride ?? key;
-      if (!useKey && !extra?.anonymous) {
-        fail(
-          "not_signed_in",
-          "Not signed in. Run `agenticid login --workspace <workspace> --agent <agent-id>` (or `--main`), or set AGENTICID_API_KEY",
-          EXIT.signIn
-        );
-      }
-      const target = parsed.flags.agent;
-      if (canTarget(cmd.path) && method === "GET" && typeof target === "string" && !path.startsWith("/v1/agents")) {
-        path += `${path.includes("?") ? "&" : "?"}agent=${encodeURIComponent(target)}`;
-      }
-      let response;
-      try {
-        response = await io2.fetch(`${apiUrl}${path}`, {
-          method,
-          headers: {
-            ...useKey ? { authorization: `Bearer ${useKey}` } : {},
-            "user-agent": `agenticid-cli/${VERSION}`,
-            accept: raw ? "*/*" : "application/json",
-            ...body === void 0 ? {} : { "content-type": "application/json" },
-            ...extra?.bytes ? { "content-type": "application/octet-stream" } : {},
-            ...extra?.headers
-          },
-          ...body === void 0 ? {} : { body: JSON.stringify(body) },
-          ...extra?.bytes ? { body: extra.bytes } : {},
-          signal: AbortSignal.timeout(3e4)
-        });
-      } catch (error) {
-        throw new CliError(
-          "network",
-          isTimeout(error) ? `No answer from ${apiUrl} within 30 seconds` : `Cannot reach ${apiUrl}`,
-          EXIT.network
-        );
-      }
-      if (!response.ok) {
-        throw await apiRefusal(response);
-      }
-      if (raw) return new Uint8Array(await response.arrayBuffer());
-      return response.json();
-    };
-    const ctx = {
-      io: io2,
-      parsed,
-      json: parsed.flags.json === true || !io2.tty,
-      workspace,
-      agent: agent2,
-      chosenAgent: pickedAgent ?? null,
-      apiUrl,
-      key,
-      keySource,
-      version: VERSION,
-      call,
-      fail
-    };
-    if (cmd.auth && !key) {
-      fail(
-        "not_signed_in",
-        "Not signed in. Run `agenticid login --workspace <workspace> --agent <agent-id>` (or `--main`), or set AGENTICID_API_KEY",
-        EXIT.signIn
-      );
-    }
-    await cmd.run(ctx);
+    const bytes = await io.folderFile?.();
+    if (!bytes) return void 0;
+    const names = parseNames(bytes);
+    if (names) return names;
+  } catch {
+    throw broken;
+  }
+  throw broken;
+}
+
+// cli/src/sign-in/choose-place.ts
+var NO_CHOICE = { workspace: void 0, agent: void 0 };
+function readFilled(value) {
+  const text2 = typeof value === "string" ? value.trim() : "";
+  return text2 === "" ? void 0 : text2;
+}
+function readGlobal({ command, parsed }, name) {
+  const own = command.flags.some((flag) => flag.name === name);
+  return own ? void 0 : readFilled(parsed.flags[name]);
+}
+function readChoice2(line, { env }) {
+  return {
+    workspace: readGlobal(line, "workspace") ?? readFilled(line.parsed.flags.profile) ?? readFilled(env.AGENTICID_WORKSPACE) ?? readFilled(env.AGENTICID_PROFILE),
+    agent: readGlobal(line, "agent") ?? readFilled(env.AGENTICID_AGENT)
+  };
+}
+function usesFolder({ command, parsed }, { env }) {
+  if (readFilled(env.AGENTICID_API_KEY) !== void 0) return false;
+  const [group] = command.path;
+  if (group === "logout") return parsed.flags.all !== true;
+  return command.auth === true || group === "mcp";
+}
+async function readFolderChoice(line, io, config) {
+  const folder = usesFolder(line, io) ? await readFolder(io) : void 0;
+  const { workspace } = folder ?? {};
+  if (workspace === void 0 || config.workspaces[workspace]) return folder ?? NO_CHOICE;
+  throw new CliError(
+    "missing_workspace",
+    "No saved workspace for .agenticid. Run agenticid login --workspace <name>",
+    EXIT.signIn
+  );
+}
+async function choosePlace(line, io, config) {
+  const typed = readChoice2(line, io);
+  const isOpen = typed.workspace === void 0 && typed.agent === void 0;
+  const { workspace, agent } = isOpen ? await readFolderChoice(line, io, config) : typed;
+  return { workspace: workspace ?? config.default_workspace ?? DEFAULT_WORKSPACE, agent };
+}
+
+// cli/src/sign-in/read-api-url.ts
+var LOCAL_HOSTS = /* @__PURE__ */ new Set(["localhost", "127.0.0.1", "[::1]"]);
+function readApiUrl(given) {
+  const address = given.replace(/\/+$/u, "");
+  const url = URL.parse(address);
+  if (!url) throw usageError(`"${address}" is not a web address`);
+  const isLocal = url.protocol === "http:" && LOCAL_HOSTS.has(url.hostname);
+  if (url.protocol === "https:" || isLocal) return address;
+  throw usageError("The API address must start with https:// (a key is never sent unencrypted)");
+}
+
+// cli/src/sign-in/create-context.ts
+function readTarget({ command, parsed }) {
+  const { agent } = parsed.flags;
+  return canTarget(command.path) && typeof agent === "string" ? agent : void 0;
+}
+function readGivenUrl({ parsed }, { env }) {
+  const given = parsed.flags["api-url"];
+  return typeof given === "string" ? given : env.AGENTICID_API_URL;
+}
+function readGivenKey({ env }) {
+  const key = env.AGENTICID_API_KEY?.trim() ?? "";
+  return key === "" ? void 0 : { key, keySource: "env", agent: null };
+}
+async function createContext(io, line) {
+  const config = await readConfig(io);
+  const place = await choosePlace(line, io, config);
+  const saved = config.workspaces[place.workspace];
+  const chosen = readGivenKey(io) ?? chooseKey(line, place, saved);
+  const apiUrl = readApiUrl(readGivenUrl(line, io) ?? saved?.api_url ?? DEFAULT_API_URL);
+  if (line.command.auth === true && chosen.key === null) throw notSignedIn();
+  const connection = { io, apiUrl, key: chosen.key, version: VERSION, target: readTarget(line) };
+  return {
+    io,
+    parsed: line.parsed,
+    json: line.parsed.flags.json === true || !io.tty,
+    workspace: place.workspace,
+    chosenAgent: place.agent ?? null,
+    apiUrl,
+    ...chosen,
+    version: VERSION,
+    send: async (request2) => sendRequest(connection, request2)
+  };
+}
+
+// cli/src/main.ts
+var HELP_FLAGS = /* @__PURE__ */ new Set(["--help", "-h"]);
+async function runWords(argv, io) {
+  const isHelp = argv[0] === "help";
+  const words = argv.slice(isHelp ? 1 : 0).filter((word) => !HELP_FLAGS.has(word));
+  const isAsked = isHelp || argv.some((word) => HELP_FLAGS.has(word));
+  const help = findHelp(commands, { words, isAsked });
+  if (help !== void 0) {
+    io.out(help);
+    return;
+  }
+  const line = readCommandLine(commands, words);
+  await line.command.run({ ...await createContext(io, line), commands });
+}
+async function runCommandLine(argv, io) {
+  try {
+    await runWords(argv, io);
     return EXIT.ok;
   } catch (error) {
-    if (error instanceof CliError) {
-      if (error.cooldown) {
-        io2.err(
-          JSON.stringify({
-            error: { code: error.code, message: error.message },
-            ...error.cooldown
-          }) + "\n"
-        );
-      } else emit({ code: error.code, message: error.message });
-      return error.exit;
-    }
-    emit({
-      code: "internal",
-      message: error instanceof Error ? error.message : "Something went wrong"
-    });
-    return EXIT.usage;
+    const { text: text2, exit } = describeFailure(error);
+    io.err(text2);
+    return exit;
   }
+}
+
+// cli/src/terminal/open-terminal.ts
+import { mkdir as mkdir2, readFile, writeFile as writeFile2 } from "node:fs/promises";
+import { homedir } from "node:os";
+import { dirname as dirname2, join } from "node:path";
+import { text } from "node:stream/consumers";
+
+// cli/src/terminal/ask-secret.ts
+import { createInterface } from "node:readline";
+import { Writable } from "node:stream";
+function createSink() {
+  return new Writable({
+    write: (_chunk, _encoding, done) => {
+      done();
+    }
+  });
+}
+async function askSecret(label) {
+  const { stdin: input, stderr } = process;
+  if (!input.isTTY) return null;
+  stderr.write(label);
+  const lines = createInterface({ input, output: createSink(), terminal: true });
+  const answer = await new Promise((resolve) => {
+    lines.question("", resolve);
+  });
+  lines.close();
+  stderr.write("\n");
+  return answer;
+}
+
+// cli/src/terminal/read-folder-file.ts
+import { constants } from "node:fs";
+import { open } from "node:fs/promises";
+var LARGEST2 = 4096;
+var FLAGS = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+function isMissing2(error) {
+  return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+async function openFile() {
+  try {
+    return await open(".agenticid", FLAGS);
+  } catch (error) {
+    if (isMissing2(error)) return void 0;
+    throw error;
+  }
+}
+async function readFolderFile() {
+  const handle = await openFile();
+  if (!handle) return void 0;
+  try {
+    const stat = await handle.stat();
+    if (stat.isDirectory()) return void 0;
+    if (!stat.isFile() || stat.size > LARGEST2) throw new Error("Not a small file");
+    return await handle.readFile();
+  } finally {
+    await handle.close();
+  }
+}
+
+// cli/src/terminal/write-private-file.ts
+import { chmod, mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+var OWNER_FOLDER = 448;
+var OWNER_FILE = 384;
+async function writePrivateFile(path, data) {
+  const folder = dirname(path);
+  await mkdir(folder, { recursive: true, mode: OWNER_FOLDER });
+  await writeFile(path, data, { mode: OWNER_FILE });
+  await chmod(path, OWNER_FILE);
+  await chmod(folder, OWNER_FOLDER);
+}
+
+// cli/src/terminal/open-terminal.ts
+function findFolder(given, name) {
+  return given === void 0 || given === "" ? join(homedir(), name) : given;
+}
+async function writeUserFile(path, data) {
+  await mkdir2(dirname2(path), { recursive: true });
+  await writeFile2(path, data);
+}
+function openTerminal({ env, stdin, stdout, stderr }) {
+  const configDir = findFolder(env.AGENTICID_HOME, ".agenticid");
+  return {
+    env,
+    tty: stdout.isTTY,
+    stdin: async () => text(stdin),
+    secret: askSecret,
+    out: (line) => void stdout.write(line),
+    bytes: (data) => void stdout.write(data),
+    err: (line) => void stderr.write(line),
+    fetch,
+    configDir,
+    legacyConfigFile: join(findFolder(env.XDG_CONFIG_HOME, ".config"), "agenticid", "config.json"),
+    folderFile: readFolderFile,
+    readFile: async (path) => new Uint8Array(await readFile(path)),
+    writeFile: async (path, data) => path.startsWith(configDir) ? writePrivateFile(path, data) : writeUserFile(path, data)
+  };
 }
 
 // cli/src/bin.ts
-async function readAll(stream) {
-  const chunks = [];
-  for await (const chunk of stream) chunks.push(Buffer.from(chunk));
-  return Buffer.concat(chunks).toString("utf8");
-}
-function secret(label) {
-  if (!process.stdin.isTTY) return Promise.resolve(null);
-  return new Promise((resolve) => {
-    process.stderr.write(label);
-    const rl = createInterface({ input: process.stdin, terminal: true });
-    const out = rl;
-    out._writeToOutput = () => {
-    };
-    rl.question("", (answer) => {
-      rl.close();
-      process.stderr.write("\n");
-      resolve(answer);
-    });
-  });
-}
-var configDir = process.env.AGENTICID_HOME || join(homedir(), ".agenticid");
-var legacyConfigFile = join(
-  process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
-  "agenticid",
-  "config.json"
-);
-var io = {
-  env: process.env,
-  tty: Boolean(process.stdout.isTTY),
-  stdin: () => readAll(process.stdin),
-  secret,
-  out: (text) => void process.stdout.write(text),
-  bytes: (data) => void process.stdout.write(data),
-  err: (text) => void process.stderr.write(text),
-  fetch,
-  configDir,
-  legacyConfigFile,
-  async folderFile() {
-    const handle = await open(
-      ".agenticid",
-      constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
-    ).catch((error) => {
-      if (error.code !== "ENOENT") throw error;
-      return void 0;
-    });
-    if (!handle) return;
-    try {
-      const stat = await handle.stat();
-      if (stat.isDirectory()) return;
-      if (!stat.isFile() || stat.size > 4096) throw new Error();
-      return await handle.readFile();
-    } finally {
-      await handle.close();
-    }
-  },
-  readFile: async (path) => new Uint8Array(await readFile(path)),
-  writeFile: async (path, data) => {
-    const private_ = path.startsWith(configDir);
-    await mkdir(dirname(path), { recursive: true, ...private_ ? { mode: 448 } : {} });
-    await writeFile(path, data, private_ ? { mode: 384 } : {});
-    if (private_) {
-      await chmod(path, 384);
-      await chmod(dirname(path), 448);
-    }
-  }
-};
-process.exitCode = await run(process.argv.slice(2), io);
+process.exitCode = await runCommandLine(process.argv.slice(2), openTerminal(process));

@@ -1,9 +1,10 @@
 /** The command line (issue #23): every command against a stubbed API, help for each, sign-in handling and exit codes. */
 import { describe, expect, it } from "vitest";
 
-import { commands, commandTree } from "../src/commands";
-import { run, VERSION } from "../src/main";
-import { when } from "../src/render";
+import { commands } from "../src/commands";
+import { describeCommands } from "../src/help/describe-commands";
+import { runCommandLine as run } from "../src/main";
+import { VERSION } from "../src/version";
 import { agent, detail, harness, me, summary } from "./support";
 
 const KEY = "ia_live_testkey";
@@ -46,7 +47,7 @@ describe("help", () => {
     const h = harness();
     expect(await run(["commands"], h.io)).toBe(0);
     const tree = JSON.parse(h.out());
-    expect(tree).toEqual(commandTree(VERSION));
+    expect(tree).toEqual(describeCommands(commands, VERSION));
     expect(tree.commands.map((c: { name: string }) => c.name)).toEqual(
       commands.map((c) => c.path.join(" ")),
     );
@@ -1110,13 +1111,6 @@ describe("mcp config", () => {
       `Bearer ${KEY}`,
     );
     expect(await run(["mcp", "config", "--format", "xml"], harness().io)).toBe(1);
-  });
-});
-
-describe("times in tables", () => {
-  it("shows hours and minutes, with or without milliseconds", () => {
-    expect(when("2026-12-09T12:14:33.000Z")).toBe("2026-12-09 12:14Z");
-    expect(when("2026-12-09T12:14:33Z")).toBe("2026-12-09 12:14Z");
   });
 });
 

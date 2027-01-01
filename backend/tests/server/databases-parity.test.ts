@@ -1275,7 +1275,7 @@ describe("the CLI on its own", () => {
       (await cli(w.ann, "databases", "fields", "get", database, "items", "n__integer")).data.field
         .updatedAt,
     ).toBe(table.fields[0]!.updatedAt);
-    const { run } = await import("../../../cli/src/main");
+    const { runCommandLine: run } = await import("../../../cli/src/main");
     const { TEST_ORIGIN, request } = await import("../support/app");
     const text = async (...argv: string[]) => {
       const out: string[] = [];
@@ -1648,7 +1648,7 @@ describe("the CLI on its own", () => {
     // Human output.
     const text = async (...argv: string[]) => {
       const out: string[] = [];
-      const { run } = await import("../../../cli/src/main");
+      const { runCommandLine: run } = await import("../../../cli/src/main");
       const { TEST_ORIGIN, request } = await import("../support/app");
       await run(argv, {
         env: { AGENTICID_API_KEY: w.ann.key, AGENTICID_API_URL: TEST_ORIGIN },

@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { run } from "../src/main";
+import { runCommandLine as run } from "../src/main";
 import { harness, me } from "./support";
 
 /** Two workspaces: acme with a main key and two agents, beta with one agent. */

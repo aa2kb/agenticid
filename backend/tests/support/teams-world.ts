@@ -10,7 +10,7 @@ import { allAgentsId } from "@/lib/teams/rules";
 import { hashKey, newKeySecret, shownPrefix } from "@/server/keys/secret";
 import { ensureAllAgents } from "@/server/teams/model";
 
-import { run } from "../../../cli/src/main";
+import { runCommandLine as run } from "../../../cli/src/main";
 import type { Io } from "../../../cli/src/types";
 import { request, TEST_ORIGIN } from "./app";
 

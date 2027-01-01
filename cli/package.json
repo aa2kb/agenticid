@@ -10,7 +10,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build": "node ../scripts/build-cli.mjs"
+    "build": "node ../scripts/build-cli.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

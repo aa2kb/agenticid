@@ -1,3 +1,5 @@
+import type { ApiRequest } from "./api/api-request";
+
 /** What the CLI needs from its surroundings. The real ones come from main.ts, tests pass stubs. */
 export type Io = {
   env: Record<string, string | undefined>;
@@ -41,7 +43,7 @@ export type Command = {
   flags: Flag[];
   /** Needs a signed-in key (everything but login, help, version, commands and mcp config). */
   auth?: boolean;
-  run: (ctx: Context) => Promise<void>;
+  run: (context: Context) => Promise<void> | void;
 };
 
 export type Context = {
@@ -59,19 +61,10 @@ export type Context = {
   key: string | null;
   keySource: "env" | "agent" | "main" | null;
   version: string;
-  /**
-   * One API request. `key` overrides the saved key (login); `raw` returns bytes instead of JSON. `extra.bytes` sends
-   * a file as the body (octet-stream); `extra.headers` adds request headers (a file's `Range`). `extra.anonymous` sends no key at all (a guest's private link is its own authorization).
-   */
-  call: (
-    method: string,
-    path: string,
-    body?: unknown,
-    key?: string,
-    raw?: boolean,
-    extra?: { bytes?: Uint8Array; headers?: Record<string, string>; anonymous?: boolean },
-  ) => Promise<unknown>;
-  fail: (code: string, message: string, exit: number) => never;
+  /** Sends one API request with the key in use, and returns the answer when it is a success. */
+  send: (request: ApiRequest) => Promise<Response>;
+  /** Every command there is, for `agenticid commands`. */
+  commands: readonly Command[];
 };
 
 export type Cooldown = { nextAllowedAt: string; serverTime: string; retryAfter: number };

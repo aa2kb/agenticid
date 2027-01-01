@@ -7,8 +7,8 @@ import { describe, expect, it, vi } from "vitest";
 import { apiDocument } from "@/server/api/app";
 import { CLI_SAMPLES, PARITY_GAPS, operationKeys } from "@/server/api/cli-samples";
 
-import { GLOBAL_FLAGS } from "../../../cli/src/args";
 import { commands } from "../../../cli/src/commands";
+import { GLOBAL_FLAGS } from "../../../cli/src/flags/global-flags";
 
 vi.mock("void/db", async () => (await import("../../tests/support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../../tests/support/clerk")).voidEnvMock());

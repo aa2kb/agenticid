@@ -1,5 +1,5 @@
-import { GLOBAL_FLAGS } from "../../../cli/src/args";
-import { VERSION } from "../../../cli/src/main";
+import { GLOBAL_FLAGS } from "../../../cli/src/flags/global-flags";
+import { VERSION } from "../../../cli/src/version";
 import { describeFlag } from "./describe-flag";
 import { listRows } from "./list-rows";
 

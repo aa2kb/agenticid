@@ -1,7 +1,7 @@
 import { isRecord } from "@/lib/is-record";
 import { jsonObject } from "@/lib/json-object";
 
-import { DEFAULT_API_URL } from "./config";
+import { DEFAULT_API_URL } from "./config/config";
 import { readIfPresent } from "./read-if-present";
 import type { Io } from "./types";
 
@@ -16,7 +16,7 @@ export async function legacySignIns(io: Io): Promise<LegacySignIn[]> {
     const key = isRecord(saved) && typeof saved.key === "string" ? saved.key.trim() : "";
     if (!isRecord(saved) || !key) return [];
     const apiUrl =
-      typeof saved.apiUrl === "string" ? saved.apiUrl.replace(/\/+$/, "") : DEFAULT_API_URL;
+      typeof saved.apiUrl === "string" ? saved.apiUrl.replace(/\/+$/u, "") : DEFAULT_API_URL;
     return [{ name, key, apiUrl }];
   });
 }
