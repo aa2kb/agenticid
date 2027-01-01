@@ -1,6 +1,6 @@
 import { ClerkAPIResponseError } from "@clerk/backend/errors";
 import { apiKeys, repos, repoTokens, users, workspaces } from "@schema";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
 import { gitResponse } from "@/server/repos/git";
@@ -9,6 +9,7 @@ import { userForSession } from "@/server/users";
 
 import { request } from "../support/app";
 import { sessionToken } from "../support/clerk";
+import type { World } from "../support/teams-world";
 import { api, cli, seedWorld } from "../support/teams-world";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
@@ -39,8 +40,8 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-async function person() {
-  const world = await seedWorld();
+async function person(prepared?: World) {
+  const world = prepared ?? (await seedWorld());
   const id = world.workspaceId.replace("ws_", "rp_");
   const orgId = `org_${id}`;
   const clerkUserId = `user_${id}`;
@@ -83,10 +84,16 @@ async function person() {
 }
 
 describe("personal credentials", () => {
-  it.each(["deleted", "banned"])(
+  let worlds: Record<"deleted" | "banned", World>;
+
+  beforeAll(async () => {
+    worlds = { deleted: await seedWorld(), banned: await seedWorld() };
+  });
+
+  it.each(["deleted", "banned"] as const)(
     "refuses Git access for a %s person even with lingering organization membership",
     async (state) => {
-      const { read, mint, claims, user, id, upstream } = await person();
+      const { read, mint, claims, user, id, upstream } = await person(worlds[state]);
       const second = await mint();
       expect(await read()).toBe(200);
       if (state === "deleted") {
@@ -109,7 +116,9 @@ describe("personal credentials", () => {
       expect(rows.every((r) => r.revokedAt)).toBe(true);
     },
   );
+});
 
+describe("credential outages and identity checks", () => {
   it("keeps verified access during a Clerk outage but still checks local revocation", async () => {
     const { read, token } = await person();
     expect(await read()).toBe(200);

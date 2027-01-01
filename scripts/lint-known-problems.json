@@ -2260,7 +2260,7 @@
       "unicorn/prefer-code-point": 2
     },
     "backend/tests/server/personal-credentials.test.ts": {
-      "max-lines-per-function": 44,
+      "max-lines-per-function": 18,
       "standard/clear-names": 1,
       "standard/tests-beside-code": 1,
       "typescript/consistent-type-imports": 1,
