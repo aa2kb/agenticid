@@ -1908,7 +1908,7 @@
       "shellcheck/SC2155": 1
     },
     "backend/tests/server/access-requests.test.ts": {
-      "max-lines-per-function": 16,
+      "max-lines-per-function": 3,
       "standard/tests-beside-code": 1,
       "typescript/explicit-function-return-type": 2
     },
@@ -2525,11 +2525,8 @@
       "typescript/explicit-function-return-type": 1
     },
     "backend/tests/support/auth-mock.ts": {
-      "standard/no-global-state": 2,
       "typescript/consistent-type-imports": 1,
-      "typescript/explicit-function-return-type": 3,
-      "typescript/strict-void-return": 2,
-      "unicorn/no-array-for-each": 2
+      "typescript/explicit-function-return-type": 1
     },
     "backend/tests/support/clerk-backend.ts": {
       "typescript/consistent-type-imports": 1,

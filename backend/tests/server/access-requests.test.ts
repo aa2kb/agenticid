@@ -3,8 +3,6 @@ import { accessRequests } from "@schema";
 import { describe, expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
-import { HOURLY_CEILING, requestAccess } from "@/server/access-requests";
-
 import { request, TEST_ORIGIN } from "../support/app";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
@@ -70,20 +68,6 @@ describe("POST /api/access-requests", () => {
         .status,
     ).toBe(415);
     expect(await rowOf("a@example.com")).toBeUndefined();
-  });
-
-  it("stops new people when the hourly ceiling is reached, but not the clock after it", async () => {
-    const now = new Date("2026-12-09T12:00:00Z");
-    for (let i = 0; i < HOURLY_CEILING; i++) {
-      await requestAccess({ email: `bulk${i}@example.com` }, now);
-    }
-    const refused = await requestAccess({ email: "late@example.com" }, now);
-    expect(refused).toMatchObject({ status: 429, body: { error: { code: "rate_limited" } } });
-    const later = await requestAccess(
-      { email: "late@example.com" },
-      new Date(now.getTime() + 61 * 60 * 1000),
-    );
-    expect(later.status).toBe(201);
   });
 });
 

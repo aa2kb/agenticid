@@ -1,17 +1,32 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { useSyncExternalStore } from "react";
-import { vi } from "vitest";
+import { aroundEach, vi } from "vitest";
 
 import type { SessionState, SessionUser, SignInMode, SignInStatus } from "@/lib/auth-client";
 
 type State = { user: SessionUser | null; pending: boolean; status: SignInStatus };
 
-/** Fake Clerk session for page tests; change it with setAuth(). */
-let state: State = { user: null, pending: false, status: "ready" };
-const listeners = new Set<() => void>();
+type AuthFixture = { state: State; listeners: Set<() => void> };
 
-export function setAuth(next: Partial<State>) {
-  state = { ...state, ...next };
-  listeners.forEach((listen) => listen());
+// Each test and its async callbacks share only their own session and subscriptions.
+const sessions = new AsyncLocalStorage<AuthFixture>();
+aroundEach(async (runTest) => {
+  const state: State = { user: null, pending: false, status: "ready" };
+  await sessions.run({ state, listeners: new Set() }, runTest);
+});
+
+function currentSession(): AuthFixture {
+  const session = sessions.getStore();
+  if (!session) throw new Error("The fake session needs a running test.");
+  return session;
+}
+
+/** Apply a Clerk update and notify this test's subscribers. */
+export function setAuth(next: Partial<State>): void {
+  const session = currentSession();
+  session.state = { ...session.state, ...next };
+  for (const listen of session.listeners) listen();
 }
 
 /** A signed-in user with a name. */
@@ -22,9 +37,10 @@ export const signedInUser: SessionUser = {
   lastName: "Doe",
 };
 
-export function resetAuth() {
+/** Return to a signed-out session and clear calls made by the test. */
+export function resetAuth(): void {
   setAuth({ user: null, pending: false, status: "ready" });
-  Object.values(authCalls).forEach((fn) => fn.mockClear());
+  for (const spy of Object.values(authCalls)) spy.mockClear();
 }
 
 /** Spies for every auth call the app makes; tests can override their results. */
@@ -49,12 +65,15 @@ export const authCalls = {
 };
 
 function useAuthState(): State {
+  const session = currentSession();
   return useSyncExternalStore(
     (listen) => {
-      listeners.add(listen);
-      return () => listeners.delete(listen);
+      session.listeners.add(listen);
+      return () => {
+        session.listeners.delete(listen);
+      };
     },
-    () => state,
+    () => session.state,
   );
 }
 
