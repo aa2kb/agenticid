@@ -242,13 +242,7 @@ it("freezes all 42 tables across every GET, read-only MCP tool and a real git fe
             ? { authorization: `Bearer ${boss.key}` }
             : url.startsWith("/git/")
               ? { authorization: "Basic " + btoa("git:" + secret) }
-              : {
-                  cookie:
-                    "__session=" +
-                    cookie +
-                    "; __client_uat=" +
-                    (Math.floor(Date.now() / 1000) - 10),
-                };
+              : { cookie: `__session=${cookie}; __client_uat=1` };
         const response = await app.request(TEST_ORIGIN + url, { headers });
         if (url === "/api/search?query=invoice&agent=boss") expect(response.ok).toBe(true);
         expect(response.status, url).toBeLessThan(500);

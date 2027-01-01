@@ -61,6 +61,7 @@ import * as pricing from "../../routes/pricing";
 import * as signOut from "../../routes/sign-out";
 import * as signUp from "../../routes/sign-up";
 import * as agentApi from "../../routes/v1/[...path]";
+import { sessionCookie } from "./session-cookie";
 
 export const TEST_ORIGIN = "https://app.example.com";
 
@@ -215,12 +216,7 @@ export function request(
 ) {
   const headers = new Headers(extra);
   if (bearer) headers.set("authorization", `Bearer ${bearer}`);
-  if (cookie) {
-    headers.set(
-      "cookie",
-      `__session=${cookie}; __client_uat=${Math.floor(Date.now() / 1000) - 10}`,
-    );
-  }
+  if (cookie) headers.set("cookie", sessionCookie(cookie));
   if (document) {
     headers.set("accept", "text/html");
     headers.set("sec-fetch-dest", "document");

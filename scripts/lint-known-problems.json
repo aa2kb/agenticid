@@ -2168,11 +2168,11 @@
     "backend/tests/server/frozen-reads.test.ts": {
       "complexity": 5,
       "max-depth": 2,
-      "max-lines": 112,
-      "max-lines-per-function": 218,
+      "max-lines": 106,
+      "max-lines-per-function": 212,
       "no-console": 1,
       "no-inner-declarations": 2,
-      "prefer-template": 3,
+      "prefer-template": 2,
       "standard/clear-names": 2,
       "standard/short-names": 4,
       "standard/tests-beside-code": 1,
@@ -2562,7 +2562,7 @@
     },
     "backend/tests/support/app.ts": {
       "import/max-dependencies": 1,
-      "max-lines": 20,
+      "max-lines": 16,
       "typescript/explicit-function-return-type": 1
     },
     "backend/tests/support/auth-mock.ts": {
