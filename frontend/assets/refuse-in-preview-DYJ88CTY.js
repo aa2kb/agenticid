@@ -1,0 +1,1 @@
+import{Jt as e}from"./console-shell-Bi_88gOG.js";import{y as t}from"./workspace-theme-C1nznSzv.js";import{t as n}from"./preview-fetch-CN6cV34b.js";function r(){if(t())throw Object.assign(new e(n.message),{data:{error:n}})}export{r as t};

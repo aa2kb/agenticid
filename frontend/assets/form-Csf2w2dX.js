@@ -1,0 +1,1 @@
+import{n as e}from"./brand-0ktOZbtf.js";var t=e=>({disabled:e.pending!==null,focusableWhenDisabled:e.pending!==null}),n=(t,n)=>`${t}.${n}@${e}`,r=e=>n(`<agent>`,e||`team`);export{n,t as r,r as t};

@@ -1,0 +1,1 @@
+var e=new Set([`SecurityError`,`QuotaExceededError`]),t=()=>typeof window>`u`?null:window.localStorage;function n(n,r=t){try{let e=r();return e?n(e):void 0}catch(t){if(t instanceof DOMException&&e.has(t.name))return;throw t}}export{n as t};
