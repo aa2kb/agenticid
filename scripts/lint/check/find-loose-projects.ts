@@ -17,10 +17,17 @@ async function readSettings(root: string, project: string): Promise<Record<strin
   return isRecord(config) && isRecord(config.compilerOptions) ? config.compilerOptions : {};
 }
 
+/** CommonJS cannot keep imports as written, so such a project checks each file by itself instead. */
+function isAccepted(name: string, settings: Readonly<Record<string, unknown>>): boolean {
+  const isCommonJs = String(settings.module).toLowerCase() === "commonjs";
+  return name === "verbatimModuleSyntax" && isCommonJs && settings.isolatedModules === true;
+}
+
 async function findLooseSettings(root: string, project: string): Promise<readonly Problem[]> {
   const settings = await readSettings(root, project);
   const loose = [...readStrictSettings()]
     .filter(([name, expected]) => (settings[name] === true) !== expected)
+    .filter(([name]) => !isAccepted(name, settings))
     .map(([name]) => name);
   if (loose.length === 0) return [];
   const message = `Extend the shared tsconfig.strict.json last, and do not change: ${loose.join(", ")}.`;

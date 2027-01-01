@@ -89,7 +89,7 @@
     "jsdom": "^31.0.1",
     "oxc-transform-react": ">=0.152.0 <0.157.0",
     "sharp": "^0.35.6",
-    "typescript": "~7.0.2",
+    "typescript": "^7.1.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2",
     "void": "^1.15.1",
