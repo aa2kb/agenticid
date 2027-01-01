@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
-import { HEADER_HTML, HEADER_JS } from "../../../docs/shared/site-header.mjs";
+import { HEADER_HTML, HEADER_JS } from "../../../docs/shared/site-header";
 
 // On phones the API reference page has two menu buttons: ours (the site links) and Scalar's (the list of operations).
 // They must not both be announced "Open menu" (issue #171).
@@ -17,7 +17,7 @@ describe("developer docs: the two phone menus have different names", () => {
   });
 
   it("renames Scalar's own button 'API navigation' (and 'Close API navigation' once open) in the API page script", () => {
-    const build = readFileSync("../scripts/docs/build.mjs", "utf8");
+    const build = readFileSync("../scripts/docs/api-reference/init-script.ts", "utf8");
     expect(build).toContain('"Open Menu": "API navigation"');
     expect(build).toContain('"Close Menu": "Close API navigation"');
   });

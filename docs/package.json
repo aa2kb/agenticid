@@ -2,9 +2,10 @@
   "name": "agenticid-docs",
   "version": "0.0.0",
   "private": true,
+  "type": "module",
   "packageManager": "pnpm@12.29.0",
   "scripts": {
-    "generate": "node ../scripts/docs/generate.mjs",
+    "generate": "node ../scripts/docs/generate.ts",
     "build": "pnpm run generate && next build",
     "dev": "pnpm run generate && next dev",
     "types:check": "pnpm run generate && next typegen && tsc --noEmit"

@@ -3,7 +3,7 @@ import { Inter } from "next/font/google";
 
 import { Provider } from "@/components/provider";
 
-import { HEADER_CSS, HEADER_HTML, HEADER_JS } from "../../shared/site-header.mjs";
+import { HEADER_CSS, HEADER_HTML, HEADER_JS } from "../../shared/site-header";
 
 import "./global.css";
 
@@ -26,7 +26,7 @@ export default function Layout({ children }: LayoutProps<"/">) {
         <style dangerouslySetInnerHTML={{ __html: HEADER_CSS }} />
       </head>
       <body className="flex flex-col min-h-screen">
-        {/* The same header as the API reference page (shared/site-header.mjs). */}
+        {/* The same header as the API reference page (shared/site-header.ts). */}
         <div
           style={{ display: "contents" }}
           suppressHydrationWarning

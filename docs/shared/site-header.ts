@@ -1,5 +1,5 @@
 // The one shared, branded header of the developer docs (docs/features/developer-docs.md). The Fumadocs site
-// (src/app/layout.tsx) and the Scalar API reference page (scripts/docs/build.mjs) both render exactly this markup, style and
+// (src/app/layout.tsx) and the Scalar API reference page (scripts/docs/api-reference/render-page.ts) both render exactly this markup, style and
 // script, so the logo, the top-level navigation and the mobile menu are identical on every page, nested pages and direct
 // links included. Only the active section differs: the script reads it from the address (Guides, CLI Reference, API
 // Reference) and follows in-page navigations. Content and sidebars below the header are free to differ per section.
@@ -16,7 +16,7 @@ const sections = [
   { id: "api", label: "API Reference", href: API_REFERENCE_PATH },
 ];
 
-const links = (cls) =>
+const links = (cls: string): string =>
   sections
     .map((s) => `<a class="${cls}" data-section="${s.id}" href="${s.href}">${s.label}</a>`)
     .join("");
@@ -122,4 +122,4 @@ export const HEADER_JS = `(function () {
 })();`;
 
 /** The whole header (markup + script) as one HTML string, for pages that are not built with React. */
-export const headerBlock = () => `${HEADER_HTML}\n<script>${HEADER_JS}</script>`;
+export const HEADER_BLOCK = `${HEADER_HTML}\n<script>${HEADER_JS}</script>`;

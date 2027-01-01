@@ -2970,15 +2970,6 @@
       "typescript/strict-boolean-expressions": 1,
       "unicorn/no-nested-ternary": 1
     },
-    "docs/next.config.mjs": {
-      "typescript-only": 1
-    },
-    "docs/postcss.config.mjs": {
-      "typescript-only": 1
-    },
-    "docs/shared/site-header.mjs": {
-      "typescript-only": 1
-    },
     "docs/src/app/(docs)/[[...slug]]/page.tsx": {
       "no-shadow": 1,
       "react/jsx-pascal-case": 1,
@@ -3064,37 +3055,6 @@
       "typescript/consistent-type-definitions": 1,
       "typescript/explicit-function-return-type": 2,
       "unicorn/no-array-sort": 1
-    },
-    "scripts/docs/build.mjs": {
-      "max-lines": 20,
-      "standard/clear-names": 1,
-      "standard/short-names": 3,
-      "typescript-only": 1,
-      "typescript/no-unsafe-argument": 6,
-      "typescript/no-unsafe-assignment": 5,
-      "typescript/no-unsafe-call": 7,
-      "typescript/no-unsafe-member-access": 9,
-      "typescript/no-unsafe-return": 2,
-      "typescript/strict-boolean-expressions": 3,
-      "unicorn/no-array-sort": 1,
-      "unicorn/no-nested-ternary": 2,
-      "unicorn/prefer-import-meta-properties": 1
-    },
-    "scripts/docs/generate.mjs": {
-      "standard/clear-names": 1,
-      "standard/no-global-state": 2,
-      "standard/short-names": 4,
-      "typescript-only": 1,
-      "typescript/no-unsafe-argument": 3,
-      "typescript/no-unsafe-assignment": 10,
-      "typescript/no-unsafe-call": 24,
-      "typescript/no-unsafe-member-access": 56,
-      "typescript/no-unsafe-return": 8,
-      "typescript/strict-boolean-expressions": 6,
-      "unicorn/no-array-callback-reference": 1,
-      "unicorn/no-immediate-mutation": 1,
-      "unicorn/no-nested-ternary": 1,
-      "unicorn/prefer-import-meta-properties": 1
     }
   },
   "rules": "7c2d9dc28ad7"

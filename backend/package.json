@@ -11,7 +11,7 @@
     "dev": "vite",
     "build": "pnpm run check:ui && pnpm run build:cli && pnpm run build:docs && vite build",
     "build:cli": "node ../scripts/build-cli.ts",
-    "build:docs": "node ../scripts/docs/build.mjs",
+    "build:docs": "node ../scripts/docs/build.ts",
     "preview": "vite preview",
     "postinstall": "void prepare",
     "typecheck": "void prepare && tsc --noEmit",

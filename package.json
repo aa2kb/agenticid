@@ -12,7 +12,7 @@
     "build": "pnpm --filter ./backend build",
     "build:example": "pnpm --filter ./backend build:example",
     "build:cli": "node scripts/build-cli.ts",
-    "build:docs": "node scripts/docs/build.mjs",
+    "build:docs": "node scripts/docs/build.ts",
     "typecheck": "pnpm -r typecheck",
     "lint": "node scripts/lint/check/cli.ts",
     "test": "pnpm -r test",

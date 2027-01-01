@@ -1,5 +1,6 @@
 {
   "extends": ["../tsconfig.base.json"],
   "compilerOptions": { "types": ["node"] },
-  "include": ["*.ts", "console-files", "console-server", "paid-code"]
+  "include": ["*.ts", "console-files", "console-server", "docs", "paid-code"],
+  "exclude": ["docs/cli-reference"]
 }

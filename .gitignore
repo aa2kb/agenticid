@@ -22,7 +22,7 @@ dist
 .claude/skills/dark-precision/
 *.zip
 
-# Developer docs: built output (scripts/docs/build.mjs) and the docs package state
+# Developer docs: built output (scripts/docs/build.ts) and the docs package state
 backend/public/_sites/
 docs/node_modules/
 docs/.next/
