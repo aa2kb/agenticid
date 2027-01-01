@@ -1433,7 +1433,7 @@
       "no-promise-executor-return": 1,
       "no-shadow": 1,
       "standard/documented-exports": 1,
-      "standard/one-main-export": 5,
+      "standard/one-main-export": 4,
       "typescript/no-unsafe-type-assertion": 1,
       "typescript/prefer-nullish-coalescing": 2,
       "typescript/strict-void-return": 1

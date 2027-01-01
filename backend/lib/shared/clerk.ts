@@ -22,11 +22,6 @@ export async function clerk(): Promise<LoadedClerk> {
   throw new Error("Sign-in could not load. Check your connection and try again.");
 }
 
-/** Does nothing any more: a token always waits for clerk-js. Kept until the console stops calling it. */
-export function expectClerk(): void {
-  // Nothing to remember: getSessionToken always waits.
-}
-
 /**
  * The current session token for `Authorization: Bearer`, or null when signed out. On a fresh page load a file
  * preview can start before clerk-js has loaded, so this waits for it and fails when Clerk never loads.
