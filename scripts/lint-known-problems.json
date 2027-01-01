@@ -2194,23 +2194,6 @@
       "typescript/no-unsafe-member-access": 1,
       "typescript/no-unsafe-return": 1
     },
-    "backend/tests/server/mcp.test.ts": {
-      "max-lines": 149,
-      "max-lines-per-function": 202,
-      "standard/short-names": 2,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 2,
-      "typescript/no-explicit-any": 2,
-      "typescript/no-unnecessary-type-assertion": 1,
-      "typescript/no-unsafe-argument": 4,
-      "typescript/no-unsafe-assignment": 29,
-      "typescript/no-unsafe-call": 9,
-      "typescript/no-unsafe-member-access": 72,
-      "typescript/no-unsafe-return": 1,
-      "unicorn/no-array-sort": 1,
-      "unicorn/number-literal-case": 4,
-      "unicorn/prefer-code-point": 2
-    },
     "backend/tests/server/personal-credentials.test.ts": {
       "max-lines-per-function": 18,
       "standard/clear-names": 1,
