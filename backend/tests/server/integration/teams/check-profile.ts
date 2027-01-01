@@ -1,8 +1,8 @@
 import { expect } from "vitest";
 
-import type { Surface } from "../support/teams-surfaces";
-import type { World } from "../support/teams-world";
-import { read } from "./teams-response";
+import type { World } from "../../../support/teams-world";
+import { read } from "./response";
+import type { Surface } from "./surface";
 
 /** Compare event details and counts as the agent, a colleague, and the administrator. */
 export async function checkProfile(surface: Surface, world: World, mine: string): Promise<void> {

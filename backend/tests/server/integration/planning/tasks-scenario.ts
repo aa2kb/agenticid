@@ -1,12 +1,12 @@
 import { expect } from "vitest";
 
-import type { PlanningSurface } from "../../../support/planning-surfaces";
 import { api } from "../../../support/teams-world";
 import { createCrew } from "./create-crew";
 import { invalidTasks } from "./invalid-tasks";
 import { response } from "./planning-response";
 import type { Step, Scenario } from "./planning-trace";
 import { planningTrace } from "./planning-trace";
+import type { PlanningSurface } from "./surface";
 
 type Lists = { listId: string; sharedId: string };
 type Tasks = { taskId: string; bobId: string };

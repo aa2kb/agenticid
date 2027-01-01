@@ -180,7 +180,7 @@ describe("credential outages and identity checks", () => {
       expect(await rpc(key)).toBe(401);
     }
     const agent = world.boss;
-    expect((await api(agent, "GET", "/v1/me")).data.agent.id).toBe(agent.id);
+    expect((await api(agent, "GET", "/v1/me")).data).toMatchObject({ agent: { id: agent.id } });
     expect((await cli(agent, "login", "--main")).ok).toBe(true);
     expect((await cli(agent, "whoami")).ok).toBe(true);
     expect(await rpc(agent.key)).toBe(200);

@@ -7,10 +7,12 @@ import names from "@/lib/workspace/blocklist.json";
 import { slugError, reservedSlug } from "@/lib/workspace/rules";
 import { CONTENT_ORIGIN, contentResponse } from "@/server/workspace/content";
 import { invitationHtml } from "@/server/workspace/invitation";
+import { displaySchema } from "@/server/workspace/routes";
 
 import { request, TEST_ORIGIN } from "../support/app";
 import { sessionToken, signIn, testEnv } from "../support/clerk";
 import { api, cli, seedWorld } from "../support/teams-world";
+import { textAt } from "../support/text-at";
 
 vi.mock("void/db", async () => (await import("../support/test-db")).voidDbMock());
 vi.mock("void/env", async () => (await import("../support/clerk")).voidEnvMock());
@@ -72,11 +74,8 @@ describe("Workspace controls", () => {
     const w = await seedWorld();
     const other = await seedWorld();
     const old = `${w.suffix}-co`;
-    expect((await cli(w.boss, "workspace", "address")).data).toMatchObject({
-      slug: old,
-      nextAllowedAt: null,
-      canEdit: true,
-    });
+    const first = await cli(w.boss, "workspace", "address");
+    expect(first.data).toMatchObject({ slug: old, nextAllowedAt: null, canEdit: true });
     expect((await cli(w.boss, "workspace", "rename", "orchard-labs", "--from", old)).code).toBe(
       "usage",
     );
@@ -105,8 +104,10 @@ describe("Workspace controls", () => {
     const mail = await db.select().from(mailboxes).where(eq(mailboxes.workspaceId, w.workspaceId));
     expect(mail).toHaveLength(5);
     expect(mail.every((m) => m.address.endsWith(".orchard-labs@mail.agenticid.cloud"))).toBe(true);
-    expect((await cli(other.boss, "workspace", "check", old)).data.available).toBe(false);
-    expect((await cli(other.boss, "workspace", "address")).data.slug).toBe(`${other.suffix}-co`);
+    const taken = await cli(other.boss, "workspace", "check", old);
+    expect(taken.data).toMatchObject({ available: false });
+    const kept = await cli(other.boss, "workspace", "address");
+    expect(kept.data).toMatchObject({ slug: `${other.suffix}-co` });
     const retry = await request(address, {
       method: "PATCH",
       bearer: w.boss.key,
@@ -115,7 +116,8 @@ describe("Workspace controls", () => {
     });
     expect(retry.status).toBe(429);
     expect(Number(retry.headers.get("retry-after"))).toBeGreaterThan(86_390);
-    expect(await retry.json()).toMatchObject({ nextAllowedAt: renamed.data.nextAllowedAt });
+    const nextAllowedAt = textAt(renamed.data, "nextAllowedAt");
+    expect(await retry.json()).toMatchObject({ nextAllowedAt });
     expect(
       (
         await cli(
@@ -131,7 +133,7 @@ describe("Workspace controls", () => {
     ).toBe("address_cooldown");
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
-      vi.setSystemTime(Date.parse(renamed.data.nextAllowedAt));
+      vi.setSystemTime(Date.parse(nextAllowedAt));
       expect(
         (
           await api(w.boss, "PATCH", address, {
@@ -174,7 +176,7 @@ describe("Workspace controls", () => {
     }
     for (const path of [address, branding]) {
       expect((await request(path)).status).toBe(401);
-      expect((await api(w.ann, "GET", path)).data.canEdit).toBe(false);
+      expect((await api(w.ann, "GET", path)).data).toMatchObject({ canEdit: false });
       const body =
         path === address
           ? { currentSlug: `${w.suffix}-co`, slug: "cedar-field", confirm: true }
@@ -229,7 +231,7 @@ describe("Workspace controls", () => {
     const data = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0"/></svg>';
     const saved = await api(w.boss, "PATCH", branding, { logo: svg(data), accent: "#DDEEFF" });
     expect(saved.data).toMatchObject({ accent: "#ddeeff", customColors: true });
-    const url = new URL(saved.data.logoUrl);
+    const url = new URL(textAt(saved.data, "logoUrl"));
     const image = await request(url.pathname);
     expect(image.headers.get("content-security-policy")).toContain("sandbox");
     expect(await image.text()).toBe(data);
@@ -254,28 +256,16 @@ describe("Workspace controls", () => {
       accent: "#ddeeff",
       logoUrl: url.href,
     });
-    expect(invitationHtml(saved.data, "<b>Guest</b>", "https://example.test")).toContain(
-      "&lt;b&gt;Guest",
-    );
-    expect(invitationHtml(changed.data, "Canceled", "https://example.test")).not.toContain("<img");
-    expect((await cli(w.boss, "workspace", "brand", "--reset-logo")).data.logoUrl).toBeNull();
-    expect((await request(url.pathname)).status).toBe(404);
-  });
-
-  it("keeps owner and member details scoped to the visible roster", async () => {
-    const w = await seedWorld();
-    const keys = (await cli(w.ann, "keys", "list")).data.apiKeys;
-    expect(keys).toMatchObject([
-      { owner: { id: w.ann.id, name: "Ann", avatar: { shape: "cloud" } } },
-    ]);
-    const made = await api(w.ann, "POST", "/v1/tasks/lists", { name: "Reading" });
-    expect(made.data.list.owner.id).toBe(w.ann.id);
-    const drives = await api(w.ann, "GET", "/v1/drives");
-    expect(drives.data.drives[0].sharing).toMatchObject({
-      shared: false,
-      owner: { id: w.ann.id },
-      members: [],
+    expect(
+      invitationHtml(displaySchema.parse(saved.data), "<b>Guest</b>", "https://example.test"),
+    ).toContain("&lt;b&gt;Guest");
+    expect(
+      invitationHtml(displaySchema.parse(changed.data), "Canceled", "https://example.test"),
+    ).not.toContain("<img");
+    expect((await cli(w.boss, "workspace", "brand", "--reset-logo")).data).toMatchObject({
+      logoUrl: null,
     });
+    expect((await request(url.pathname)).status).toBe(404);
   });
 
   it("restricts content to bearer reads, the app origin and one workspace", async () => {

@@ -9,9 +9,9 @@ import { describe, expect, it as base, vi } from "vitest";
 
 import { openOutbox } from "../../../support/mail-test";
 import type { Outbox } from "../../../support/mail-test";
-import { planningSurfaces } from "../../../support/planning-surfaces";
-import type { PlanningSurface } from "../../../support/planning-surfaces";
 import { calendarScenario } from "./calendar-scenario";
+import type { PlanningSurface } from "./surface";
+import { planningSurfaces } from "./surfaces";
 import { tasksScenario } from "./tasks-scenario";
 
 vi.mock("void/db", async () => (await import("../../../support/test-db")).voidDbMock());

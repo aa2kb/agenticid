@@ -4,11 +4,11 @@ import { z } from "zod";
 import { apiDocument } from "@/server/api/app";
 
 import { openOutbox } from "../../../support/mail-test";
-import { planningSurfaces } from "../../../support/planning-surfaces";
-import type { PlanningSurface } from "../../../support/planning-surfaces";
 import { api, cli, seedWorld } from "../../../support/teams-world";
 import { at } from "./at-time";
 import { response } from "./planning-response";
+import type { PlanningSurface } from "./surface";
+import { planningSurfaces } from "./surfaces";
 
 vi.mock("void/db", async () => (await import("../../../support/test-db")).voidDbMock());
 vi.mock("void/storage", async () => (await import("../../../support/storage")).voidStorageMock());

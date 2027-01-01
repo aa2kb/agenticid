@@ -1,8 +1,8 @@
 import type { Outbox } from "../../../support/mail-test";
-import type { PlanningSurface } from "../../../support/planning-surfaces";
 import { api, seedWorld } from "../../../support/teams-world";
 import type { Outcome, World } from "../../../support/teams-world";
 import { event } from "../planning/standup";
+import type { PlanningSurface } from "../planning/surface";
 import { linkOf } from "./invitation-link";
 import { readEvent } from "./read-event";
 import { required } from "./required";

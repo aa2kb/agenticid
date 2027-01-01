@@ -947,9 +947,6 @@
     "backend/pages/webhooks.server.ts": {
       "typescript/promise-function-async": 1
     },
-    "backend/routes/api/agents/[...path].ts": {
-      "unicorn/prefer-export-from": 3
-    },
     "backend/routes/api/agents/[slug]/keys.ts": {
       "typescript/explicit-function-return-type": 1,
       "typescript/promise-function-async": 3
@@ -958,9 +955,6 @@
       "typescript/promise-function-async": 1
     },
     "backend/routes/api/calendar/[...path].ts": {
-      "unicorn/prefer-export-from": 5
-    },
-    "backend/routes/api/invitations/[...path].ts": {
       "unicorn/prefer-export-from": 5
     },
     "backend/routes/api/messages/[id]/attachments/[attachmentId].ts": {
@@ -973,9 +967,6 @@
       "typescript/no-unsafe-type-assertion": 1
     },
     "backend/routes/api/tasks/[...path].ts": {
-      "unicorn/prefer-export-from": 5
-    },
-    "backend/routes/api/teams/[...path].ts": {
       "unicorn/prefer-export-from": 5
     },
     "backend/routes/api/webhooks/clerk.ts": {
@@ -1154,47 +1145,17 @@
       "standard/clear-names": 1,
       "standard/tests-beside-code": 1,
       "typescript/consistent-type-imports": 1,
-      "typescript/explicit-function-return-type": 1,
-      "typescript/no-unsafe-member-access": 1
+      "typescript/explicit-function-return-type": 1
     },
     "backend/tests/server/sign-out.test.ts": {
       "standard/tests-beside-code": 1,
       "typescript/consistent-type-imports": 1
     },
-    "backend/tests/server/tasks-guide.test.ts": {
-      "standard/tests-beside-code": 1
-    },
-    "backend/tests/server/teams-acceptance.test.ts": {
-      "max-lines": 373,
-      "max-lines-per-function": 186,
-      "max-lines-per-function bareWorkspace": 2,
-      "standard/no-boolean-flags": 1,
+    "backend/tests/server/workspace-controls.test.ts": {
+      "max-lines": 108,
+      "max-lines-per-function": 269,
       "standard/short-names": 6,
       "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 2
-    },
-    "backend/tests/server/teams-console.test.ts": {
-      "max-lines-per-function": 81,
-      "max-params call": 1,
-      "standard/short-names": 2,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 1,
-      "unicorn/no-nested-ternary": 1
-    },
-    "backend/tests/server/teams.test.ts": {
-      "max-lines": 288,
-      "max-lines-per-function": 209,
-      "standard/short-names": 2,
-      "standard/tests-beside-code": 1
-    },
-    "backend/tests/server/workspace-controls.test.ts": {
-      "max-lines": 117,
-      "max-lines-per-function": 276,
-      "standard/short-names": 7,
-      "standard/tests-beside-code": 1,
-      "typescript/no-unsafe-argument": 4,
-      "typescript/no-unsafe-assignment": 2,
-      "typescript/no-unsafe-member-access": 10,
       "typescript/require-array-sort-compare": 1,
       "unicorn/no-array-sort": 1
     },
@@ -1270,29 +1231,12 @@
       "standard/short-names": 2,
       "unicorn/no-array-for-each": 1
     },
-    "backend/tests/support/planning-surfaces.ts": {
-      "max-params": 6,
-      "standard/short-names": 10,
-      "unicorn/no-nested-ternary": 1
-    },
     "backend/tests/support/storage.ts": {
       "unicorn/prefer-spread": 2
     },
-    "backend/tests/support/teams-surfaces.ts": {
-      "max-lines": 15,
-      "max-params": 6,
-      "standard/short-names": 15,
-      "unicorn/no-nested-ternary": 1,
-      "unicorn/prefer-export-from": 1
-    },
     "backend/tests/support/teams-world.ts": {
-      "max-lines-per-function seedWorld": 3,
       "max-params api": 1,
-      "standard/no-boolean-flags": 1,
       "typescript/no-base-to-string": 1,
-      "typescript/no-explicit-any": 2,
-      "typescript/no-unsafe-assignment": 2,
-      "typescript/no-unsafe-member-access": 1,
       "typescript/strict-boolean-expressions": 1
     },
     "backend/tests/support/test-db.ts": {

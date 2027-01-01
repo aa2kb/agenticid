@@ -3,9 +3,9 @@ import { z } from "zod";
 
 import { request } from "../../../support/app";
 import { openOutbox } from "../../../support/mail-test";
-import { planningSurfaces } from "../../../support/planning-surfaces";
 import { api, cli, seedWorld } from "../../../support/teams-world";
 import { event } from "../planning/standup";
+import { planningSurfaces } from "../planning/surfaces";
 import { guestScenario } from "./guest-scenario";
 import { linkOf } from "./invitation-link";
 import { required } from "./required";

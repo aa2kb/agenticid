@@ -3,88 +3,28 @@
  * the HTTP API (`/v1`) and the real CLI (cli/main.ts) wired to that same app in process. Both return the same
  * normalized outcome, so one scenario proves they agree.
  */
-import { agents, apiKeys, mailboxes, workspaces } from "@schema";
-import { db } from "void/db";
+import { z } from "zod";
 
-import { allAgentsId } from "@/lib/teams/rules";
-import { hashKey, newKeySecret, shownPrefix } from "@/server/keys/secret";
 import { ensureAllAgents } from "@/server/teams/ensure-all-agents";
 
 import { runCommandLine as run } from "../../../cli/src/main";
 import type { Io } from "../../../cli/src/types";
 import { request, TEST_ORIGIN } from "./app";
-import { uniqueName } from "./unique-name";
+import { newWorld } from "./new-world";
+import type { Person, World } from "./new-world";
 
-export type Person = { id: string; slug: string; key: string };
-export type World = {
-  workspaceId: string;
-  suffix: string;
-  boss: Person;
-  ann: Person;
-  bob: Person;
-  cy: Person;
-  dee: Person;
-  allAgents: string;
-};
-
-const now = new Date();
+export type { Person, World } from "./new-world";
 
 export async function seedWorld(): Promise<World> {
-  const name = uniqueName("w");
-  const workspaceId = `ws_${name}`;
-  await db.insert(workspaces).values({
-    id: workspaceId,
-    slug: `${name}-co`,
-    name,
-    mailDomain: "mail.agenticid.cloud",
-    teamUuid: crypto.randomUUID(),
-    createdAt: now,
-  });
-  await ensureAllAgents(workspaceId);
-  const person = async (slug: string, manager = false): Promise<Person> => {
-    const id = `ag_${name}_${slug}`;
-    const key = newKeySecret();
-    await db.insert(agents).values({
-      id,
-      workspaceId,
-      slug,
-      displayName: slug[0]!.toUpperCase() + slug.slice(1),
-      role: manager ? "admin" : "agent",
-      permissions: manager ? "agents:write" : "",
-      createdAt: now,
-    });
-    await db.insert(mailboxes).values({
-      id: `mb_${id}`,
-      workspaceId,
-      agentId: id,
-      address: `${slug}.${name}-co@mail.agenticid.cloud`,
-      createdAt: now,
-    });
-    await db.insert(apiKeys).values({
-      id: `key_${id}`,
-      workspaceId,
-      agentId: id,
-      hash: await hashKey(key),
-      prefix: shownPrefix(key),
-      scopes: manager ? "mail:self drive:self agents:write" : "mail:self drive:self",
-      createdAt: now,
-    });
-    return { id, slug, key };
-  };
-  return {
-    workspaceId,
-    suffix: name,
-    boss: await person("boss", true),
-    ann: await person("ann"),
-    bob: await person("bob"),
-    cy: await person("cy"),
-    dee: await person("dee"),
-    allAgents: allAgentsId(workspaceId),
-  };
+  const world = await newWorld();
+  await ensureAllAgents(world.workspaceId);
+  return world;
 }
 
 /** What an operation did, the same shape from either interface. */
-export type Outcome = { ok: boolean; code: string | null; data: any };
+export type Outcome = { ok: boolean; code: string | null; data: unknown };
+
+const refusal = z.object({ error: z.object({ code: z.string() }) });
 
 /** An API call. */
 export async function api(
@@ -100,14 +40,15 @@ export async function api(
     body: sent,
     headers: sent === undefined ? undefined : { "content-type": "application/json" },
   });
-  const data = (res.headers.get("content-type")?.includes("json") ? await res.json() : null) as any;
-  return {
-    status: res.status,
-    ok: res.ok,
-    code: res.ok ? null : (data?.error?.code ?? `http_${res.status}`),
-    data,
-  };
+  const isJson = res.headers.get("content-type")?.includes("json") === true;
+  const data: unknown = isJson ? await res.json() : null;
+  const code = res.ok ? null : (refusal.safeParse(data).data?.error.code ?? `http_${res.status}`);
+  return { status: res.status, ok: res.ok, code, data };
 }
+
+const cliFailure = z.object({
+  error: z.looseObject({ code: z.string(), message: z.string() }).optional(),
+});
 
 /** One CLI command line against the same app. Output is parsed JSON; an error is the JSON on stderr. */
 export async function cli(
@@ -145,9 +86,11 @@ export async function cli(
   };
   const exit = await run(argv, io);
   if (exit === 0) {
-    return { exit, ok: true, code: null, data: out.join("") ? JSON.parse(out.join("")) : null };
+    const shown = out.join("");
+    const data: unknown = shown === "" ? null : JSON.parse(shown);
+    return { exit, ok: true, code: null, data };
   }
-  const error = (JSON.parse(err.join("") || "{}") as { error?: { code: string; message: string } })
-    .error ?? { code: `exit_${exit}`, message: "" };
+  const failed = cliFailure.parse(JSON.parse(err.join("") || "{}"));
+  const error = failed.error ?? { code: `exit_${exit}`, message: "" };
   return { exit, ok: false, code: error.code, data: { error } };
 }

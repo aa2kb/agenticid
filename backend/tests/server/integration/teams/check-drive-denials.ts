@@ -1,8 +1,8 @@
 import { expect } from "vitest";
 
-import { api, cli } from "../support/teams-world";
-import type { World } from "../support/teams-world";
-import { sharedDrive } from "./teams-shared-drive";
+import { api, cli } from "../../../support/teams-world";
+import type { World } from "../../../support/teams-world";
+import { sharedDrive } from "./shared-drive";
 
 type ForeignResources = { drive: string; team: string; agentId: string };
 

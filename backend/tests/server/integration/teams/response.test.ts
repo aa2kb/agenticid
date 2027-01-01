@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { read } from "./teams-response";
+import { read } from "./response";
 
 describe("Teams response validation", () => {
   it("preserves extra directory fields so privacy assertions can see them", () => {

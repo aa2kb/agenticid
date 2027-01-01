@@ -1,11 +1,11 @@
 import { expect } from "vitest";
 
-import type { PlanningSurface } from "../../../support/planning-surfaces";
 import { at } from "./at-time";
 import { invalidEvents } from "./invalid-events";
 import { response } from "./planning-response";
 import type { Step, Scenario } from "./planning-trace";
 import { planningTrace } from "./planning-trace";
+import type { PlanningSurface } from "./surface";
 
 async function createEvents({
   surface,

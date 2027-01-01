@@ -1,6 +1,6 @@
-import type { PlanningSurface } from "../../../support/planning-surfaces";
 import type { Outcome } from "../../../support/teams-world";
 import { seedWorld } from "../../../support/teams-world";
+import type { PlanningSurface } from "./surface";
 
 const idPattern = /^(ev|ce|tk|tl|ag|team|ws|tm|key|mb|inv)_[A-Za-z0-9_-]{12,}$/;
 

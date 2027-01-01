@@ -1,7 +1,7 @@
 import { messages } from "@schema";
 import { db } from "void/db";
 
-import type { World } from "../support/teams-world";
+import type { World } from "../../../support/teams-world";
 
 /** Seed the same incoming message in the activity and visibility scenarios. */
 export async function seedMessage(world: World): Promise<void> {

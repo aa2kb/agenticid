@@ -1,9 +1,9 @@
 import { expect } from "vitest";
 
-import type { Surface } from "../support/teams-surfaces";
-import { seedWorld } from "../support/teams-world";
-import type { Outcome, World } from "../support/teams-world";
-import { read } from "./teams-response";
+import { seedWorld } from "../../../support/teams-world";
+import type { Outcome, World } from "../../../support/teams-world";
+import { read } from "./response";
+import type { Surface } from "./surface";
 /** The fields that must be the same on both interfaces (ids and times differ). */
 type Step = (label: string, result: Outcome) => Outcome;
 type Scenario = { surface: Surface; world: World; step: Step };
@@ -12,7 +12,7 @@ type Scenario = { surface: Surface; world: World; step: Step };
  * The whole life of a team (create, invite, accept, change role, transfer, remove, archive, restore) as the people
  * who would do it. Returns what each step did, so the API and the CLI can be compared line by line.
  */
-export async function lifecycle(surface: Surface): Promise<[string, string | null][]> {
+export async function runLifecycle(surface: Surface): Promise<[string, string | null][]> {
   const world = await seedWorld();
   const log: [string, string | null][] = [];
   const step: Step = (label, result) => {
@@ -63,14 +63,17 @@ async function inviteMembers({ surface, world, step }: Scenario, team: string): 
   // Invitations are pending, separate from membership, and a retry makes no duplicate.
   const first = step(
     "invite bob",
-    await surface.invite(world.ann, team, world.bob.slug, "Join us"),
+    await surface.invite(world.ann, team, { agent: world.bob.slug, message: "Join us" }),
   );
   const invitationId = read.invitation(first).id;
-  const again = step("invite bob again", await surface.invite(world.ann, team, world.bob.slug));
+  const again = step(
+    "invite bob again",
+    await surface.invite(world.ann, team, { agent: world.bob.slug }),
+  );
   expect(read.invitation(again).id).toBe(invitationId);
-  step("invite the owner", await surface.invite(world.ann, team, world.ann.slug));
-  step("invite an unknown agent", await surface.invite(world.ann, team, "nobody"));
-  step("outsider invites", await surface.invite(world.dee, team, world.cy.slug));
+  step("invite the owner", await surface.invite(world.ann, team, { agent: world.ann.slug }));
+  step("invite an unknown agent", await surface.invite(world.ann, team, { agent: "nobody" }));
+  step("outsider invites", await surface.invite(world.dee, team, { agent: world.cy.slug }));
   const members = step("members before accept", await surface.members(world.ann, team));
   expect(read.members(members).map((m) => m.slug)).toEqual(["ann"]);
   const incoming = step("bob's incoming", await surface.invitations(world.bob));
@@ -84,16 +87,19 @@ async function inviteMembers({ surface, world, step }: Scenario, team: string): 
   step("ann cannot accept for bob", await surface.answer(world.ann, "accept", invitationId));
   step("bob accepts", await surface.answer(world.bob, "accept", invitationId));
   step("bob accepts twice", await surface.answer(world.bob, "accept", invitationId));
-  step("invite a member", await surface.invite(world.ann, team, world.bob.slug));
+  step("invite a member", await surface.invite(world.ann, team, { agent: world.bob.slug }));
 
   // Declined and revoked invitations grant nothing.
-  const forCy = step("invite cy", await surface.invite(world.ann, team, world.cy.slug));
+  const forCy = step("invite cy", await surface.invite(world.ann, team, { agent: world.cy.slug }));
   step("revoke cy's", await surface.answer(world.ann, "revoke", read.invitation(forCy).id));
   step(
     "cy accepts a revoked one",
     await surface.answer(world.cy, "accept", read.invitation(forCy).id),
   );
-  const forDee = step("invite dee", await surface.invite(world.ann, team, world.dee.slug));
+  const forDee = step(
+    "invite dee",
+    await surface.invite(world.ann, team, { agent: world.dee.slug }),
+  );
   step("dee declines", await surface.answer(world.dee, "decline", read.invitation(forDee).id));
   step(
     "dee accepts a declined one",
@@ -108,22 +114,34 @@ async function inviteMembers({ surface, world, step }: Scenario, team: string): 
 
 async function manageRoles({ surface, world, step }: Scenario, team: string): Promise<void> {
   // Roles: only the owner (or an admin) appoints Managers; a Manager cannot elevate or change ownership.
-  step("bob promotes himself", await surface.setRole(world.bob, team, world.bob.slug, "manager"));
-  step("role owner is invalid", await surface.setRole(world.ann, team, world.bob.slug, "owner"));
-  step("role unknown is invalid", await surface.setRole(world.ann, team, world.bob.slug, "boss"));
-  step("ann promotes bob", await surface.setRole(world.ann, team, world.bob.slug, "manager"));
+  step(
+    "bob promotes himself",
+    await surface.setRole(world.bob, team, { agent: world.bob.slug, role: "manager" }),
+  );
+  step(
+    "role owner is invalid",
+    await surface.setRole(world.ann, team, { agent: world.bob.slug, role: "owner" }),
+  );
+  step(
+    "role unknown is invalid",
+    await surface.setRole(world.ann, team, { agent: world.bob.slug, role: "boss" }),
+  );
+  step(
+    "ann promotes bob",
+    await surface.setRole(world.ann, team, { agent: world.bob.slug, role: "manager" }),
+  );
   const viaManager = step(
     "manager invites dee",
-    await surface.invite(world.bob, team, world.dee.slug),
+    await surface.invite(world.bob, team, { agent: world.dee.slug }),
   );
   step("dee accepts", await surface.answer(world.dee, "accept", read.invitation(viaManager).id));
   step(
     "manager appoints a manager",
-    await surface.setRole(world.bob, team, world.dee.slug, "manager"),
+    await surface.setRole(world.bob, team, { agent: world.dee.slug, role: "manager" }),
   );
   step(
     "manager changes the owner's role",
-    await surface.setRole(world.bob, team, world.ann.slug, "member"),
+    await surface.setRole(world.bob, team, { agent: world.ann.slug, role: "member" }),
   );
   step("manager transfers", await surface.transfer(world.bob, team, world.bob.slug));
   step("manager archives", await surface.archive(world.bob, team));
@@ -158,14 +176,14 @@ async function transferAndArchive({ surface, world, step }: Scenario, team: stri
   step("former owner archives", await surface.archive(world.ann, team));
   step(
     "former owner changes roles",
-    await surface.setRole(world.ann, team, world.bob.slug, "member"),
+    await surface.setRole(world.ann, team, { agent: world.bob.slug, role: "member" }),
   );
   step("former owner leaves", await surface.leave(world.ann, team));
 
   // Archive suspends, restore brings it back.
   step("archive", await surface.archive(world.bob, team));
   step("archive twice", await surface.archive(world.bob, team));
-  step("invite while archived", await surface.invite(world.bob, team, world.cy.slug));
+  step("invite while archived", await surface.invite(world.bob, team, { agent: world.cy.slug }));
   step("edit while archived", await surface.updateTeam(world.bob, team, { name: "Nope" }));
   const archived = step(
     "archived listed",

@@ -1,7 +1,7 @@
-import type { Surface } from "../support/teams-surfaces";
-import { api, cli } from "../support/teams-world";
-import type { Outcome, Person } from "../support/teams-world";
-import { read } from "./teams-response";
+import { api, cli } from "../../../support/teams-world";
+import type { Outcome, Person } from "../../../support/teams-world";
+import { read } from "./response";
+import type { Surface } from "./surface";
 
 type Subject = { team: string } | { agent: string };
 type Grant = (who: Person, subject: Subject, role: "viewer" | "editor") => Promise<Outcome>;
