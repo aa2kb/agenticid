@@ -10,7 +10,7 @@ Use Node 24.22 or later on the 24 line, or 26.12 or later, and pnpm 12.29.0. Sta
 In `frontend/config.json`, set `apiUrl` to `https://app.agenticid.cloud` and keep `clerkPublishableKey` empty. Start the listener from the repository root.
 
 ```sh
-node scripts/serve-console.mjs
+node scripts/serve-console.ts
 ```
 
 Visit [the local demo](http://127.0.0.1:4180/demo). This mode reads public sample pages and health from the configured backend. It blocks writes and sends no credentials. A plain static server cannot provide page data.
@@ -21,7 +21,7 @@ Use a clean server checkout. Install dependencies, register the routes that prov
 
 ```sh
 pnpm install --frozen-lockfile
-node scripts/enable-console.mjs
+node scripts/enable-console.ts
 pnpm run db:migrate
 pnpm run dev
 ```

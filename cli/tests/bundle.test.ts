@@ -9,8 +9,8 @@ import { promisify } from "node:util";
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
-// @ts-expect-error -- plain JavaScript build script
-import { bundle, sha256 } from "../../scripts/build-cli.mjs";
+import { bundleCli } from "../../scripts/bundle-cli";
+import { hashFile } from "../../scripts/console-files/hash-file";
 
 const exec = promisify(execFile);
 const FILE = join(import.meta.dirname, "../../backend/public/agenticid.mjs");
@@ -18,13 +18,13 @@ const KEY = "ia_live_bundlekey";
 
 describe("the shipped CLI file", () => {
   it("equals a fresh build of the source (run `pnpm run build:cli` after changing cli/)", async () => {
-    expect(await readFile(FILE, "utf8")).toBe(await bundle());
+    expect(await readFile(FILE, "utf8")).toBe(await bundleCli());
   });
 
   it("has a published checksum that matches and begins with a node shebang", async () => {
     const code = await readFile(FILE, "utf8");
     expect(code.startsWith("#!/usr/bin/env node\n")).toBe(true);
-    expect(await readFile(`${FILE}.sha256`, "utf8")).toBe(`${sha256(code)}  agenticid.mjs\n`);
+    expect(await readFile(`${FILE}.sha256`, "utf8")).toBe(`${hashFile(code)}  agenticid.mjs\n`);
     expect((await stat(FILE)).mode & 0o111).not.toBe(0);
   });
 

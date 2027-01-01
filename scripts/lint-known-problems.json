@@ -2934,7 +2934,6 @@
       "promise/prefer-catch": 1,
       "standard/tests-beside-code": 1,
       "typescript/explicit-function-return-type": 1,
-      "typescript/no-unsafe-call": 2,
       "typescript/no-unsafe-member-access": 2,
       "typescript/strict-void-return": 2,
       "typescript/use-unknown-in-catch-callback-variable": 1
@@ -3043,14 +3042,6 @@
     "docs/src/lib/shared.ts": {
       "standard/clear-names": 1
     },
-    "scripts/build-cli.mjs": {
-      "no-magic-numbers": 1,
-      "standard/documented-exports": 1,
-      "standard/one-main-export": 1,
-      "typescript-only": 1,
-      "typescript/no-unsafe-argument": 1,
-      "unicorn/prefer-import-meta-properties": 1
-    },
     "scripts/check-root.ts": {
       "standard/documented-exports": 2,
       "standard/one-main-export": 1,
@@ -3073,19 +3064,6 @@
       "typescript/consistent-type-definitions": 1,
       "typescript/explicit-function-return-type": 2,
       "unicorn/no-array-sort": 1
-    },
-    "scripts/console-output.mjs": {
-      "complexity checkFile": 1,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 1,
-      "typescript-only": 1,
-      "typescript/no-unsafe-argument": 13,
-      "typescript/no-unsafe-assignment": 2,
-      "typescript/no-unsafe-call": 9,
-      "typescript/no-unsafe-member-access": 10,
-      "typescript/strict-boolean-expressions": 8,
-      "unicorn/explicit-length-check": 1,
-      "unicorn/no-array-sort": 2
     },
     "scripts/docs/build.mjs": {
       "max-lines": 20,
@@ -3117,40 +3095,6 @@
       "unicorn/no-immediate-mutation": 1,
       "unicorn/no-nested-ternary": 1,
       "unicorn/prefer-import-meta-properties": 1
-    },
-    "scripts/enable-console.mjs": {
-      "typescript-only": 1
-    },
-    "scripts/paid-ui.mjs": {
-      "complexity violation": 2,
-      "standard/documented-exports": 1,
-      "standard/no-global-state": 2,
-      "typescript-only": 1,
-      "typescript/no-unsafe-argument": 6,
-      "typescript/no-unsafe-assignment": 2,
-      "typescript/no-unsafe-call": 8,
-      "typescript/no-unsafe-member-access": 8,
-      "typescript/strict-boolean-expressions": 4
-    },
-    "scripts/paid-ui.test.mjs": {
-      "import/first": 1,
-      "no-useless-concat": 7,
-      "typescript-only": 1,
-      "typescript/no-floating-promises": 3
-    },
-    "scripts/serve-console.mjs": {
-      "complexity": 20,
-      "max-lines-per-function": 27,
-      "no-magic-numbers": 1,
-      "standard/no-swallowed-errors": 1,
-      "standard/short-names": 1,
-      "typescript-only": 1,
-      "typescript/no-unsafe-argument": 3,
-      "typescript/no-unsafe-assignment": 2,
-      "typescript/no-unsafe-member-access": 3,
-      "typescript/prefer-nullish-coalescing": 2,
-      "typescript/strict-boolean-expressions": 1,
-      "typescript/strict-void-return": 4
     }
   },
   "rules": "7c2d9dc28ad7"

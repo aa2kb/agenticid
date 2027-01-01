@@ -14,11 +14,6 @@
     "rule": "no-control-regex",
     "reason": "the NUL marks are this function's own placeholders for code"
   },
-  {
-    "file": "cli/tests/bundle.test.ts",
-    "rule": "@ts-expect-error",
-    "reason": "plain JavaScript build script"
-  },
   { "file": "frontend/**", "rule": "ignored-files", "reason": "Build output or generated types" },
   {
     "file": "backend/public/**",

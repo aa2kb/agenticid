@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-node --test scripts/paid-ui.test.mjs scripts/check-workflows.test.ts
-node scripts/paid-ui.mjs
+node --test 'scripts/*.test.ts' 'scripts/{console-files,console-server,paid-code}/*.test.ts'
+node scripts/paid-ui.ts
 node scripts/check-root.ts
 node scripts/check-workflows.ts
 pnpm install --frozen-lockfile

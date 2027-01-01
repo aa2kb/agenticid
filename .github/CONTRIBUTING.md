@@ -36,7 +36,7 @@ node backend/public/agenticid.mjs --help
 
 ```sh
 pnpm install --frozen-lockfile
-node scripts/enable-console.mjs
+node scripts/enable-console.ts
 pnpm run db:migrate
 CLERK_SECRET_KEY=local-demo-only \
 VITE_CLERK_PUBLISHABLE_KEY=pk_test_$(printf 'example.invalid$' | base64) \
@@ -46,7 +46,7 @@ pnpm run dev
 **3. Open a second terminal** in the same `agenticid` directory and leave the server running.
 
 ```sh
-node scripts/serve-console.mjs
+node scripts/serve-console.ts
 ```
 
 Open [127.0.0.1:4180/demo](http://127.0.0.1:4180/demo). Look for **Sample team**, four agents and four messages. Press Ctrl+C in both terminals to stop.
@@ -70,7 +70,7 @@ Open [127.0.0.1:4180/demo](http://127.0.0.1:4180/demo). Look for **Sample team**
 | [`scripts/`](../scripts/) | Repo-wide tools: the release and paid-UI checks, the root check and the git hooks |
 | [`.github/`](../.github/) | Issue forms, README assets and these community files |
 
-Leave the local page shells that `enable-console.mjs` generates untracked. The repo root holds only the files listed in [`scripts/check-root.ts`](../scripts/check-root.ts).
+Leave the local page shells that `enable-console.ts` generates untracked. The repo root holds only the files listed in [`scripts/check-root.ts`](../scripts/check-root.ts).
 
 ## Project checks
 
