@@ -74,15 +74,19 @@ export type Context = {
   fail: (code: string, message: string, exit: number) => never;
 };
 
+type Cooldown = { nextAllowedAt: string; serverTime: string; retryAfter: number };
+
 /** Thrown to stop with an exit code; main.ts prints the error JSON on stderr. */
 export class CliError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    readonly exit: number,
-    readonly cooldown?: { nextAllowedAt: string; serverTime: string; retryAfter: number },
-  ) {
+  readonly code: string;
+  readonly exit: number;
+  readonly cooldown: Cooldown | undefined;
+
+  constructor(code: string, message: string, exit: number, cooldown?: Cooldown) {
     super(message);
+    this.code = code;
+    this.exit = exit;
+    this.cooldown = cooldown;
   }
 }
 

@@ -18,7 +18,7 @@ export function profile(user: RemoteUser): ClerkProfile {
     typeof user.banned !== "boolean" ||
     typeof user.locked !== "boolean"
   ) {
-    throw Error("Incomplete Clerk profile");
+    throw new Error("Incomplete Clerk profile");
   }
   return {
     clerkUserId: user.id,

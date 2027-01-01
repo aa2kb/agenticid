@@ -199,13 +199,13 @@ const app = new Hono()
   .get("/sign-in", route(signInPage.loader as Handler) as never);
 
 type Options = {
-  origin?: string;
-  bearer?: string;
-  cookie?: string;
-  document?: boolean;
-  method?: "POST" | "PATCH" | "PUT" | "DELETE";
-  body?: string | Uint8Array;
-  headers?: Record<string, string>;
+  origin?: string | undefined;
+  bearer?: string | undefined;
+  cookie?: string | undefined;
+  document?: boolean | undefined;
+  method?: "POST" | "PATCH" | "PUT" | "DELETE" | undefined;
+  body?: string | Uint8Array | undefined;
+  headers?: Record<string, string> | undefined;
 };
 
 /** Sends a request. `origin`: another host than the app's; `bearer`: Authorization token; `cookie`: __session token; `document`: a browser page load. */
@@ -225,5 +225,9 @@ export function request(
     headers.set("accept", "text/html");
     headers.set("sec-fetch-dest", "document");
   }
-  return app.request(`${origin}${path}`, { headers, method, body: body as BodyInit | undefined });
+  return app.request(`${origin}${path}`, {
+    headers,
+    ...(method ? { method } : {}),
+    ...(body === undefined ? {} : { body: body as BodyInit }),
+  });
 }

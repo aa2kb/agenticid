@@ -33,7 +33,7 @@ async function complete<T extends { id: string }>(page: (offset: number) => Prom
       expected !== totalCount ||
       data.length !== Math.min(100, totalCount - found.size)
     ) {
-      throw Error("Incomplete directory");
+      throw new Error("Incomplete directory");
     }
     for (const row of data) {
       if (!row.id || found.has(row.id)) throw new Error("Duplicate directory page");
@@ -73,15 +73,17 @@ export async function reconcile(instanceId: string, api = source()) {
   const active: Member[] = [];
   for (const { id } of known) {
     if (id && !people.has(id)) {
-      if (await lookup(id, () => api.users.getUser(id))) throw Error("Missing user in snapshot");
+      if (await lookup(id, () => api.users.getUser(id)))
+        throw new Error("Missing user in snapshot");
       gone.push(id);
     }
   }
   const ids = new Set([...linked, ...stored].map((o) => o.id));
   for (const id of ids) {
     if (id && !groups.has(id)) {
-      if (await lookup(id, () => api.organizations.getOrganization({ organizationId: id })))
+      if (await lookup(id, () => api.organizations.getOrganization({ organizationId: id }))) {
         throw Error("Missing organization in snapshot");
+      }
       closed.push(id);
     }
   }
@@ -93,12 +95,12 @@ export async function reconcile(instanceId: string, api = source()) {
         organizationId: orgId,
         limit: 100,
         offset,
-        userId,
+        ...(userId ? { userId } : {}),
       });
     const page = await complete(list);
     for (const m of page.values()) {
       if (m.organization.id !== orgId || !m.publicUserData?.userId || !m.updatedAt) {
-        throw Error("Incomplete membership");
+        throw new Error("Incomplete membership");
       }
       active.push({
         id: m.id,
@@ -113,7 +115,7 @@ export async function reconcile(instanceId: string, api = source()) {
       if (row.orgId === orgId && !page.has(row.id)) {
         // Clerk exposes memberships as a collection. Confirm the exact user and organization a second time.
         const exact = await complete((offset) => list(offset, [row.clerkUserId]));
-        if (exact.has(row.id)) throw Error("Missing member in snapshot");
+        if (exact.has(row.id)) throw new Error("Missing member in snapshot");
         removed.push(row);
       }
     }

@@ -19,7 +19,7 @@ import { hashKey, newKeySecret, shownPrefix } from "./secret";
 
 export type IssuedKey = { key: string; apiKey: ApiKeyInfo };
 type Target = Pick<typeof agents.$inferSelect, "id" | "status" | "role">;
-export type Options = { name?: string; role?: Target["role"] };
+export type Options = { name?: string | undefined; role?: Target["role"] | undefined };
 
 export function roleChange(author: Author, agent: Target, role: Target["role"], at = new Date()) {
   if (agent.status !== "active") {

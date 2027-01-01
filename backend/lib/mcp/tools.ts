@@ -112,7 +112,7 @@ async function attachment(
   }
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x80_00) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x80_00));
   }
   return {
     data: { filename, sizeBytes: bytes.length, encoding: "base64", content: btoa(binary) },

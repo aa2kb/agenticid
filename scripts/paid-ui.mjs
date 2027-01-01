@@ -46,7 +46,7 @@ export function violation(file, bytes) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.chdir(fileURLToPath(new URL("..", import.meta.url))); // the repo root, whatever folder it runs from
   if (hashes.size < 400 || fingerprints.some((h) => !/^[a-f0-9]{64}$/.test(h))) {
-    throw Error("Invalid inventory");
+    throw new Error("Invalid inventory");
   }
   const files = execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" })
     .split("\0")

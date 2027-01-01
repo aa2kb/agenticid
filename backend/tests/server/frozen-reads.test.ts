@@ -182,7 +182,7 @@ it("freezes all 42 tables across every GET, read-only MCP tool and a real git fe
       ref,
     };
     function fill(pattern: string) {
-      const url = pattern.replaceAll(/\{(\w+)\}/g, (s, k: string, i: number) =>
+      const url = pattern.replaceAll(/\{(\w+)\}/g, (_match, k: string, i: number) =>
         k === "id"
           ? (ids[
               pattern
@@ -193,7 +193,7 @@ it("freezes all 42 tables across every GET, read-only MCP tool and a real git fe
           : (values[k] ?? "missing"),
       );
       if (url.endsWith("/search")) {
-        return url + "?query=invoice" + (url.startsWith("/api/") ? "&agent=boss" : "");
+        return `${url}?query=invoice${url.startsWith("/api/") ? "&agent=boss" : ""}`;
       }
       if (url.includes("/items/")) return `${url}?ref=${encodeURIComponent(ref)}`;
       if (/^\/api\/(drives|databases|tasks)$/.test(url)) return `${url}?agent=boss`;
@@ -236,7 +236,7 @@ it("freezes all 42 tables across every GET, read-only MCP tool and a real git fe
               : [];
       if (targets.length === 0) {
         targets.push(
-          fill(route.replace(/\[\.\.\.\w+\]/g, "agent/boss").replace(/\[(\w+)\]/g, "{$1}")),
+          fill(route.replaceAll(/\[\.\.\.\w+\]/g, "agent/boss").replaceAll(/\[(\w+)\]/g, "{$1}")),
         );
       }
       for (const url of targets) {

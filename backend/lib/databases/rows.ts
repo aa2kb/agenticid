@@ -36,8 +36,9 @@ const num = (v: unknown) => Number(v);
 const toApiRow = (table: TableDef, row: Row, only?: Set<string>): ApiRow => {
   const data: Record<string, Shown> = {};
   for (const f of table.fields) {
-    if (!f.archived && (!only || only.has(f.key)) && f.key in row)
+    if (!f.archived && (!only || only.has(f.key)) && f.key in row) {
       data[f.key] = showValue(f, row[f.key]);
+    }
   }
   return {
     id: String(row.id),
@@ -152,11 +153,12 @@ async function checkReferences(
     );
     const allowed = new Set(roles.filter(([, role]) => role).map(([id]) => id));
     for (const [key, id] of people) {
-      if (!allowed.has(id))
+      if (!allowed.has(id)) {
         throw invalid(
           `${key}: ${id} has no access to this database, so it cannot be named here. Share the database with it first`,
           "invalid_value",
         );
+      }
     }
   }
   for (const [key, rel] of relations) {
@@ -170,8 +172,9 @@ async function checkReferences(
           },
         ])
       )[0]!;
-    if (target.length === 0)
+    if (target.length === 0) {
       throw invalid(`${key}: no row ${rel.id} in ${rel.table}`, "invalid_value");
+    }
   }
 }
 
@@ -282,7 +285,7 @@ export async function updateRow(
   databaseId: string,
   tableKey: string,
   rowId: string,
-  input: { data: Record<string, unknown>; version?: number },
+  input: { data: Record<string, unknown>; version?: number | undefined },
 ): Promise<ApiRow> {
   const opened = await openDatabase(who, databaseId);
   need(opened.role, "editor", "Changing rows");
@@ -398,14 +401,14 @@ export async function archiveRow(
 // --- Listing: search, filters, sorting, paging --------------------------------------------------------------------------
 
 export type RowQuery = {
-  limit?: number;
-  cursor?: string;
-  q?: string;
-  sort?: string;
-  filter?: string[];
-  fields?: string[];
-  archived?: boolean;
-  ids?: string[];
+  limit?: number | undefined;
+  cursor?: string | undefined;
+  q?: string | undefined;
+  sort?: string | undefined;
+  filter?: string[] | undefined;
+  fields?: string[] | undefined;
+  archived?: boolean | undefined;
+  ids?: string[] | undefined;
 };
 export type RowPage = {
   rows: ApiRow[];

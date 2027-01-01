@@ -48,19 +48,20 @@ export const searchCommands: Command[] = [
         answer,
         () =>
           `Searching ${answer.scope.label}\n${
-            answer.results.length
-              ? table(
-                  answer.results.map((r: Json) => [
-                    r.typeLabel,
-                    clip(r.title, 40),
-                    clip(r.path.map((p: Json) => p.label).join(" > "), 40),
-                    r.date ? when(r.date) : "",
-                    r.url,
-                  ]),
-                  ["TYPE", "TITLE", "IN", "CHANGED", "LINK"],
-                ) +
-                answer.results.map((r: Json) => `\n${clip(r.title, 40)}: ${r.snippet}`).join("") +
-                "\n"
+            answer.results.length > 0
+              ? `${
+                  table(
+                    answer.results.map((r: Json) => [
+                      r.typeLabel,
+                      clip(r.title, 40),
+                      clip(r.path.map((p: Json) => p.label).join(" > "), 40),
+                      r.date ? when(r.date) : "",
+                      r.url,
+                    ]),
+                    ["TYPE", "TITLE", "IN", "CHANGED", "LINK"],
+                  ) +
+                  answer.results.map((r: Json) => `\n${clip(r.title, 40)}: ${r.snippet}`).join("")
+                }\n`
               : "No results\n"
           }${answer.next ? `More: --cursor ${answer.next}\n` : ""}`,
       );

@@ -227,7 +227,6 @@ const FORWARDED = ["accept", "content-type", "content-encoding", "git-protocol",
 
 async function proxy(
   request: Request,
-  url: URL,
   repoId: string,
   endpoint: string,
   service: Service,
@@ -292,7 +291,7 @@ export async function gitResponse(request: Request): Promise<Response> {
   try {
     return (
       (await authorize(secret, repoId, service)) ??
-      (await proxy(request, url, repoId, endpoint, service))
+      (await proxy(request, repoId, endpoint, service))
     );
   } catch (error) {
     if (error instanceof ApiProblem) return refuse(error.status, `AgenticID: ${error.message}`);

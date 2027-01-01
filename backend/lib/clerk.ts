@@ -14,9 +14,9 @@ export type ClerkKeys = {
   secretKey: string;
   publishableKey: string;
   /** PEM public key of the instance: verifies tokens without fetching the JWKS (tests use their own). */
-  jwtKey?: string;
+  jwtKey?: string | undefined;
   /** Origins allowed in the token's azp claim. Undefined = not checked (local development). */
-  authorizedParties?: string[];
+  authorizedParties?: string[] | undefined;
 };
 
 export type ClerkResult =
@@ -31,10 +31,10 @@ export async function authenticate(request: Request, keys: ClerkKeys): Promise<C
     const clerk = createClerkClient({
       secretKey: keys.secretKey,
       publishableKey: keys.publishableKey,
-      jwtKey: keys.jwtKey,
+      ...(keys.jwtKey ? { jwtKey: keys.jwtKey } : {}),
     });
     const state = await clerk.authenticateRequest(request, {
-      authorizedParties: keys.authorizedParties,
+      ...(keys.authorizedParties ? { authorizedParties: keys.authorizedParties } : {}),
       acceptsToken: "session_token",
     });
     if (state.status === "handshake") return { kind: "handshake", headers: state.headers };

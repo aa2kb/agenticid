@@ -92,10 +92,9 @@ export const workspaceCommands: Command[] = [
       const slug = pos(c, 0)!;
       if (!bool(c, "yes")) {
         throw usage(
-          currentSlug +
-            " → " +
-            slug +
-            ". All old agent addresses stop receiving mail. Confirm with --yes",
+          `${currentSlug} → ${
+            slug
+          }. All old agent addresses stop receiving mail. Confirm with --yes`,
         );
       }
       await request(c, "address", { currentSlug, slug, confirm: true });

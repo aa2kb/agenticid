@@ -119,7 +119,7 @@ const bodyFlags: Flag[] = [
   },
 ];
 
-function sentLine(c: Context, answer: Json) {
+function sentLine(answer: Json) {
   const m = answer.message;
   const rejected = (answer.rejected ?? []) as { address: string; code: string }[];
   let out = `Sent ${m.id} to ${people(m.to)}${m.cc.length > 0 ? ` (cc ${people(m.cc)})` : ""}\nThread ${m.threadId}\n`;
@@ -352,7 +352,7 @@ const base: Command[] = [
         ...(await bodyOf(c)),
       };
       const answer = (await c.call("POST", "/v1/me/messages", payload)) as Json;
-      show(c, answer, () => sentLine(c, answer));
+      show(c, answer, () => sentLine(answer));
     },
   },
   {
@@ -368,7 +368,7 @@ const base: Command[] = [
     run: async (c) => {
       const payload = { replyAll: bool(c, "all"), ...(await bodyOf(c)) };
       const answer = (await c.call("POST", `/v1/me/messages/${enc(c, 0)}/reply`, payload)) as Json;
-      show(c, answer, () => sentLine(c, answer));
+      show(c, answer, () => sentLine(answer));
     },
   },
   {

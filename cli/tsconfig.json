@@ -1,8 +1,5 @@
 {
-  "extends": "../tsconfig.base.json",
-  "compilerOptions": {
-    "types": ["node"],
-    "paths": { "@/lib/*": ["../backend/lib/shared/*"] }
-  },
-  "include": ["src", "tests"]
+  "extends": ["../tsconfig.base.json", "../scripts/lint/tsconfig.strict.json"],
+  "compilerOptions": { "types": ["node"], "paths": { "@/lib/*": ["../backend/lib/shared/*"] } },
+  "include": ["vitest.config.ts", "src", "tests"]
 }

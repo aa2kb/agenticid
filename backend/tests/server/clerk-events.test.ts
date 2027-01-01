@@ -84,7 +84,7 @@ function signed(
     instance?: string;
     age?: number;
     tamper?: boolean;
-    timestamp?: number;
+    timestamp?: number | undefined;
     url?: string;
   } = {},
 ) {
@@ -94,8 +94,8 @@ function signed(
     timestamp: changes.timestamp ?? Date.now(),
     instance_id: changes.instance ?? instance,
   });
-  const id = `msg_${crypto.randomUUID()}`,
-    ts = String(Math.floor(Date.now() / 1000) - (changes.age ?? 0));
+  const id = `msg_${crypto.randomUUID()}`;
+  const ts = String(Math.floor(Date.now() / 1000) - (changes.age ?? 0));
   const sig = createHmac("sha256", key).update([id, ts, text].join(".")).digest("base64");
   return new Request(changes.url ?? url, {
     method: "POST",
@@ -227,7 +227,7 @@ it("closes sessions and Git tokens atomically without reviving credentials on un
   await expect(mint()).rejects.toThrow();
   await send("user.updated", data(id, start + 600));
   expect(await me()).toBe(401);
-  expect((await db.select().from(repoTokens))[0].revokedAt).toBeTruthy();
+  expect((await db.select().from(repoTokens))[0]?.revokedAt).toBeTruthy();
   await mint();
   await send("user.deleted", { id }, start + 700);
   await send("user.updated", data(id, start + 800));
@@ -240,7 +240,7 @@ it("closes sessions and Git tokens atomically without reviving credentials on un
   });
   await send("user.created", data(newId));
   expect((await findUser(newId))!.id).not.toBe(owner.id);
-  expect((await db.select().from(repos))[0].ownerId).toBe(owner.id);
+  expect((await db.select().from(repos))[0]?.ownerId).toBe(owner.id);
 });
 it("follows org and role changes, handles removal out of order and suspends the workspace without deleting it", async () => {
   const id = "org_change";
@@ -278,8 +278,8 @@ it("follows org and role changes, handles removal out of order and suspends the 
   expect(
     (await db.select().from(workspaces).where(eq(workspaces.clerkOrgId, id)))[0],
   ).toMatchObject({ status: "suspended", name: "Renamed" });
-  expect((await db.select().from(clerkOrganizations))[0].deletedAt).toBeTruthy();
-  expect((await db.select().from(clerkMemberships))[0].deletedAt).toBeTruthy();
+  expect((await db.select().from(clerkOrganizations))[0]?.deletedAt).toBeTruthy();
+  expect((await db.select().from(clerkMemberships))[0]?.deletedAt).toBeTruthy();
 });
 it("closes every membership with its organization and never reopens one from a late or repeated event", async () => {
   await db.delete(clerkMemberships);
@@ -296,7 +296,7 @@ it("closes every membership with its organization and never reopens one from a l
   await send("user.created", data("user_one"));
   for (const org of [gone, kept]) await send("organization.created", org);
   for (const user of ["user_one", "user_two", "user_three"]) {
-    await send("organizationMembership.created", member("orgmem_" + user, user, gone));
+    await send("organizationMembership.created", member(`orgmem_${user}`, user, gone));
   }
   await send("organizationMembership.created", member("orgmem_kept", "user_one", kept));
   const rows = async () =>
@@ -356,13 +356,13 @@ it("keeps the organization open when closing its memberships fails", async () =>
   expect((await clerkEvent(signed("organization.deleted", { id: org.id }))).status).toBe(503);
   expect(
     (await db.select().from(clerkOrganizations).where(eq(clerkOrganizations.id, org.id)))[0]
-      .deletedAt,
+      ?.deletedAt,
   ).toBeNull();
   await send("organization.deleted", { id: org.id });
   expect(await membership("user_one", org.id)).toBeNull();
   expect(
     (await db.select().from(clerkMemberships).where(eq(clerkMemberships.orgId, org.id)))[0]
-      .deletedAt,
+      ?.deletedAt,
   ).toBeTruthy();
 });
 it("links an unclaimed email once and never relinks a claimed user", async () => {

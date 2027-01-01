@@ -298,7 +298,7 @@ export const configCommands: Command[] = [
               (i) => `Imported ${i.from} as workspace ${i.workspace}, agent ${i.agent}`,
             ),
             ...skipped.map((s) => `Skipped ${s.from}: ${s.reason}`),
-            imported.length || skipped.length
+            imported.length > 0 || skipped.length > 0
               ? `The old file is unchanged. Saved to ${configPath(c.io)}`
               : "No older sign-ins to import",
           ].join("\n")}\n`,

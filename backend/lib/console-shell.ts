@@ -127,7 +127,7 @@ export async function consoleShell(c: CloudContext, path: string) {
       return { console, q: (q.q ?? "").slice(0, 200), scope: (q.in ?? "").slice(0, 600) };
     }
     default: {
-      if (path.startsWith("/agents/"))
+      if (path.startsWith("/agents/")) {
         return {
           console,
           slug: c.req.param("slug"),
@@ -135,6 +135,7 @@ export async function consoleShell(c: CloudContext, path: string) {
           reports: [],
           keys: admin ? [] : null,
         };
+      }
       if (path.startsWith("/items/")) return { ...base, itemRef: c.req.param("ref") ?? "" };
       if (path.startsWith("/repositories/")) return { console, repo: c.req.param("id") };
       return { console };

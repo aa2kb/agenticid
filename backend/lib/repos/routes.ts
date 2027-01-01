@@ -73,7 +73,7 @@ export function repoRoutes(
   prefix: string,
   identify: MiddlewareHandler<ApiEnv>,
   documented: boolean,
-) {
+): OpenAPIHono<ApiEnv> {
   const route = <const R extends Parameters<typeof routeWith>[2]>(r: R) =>
     routeWith(identify, documented, r);
   const p = (path: string) => `${prefix}/repos${path}`;

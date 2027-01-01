@@ -18,7 +18,7 @@ export default function DefaultSearchDialog(props: SharedProps) {
   const search = useStaticSearch({
     // The site lives under /docs (next.config.mjs basePath); fumadocs-core does not add it.
     from: "/docs/api/search",
-    locale,
+    ...(locale ? { locale } : {}),
   });
 
   return (

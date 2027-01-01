@@ -329,14 +329,14 @@ export async function run(argv: string[], io: Io): Promise<number> {
     return EXIT.ok;
   } catch (error) {
     if (error instanceof CliError) {
-      if (error.cooldown)
+      if (error.cooldown) {
         io.err(
           JSON.stringify({
             error: { code: error.code, message: error.message },
             ...error.cooldown,
           }) + "\n",
         );
-      else emit({ code: error.code, message: error.message });
+      } else emit({ code: error.code, message: error.message });
       return error.exit;
     }
     emit({

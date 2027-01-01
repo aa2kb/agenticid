@@ -53,8 +53,8 @@ export function checkWorkflow(text: string): Problem[] {
 
   // The jobs map ends at the next top-level key.
   let end = lines.length;
-  for (let i = start + 1; i < lines.length; i++) {
-    if (!isBlank(lines[i]) && indentOf(lines[i]) === 0) {
+  for (const [i, line] of lines.entries()) {
+    if (i > start && !isBlank(line) && indentOf(line) === 0) {
       end = i;
       break;
     }
@@ -81,7 +81,7 @@ export function checkWorkflow(text: string): Problem[] {
     for (const line of inner.filter((line) => indentOf(line.text) === propIndent)) {
       const match = /^([\w-]+):\s*(.*)$/.exec(line.text.trim());
       if (!match) continue;
-      const [, key, rest] = match;
+      const [, key = "", rest = ""] = match;
       props.set(key, { value: rest.replace(/(^|\s)#.*$/, "").trim(), number: line.number });
     }
 

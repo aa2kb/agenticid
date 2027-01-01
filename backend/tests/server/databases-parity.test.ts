@@ -2253,8 +2253,9 @@ describe("coverage", () => {
     expect(Object.keys(COVERED)).toHaveLength(34);
     expect([...new Set(Object.values(COVERED))].sort()).toEqual([...SURFACE_METHODS].sort());
     for (const surface of databasesSurfaces) {
-      for (const method of Object.values(COVERED))
+      for (const method of Object.values(COVERED)) {
         expect(typeof surface[method], `${surface.name}.${String(method)}`).toBe("function");
+      }
     }
   });
 

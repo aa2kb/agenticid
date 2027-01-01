@@ -250,7 +250,7 @@ async function createBatch(
 
 export async function createDatabase(
   who: Who,
-  input: { name: string; description?: string; teamId?: string | null },
+  input: { name: string; description?: string | undefined; teamId?: string | null | undefined },
 ): Promise<DatabaseInfo> {
   const name = cleanName(input.name, DATABASE_NAME_MAX);
   if (!name.ok) throw new ApiProblem(400, "invalid_input", name.message);
@@ -453,7 +453,7 @@ export async function databaseInfo(
 export async function updateDatabase(
   who: Who,
   databaseId: string,
-  input: { name?: string; description?: string },
+  input: { name?: string | undefined; description?: string | undefined },
 ): Promise<DatabaseInfo> {
   const { database, role } = await openDatabase(who, databaseId);
   if (!can.manage(role)) {

@@ -97,7 +97,7 @@ async function roster(
 export async function listMembers(
   caller: Caller,
   teamId: string,
-  query: { q?: string; cursor?: string; limit?: number },
+  query: { q?: string | undefined; cursor?: string | undefined; limit?: number | undefined },
 ) {
   const { team } = await openTeam(caller, teamId);
   const q = query.q?.trim().toLowerCase();

@@ -46,7 +46,7 @@ async function replay(key: string) {
       saved.workspaceId !== recipient.workspaceId ||
       saved.agentId !== recipient.agentId
     ) {
-      throw Error("Delivery owner changed");
+      throw new Error("Delivery owner changed");
     }
   } else {
     const current = await findRecipient(envelope.to);
@@ -56,7 +56,7 @@ async function replay(key: string) {
       current.agentId !== recipient.agentId ||
       current.workspaceId !== recipient.workspaceId
     ) {
-      throw Error("Delivery needs recipient review");
+      throw new Error("Delivery needs recipient review");
     }
     const raw = bytes.slice(boundary + 1).buffer;
     await storeMail(recipient, envelope, raw, await parseMail(raw), new Date(at), id);

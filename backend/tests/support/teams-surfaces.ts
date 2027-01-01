@@ -22,7 +22,7 @@ export type Surface = {
   members: (
     who: Who,
     team: string,
-    opts?: { q?: string; limit?: number; cursor?: string },
+    opts?: { q?: string; limit?: number; cursor?: string | undefined },
   ) => Promise<Outcome>;
   setRole: (who: Who, team: string, agent: string, role: string) => Promise<Outcome>;
   removeMember: (who: Who, team: string, agent: string) => Promise<Outcome>;

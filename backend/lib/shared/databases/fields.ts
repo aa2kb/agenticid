@@ -195,8 +195,9 @@ export function cleanSettings(
     relation: ["table"],
   };
   for (const key of Object.keys(input)) {
-    if (!allowed[type].includes(key))
+    if (!allowed[type].includes(key)) {
       return bad(`${key} is not a setting of ${TYPE_LABELS[type]} fields`);
+    }
   }
   const int = (key: string, low: number, high: number) => {
     const value = input[key];
@@ -246,8 +247,9 @@ export function cleanSettings(
   }
   if (type === "single_select") {
     const options = input.options;
-    if (!Array.isArray(options) || options.length === 0)
+    if (!Array.isArray(options) || options.length === 0) {
       return bad("options needs at least one option");
+    }
     if (options.length > LIMITS.optionsMax) {
       return bad(`A select can have up to ${LIMITS.optionsMax} options`);
     }

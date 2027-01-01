@@ -1,37 +1,23 @@
 {
   "extends": [
     "./.void/tsconfig.json",
-    "../tsconfig.base.json"
+    "../tsconfig.base.json",
+    "../scripts/lint/tsconfig.strict.json"
   ],
   "compilerOptions": {
     "jsx": "react-jsx",
-    "types": [
-      "void/env",
-      "vite/client",
-      "node"
-    ],
+    "types": ["void/env", "vite/client", "node"],
     "paths": {
-      "void/db": [
-        "./.void/db.d.ts"
-      ],
-      "@schema": [
-        "./db/schema.ts"
-      ],
-      "@schema/*": [
-        "./db/schema/*"
-      ],
-      "void/routes": [
-        "./.void/routes.d.ts"
-      ],
-      "@/server/*": [
-        "./lib/*"
-      ],
-      "@/lib/*": [
-        "./lib/shared/*"
-      ]
+      "void/db": ["./.void/db.d.ts"],
+      "@schema": ["./db/schema.ts"],
+      "@schema/*": ["./db/schema/*"],
+      "void/routes": ["./.void/routes.d.ts"],
+      "@/server/*": ["./lib/*"],
+      "@/lib/*": ["./lib/shared/*"]
     }
   },
   "include": [
+    "crons",
     "env.ts",
     "void.config.ts",
     "vite.config.ts",
@@ -45,9 +31,5 @@
     "tests",
     "scripts"
   ],
-  "files": [
-    "./.void/routes.d.ts",
-    "./.void/db.d.ts",
-    "./.void/env.d.ts"
-  ]
+  "files": ["./.void/routes.d.ts", "./.void/db.d.ts", "./.void/env.d.ts"]
 }

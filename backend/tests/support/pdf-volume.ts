@@ -32,7 +32,7 @@ export function volume(control = false) {
   }
   add("<< /Type /Catalog /Pages 2 0 R >>");
   add(
-    `<< /Type /Pages /Kids [${pages.map((_, i) => i * 2 + 5 + " 0 R").join(" ")}] /Count ${
+    `<< /Type /Pages /Kids [${pages.map((_, i) => `${i * 2 + 5} 0 R`).join(" ")}] /Count ${
       pages.length
     } >>`,
   );
@@ -47,7 +47,7 @@ export function volume(control = false) {
   });
   const start = body.length;
   body += `xref\n0 ${offsets.length + 1}\n0000000000 65535 f \n${offsets
-    .map((n) => String(n).padStart(10, "0") + " 00000 n \n")
+    .map((n) => `${String(n).padStart(10, "0")} 00000 n \n`)
     .join("")}trailer\n<< /Size ${offsets.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
   return new TextEncoder().encode(body);
 }

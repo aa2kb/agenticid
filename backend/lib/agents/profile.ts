@@ -643,7 +643,11 @@ async function collect(
 export async function listActivity(
   caller: Caller,
   ref: string,
-  query: { type?: ActivityType; cursor?: string; limit?: number },
+  query: {
+    type?: ActivityType | undefined;
+    cursor?: string | undefined;
+    limit?: number | undefined;
+  },
 ) {
   const agent = await subjectOf(caller, ref);
   const events = await collect(caller, agent, query.type ? [query.type] : ACTIVITY_TYPES);
@@ -675,7 +679,7 @@ export async function activityCounts(caller: Caller, ref: string) {
 export async function setAvatar(
   caller: Caller,
   ref: string,
-  input: Partial<Avatar>,
+  input: { [K in keyof Avatar]?: Avatar[K] | undefined },
 ): Promise<ApiAgent> {
   const agent = await subjectOf(caller, ref);
   if (!canEditAvatar(caller, agent)) {

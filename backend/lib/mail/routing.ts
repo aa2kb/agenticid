@@ -70,7 +70,7 @@ export function client(zone: string, token: string, send: typeof fetch = fetch) 
         // Never follow a redirect with the zone credential. Workers support manual mode on all compatibility dates.
         redirect: "manual",
         signal: AbortSignal.timeout(6000),
-        body: body ? JSON.stringify(body) : undefined,
+        ...(body ? { body: JSON.stringify(body) } : {}),
       });
       if (response.status >= 300 && response.status < 400) throw unavailable();
       const reply = (await response.json()) as Reply<T>;

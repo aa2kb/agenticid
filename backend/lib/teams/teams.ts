@@ -135,11 +135,11 @@ export async function describeTeams(caller: Caller, rows: TeamRow[]): Promise<Te
 }
 
 export type TeamQuery = {
-  q?: string;
-  status?: "active" | "archived" | "all";
-  mine?: boolean;
-  cursor?: string;
-  limit?: number;
+  q?: string | undefined;
+  status?: "active" | "archived" | "all" | undefined;
+  mine?: boolean | undefined;
+  cursor?: string | undefined;
+  limit?: number | undefined;
 };
 
 /** The directory the caller may see: All Agents first (Default), then by name. Agents see their own teams; admins see all. */
@@ -178,7 +178,7 @@ const nameTaken = () =>
  */
 export async function createTeam(
   caller: Caller,
-  input: { name: string; description: string; ownerId?: string },
+  input: { name: string; description: string; ownerId?: string | undefined },
 ): Promise<TeamInfo> {
   await ensureAllAgents(caller.workspaceId);
   const name = cleanTeamName(input.name);
@@ -271,7 +271,7 @@ export async function createTeam(
 export async function updateTeam(
   caller: Caller,
   teamId: string,
-  patch: { name?: string; description?: string },
+  patch: { name?: string | undefined; description?: string | undefined },
 ): Promise<TeamInfo> {
   const { team, standing } = await openTeam(caller, teamId);
   if (team.kind === "all_agents") throw teamError.automatic();

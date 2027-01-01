@@ -148,7 +148,7 @@ async function loadAll(ctx: ItemContext, ref: ItemRef): Promise<Raw[]> {
       timeline(who, databaseId, tableKey, rowId, { filter: "comments", limit: 200 }),
     );
     for (const e of value.entries) {
-      if (e.kind === "comment")
+      if (e.kind === "comment") {
         all.push({
           id: e.id,
           parentId: null,
@@ -160,6 +160,7 @@ async function loadAll(ctx: ItemContext, ref: ItemRef): Promise<Raw[]> {
           removed: false,
           legacy: true,
         });
+      }
     }
   }
   return all.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
@@ -193,7 +194,7 @@ function allowed(ctx: ItemContext, item: ResolvedItem, raw: Raw) {
 export async function listComments(
   ctx: ItemContext,
   ref: ItemRef,
-  query: { limit?: number; cursor?: string },
+  query: { limit?: number | undefined; cursor?: string | undefined },
 ): Promise<CommentPage & { access: ResolvedItem["access"] }> {
   const item = await resolveItem(ctx, ref);
   const canonical = parseRef(item.ref)!;
@@ -218,7 +219,7 @@ export async function listComments(
 export async function addComment(
   ctx: ItemContext,
   ref: ItemRef,
-  input: { body: string; parentId?: string | null },
+  input: { body: string; parentId?: string | null | undefined },
 ): Promise<ItemComment> {
   const item = await resolveItem(ctx, ref);
   if (!item.access.comment) {
@@ -294,7 +295,7 @@ async function openComment(ctx: ItemContext, commentId: string, refText?: string
 export async function updateComment(
   ctx: ItemContext,
   commentId: string,
-  input: { body: string; ref?: string },
+  input: { body: string; ref?: string | undefined },
 ): Promise<ItemComment> {
   const { item, central, ref } = await openComment(ctx, commentId, input.ref);
   const body = cleanBody(input.body);

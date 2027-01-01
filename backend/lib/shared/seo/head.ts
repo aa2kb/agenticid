@@ -31,14 +31,14 @@ export type PageSeo = {
   description: string;
   /** The page's path on the apex, starting with `/`. */
   path: string;
-  type?: "website" | "article";
-  image?: PageImage;
-  published?: string;
-  modified?: string;
-  jsonLd?: JsonLd[];
+  type?: "website" | "article" | undefined;
+  image?: PageImage | undefined;
+  published?: string | undefined;
+  modified?: string | undefined;
+  jsonLd?: JsonLd[] | undefined;
   /** The blog's RSS feed link, for the pages that belong to the blog and the landing page. */
-  rss?: boolean;
-  noindex?: boolean;
+  rss?: boolean | undefined;
+  noindex?: boolean | undefined;
 };
 
 export const absolute = (path: string) =>

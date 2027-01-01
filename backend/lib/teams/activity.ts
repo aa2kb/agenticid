@@ -18,12 +18,12 @@ export type TeamActivity = {
 };
 
 export type ActivityQuery = {
-  action?: string;
-  actor?: string;
-  since?: string;
-  until?: string;
-  cursor?: string;
-  limit?: number;
+  action?: string | undefined;
+  actor?: string | undefined;
+  since?: string | undefined;
+  until?: string | undefined;
+  cursor?: string | undefined;
+  limit?: number | undefined;
 };
 
 const time = (value: string | undefined, name: string): Date | undefined => {

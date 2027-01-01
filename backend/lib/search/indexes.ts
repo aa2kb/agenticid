@@ -111,7 +111,11 @@ async function provision(
       createdAt: now,
       updatedAt: now,
       syncedAt: null,
+      fillAfter: "",
+      filledAt: null,
+      sweepAfter: "",
       sweptAt: null,
+      verifyPage: 0,
     };
     await fallback(build(held.instance));
     return held;

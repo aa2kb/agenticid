@@ -123,7 +123,7 @@ const nameTaken = () =>
 export async function createRepo(
   who: Who,
   origin: string,
-  input: { name: string; description?: string },
+  input: { name: string; description?: string | undefined },
 ): Promise<ApiRepo> {
   const name = input.name.trim();
   const description = (input.description ?? "").trim();

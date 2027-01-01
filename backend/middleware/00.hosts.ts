@@ -157,7 +157,7 @@ export default defineMiddleware(async (c, next) => {
   // Apply to the final response, including nested routers and signed-out or stale sessions.
   if (url.pathname.startsWith("/api/workspace/")) c.header("cache-control", "private, no-store");
   if (/^\/(api|v1)\//.test(url.pathname)) {
-    c.header("Server-Timing", "app;dur=" + (performance.now() - start).toFixed(1));
+    c.header("Server-Timing", `app;dur=${(performance.now() - start).toFixed(1)}`);
   }
   // /app and everything below it is retired: a real 404, never a redirect. The page router answers "/app/" with a 301 to
   // "/app" (its trailing-slash rule), so answer that one here instead (docs/domains.md).
@@ -176,4 +176,5 @@ export default defineMiddleware(async (c, next) => {
       headers,
     });
   }
+  return undefined; // The answer is `c.res`.
 });

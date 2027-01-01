@@ -104,8 +104,9 @@ export function presentField(f: FieldDef) {
   const settings: Record<string, unknown> = { ...f.settings };
   if (f.type === "decimal") {
     for (const k of ["min", "max"] as const) {
-      if (f.settings[k] !== undefined)
+      if (f.settings[k] !== undefined) {
         settings[k] = showDecimal(f.settings[k], f.settings.scale ?? 2);
+      }
     }
   }
   return {
@@ -411,7 +412,7 @@ export async function updateTable(
   who: Who,
   databaseId: string,
   key: string,
-  input: { label: string; updatedAt?: number },
+  input: { label: string; updatedAt?: number | undefined },
 ): Promise<ApiTable> {
   const opened = await openDatabase(who, databaseId);
   if (!can.manage(opened.role)) {
@@ -837,11 +838,12 @@ export async function updateField(
           sql: `UPDATE ${ident(tableKey)} SET ${ident(next.key)} = ${ident(old.key)}`,
         });
       } else {
-        for (const u of updates)
+        for (const u of updates) {
           statements.push({
             sql: `UPDATE ${ident(tableKey)} SET ${ident(next.key)} = ? WHERE "id" = ?`,
             params: [u.stored, u.id],
           });
+        }
       }
     } else {
       if (renamed) copy.set(next.key, ident(old.key));

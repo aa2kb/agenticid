@@ -69,8 +69,8 @@ type Resolved = Omit<
 > & {
   comment: boolean;
   /** The text a search may show for this item right now, built from the fields that are allowed to be matched (rows only). */
-  text?: string;
-  rowUpdatedAt?: number;
+  text?: string | undefined;
+  rowUpdatedAt?: number | undefined;
 };
 
 const AREAS: Record<Area, Crumb> = {

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 type FakeClerk = { loaded: boolean; session: { getToken: () => Promise<string> } | null };
 const setClerk = (clerk: FakeClerk | undefined) =>
-  ((globalThis as { Clerk?: FakeClerk }).Clerk = clerk);
+  ((globalThis as { Clerk?: FakeClerk | undefined }).Clerk = clerk);
 const signedIn = (): FakeClerk => ({ loaded: true, session: { getToken: async () => "tok" } });
 
 afterEach(() => {

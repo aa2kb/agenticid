@@ -27,7 +27,11 @@ const bytes = (content: ArrayBuffer | Uint8Array | string): Uint8Array =>
 /** Up to this many recipients of one header are kept. */
 const MAX_LISTED = 50;
 
-type Person = { address?: string; name?: string; group?: Person[] };
+type Person = {
+  address?: string | undefined;
+  name?: string | undefined;
+  group?: Person[] | undefined;
+};
 const people = (list: Person[] | undefined) =>
   JSON.stringify(
     (list ?? [])

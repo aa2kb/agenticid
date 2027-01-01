@@ -203,7 +203,7 @@ it("config import copies old sign-ins under their agent IDs and leaves the old f
   const h = harness({ files: { "/old/config.json": old } });
   h.io.legacyConfigFile = "/old/config.json";
   h.io.fetch = (async (_url: string, init: RequestInit) => {
-    const id = ids[(init.headers as Record<string, string>).authorization];
+    const id = ids[new Headers(init.headers).get("authorization") ?? ""];
     return id
       ? Response.json({ agent: { id, displayName: id } })
       : Response.json({ error: { code: "invalid_key", message: "no" } }, { status: 401 });

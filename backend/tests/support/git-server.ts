@@ -51,8 +51,9 @@ export async function gitHttpServer(): Promise<{ url: string; server: Server }> 
         if (
           !["host", "content-length", "connection", "transfer-encoding"].includes(name) &&
           typeof value === "string"
-        )
+        ) {
           headers[name] = value;
+        }
       }
       const get = req.method === "GET";
       const response = await request(req.url!, {

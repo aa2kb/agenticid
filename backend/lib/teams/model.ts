@@ -184,7 +184,11 @@ export function recordTeam(
   caller: Caller,
   teamId: string,
   action: string,
-  opts: { subjectAgentId?: string; detail?: Record<string, unknown>; at: Date },
+  opts: {
+    subjectAgentId?: string | undefined;
+    detail?: Record<string, unknown> | undefined;
+    at: Date;
+  },
 ) {
   return [
     db.insert(teamEvents).values({

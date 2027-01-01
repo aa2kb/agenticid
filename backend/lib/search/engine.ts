@@ -53,9 +53,9 @@ export const QUERY_MAX = 200;
 
 export type SearchRequest = {
   query: string;
-  scope?: string;
-  limit?: number;
-  cursor?: string;
+  scope?: string | undefined;
+  limit?: number | undefined;
+  cursor?: string | undefined;
   via: "console" | "api" | "mcp";
 };
 
@@ -117,9 +117,9 @@ type Scope = {
   kinds: ReadonlySet<ItemKind> | null;
   recordKinds: string[] | null;
   /** Narrower index choices for a location. */
-  driveId?: string;
-  databaseId?: string;
-  tableKey?: string;
+  driveId?: string | undefined;
+  databaseId?: string | undefined;
+  tableKey?: string | undefined;
 };
 
 const LOCATION_KINDS = new Set<ItemKind>([
@@ -406,14 +406,14 @@ function refOf(index: IndexRow, hit: RawHit): ItemRef | null {
 }
 
 type Candidate = {
-  revision?: string;
+  revision?: string | undefined;
   ref: ItemRef;
   text: string;
   score: number;
   at: number | null;
   index: IndexRow;
   key: string;
-  pages?: PdfRange;
+  pages?: PdfRange | undefined;
 };
 
 /** Whether an index's matches come from the configured backend. Until Cloudflare's first sync of it has completed they come from the built-in matcher. */
@@ -639,8 +639,9 @@ async function currentTexts(
   const out = new Map<Candidate, LiveText | undefined>();
   const byIndex = new Map<string, Candidate[]>();
   for (const c of group) {
-    if (backend.connected && c.index.kind === "records" && served(c.index, backend))
+    if (backend.connected && c.index.kind === "records" && served(c.index, backend)) {
       byIndex.set(c.index.id, [...(byIndex.get(c.index.id) ?? []), c]);
+    }
   }
   await Promise.all(
     [...byIndex.values()].map(async (list) => {

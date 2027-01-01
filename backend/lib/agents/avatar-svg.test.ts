@@ -8,7 +8,7 @@ import { avatarSvg, blobPath, normalizeAvatar, parseAvatarFile } from "./avatar-
 describe("avatar pictures", () => {
   it("draws every combination completely still, with eyes, no mouth and no border", () => {
     for (const shape of AVATAR_SHAPES) {
-      for (const eyes of AVATAR_EYES)
+      for (const eyes of AVATAR_EYES) {
         for (const color of AVATAR_COLORS) {
           const svg = avatarSvg({ shape, eyes, color });
           expect(svg).not.toContain("<animate");
@@ -16,6 +16,7 @@ describe("avatar pictures", () => {
           expect(svg).toContain("<ellipse");
           expect(svg).not.toContain("stroke");
         }
+      }
     }
   });
   it("gives each shape its own outline", () => {

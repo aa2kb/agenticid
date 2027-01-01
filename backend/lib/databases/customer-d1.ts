@@ -1,7 +1,7 @@
 import { readOnly, refuseWrite, requireSelect } from "../cutover";
 import { base32, uuidBytes } from "../drive/names";
 /** Customer SQL is sent only to an owned D1 database. No application driver is imported here. */
-export type Statement = { sql: string; params?: (string | number | null)[] };
+export type Statement = { sql: string; params?: (string | number | null)[] | undefined };
 export type Row = Record<string, string | number | null>;
 
 export interface DatabaseStore {
@@ -14,12 +14,12 @@ export interface DatabaseStore {
 }
 
 export class D1Error extends Error {
-  constructor(
-    message: string,
-    /** A statement was refused by SQLite (a constraint, a missing table...), as opposed to Cloudflare being unreachable. */
-    readonly kind: "sql" | "platform",
-  ) {
+  /** A statement was refused by SQLite (a constraint, a missing table...), as opposed to Cloudflare being unreachable. */
+  readonly kind: "sql" | "platform";
+
+  constructor(message: string, kind: "sql" | "platform") {
     super(message);
+    this.kind = kind;
   }
 }
 

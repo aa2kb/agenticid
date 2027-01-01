@@ -68,7 +68,12 @@ beforeAll(async () => {
   b = await seed("beta");
 });
 
-type Call = { key?: string; body?: unknown; raw?: string; type?: string };
+type Call = {
+  key?: string | undefined;
+  body?: unknown;
+  raw?: string | undefined;
+  type?: string | undefined;
+};
 
 async function call(
   method: "GET" | "POST" | "PATCH" | "DELETE",

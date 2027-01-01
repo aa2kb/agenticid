@@ -111,7 +111,7 @@ export async function writeConfig(io: Io, config: Config): Promise<void> {
 }
 
 /** What a `.agenticid` file in the current folder selects. It never holds a key or a server address. */
-export type FolderSelection = { workspace?: string; agent?: string };
+export type FolderSelection = { workspace?: string | undefined; agent?: string | undefined };
 
 /** Only a missing file (or a folder of that name, like ~/.agenticid itself) falls through. Never echo file contents in errors. */
 export async function folderSelection(io: Io): Promise<FolderSelection | undefined> {
@@ -128,7 +128,7 @@ export async function folderSelection(io: Io): Promise<FolderSelection | undefin
       keys.some((k) => k !== "workspace" && k !== "profile" && k !== "agent") ||
       ("workspace" in parsed && "profile" in parsed)
     ) {
-      throw Error();
+      throw new Error();
     }
     for (const k of keys) {
       const v = parsed[k];

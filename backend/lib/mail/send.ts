@@ -36,7 +36,7 @@ export type Outgoing = {
   bcc: string[];
   subject: string;
   text: string;
-  html?: string;
+  html?: string | undefined;
   attachments: SendInput["attachments"];
   reply?: { inReplyTo: string; references: string; threadId: string };
 };
@@ -194,21 +194,21 @@ export async function sendMail(actor: Actor, requested: Outgoing) {
   const files = decodeFiles(out.attachments);
 
   const result = await sendEmail({
-    from: { email: sender.address, name: sender.name || undefined },
+    from: { email: sender.address, ...(sender.name ? { name: sender.name } : {}) },
     to: out.to,
-    cc: out.cc.length > 0 ? out.cc : undefined,
-    bcc: out.bcc.length > 0 ? out.bcc : undefined,
+    ...(out.cc.length > 0 ? { cc: out.cc } : {}),
+    ...(out.bcc.length > 0 ? { bcc: out.bcc } : {}),
     subject: out.subject,
     text: out.text,
-    html: out.html,
+    ...(out.html === undefined ? {} : { html: out.html }),
     attachments: files.map((f) => ({
       filename: f.filename,
       content: f.content,
       contentType: f.contentType,
     })),
-    threading: out.reply?.inReplyTo
-      ? { inReplyTo: out.reply.inReplyTo, references: out.reply.references }
-      : undefined,
+    ...(out.reply?.inReplyTo
+      ? { threading: { inReplyTo: out.reply.inReplyTo, references: out.reply.references } }
+      : {}),
   });
 
   let accepted: { recipient: string; messageId: string }[];

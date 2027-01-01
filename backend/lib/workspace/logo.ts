@@ -52,7 +52,7 @@ export function logoBytes(data: string) {
   if (binary.length === 0 || binary.length >= limit) throw invalid();
   const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
   const png =
-    binary.startsWith("\x89PNG\r\n\x1A\n") &&
+    binary.startsWith("\u0089PNG\r\n\u001A\n") &&
     binary.slice(12, 16) === "IHDR" &&
     binary.slice(-8, -4) === "IEND";
   const webp =

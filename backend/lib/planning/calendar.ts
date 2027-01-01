@@ -131,7 +131,10 @@ async function oneEvent(workspaceId: string, subject: Subject, id: string) {
   return (await present(workspaceId, subject, [await openEvent(workspaceId, subject, id)]))[0]!;
 }
 
-function rangeOf(query: { from?: string; to?: string }): { from: Date; to: Date } {
+function rangeOf(query: { from?: string | undefined; to?: string | undefined }): {
+  from: Date;
+  to: Date;
+} {
   const from = query.from ? parseRangeEdge(query.from) : dayStart(dayOf(new Date()));
   if (!from) {
     throw bad(
@@ -155,12 +158,18 @@ function rangeOf(query: { from?: string; to?: string }): { from: Date; to: Date 
   return { from, to };
 }
 
-type Query = { agent?: string; from?: string; to?: string; cursor?: string; limit?: number };
+type Query = {
+  agent?: string | undefined;
+  from?: string | undefined;
+  to?: string | undefined;
+  cursor?: string | undefined;
+  limit?: number | undefined;
+};
 
 /** Events of the subject's calendar in a range: the ones organized and the ones invited to. A repeating event comes once, from its first start. */
 export async function listEvents(
   caller: Caller,
-  query: Query & { role?: "organizer" | "guest"; response?: Response },
+  query: Query & { role?: "organizer" | "guest" | undefined; response?: Response | undefined },
 ) {
   const subject = await resolveSubject(caller, query.agent, "read");
   const { from, to } = rangeOf(query);
@@ -204,8 +213,10 @@ export async function listEvents(
 }
 
 /** Events the subject was invited to (it is not the organizer). `response` keeps one answer, such as needs_response. */
-export const listInvitations = (caller: Caller, query: Query & { response?: Response }) =>
-  listEvents(caller, { ...query, role: "guest" });
+export const listInvitations = (
+  caller: Caller,
+  query: Query & { response?: Response | undefined },
+) => listEvents(caller, { ...query, role: "guest" });
 
 export async function getEvent(caller: Caller, id: string, agent?: string) {
   const subject = await resolveSubject(caller, agent, "read");
@@ -262,9 +273,9 @@ export function resolveTimes(
     if (input.end !== undefined) end = parseInstant(input.end);
     else if (current && !switching) {
       end =
-        input.start !== undefined
-          ? new Date(start.getTime() + (current.endsAt.getTime() - current.startsAt.getTime()))
-          : current.endsAt;
+        input.start === undefined
+          ? current.endsAt
+          : new Date(start.getTime() + (current.endsAt.getTime() - current.startsAt.getTime()));
     } else end = new Date(start.getTime() + 60 * 60 * 1000);
     if (!end) throw bad("end", "Use a date and time such as 2026-12-14T10:00:00+04:00");
     if (end <= start) throw bad("end", "End must be after start");
@@ -493,13 +504,15 @@ export async function updateEvent(caller: Caller, id: string, patch: EventPatch,
     const known = await agentsByAddress(caller.workspaceId, emails);
     const kept = new Set(emails);
     for (const g of existing) {
-      if (!kept.has(g.email))
+      if (!kept.has(g.email)) {
         statements.push(db.delete(calendarGuests).where(eq(calendarGuests.id, g.id)));
+      }
     }
     const had = new Set(existing.map((g) => g.email));
     for (const email of emails) {
-      if (!had.has(email))
+      if (!had.has(email)) {
         statements.push(guestRow(caller.workspaceId, id, email, known.get(email) ?? null, at));
+      }
     }
     removed = existing.filter((g) => !kept.has(g.email));
   }

@@ -1,0 +1,28 @@
+[
+  {
+    "file": "backend/lib/drive/names.ts",
+    "rule": "no-control-regex",
+    "reason": "refusing control characters is the purpose of this check"
+  },
+  {
+    "file": "backend/lib/planning/calendar.ts",
+    "rule": "no-control-regex",
+    "reason": "refusing control characters is the purpose of this check"
+  },
+  {
+    "file": "backend/lib/shared/blog/sections.ts",
+    "rule": "no-control-regex",
+    "reason": "the NUL marks are this function's own placeholders for code"
+  },
+  {
+    "file": "cli/tests/bundle.test.ts",
+    "rule": "@ts-expect-error",
+    "reason": "plain JavaScript build script"
+  },
+  { "file": "frontend/**", "rule": "ignored-files", "reason": "Build output or generated types" },
+  {
+    "file": "backend/public/**",
+    "rule": "ignored-files",
+    "reason": "Build output or generated types"
+  }
+]

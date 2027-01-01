@@ -99,7 +99,7 @@ describe("developer docs on the apex", () => {
       ["https://docs.agenticid.cloud/cli", "https://agenticid.cloud/docs/cli"],
       ["https://api-reference.agenticid.cloud/", "https://agenticid.cloud/docs/api-reference"],
       ["https://app.agenticid.cloud/docs", "https://agenticid.cloud/docs"],
-    ]) {
+    ] as const) {
       const response = await get(from, { redirect: "manual" });
       expect(response.status, from).toBe(301);
       expect(response.headers.get("location"), from).toBe(location);

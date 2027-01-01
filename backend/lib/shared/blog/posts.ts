@@ -7,7 +7,12 @@ import { parse } from "yaml";
 import { faqFromSections, splitPost } from "./sections";
 
 export type BlogFaq = { question: string; answer: string };
-export type BlogImage = { src: string; alt: string; credit?: string; creditUrl?: string };
+export type BlogImage = {
+  src: string;
+  alt: string;
+  credit?: string | undefined;
+  creditUrl?: string | undefined;
+};
 
 export type BlogPost = {
   slug: string;
@@ -22,7 +27,7 @@ export type BlogPost = {
   keywords: string[];
   category: string;
   author: string;
-  image?: BlogImage;
+  image?: BlogImage | undefined;
   readMinutes: number;
   /** The post's Markdown, without front matter and without a leading `# <title>` line. */
   body: string;

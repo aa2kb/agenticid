@@ -18,7 +18,7 @@ import { apiError } from "./errors";
 /** API guard: 401 JSON without a signed-in user. */
 export const requireUser = defineMiddleware(async (c, next) => {
   if (!c.get("currentUser")) return c.json(apiError("unauthorized", "Sign in required"), 401);
-  await next();
+  return next();
 });
 
 /**
@@ -32,7 +32,7 @@ export const requireSameOriginJson = defineMiddleware(async (c, next) => {
   if (!c.req.header("content-type")?.toLowerCase().startsWith("application/json")) {
     return c.json(apiError("unsupported_media_type", "Send JSON"), 415);
   }
-  await next();
+  return next();
 });
 
 /** Sign-in URL that returns to `path` afterwards (same-site paths only). */
@@ -47,7 +47,7 @@ export const requirePageUser = defineMiddleware(async (c, next) => {
     const url = screenUrl(new URL(c.req.url));
     return c.redirect(signInPath(url.pathname + url.search) as never);
   }
-  await next();
+  return next();
 });
 
 /** The user of a guarded handler (throws if the guard is missing). */

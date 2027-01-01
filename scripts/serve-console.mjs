@@ -20,14 +20,14 @@ for (const url of [api, origin]) {
       (url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))
     )
   ) {
-    throw Error("Expected a trusted HTTPS or loopback origin");
+    throw new Error("Expected a trusted HTTPS or loopback origin");
   }
 }
 if (api.origin === origin.origin) {
-  throw Error("Set apiUrl to the backend, not the console listener");
+  throw new Error("Set apiUrl to the backend, not the console listener");
 }
 if (!sample && !/^pk_(live|test)_[A-Za-z0-9+/=_-]+$/.test(config.clerkPublishableKey)) {
-  throw Error("Expected a Clerk publishable key");
+  throw new Error("Expected a Clerk publishable key");
 }
 const types = {
   ".html": "text/html",

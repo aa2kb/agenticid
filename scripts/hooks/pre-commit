@@ -3,4 +3,5 @@ set -eu
 cd "$(git rev-parse --show-toplevel)"
 node scripts/paid-ui.mjs
 node scripts/check-root.ts
-pnpm run lint
+gitleaks git --pre-commit --staged --redact --no-banner
+node scripts/lint/check/cli.ts --stage

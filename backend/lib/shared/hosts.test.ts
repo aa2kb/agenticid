@@ -100,8 +100,9 @@ describe("hostRedirect", () => {
 
   it("sends the retired /app paths nowhere on either host (they are a 404)", () => {
     for (const host of ["agenticid.cloud", "app.agenticid.cloud"]) {
-      for (const path of ["/app", "/app/", "/app/agents"])
+      for (const path of ["/app", "/app/", "/app/agents"]) {
         expect(to(`https://${host}${path}`), host + path).toBeNull();
+      }
     }
   });
 
@@ -150,7 +151,7 @@ describe("hostRedirect", () => {
         "https://api-reference.agenticid.cloud/api/openapi.json",
         "https://agenticid.cloud/api/openapi.json",
       ],
-    ]) {
+    ] as const) {
       expect(hostRedirect(new URL(from)), from).toEqual({ location, status: 301 });
     }
   });

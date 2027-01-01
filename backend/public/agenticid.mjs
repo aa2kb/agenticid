@@ -9,15 +9,15 @@ import { createInterface } from "node:readline";
 
 // cli/src/types.ts
 var CliError = class extends Error {
+  code;
+  exit;
+  cooldown;
   constructor(code, message, exit, cooldown) {
     super(message);
     this.code = code;
     this.exit = exit;
     this.cooldown = cooldown;
   }
-  code;
-  exit;
-  cooldown;
 };
 var EXIT = { ok: 0, usage: 1, signIn: 2, refused: 3, network: 4 };
 
@@ -6478,7 +6478,7 @@ async function folderSelection(io2) {
     if (!isRecord(parsed)) throw new Error();
     const keys = Object.keys(parsed);
     if (keys.length === 0 || keys.some((k) => k !== "workspace" && k !== "profile" && k !== "agent") || "workspace" in parsed && "profile" in parsed) {
-      throw Error();
+      throw new Error();
     }
     for (const k of keys) {
       const v = parsed[k];
@@ -6832,7 +6832,7 @@ ${rows.length > 0 ? table(rows, ["WORKSPACE", "AGENT", "NAME", "KEY", "API"]) : 
             (i) => `Imported ${i.from} as workspace ${i.workspace}, agent ${i.agent}`
           ),
           ...skipped.map((s) => `Skipped ${s.from}: ${s.reason}`),
-          imported.length || skipped.length ? `The old file is unchanged. Saved to ${configPath(c.io)}` : "No older sign-ins to import"
+          imported.length > 0 || skipped.length > 0 ? `The old file is unchanged. Saved to ${configPath(c.io)}` : "No older sign-ins to import"
         ].join("\n")}
 `
       );
@@ -8501,11 +8501,11 @@ ${m.body}
         throw usage3("Give --agent, --team, --user or --workspace (one of them)");
       }
       const role2 = need(c, "role");
-      const body = agent2 === void 0 ? team2 !== void 0 ? { subjectType: "team", subjectId: await teamId(c, team2), role: role2 } : user !== void 0 ? { subjectType: "user", subjectId: await personId(c, user), role: role2 } : {
+      const body = agent2 === void 0 ? team2 === void 0 ? user !== void 0 ? { subjectType: "user", subjectId: await personId(c, user), role: role2 } : {
         subjectType: "workspace",
         subjectId: (await c.call("GET", `${db(c)}/candidates`)).workspace.id,
         role: role2
-      } : { subjectType: "agent", subjectId: await agentId(c, agent2), role: role2 };
+      } : { subjectType: "team", subjectId: await teamId(c, team2), role: role2 } : { subjectType: "agent", subjectId: await agentId(c, agent2), role: role2 };
       const answer = await c.call("POST", `${db(c)}/grants`, body);
       show(
         c,
@@ -10281,7 +10281,7 @@ var searchCommands = [
         c,
         answer,
         () => `Searching ${answer.scope.label}
-${answer.results.length ? table(
+${answer.results.length > 0 ? `${table(
           answer.results.map((r) => [
             r.typeLabel,
             clip(r.title, 40),
@@ -10291,7 +10291,8 @@ ${answer.results.length ? table(
           ]),
           ["TYPE", "TITLE", "IN", "CHANGED", "LINK"]
         ) + answer.results.map((r) => `
-${clip(r.title, 40)}: ${r.snippet}`).join("") + "\n" : "No results\n"}${answer.next ? `More: --cursor ${answer.next}
+${clip(r.title, 40)}: ${r.snippet}`).join("")}
+` : "No results\n"}${answer.next ? `More: --cursor ${answer.next}
 ` : ""}`
       );
     }
@@ -10381,7 +10382,7 @@ var workspaceCommands = [
       const slug = pos(c, 0);
       if (!bool(c, "yes")) {
         throw usage5(
-          currentSlug + " \u2192 " + slug + ". All old agent addresses stop receiving mail. Confirm with --yes"
+          `${currentSlug} \u2192 ${slug}. All old agent addresses stop receiving mail. Confirm with --yes`
         );
       }
       await request(c, "address", { currentSlug, slug, confirm: true });
@@ -10517,7 +10518,7 @@ var bodyFlags = [
     description: "Attach a file (repeat the flag or separate paths with commas; 10 files, 10 MiB in all)"
   }
 ];
-function sentLine(c, answer) {
+function sentLine(answer) {
   const m = answer.message;
   const rejected = answer.rejected ?? [];
   let out = `Sent ${m.id} to ${people(m.to)}${m.cc.length > 0 ? ` (cc ${people(m.cc)})` : ""}
@@ -10756,7 +10757,7 @@ ${m.body}
         ...await bodyOf(c)
       };
       const answer = await c.call("POST", "/v1/me/messages", payload);
-      show(c, answer, () => sentLine(c, answer));
+      show(c, answer, () => sentLine(answer));
     }
   },
   {
@@ -10772,7 +10773,7 @@ ${m.body}
     run: async (c) => {
       const payload = { replyAll: bool(c, "all"), ...await bodyOf(c) };
       const answer = await c.call("POST", `/v1/me/messages/${enc(c, 0)}/reply`, payload);
-      show(c, answer, () => sentLine(c, answer));
+      show(c, answer, () => sentLine(answer));
     }
   },
   {
@@ -11549,14 +11550,14 @@ async function run(argv, io2) {
     return EXIT.ok;
   } catch (error) {
     if (error instanceof CliError) {
-      if (error.cooldown)
+      if (error.cooldown) {
         io2.err(
           JSON.stringify({
             error: { code: error.code, message: error.message },
             ...error.cooldown
           }) + "\n"
         );
-      else emit({ code: error.code, message: error.message });
+      } else emit({ code: error.code, message: error.message });
       return error.exit;
     }
     emit({

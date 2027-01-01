@@ -18,7 +18,8 @@ const defaults = {
   headerText: "#ffffff",
 };
 type Colors = Pick<typeof defaults, "accent" | "headerText" | "headerBackground">;
-type Patch = Partial<Colors & { publicHeader: boolean; logo: string | null }>;
+type Settings = Colors & { publicHeader: boolean; logo: string | null };
+type Patch = { [K in keyof Settings]?: Settings[K] | undefined };
 
 function luminance(hex: string) {
   const channel = (i: number) => {
@@ -62,9 +63,9 @@ export async function updateBrand(caller: Caller, input: Patch) {
   if (logo !== undefined && logo !== null) logoBytes(logo);
   const { workspaceId } = caller;
   const before = await read(workspaceId);
-  const next = { ...defaults, ...before, ...patch };
-  const a = luminance(next.headerBackground);
-  const b = luminance(next.headerText);
+  const current = { ...defaults, ...before };
+  const a = luminance(patch.headerBackground ?? current.headerBackground);
+  const b = luminance(patch.headerText ?? current.headerText);
   if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5) {
     throw new ApiProblem(
       400,

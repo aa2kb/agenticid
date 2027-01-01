@@ -36,7 +36,7 @@ export const ALLOWED = [
 export const ALLOWED_EXCEPTIONS: Record<string, string> = {};
 
 export function rootItems(files: string[]): string[] {
-  return [...new Set(files.map((file) => file.split("/")[0]))].sort();
+  return [...new Set(files.map((file) => file.replace(/\/.*$/s, "")))].sort();
 }
 
 export function unexpected(files: string[]): string[] {

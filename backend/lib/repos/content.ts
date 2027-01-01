@@ -122,7 +122,11 @@ const KIND: Record<TreeEntry["type"], FileEntry["type"]> = {
   gitlink: "submodule",
 };
 
-export async function files(who: Who, repoId: string, query: { ref?: string; path?: string }) {
+export async function files(
+  who: Who,
+  repoId: string,
+  query: { ref?: string | undefined; path?: string | undefined },
+) {
   const { repo } = await openRepo(who, repoId);
   const parts = segments(query.path);
   const path = parts.join("/");
@@ -208,7 +212,7 @@ export async function files(who: Who, repoId: string, query: { ref?: string; pat
 const base64 = (bytes: Uint8Array) => {
   let binary = "";
   for (let i = 0; i < bytes.length; i += 0x80_00) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x80_00));
   }
   return btoa(binary);
 };
@@ -227,7 +231,11 @@ export function encodeFile(bytes: Uint8Array): { encoding: "utf-8" | "base64"; c
   return { encoding: "base64", content: base64(bytes) };
 }
 
-async function openFile(who: Who, repoId: string, query: { ref?: string; path: string }) {
+async function openFile(
+  who: Who,
+  repoId: string,
+  query: { ref?: string | undefined; path: string },
+) {
   const { repo } = await openRepo(who, repoId);
   const path = segments(query.path).join("/");
   if (!path) throw new ApiProblem(422, "invalid_path", "Say which file (?path=)");
@@ -242,7 +250,7 @@ async function openFile(who: Who, repoId: string, query: { ref?: string; path: s
 export async function fileContent(
   who: Who,
   repoId: string,
-  query: { ref?: string; path: string },
+  query: { ref?: string | undefined; path: string },
   header?: string,
 ) {
   const { path, blob } = await openFile(who, repoId, query);
@@ -263,12 +271,16 @@ export async function fileContent(
     "accept-ranges": "bytes",
   });
   if (range) {
-    headers.set("content-range", "bytes " + range.start + "-" + range.end + "/" + blob.size);
+    headers.set("content-range", `bytes ${range.start}-${range.end}/${blob.size}`);
   }
   return new Response(part.stream(), { status: range ? 206 : 200, headers });
 }
 
-export async function readFile(who: Who, repoId: string, query: { ref?: string; path: string }) {
+export async function readFile(
+  who: Who,
+  repoId: string,
+  query: { ref?: string | undefined; path: string },
+) {
   const { blob, commit, repo, path } = await openFile(who, repoId, query);
   const truncated = blob.size > FILE_LIMIT;
   const body = truncated
@@ -287,7 +299,7 @@ export async function readFile(who: Who, repoId: string, query: { ref?: string; 
 export async function listCommits(
   who: Who,
   repoId: string,
-  query: { ref?: string; limit?: number; offset?: number },
+  query: { ref?: string | undefined; limit?: number | undefined; offset?: number | undefined },
 ) {
   const { repo } = await openRepo(who, repoId);
   const limit = Math.min(Math.max(query.limit ?? 30, 1), 100);

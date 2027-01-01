@@ -78,7 +78,7 @@ describe("CLI samples for the API reference", () => {
       const samples = doc.paths[path]?.[method.toLowerCase()]?.["x-codeSamples"];
       if (key in CLI_SAMPLES) {
         expect(samples?.[0]?.source, key).toBe(
-          CLI_SAMPLES[key as keyof typeof CLI_SAMPLES].join("\n"),
+          CLI_SAMPLES[key as keyof typeof CLI_SAMPLES]?.join("\n"),
         );
       } else expect(samples, `${key} has no command, so no sample`).toBeUndefined();
     }

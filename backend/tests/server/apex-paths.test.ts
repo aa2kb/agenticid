@@ -44,8 +44,9 @@ describe("apex paths", () => {
     }
     // There is no /app section: the console is at the app host's root, and /app is a 404 on both hosts.
     for (const host of ["agenticid.cloud", "app.agenticid.cloud"]) {
-      for (const path of ["/app", "/app/inbox"])
+      for (const path of ["/app", "/app/inbox"]) {
         expect(hostRedirect(new URL(`https://${host}${path}`)), host + path).toBeNull();
+      }
     }
   });
 });

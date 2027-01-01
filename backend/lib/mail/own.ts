@@ -63,12 +63,12 @@ const olderThan = (cursor: string) => {
 };
 
 export type OwnFilter = {
-  direction?: "in" | "out";
-  thread?: string;
-  unread?: boolean;
-  q?: string;
+  direction?: "in" | "out" | undefined;
+  thread?: string | undefined;
+  unread?: boolean | undefined;
+  q?: string | undefined;
   limit: number;
-  cursor?: string;
+  cursor?: string | undefined;
 };
 
 export async function listOwn(
@@ -170,7 +170,7 @@ const THREAD_MAX_MESSAGES = 100;
 
 export async function listThreads(
   actor: Actor,
-  { limit, cursor }: { limit: number; cursor?: string },
+  { limit, cursor }: { limit: number; cursor?: string | undefined },
 ) {
   const [, at, id] = /^(\d{1,15})\.(\w{1,64})$/.exec(cursor ?? "") ?? [];
   const last = sql<number>`max(${messages.receivedAt})`.mapWith(Number);

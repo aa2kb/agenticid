@@ -23,7 +23,7 @@ export function checkFile(name, bytes) {
       contents,
     )
   ) {
-    throw Error("Source map, private path or deployment value in " + name);
+    throw new Error(`Source map, private path or deployment value in ${name}`);
   }
   if (name === "config.json") {
     assert.deepEqual(JSON.parse(contents), {

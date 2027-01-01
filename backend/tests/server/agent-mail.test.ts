@@ -68,7 +68,7 @@ beforeEach(() => {
 });
 afterEach(() => outbox.dispose());
 
-type Call = { key?: string; body?: unknown };
+type Call = { key?: string | undefined; body?: unknown };
 async function call(method: "GET" | "POST" | "PATCH", path: string, { key, body }: Call = {}) {
   const sent = body === undefined ? undefined : JSON.stringify(body);
   const response = await request(path, {

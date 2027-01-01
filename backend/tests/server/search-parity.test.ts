@@ -190,7 +190,7 @@ describe("the console route", () => {
 describe("the Cloudflare backend", () => {
   function fake() {
     const created: Record<string, unknown>[] = [];
-    const searches: { instance_ids: string[]; kind?: string }[] = [];
+    const searches: { instance_ids: string[]; kind?: string | undefined }[] = [];
     let failing = false;
     const binding: AiSearchBinding = {
       create: async (options) => {
@@ -211,7 +211,7 @@ describe("the Cloudflare backend", () => {
         return {
           chunks: [
             {
-              instance_id: o.instance_ids[0],
+              instance_id: o.instance_ids[0] ?? "",
               score: 0.9,
               text: "# Quarterly report\n\n- **kind:** task\n\nbody",
               item: {

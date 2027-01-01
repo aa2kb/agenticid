@@ -37,7 +37,7 @@ it("activates database permissions only after delivery and a full snapshot, and 
     CLERK_INSTANCE_ID: instance,
     CLERK_WEBHOOK_SIGNING_SECRET: crypto.randomUUID(),
   });
-  const pair = ["user_first", "user_second"].map((id) => ({
+  const account = (id: string) => ({
     id,
     firstName: "Test",
     banned: false,
@@ -47,12 +47,14 @@ it("activates database permissions only after delivery and a full snapshot, and 
       emailAddress: `${id}@example.test`,
       verification: { status: "verified" },
     },
-  }));
+  });
+  const first = account("user_first");
+  const pair = [first, account("user_second")];
   const group = { id: orgId, name: "Test", updatedAt: Date.now() - 1000 };
   const entry = {
     id: "orgmem_test",
     organization: group,
-    publicUserData: { userId: pair[0].id },
+    publicUserData: { userId: first.id },
     role: "org:member",
     updatedAt: group.updatedAt,
   };
@@ -71,7 +73,7 @@ it("activates database permissions only after delivery and a full snapshot, and 
   remote.getOrganizationMembershipList.mockClear();
   const bearer = sessionToken({
     sub: "user_first",
-    email: pair[0].primaryEmailAddress.emailAddress,
+    email: first.primaryEmailAddress.emailAddress,
     o: { id: orgId, rol: "admin" },
   });
   expect(await membership("user_first", orgId)).toBe("org:member");

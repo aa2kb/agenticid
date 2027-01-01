@@ -69,5 +69,5 @@ export function pagePassage(range: PdfRange, text: string, query: string): strin
   }
   const label =
     range.first === range.last ? `Page ${range.first}` : `Pages ${range.first}–${range.last}`;
-  return `${label} · ${excerpt(text.replace(/\[\[page \d+\]\]/gi, " "), query)}`;
+  return `${label} · ${excerpt(text.replaceAll(/\[\[page \d+\]\]/gi, " "), query)}`;
 }

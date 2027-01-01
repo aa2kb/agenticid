@@ -87,7 +87,11 @@ export async function timeline(
   databaseId: string,
   tableKey: string,
   rowId: string,
-  query: { filter?: "all" | "comments" | "activity"; limit?: number; cursor?: string } = {},
+  query: {
+    filter?: "all" | "comments" | "activity" | undefined;
+    limit?: number | undefined;
+    cursor?: string | undefined;
+  } = {},
 ): Promise<TimelinePage> {
   const r = await ready(await openDatabase(who, databaseId));
   const refId = await refOf(r, tableKey, rowId);

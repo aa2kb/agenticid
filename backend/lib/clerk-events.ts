@@ -17,8 +17,9 @@ import {
 type Event = Awaited<ReturnType<typeof verifyWebhook>>;
 const limit = 256 * 1024;
 const validDate = (n: number) => {
-  if (!Number.isSafeInteger(n) || n <= 0 || n > 8_640_000_000_000_000)
+  if (!Number.isSafeInteger(n) || n <= 0 || n > 8_640_000_000_000_000) {
     throw new Error("Missing event time");
+  }
   return new Date(n);
 };
 
@@ -51,7 +52,7 @@ async function apply(event: Event) {
           typeof data.banned !== "boolean" ||
           typeof data.locked !== "boolean"
         ) {
-          throw Error("Incomplete profile");
+          throw new Error("Incomplete profile");
         }
         await putUser(tx, {
           clerkUserId: id,
@@ -84,7 +85,7 @@ async function apply(event: Event) {
       case "organizationMembership.deleted": {
         const m = event.data;
         if (!m.public_user_data?.user_id || !m.organization.id || !m.role) {
-          throw Error("Incomplete membership");
+          throw new Error("Incomplete membership");
         }
         await putMember(tx, {
           id,
@@ -152,7 +153,7 @@ export async function clerkEvent(request: Request) {
     if (result === "absent") {
       // Confirm the postcondition after commit. Only a verified sender can receive this receipt.
       if (!event.data.id || (await findUser(event.data.id))) {
-        throw Error("Retry concurrent identity change");
+        throw new Error("Retry concurrent identity change");
       }
       response.headers.set("X-Directory-Result", "absent");
     }

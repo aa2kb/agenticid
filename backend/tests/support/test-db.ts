@@ -21,7 +21,7 @@ export async function createTestDb() {
     !connectionString ||
     !["127.0.0.1", "localhost"].includes(new URL(connectionString).hostname)
   ) {
-    throw Error("Point TEST_POSTGRES_URL at a disposable local PostgreSQL server");
+    throw new Error("Point TEST_POSTGRES_URL at a disposable local PostgreSQL server");
   }
   const name = `test_${randomUUID().replaceAll("-", "")}`;
   const client = new Pool({

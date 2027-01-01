@@ -122,11 +122,11 @@ async function describeInvitations(caller: Caller, rows: Row[]): Promise<Invitat
 }
 
 type ListQuery = {
-  direction?: "incoming" | "outgoing" | "all";
-  status?: InvitationStatus | "all";
-  teamId?: string;
-  cursor?: string;
-  limit?: number;
+  direction?: "incoming" | "outgoing" | "all" | undefined;
+  status?: InvitationStatus | "all" | undefined;
+  teamId?: string | undefined;
+  cursor?: string | undefined;
+  limit?: number | undefined;
 };
 
 /**

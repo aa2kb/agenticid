@@ -67,10 +67,10 @@ async function seed() {
 }
 
 type Call = {
-  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
+  method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE" | undefined;
   body?: unknown;
-  bytes?: Uint8Array;
-  headers?: Record<string, string>;
+  bytes?: Uint8Array | undefined;
+  headers?: Record<string, string> | undefined;
 };
 
 async function call(

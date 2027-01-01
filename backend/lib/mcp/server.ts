@@ -123,7 +123,7 @@ async function handle(actor: Actor, raw: unknown) {
         : reply(id, outcome.result);
     }
     default: {
-      return failure(id, -32601, `Method not found: ${method}`);
+      return failure(id, -32_601, `Method not found: ${method}`);
     }
   }
 }

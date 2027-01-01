@@ -175,7 +175,7 @@ async function countsFor(workspaceId: string, listIds: string[]) {
   return counts;
 }
 
-export async function listLists(caller: Caller, query: { agent?: string }) {
+export async function listLists(caller: Caller, query: { agent?: string | undefined }) {
   const subject = await resolveSubject(caller, query.agent, "read");
   const { rows, teams } = await listsOf(caller.workspaceId, subject);
   const [people, counts] = await Promise.all([
@@ -195,7 +195,7 @@ export async function listLists(caller: Caller, query: { agent?: string }) {
 }
 
 /** The teams the agent may share a new list with. */
-export async function listShareTargets(caller: Caller, query: { agent?: string }) {
+export async function listShareTargets(caller: Caller, query: { agent?: string | undefined }) {
   const subject = await resolveSubject(caller, query.agent, "read");
   const teams = [...(await teamsOf(caller.workspaceId, subject.id)).values()].sort((a, b) =>
     a.kind === b.kind ? a.name.localeCompare(b.name) : a.kind === "all_agents" ? -1 : 1,
@@ -250,7 +250,7 @@ async function nameTaken(
 /** `team` empty makes a personal list; a team id shares it with that team (you must belong to it). */
 export async function createList(
   caller: Caller,
-  input: { name: string; team?: string | null },
+  input: { name: string; team?: string | null | undefined },
   agent?: string,
 ) {
   const subject = await resolveSubject(caller, agent, "write");
@@ -295,12 +295,7 @@ export async function createList(
   return getList(caller, id, subject.id);
 }
 
-async function leadOf(
-  caller: Caller,
-  subject: Subject,
-  row: ListRow,
-  teams: Awaited<ReturnType<typeof teamsOf>>,
-) {
+async function leadOf(subject: Subject, row: ListRow, teams: Awaited<ReturnType<typeof teamsOf>>) {
   const team = row.teamId ? teams.get(row.teamId) : undefined;
   const lead = row.teamId
     ? row.ownerAgentId === subject.id || team?.role === "owner" || team?.role === "manager"
@@ -324,7 +319,7 @@ export async function renameList(
 ) {
   const subject = await resolveSubject(caller, agent, "write");
   const { row, teams } = await openList(caller.workspaceId, subject, id);
-  await leadOf(caller, subject, row, teams);
+  await leadOf(subject, row, teams);
   const { name, key } = cleanListName(input.name);
   if (await nameTaken(caller.workspaceId, subject, row.teamId, key, id)) throw exists();
   const at = new Date();
@@ -354,7 +349,7 @@ export async function renameList(
 export async function deleteList(caller: Caller, id: string, agent?: string) {
   const subject = await resolveSubject(caller, agent, "write");
   const { row, teams } = await openList(caller.workspaceId, subject, id);
-  await leadOf(caller, subject, row, teams);
+  await leadOf(subject, row, teams);
   const removed = (await countsFor(caller.workspaceId, [id])).get(id)?.total ?? 0;
   const at = new Date();
   await runBatch([
@@ -415,17 +410,17 @@ async function presentTasks(
 export type Task = Awaited<ReturnType<typeof presentTasks>>[number];
 
 export type TaskQuery = {
-  agent?: string;
-  list?: string;
-  state?: "open" | "done" | "all";
-  status?: Status;
-  q?: string;
-  assignee?: string;
-  priority?: Priority;
-  dueFrom?: string;
-  dueTo?: string;
-  cursor?: string;
-  limit?: number;
+  agent?: string | undefined;
+  list?: string | undefined;
+  state?: "open" | "done" | "all" | undefined;
+  status?: Status | undefined;
+  q?: string | undefined;
+  assignee?: string | undefined;
+  priority?: Priority | undefined;
+  dueFrom?: string | undefined;
+  dueTo?: string | undefined;
+  cursor?: string | undefined;
+  limit?: number | undefined;
 };
 
 export async function listTasks(caller: Caller, query: TaskQuery) {
@@ -691,7 +686,7 @@ export async function deleteTask(caller: Caller, id: string, agent?: string) {
 /** Open tasks assigned to the agent that have a due date in the range, from the lists it may open: the calendar's task-deadline overlay. */
 export async function listDeadlines(
   caller: Caller,
-  query: { agent?: string; from?: string; to?: string },
+  query: { agent?: string | undefined; from?: string | undefined; to?: string | undefined },
 ) {
   const subject = await resolveSubject(caller, query.agent, "read");
   for (const [field, value] of [

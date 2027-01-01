@@ -91,6 +91,7 @@ export async function putUser(tx: Tx, input: Profile | ClerkProfile): Promise<Us
           createdAt: now,
         })
         .returning();
+  if (!saved) throw new Error("The user was not saved");
   if (saved.banned) await revoke(tx, now, saved.id);
   return saved;
 }
@@ -162,7 +163,7 @@ export async function putMember(tx: Tx, next: Member) {
     return;
   }
   if (old && (old.clerkUserId !== next.clerkUserId || old.orgId !== next.orgId)) {
-    throw Error("Invalid membership identity");
+    throw new Error("Invalid membership identity");
   }
   await tx.insert(members).values(next).onConflictDoUpdate({ target: members.id, set: next });
   // A late event must not open a membership of a deleted organization.

@@ -35,8 +35,8 @@ test("fails a job without timeout-minutes, even when a step mentions it", () => 
         timeout-minutes: 5`);
   const problems = checkWorkflow(text);
   assert.equal(problems.length, 1);
-  assert.equal(problems[0].job, "second");
-  assert.equal(problems[0].line, 11);
+  assert.equal(problems[0]?.job, "second");
+  assert.equal(problems[0]?.line, 11);
 });
 
 test("fails a limit above 5 or a value that is not a number, with no exceptions", () => {
@@ -49,7 +49,7 @@ test("fails a limit above 5 or a value that is not a number, with no exceptions"
   assert.deepEqual(checkWorkflow(job("3 # quick")), []);
   for (const value of ["6", "20 # needs longer", "0", "${{ inputs.minutes }}"]) {
     assert.equal(checkWorkflow(job(value)).length, 1, value);
-    assert.match(checkWorkflow(job(value))[0].message, /from 1 to 5/);
+    assert.match(checkWorkflow(job(value))[0]?.message ?? "", /from 1 to 5/);
   }
 });
 
@@ -87,7 +87,7 @@ test("every job runs on a GitHub-hosted runner; Sengi, self-hosted and other lab
   ]) {
     const problems = checkWorkflow(job(runner));
     assert.equal(problems.length, 1, runner);
-    assert.match(problems[0].message, /GitHub-hosted runner/, runner);
+    assert.match(problems[0]?.message ?? "", /GitHub-hosted runner/, runner);
   }
 });
 

@@ -481,8 +481,9 @@ describe("coverage and CLI-only safeguards", () => {
       );
     expect(served.sort()).toEqual(Object.keys(COVERED).sort());
     for (const surface of planningSurfaces) {
-      for (const method of Object.values(COVERED))
+      for (const method of Object.values(COVERED)) {
         expect(typeof surface[method], `${surface.name}.${String(method)}`).toBe("function");
+      }
     }
     // done and reopen are the status change of the task update.
     for (const surface of planningSurfaces) {

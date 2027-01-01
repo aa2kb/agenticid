@@ -442,7 +442,7 @@ it("returns the seven connected PDF passages and permanent links through each in
   ).data.grant.id as string;
   const ids = new Map<string, string>();
   for (const [q, key] of pdfCases) {
-    ids.set(q, await upload(w.ann, drive, key.split("/")[1] + ".pdf", "Test"));
+    ids.set(q, await upload(w.ann, drive, `${key.split("/")[1]}.pdf`, "Test"));
   }
   await firstSync();
   const instance = (await indexes()).find((i) => i.sourceId === drive)!.instance;

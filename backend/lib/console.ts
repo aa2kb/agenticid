@@ -50,7 +50,7 @@ export async function liveConsole(
 export async function inboxPage(
   user: User,
   orgId: string | null,
-  query: { agent?: string; message?: string; q?: string },
+  query: { agent?: string | undefined; message?: string | undefined; q?: string | undefined },
 ) {
   const workspace = await workspaceForOrg(orgId);
   const inbox: InboxData = {
@@ -75,7 +75,11 @@ export async function inboxPage(
 }
 
 /** Drive: which agent the person acts as (the one named in ?agent=, else the first); the files load from /api/drives. */
-export async function drivePage(user: User, orgId: string | null, query: { agent?: string }) {
+export async function drivePage(
+  user: User,
+  orgId: string | null,
+  query: { agent?: string | undefined },
+) {
   const workspace = await workspaceForOrg(orgId);
   const agents: AgentRef[] = workspace ? refs(await listAgents(workspace.id)) : [];
   const agent = agents.find((a) => a.slug === query.agent)?.slug ?? agents[0]?.slug ?? null;
@@ -86,7 +90,12 @@ export async function drivePage(user: User, orgId: string | null, query: { agent
 export async function databasePage(
   user: User,
   orgId: string | null,
-  query: { agent?: string; database?: string; table?: string; row?: string },
+  query: {
+    agent?: string | undefined;
+    database?: string | undefined;
+    table?: string | undefined;
+    row?: string | undefined;
+  },
 ) {
   const base = await drivePage(user, orgId, query);
   return {
@@ -110,7 +119,12 @@ export async function planningPage(
   user: User,
   orgId: string | null,
   orgRole: string | null,
-  query: { agent?: string; tasks?: string; list?: string; task?: string },
+  query: {
+    agent?: string | undefined;
+    tasks?: string | undefined;
+    list?: string | undefined;
+    task?: string | undefined;
+  },
 ) {
   const base = await drivePage(user, orgId, query);
   // Admins change calendars and tasks; other members read (the API checks again).

@@ -83,7 +83,7 @@ async function shaped(who: Who, rows: EventRow[]) {
 export async function repoActivity(
   who: Who,
   repoId: string,
-  query: { cursor?: string; limit?: number },
+  query: { cursor?: string | undefined; limit?: number | undefined },
 ) {
   const { repo } = await openRepo(who, repoId);
   const [rows, teams] = await Promise.all([

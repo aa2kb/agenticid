@@ -102,7 +102,12 @@ export type Listing = {
 export async function listNodes(
   who: Who,
   driveId: string,
-  opts: { parentId?: string; q?: string; cursor?: string; limit?: number },
+  opts: {
+    parentId?: string | undefined;
+    q?: string | undefined;
+    cursor?: string | undefined;
+    limit?: number | undefined;
+  },
 ): Promise<Listing> {
   const { role } = await openDrive(who, driveId);
   if (!can.read(role)) throw notFound();
@@ -194,7 +199,7 @@ async function writableDrive(who: Who, driveId: string, parentId: string) {
 export async function createFolder(
   who: Who,
   driveId: string,
-  input: { parentId?: string; name: string },
+  input: { parentId?: string | undefined; name: string },
 ): Promise<NodeInfo> {
   const parentId = input.parentId ?? "";
   const { drive } = await writableDrive(who, driveId, parentId);
@@ -242,7 +247,7 @@ export async function createFolder(
 export async function uploadFile(
   who: Who,
   driveId: string,
-  input: { parentId?: string; name: string; bytes: ArrayBuffer },
+  input: { parentId?: string | undefined; name: string; bytes: ArrayBuffer },
 ): Promise<NodeInfo> {
   const parentId = input.parentId ?? "";
   if (input.bytes.byteLength > MAX_FILE_BYTES) {
@@ -365,7 +370,7 @@ export async function readFile(
   who: Who,
   driveId: string,
   nodeId: string,
-  opts: { range?: string | null; download?: boolean },
+  opts: { range?: string | null | undefined; download?: boolean | undefined },
 ): Promise<Delivery | { unsatisfiable: number }> {
   const { bucket, role } = await openDrive(who, driveId);
   if (!can.read(role)) throw notFound();

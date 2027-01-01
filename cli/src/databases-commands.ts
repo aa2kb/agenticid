@@ -1103,15 +1103,15 @@ export const databasesCommands: Command[] = [
       const role = need(c, "role");
       const body =
         agent === undefined
-          ? team !== undefined
-            ? { subjectType: "team", subjectId: await teamId(c, team), role }
-            : user !== undefined
+          ? team === undefined
+            ? user !== undefined
               ? { subjectType: "user", subjectId: await personId(c, user), role }
               : {
                   subjectType: "workspace",
                   subjectId: ((await c.call("GET", `${db(c)}/candidates`)) as Json).workspace.id,
                   role,
                 }
+            : { subjectType: "team", subjectId: await teamId(c, team), role }
           : { subjectType: "agent", subjectId: await agentId(c, agent), role };
       const answer = (await c.call("POST", `${db(c)}/grants`, body)) as Json;
       show(

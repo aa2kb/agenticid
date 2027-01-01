@@ -67,13 +67,13 @@ export function planningRoutes(
   prefix: string,
   identify: MiddlewareHandler<ApiEnv>,
   documented: boolean,
-) {
+): OpenAPIHono<ApiEnv> {
   const route = <const R extends Parameters<typeof routeWith>[2]>(r: R) =>
     routeWith(identify, documented, r);
   const p = (path: string) => `${prefix}${path}`;
   const calendar = ["Calendar"];
   const taskTags = ["Tasks"];
-  const agent = (c: { req: { valid: (t: "query") => { agent?: string } } }) =>
+  const agent = (c: { req: { valid: (t: "query") => { agent?: string | undefined } } }) =>
     c.req.valid("query").agent;
 
   return new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest })

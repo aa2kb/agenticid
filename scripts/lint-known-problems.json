@@ -1,0 +1,3283 @@
+{
+  "problems": {
+    ".github/assets/banner.mjs": {
+      "max-params": 2,
+      "no-magic-numbers": 14,
+      "standard/short-names": 4,
+      "typescript-only": 1,
+      "typescript/no-unsafe-assignment": 1,
+      "typescript/no-unsafe-member-access": 16,
+      "unicorn/prefer-import-meta-properties": 1
+    },
+    "backend/crons/search.ts": {
+      "no-console": 4,
+      "standard/no-swallowed-errors": 3
+    },
+    "backend/db/schema.ts": {
+      "max-lines": 728
+    },
+    "backend/email/_default.ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/lib/access-requests.ts": {
+      "standard/documented-exports": 1
+    },
+    "backend/lib/agents/audit-entry.ts": {
+      "max-params": 4,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 2
+    },
+    "backend/lib/agents/avatar-svg.test.ts": {
+      "max-lines-per-function": 10,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 2,
+      "unicorn/no-array-callback-reference": 1
+    },
+    "backend/lib/agents/avatar-svg.ts": {
+      "max-params move": 1,
+      "no-magic-numbers": 27,
+      "standard/one-main-export": 3,
+      "standard/short-names": 4,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-non-null-assertion": 6,
+      "typescript/no-unsafe-type-assertion": 3
+    },
+    "backend/lib/agents/console-input.ts": {
+      "no-magic-numbers": 1
+    },
+    "backend/lib/agents/create-from-console.ts": {
+      "complexity createConsoleAgent": 8,
+      "max-lines-per-function createConsoleAgent": 8,
+      "standard/documented-exports": 1
+    },
+    "backend/lib/agents/create.ts": {
+      "complexity writeAgent": 1,
+      "max-lines-per-function writeAgent": 28,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/no-useless-default-assignment": 2
+    },
+    "backend/lib/agents/deactivate.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1
+    },
+    "backend/lib/agents/directory.ts": {
+      "max-lines-per-function teamsFor": 38,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 1,
+      "standard/short-names": 3,
+      "typescript/explicit-function-return-type": 2,
+      "unicorn/no-await-expression-member": 1
+    },
+    "backend/lib/agents/manager-check.ts": {
+      "standard/documented-exports": 1
+    },
+    "backend/lib/agents/profile.ts": {
+      "complexity fileEvents": 5,
+      "complexity getProfile": 1,
+      "max-lines": 463,
+      "max-lines-per-function emailEvents": 2,
+      "max-lines-per-function fileEvents": 38,
+      "max-lines-per-function getProfile": 53,
+      "max-lines-per-function teamActionEvents": 1,
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 4,
+      "standard/no-swallowed-errors": 2,
+      "standard/one-main-export": 5,
+      "standard/short-names": 12,
+      "typescript/explicit-function-return-type": 6,
+      "typescript/no-unsafe-type-assertion": 4,
+      "typescript/strict-boolean-expressions": 1,
+      "unicorn/max-nested-calls": 13,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-await-expression-member": 1,
+      "unicorn/no-nested-ternary": 4
+    },
+    "backend/lib/agents/read.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 2,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 2,
+      "unicorn/no-array-callback-reference": 1
+    },
+    "backend/lib/agents/update.ts": {
+      "complexity updateAgent": 7,
+      "standard/documented-exports": 1
+    },
+    "backend/lib/api/agent-routes.ts": {
+      "unicorn/max-nested-calls": 6
+    },
+    "backend/lib/api/app.ts": {
+      "import/max-dependencies": 1,
+      "no-console": 1,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 3,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/no-unnecessary-condition": 1
+    },
+    "backend/lib/api/cli-samples.test.ts": {
+      "max-lines-per-function": 6,
+      "typescript/explicit-function-return-type": 1,
+      "unicorn/no-array-sort": 1
+    },
+    "backend/lib/api/cli-samples.ts": {
+      "max-lines": 165,
+      "standard/no-global-state": 2,
+      "standard/one-main-export": 1,
+      "typescript/no-unsafe-assignment": 1,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/lib/api/invalid.ts": {
+      "standard/documented-exports": 1,
+      "typescript/no-explicit-any": 3
+    },
+    "backend/lib/api/key-routes.ts": {
+      "typescript/no-unnecessary-condition": 1,
+      "unicorn/max-nested-calls": 5
+    },
+    "backend/lib/api/llms.ts": {
+      "standard/documented-exports": 1,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/lib/api/mail-routes.ts": {
+      "standard/short-names": 1,
+      "typescript/return-await": 1
+    },
+    "backend/lib/api/mail-schemas.ts": {
+      "no-magic-numbers": 3
+    },
+    "backend/lib/api/problem.ts": {
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 2,
+      "typescript/explicit-function-return-type": 2,
+      "unicorn/custom-error-definition": 2
+    },
+    "backend/lib/api/route.ts": {
+      "standard/documented-exports": 1,
+      "standard/no-boolean-flags": 1,
+      "standard/one-main-export": 3,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/no-unsafe-type-assertion": 2
+    },
+    "backend/lib/api/schemas.ts": {
+      "no-magic-numbers": 3,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/audit.ts": {
+      "complexity namesFor": 2,
+      "max-lines-per-function namesFor": 5,
+      "standard/documented-exports": 1,
+      "standard/short-names": 7,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/strict-void-return": 1,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-array-for-each": 1,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/auth-config.ts": {
+      "typescript/prefer-nullish-coalescing": 1
+    },
+    "backend/lib/clerk-events.ts": {
+      "complexity": 16,
+      "complexity clerkEvent": 5,
+      "max-lines-per-function": 22,
+      "max-lines-per-function apply": 31,
+      "no-console": 2,
+      "no-magic-numbers": 1,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 1,
+      "standard/no-swallowed-errors": 2,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/no-unnecessary-condition": 2,
+      "typescript/no-unsafe-argument": 1,
+      "typescript/no-unsafe-assignment": 1,
+      "typescript/no-unsafe-member-access": 2,
+      "typescript/switch-exhaustiveness-check": 1,
+      "unicorn/consistent-function-scoping": 1
+    },
+    "backend/lib/clerk-orgs.ts": {
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 4,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unnecessary-boolean-literal-compare": 1
+    },
+    "backend/lib/clerk-reconcile.ts": {
+      "complexity reconcile": 10,
+      "curly": 1,
+      "max-depth": 1,
+      "max-lines-per-function reconcile": 50,
+      "no-console": 2,
+      "no-magic-numbers": 1,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 1,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/promise-function-async": 7,
+      "unicorn/new-for-builtins": 1,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/throw-new-error": 1
+    },
+    "backend/lib/clerk-source.ts": {
+      "standard/documented-exports": 4,
+      "standard/one-main-export": 3,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/promise-function-async": 1
+    },
+    "backend/lib/clerk.ts": {
+      "standard/no-swallowed-errors": 1,
+      "typescript/no-unnecessary-type-conversion": 1
+    },
+    "backend/lib/console-page.ts": {
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/console-parts.ts": {
+      "complexity consolePart": 22,
+      "max-lines-per-function consolePart": 42,
+      "max-params directory": 1,
+      "no-magic-numbers": 4,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/no-unsafe-return": 1,
+      "typescript/switch-exhaustiveness-check": 1,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/console-shell.ts": {
+      "complexity consoleShell": 27,
+      "max-lines-per-function consoleShell": 56,
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 1,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/prefer-nullish-coalescing": 2
+    },
+    "backend/lib/console.ts": {
+      "max-params agentPage": 1,
+      "max-params planningPage": 1,
+      "standard/documented-exports": 5,
+      "standard/one-main-export": 13,
+      "typescript/explicit-function-return-type": 12
+    },
+    "backend/lib/context.ts": {
+      "typescript/consistent-type-definitions": 1
+    },
+    "backend/lib/create-workspace.ts": {
+      "complexity createWorkspace": 1,
+      "no-console": 2,
+      "standard/documented-exports": 1,
+      "standard/no-swallowed-errors": 1,
+      "typescript/use-unknown-in-catch-callback-variable": 2
+    },
+    "backend/lib/cutover.ts": {
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 4,
+      "typescript/explicit-function-return-type": 4
+    },
+    "backend/lib/database.ts": {
+      "typescript/no-unsafe-argument": 1,
+      "typescript/no-unsafe-assignment": 2,
+      "typescript/no-unsafe-return": 2,
+      "typescript/no-unsafe-type-assertion": 1,
+      "unicorn/no-useless-undefined": 1
+    },
+    "backend/lib/databases/access.ts": {
+      "standard/clear-names": 1,
+      "standard/documented-exports": 4,
+      "standard/one-main-export": 6,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 6,
+      "typescript/no-non-null-assertion": 1,
+      "unicorn/max-nested-calls": 2,
+      "unicorn/no-await-expression-member": 2
+    },
+    "backend/lib/databases/activity.ts": {
+      "complexity databaseActivity": 7,
+      "max-lines-per-function databaseActivity": 14,
+      "standard/documented-exports": 1,
+      "standard/short-names": 1,
+      "unicorn/no-nested-ternary": 1,
+      "unicorn/prefer-set-has": 1
+    },
+    "backend/lib/databases/catalog.ts": {
+      "complexity buildField": 6,
+      "complexity convert": 6,
+      "complexity createTable": 3,
+      "complexity updateField": 69,
+      "max-depth": 6,
+      "max-lines": 644,
+      "max-lines-per-function buildField": 17,
+      "max-lines-per-function createTable": 5,
+      "max-lines-per-function updateField": 175,
+      "max-params addField": 1,
+      "max-params archiveField": 1,
+      "max-params buildField": 2,
+      "max-params getField": 1,
+      "max-params listFields": 1,
+      "max-params updateField": 2,
+      "max-params updateTable": 1,
+      "no-shadow": 1,
+      "standard/clear-names": 2,
+      "standard/documented-exports": 18,
+      "standard/no-global-state": 1,
+      "standard/one-main-export": 21,
+      "standard/short-names": 24,
+      "typescript/explicit-function-return-type": 6,
+      "typescript/no-non-null-assertion": 11,
+      "typescript/no-unsafe-type-assertion": 3,
+      "typescript/prefer-nullish-coalescing": 1,
+      "typescript/strict-boolean-expressions": 1,
+      "typescript/switch-exhaustiveness-check": 1,
+      "unicorn/no-array-callback-reference": 4,
+      "unicorn/no-array-reduce": 2,
+      "unicorn/no-await-expression-member": 3,
+      "unicorn/no-nested-ternary": 2,
+      "unicorn/prefer-native-coercion-functions": 1
+    },
+    "backend/lib/databases/console.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/promise-function-async": 1
+    },
+    "backend/lib/databases/customer-d1.ts": {
+      "max-lines-per-function restStore": 37,
+      "max-params restStore": 1,
+      "no-magic-numbers": 4,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 2,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 4,
+      "standard/short-names": 1,
+      "typescript/consistent-type-definitions": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/method-signature-style": 3,
+      "typescript/no-misused-spread": 1,
+      "typescript/no-unnecessary-boolean-literal-compare": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/promise-function-async": 1,
+      "unicorn/consistent-function-scoping": 1,
+      "unicorn/custom-error-definition": 1
+    },
+    "backend/lib/databases/databases.ts": {
+      "complexity createDatabase": 4,
+      "max-lines": 348,
+      "max-lines-per-function createBatch": 19,
+      "max-lines-per-function createDatabase": 56,
+      "max-lines-per-function describe": 9,
+      "max-lines-per-function provision": 3,
+      "max-lines-per-function updateDatabase": 8,
+      "max-params createBatch": 1,
+      "no-console": 2,
+      "no-magic-numbers": 3,
+      "standard/documented-exports": 6,
+      "standard/no-boolean-flags": 2,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 12,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/non-nullable-type-assertion-style": 1,
+      "typescript/use-unknown-in-catch-callback-variable": 1,
+      "unicorn/max-nested-calls": 2,
+      "unicorn/no-await-expression-member": 2,
+      "unicorn/prefer-export-from": 1
+    },
+    "backend/lib/databases/events.ts": {
+      "no-console": 1,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/databases/grants.ts": {
+      "complexity": 2,
+      "max-lines": 234,
+      "max-lines-per-function present": 19,
+      "max-lines-per-function putGrant": 17,
+      "max-params updateGrant": 1,
+      "standard/documented-exports": 3,
+      "standard/one-main-export": 5,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 11,
+      "typescript/no-base-to-string": 1,
+      "typescript/no-unnecessary-condition": 3,
+      "typescript/no-unnecessary-type-conversion": 2,
+      "typescript/no-unsafe-type-assertion": 2,
+      "typescript/prefer-optional-chain": 1,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-await-expression-member": 3,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/databases/routes.ts": {
+      "max-lines": 592,
+      "max-lines-per-function databaseRoutes": 643,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 1,
+      "standard/no-boolean-flags": 1,
+      "standard/short-names": 4,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-unsafe-type-assertion": 10,
+      "unicorn/consistent-function-scoping": 1,
+      "unicorn/max-nested-calls": 10,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/databases/rows.ts": {
+      "complexity checkReferences": 3,
+      "complexity listRows": 18,
+      "complexity parseFilter": 8,
+      "max-lines": 416,
+      "max-lines-per-function checkReferences": 21,
+      "max-lines-per-function listRows": 45,
+      "max-lines-per-function parseFilter": 13,
+      "max-lines-per-function updateRow": 33,
+      "max-params": 2,
+      "max-params addRow": 1,
+      "max-params archiveRow": 1,
+      "max-params checkReferences": 1,
+      "max-params getRow": 1,
+      "max-params listRows": 1,
+      "max-params relationLabels": 1,
+      "max-params rowsForItems": 1,
+      "max-params updateRow": 2,
+      "standard/documented-exports": 4,
+      "standard/no-boolean-flags": 1,
+      "standard/no-global-state": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 5,
+      "standard/short-names": 13,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/no-non-null-assertion": 22,
+      "typescript/no-unnecessary-condition": 2,
+      "typescript/no-unsafe-type-assertion": 2,
+      "typescript/strict-boolean-expressions": 4,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-array-for-each": 1,
+      "unicorn/no-await-expression-member": 3,
+      "unicorn/no-nested-ternary": 1,
+      "unicorn/prefer-native-coercion-functions": 1
+    },
+    "backend/lib/databases/schemas.ts": {
+      "max-lines": 190,
+      "no-magic-numbers": 2,
+      "typescript/explicit-function-return-type": 1,
+      "unicorn/max-nested-calls": 19
+    },
+    "backend/lib/databases/sqlgen.ts": {
+      "complexity columnSql": 11,
+      "max-lines-per-function columnSql": 13,
+      "no-underscore-dangle": 1,
+      "standard/documented-exports": 1,
+      "standard/no-global-state": 1,
+      "standard/one-main-export": 5,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/switch-exhaustiveness-check": 1,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/prefer-type-error": 1
+    },
+    "backend/lib/databases/store.ts": {
+      "complexity navigationPage": 1,
+      "max-lines-per-function navigationPage": 34,
+      "no-magic-numbers": 2,
+      "standard/documented-exports": 1,
+      "standard/no-global-state": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 2,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/require-await": 1,
+      "unicorn/prefer-type-error": 1
+    },
+    "backend/lib/databases/timeline.ts": {
+      "max-lines": 78,
+      "max-params": 2,
+      "max-params addComment": 2,
+      "max-params editComment": 1,
+      "max-params timeline": 2,
+      "standard/documented-exports": 4,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 4,
+      "standard/short-names": 7,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-meaningless-void-operator": 1,
+      "typescript/no-non-null-assertion": 6,
+      "typescript/no-unsafe-type-assertion": 1,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-await-expression-member": 2
+    },
+    "backend/lib/directory.ts": {
+      "complexity putMember": 2,
+      "complexity putUser": 31,
+      "complexity saveOrg": 1,
+      "max-params revoke": 1,
+      "no-implicit-coercion": 4,
+      "standard/documented-exports": 8,
+      "standard/one-main-export": 9,
+      "typescript/explicit-function-return-type": 11,
+      "typescript/prefer-nullish-coalescing": 2,
+      "unicorn/no-await-expression-member": 1
+    },
+    "backend/lib/drive/console.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/prefer-optional-chain": 1,
+      "typescript/promise-function-async": 1
+    },
+    "backend/lib/drive/deliver.ts": {
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 2
+    },
+    "backend/lib/drive/drives.ts": {
+      "max-lines": 183,
+      "no-console": 1,
+      "no-magic-numbers": 1,
+      "standard/clear-names": 2,
+      "standard/documented-exports": 3,
+      "standard/one-main-export": 13,
+      "standard/short-names": 5,
+      "typescript/explicit-function-return-type": 6,
+      "typescript/use-unknown-in-catch-callback-variable": 1,
+      "unicorn/max-nested-calls": 5,
+      "unicorn/no-await-expression-member": 6
+    },
+    "backend/lib/drive/grants.ts": {
+      "max-lines": 100,
+      "max-lines-per-function putGrant": 13,
+      "max-lines-per-function transferOwnership": 22,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 4,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/prefer-optional-chain": 2
+    },
+    "backend/lib/drive/names.ts": {
+      "no-magic-numbers": 5,
+      "standard/documented-exports": 6,
+      "standard/one-main-export": 10,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/drive/nodes.ts": {
+      "complexity listNodes": 2,
+      "complexity readFile": 1,
+      "max-lines": 179,
+      "max-lines-per-function uploadFile": 27,
+      "max-params readFile": 1,
+      "max-params taken": 1,
+      "no-console": 5,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 5,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 6,
+      "typescript/no-non-null-assertion": 3,
+      "typescript/no-unnecessary-condition": 3,
+      "typescript/no-unnecessary-type-conversion": 2,
+      "typescript/no-unsafe-type-assertion": 2,
+      "typescript/use-unknown-in-catch-callback-variable": 2,
+      "unicorn/no-await-expression-member": 5,
+      "unicorn/prefer-number-coercion": 1
+    },
+    "backend/lib/drive/routes.ts": {
+      "max-lines": 158,
+      "max-lines-per-function driveRoutes": 258,
+      "standard/no-boolean-flags": 1,
+      "standard/one-main-export": 1,
+      "standard/short-names": 3,
+      "typescript/explicit-function-return-type": 2,
+      "unicorn/max-nested-calls": 13
+    },
+    "backend/lib/drive/store.ts": {
+      "complexity get": 2,
+      "complexity parseRange": 1,
+      "max-lines-per-function s3Store": 3,
+      "max-params": 3,
+      "no-magic-numbers": 1,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 5,
+      "standard/no-global-state": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 6,
+      "typescript/consistent-type-definitions": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/method-signature-style": 4,
+      "typescript/prefer-optional-chain": 1,
+      "typescript/promise-function-async": 1,
+      "typescript/require-await": 5,
+      "unicorn/consistent-function-scoping": 1,
+      "unicorn/custom-error-definition": 1,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/prefer-spread": 2
+    },
+    "backend/lib/errors.ts": {
+      "standard/documented-exports": 1
+    },
+    "backend/lib/guards.ts": {
+      "standard/one-main-export": 1,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/lib/health.ts": {
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 1
+    },
+    "backend/lib/home.ts": {
+      "standard/documented-exports": 4,
+      "standard/no-boolean-flags": 1,
+      "standard/one-main-export": 3,
+      "typescript/explicit-function-return-type": 6
+    },
+    "backend/lib/ids.ts": {
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/inbox/download.ts": {
+      "standard/documented-exports": 3,
+      "standard/one-main-export": 2,
+      "typescript/explicit-function-return-type": 2
+    },
+    "backend/lib/inbox/queries.ts": {
+      "standard/documented-exports": 6,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 8,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 9,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/no-unnecessary-condition": 2,
+      "typescript/no-unsafe-type-assertion": 1,
+      "unicorn/no-array-callback-reference": 2,
+      "unicorn/no-useless-undefined": 1,
+      "unicorn/prefer-at": 1
+    },
+    "backend/lib/inbox/read.ts": {
+      "standard/documented-exports": 1,
+      "standard/no-swallowed-errors": 2,
+      "standard/one-main-export": 2,
+      "standard/short-names": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/prefer-nullish-coalescing": 2
+    },
+    "backend/lib/items/activity.ts": {
+      "complexity commentEvents": 2,
+      "max-lines-per-function commentEvents": 7,
+      "standard/documented-exports": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/short-names": 1
+    },
+    "backend/lib/items/comments.ts": {
+      "max-lines": 163,
+      "max-lines-per-function updateComment": 24,
+      "max-params": 1,
+      "standard/documented-exports": 4,
+      "standard/no-global-state": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 3,
+      "standard/short-names": 4,
+      "typescript/explicit-function-return-type": 6,
+      "typescript/no-non-null-assertion": 3,
+      "typescript/no-unsafe-type-assertion": 3,
+      "typescript/prefer-optional-chain": 2,
+      "typescript/promise-function-async": 1,
+      "typescript/strict-boolean-expressions": 1,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-await-expression-member": 2
+    },
+    "backend/lib/items/console.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/promise-function-async": 1,
+      "typescript/use-unknown-in-catch-callback-variable": 1
+    },
+    "backend/lib/items/context.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 4,
+      "typescript/method-signature-style": 1,
+      "typescript/require-await": 2
+    },
+    "backend/lib/items/links.ts": {
+      "complexity": 2,
+      "max-lines": 33,
+      "standard/clear-names": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/short-names": 25,
+      "typescript/explicit-function-return-type": 6,
+      "typescript/no-non-null-assertion": 7,
+      "typescript/no-unnecessary-condition": 3,
+      "typescript/no-unsafe-type-assertion": 4,
+      "typescript/restrict-template-expressions": 21,
+      "unicorn/consistent-function-scoping": 1,
+      "unicorn/no-nested-ternary": 3,
+      "unicorn/prefer-response-static-json": 1
+    },
+    "backend/lib/items/resolve.ts": {
+      "complexity nodeItem": 2,
+      "complexity resolve": 10,
+      "max-lines": 418,
+      "max-lines-per-function resolve": 1,
+      "max-params openRows": 1,
+      "max-params rowItem": 1,
+      "no-magic-numbers": 1,
+      "standard/clear-names": 1,
+      "standard/no-swallowed-errors": 2,
+      "standard/one-main-export": 3,
+      "standard/short-names": 21,
+      "typescript/explicit-function-return-type": 13,
+      "typescript/no-non-null-assertion": 5,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/prefer-nullish-coalescing": 1,
+      "typescript/promise-function-async": 9,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-await-expression-member": 7,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/items/routes.ts": {
+      "max-lines-per-function itemRoutes": 71,
+      "standard/documented-exports": 2,
+      "standard/no-boolean-flags": 1,
+      "standard/one-main-export": 2,
+      "standard/short-names": 3,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-unnecessary-condition": 1,
+      "unicorn/max-nested-calls": 2
+    },
+    "backend/lib/items/schemas.ts": {
+      "no-magic-numbers": 4,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/lib/keys/access.ts": {
+      "standard/documented-exports": 3,
+      "standard/one-main-export": 5,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/keys/actor.ts": {
+      "standard/documented-exports": 1,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/lib/keys/console-answer.ts": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/lib/keys/console-keys.ts": {
+      "standard/documented-exports": 4,
+      "standard/one-main-export": 3,
+      "typescript/explicit-function-return-type": 3
+    },
+    "backend/lib/keys/issue.ts": {
+      "complexity issueKey": 2,
+      "max-params mint": 1,
+      "max-params roleChange": 1,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 2,
+      "typescript/explicit-function-return-type": 1,
+      "unicorn/no-await-expression-member": 1
+    },
+    "backend/lib/keys/read.ts": {
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 4,
+      "standard/one-main-export": 3,
+      "typescript/no-non-null-assertion": 1,
+      "unicorn/no-await-expression-member": 1,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/keys/revoke.ts": {
+      "standard/documented-exports": 1
+    },
+    "backend/lib/keys/secret.ts": {
+      "standard/documented-exports": 3,
+      "standard/one-main-export": 3,
+      "typescript/explicit-function-return-type": 2,
+      "unicorn/prefer-code-point": 1
+    },
+    "backend/lib/keys/subject.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/mail/deferred.ts": {
+      "complexity replay": 2,
+      "no-console": 1,
+      "standard/documented-exports": 2,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/lib/mail/html-text.ts": {
+      "standard/documented-exports": 1,
+      "standard/no-global-state": 3,
+      "standard/no-swallowed-errors": 1,
+      "unicorn/no-await-expression-member": 1
+    },
+    "backend/lib/mail/ingest.ts": {
+      "unicorn/max-nested-calls": 1
+    },
+    "backend/lib/mail/own.ts": {
+      "max-lines": 36,
+      "max-lines-per-function listThreads": 5,
+      "standard/documented-exports": 7,
+      "standard/no-boolean-flags": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 9,
+      "standard/short-names": 4,
+      "typescript/explicit-function-return-type": 10,
+      "typescript/no-non-null-assertion": 3,
+      "typescript/no-unnecessary-condition": 1,
+      "typescript/no-unnecessary-type-conversion": 3,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/promise-function-async": 1,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-useless-undefined": 1,
+      "unicorn/prefer-at": 2
+    },
+    "backend/lib/mail/parse.ts": {
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/short-names": 1,
+      "typescript/consistent-type-definitions": 1,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/prefer-nullish-coalescing": 2,
+      "unicorn/prefer-logical-operator-over-ternary": 1
+    },
+    "backend/lib/mail/recipients.ts": {
+      "standard/documented-exports": 1,
+      "typescript/consistent-type-definitions": 1
+    },
+    "backend/lib/mail/reconcile.ts": {
+      "complexity reconcileMail": 7,
+      "no-console": 1,
+      "standard/documented-exports": 1,
+      "standard/no-swallowed-errors": 2,
+      "standard/one-main-export": 2,
+      "typescript/explicit-function-return-type": 6,
+      "unicorn/no-array-callback-reference": 2,
+      "unicorn/no-await-expression-member": 1,
+      "unicorn/prefer-spread": 1
+    },
+    "backend/lib/mail/routing.ts": {
+      "complexity ensure": 13,
+      "complexity readAll": 2,
+      "complexity request": 1,
+      "max-lines-per-function client": 53,
+      "no-console": 2,
+      "no-magic-numbers": 6,
+      "no-promise-executor-return": 2,
+      "standard/clear-names": 2,
+      "standard/documented-exports": 6,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 5,
+      "standard/short-names": 4,
+      "typescript/explicit-function-return-type": 14,
+      "typescript/no-unnecessary-condition": 2,
+      "typescript/no-unnecessary-type-assertion": 1,
+      "typescript/strict-boolean-expressions": 1,
+      "typescript/strict-void-return": 2,
+      "unicorn/no-negated-condition": 1,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/mail/send.ts": {
+      "complexity replyTo": 2,
+      "complexity sendMail": 16,
+      "max-lines": 139,
+      "max-lines-per-function sendMail": 105,
+      "no-console": 2,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 2,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 2,
+      "standard/short-names": 7,
+      "typescript/explicit-function-return-type": 10,
+      "typescript/no-non-null-assertion": 2,
+      "typescript/no-unsafe-type-assertion": 2,
+      "typescript/prefer-nullish-coalescing": 1,
+      "typescript/promise-function-async": 1,
+      "typescript/switch-exhaustiveness-check": 1,
+      "unicorn/consistent-function-scoping": 3,
+      "unicorn/max-nested-calls": 1,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-nested-ternary": 1,
+      "unicorn/prefer-code-point": 1
+    },
+    "backend/lib/mail/store.ts": {
+      "complexity storeMail": 2,
+      "max-lines-per-function storeMail": 27,
+      "max-params storeMail": 3,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 1,
+      "standard/short-names": 4,
+      "typescript/consistent-type-definitions": 1,
+      "typescript/explicit-function-return-type": 2
+    },
+    "backend/lib/mail/threads.ts": {
+      "max-params findThreadId": 1,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 2,
+      "typescript/explicit-function-return-type": 4,
+      "unicorn/consistent-function-scoping": 1,
+      "unicorn/no-array-callback-reference": 1
+    },
+    "backend/lib/mcp/server.ts": {
+      "complexity callTool": 2,
+      "complexity handle": 2,
+      "complexity mcpResponse": 3,
+      "no-console": 1,
+      "no-magic-numbers": 7,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 1,
+      "standard/no-boolean-flags": 1,
+      "standard/no-swallowed-errors": 1,
+      "typescript/explicit-function-return-type": 6,
+      "typescript/no-unnecessary-condition": 1,
+      "typescript/no-unsafe-argument": 1,
+      "typescript/no-unsafe-member-access": 2,
+      "typescript/no-unsafe-type-assertion": 4,
+      "typescript/promise-function-async": 1,
+      "typescript/strict-boolean-expressions": 1,
+      "unicorn/no-await-expression-member": 1,
+      "unicorn/prefer-response-static-json": 1,
+      "unicorn/prefer-set-has": 1
+    },
+    "backend/lib/mcp/tools.ts": {
+      "max-lines": 190,
+      "no-magic-numbers": 8,
+      "standard/no-global-state": 1,
+      "standard/no-swallowed-errors": 1,
+      "typescript/explicit-function-return-type": 3,
+      "unicorn/prefer-code-point": 1
+    },
+    "backend/lib/planning/access.ts": {
+      "complexity resolveSubject": 8,
+      "standard/documented-exports": 1,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/prefer-nullish-coalescing": 1
+    },
+    "backend/lib/planning/activity.ts": {
+      "complexity planningActivity": 17,
+      "max-lines-per-function planningActivity": 32,
+      "standard/documented-exports": 1,
+      "standard/short-names": 1
+    },
+    "backend/lib/planning/calendar.ts": {
+      "complexity resolveTimes": 24,
+      "complexity updateEvent": 19,
+      "max-lines": 400,
+      "max-lines-per-function present": 7,
+      "max-lines-per-function resolveTimes": 10,
+      "max-lines-per-function updateEvent": 51,
+      "max-params cleanText": 1,
+      "max-params guestRow": 2,
+      "max-params inviteOutside": 1,
+      "max-params respondToEvent": 1,
+      "max-params updateEvent": 1,
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 3,
+      "standard/no-boolean-flags": 1,
+      "standard/one-main-export": 9,
+      "standard/short-names": 6,
+      "typescript/explicit-function-return-type": 14,
+      "typescript/no-non-null-assertion": 3,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/promise-function-async": 1,
+      "unicorn/no-await-expression-member": 4,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/planning/console.ts": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/promise-function-async": 1
+    },
+    "backend/lib/planning/invitations.ts": {
+      "complexity mailGuests": 7,
+      "max-lines": 75,
+      "max-lines-per-function mailGuests": 26,
+      "max-params icsFor": 2,
+      "max-params mailGuests": 1,
+      "max-params messageFor": 1,
+      "no-console": 1,
+      "no-div-regex": 1,
+      "no-magic-numbers": 2,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 6,
+      "typescript/explicit-function-return-type": 8,
+      "unicorn/max-nested-calls": 1,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-await-expression-member": 2,
+      "unicorn/prefer-code-point": 2
+    },
+    "backend/lib/planning/record.ts": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/planning/routes.ts": {
+      "max-lines": 192,
+      "max-lines-per-function planningRoutes": 284,
+      "standard/documented-exports": 1,
+      "standard/no-boolean-flags": 1,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-unsafe-type-assertion": 4,
+      "unicorn/consistent-function-scoping": 1,
+      "unicorn/max-nested-calls": 17
+    },
+    "backend/lib/planning/rsvp-routes.ts": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/planning/rsvp.ts": {
+      "standard/clear-names": 1,
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/lib/planning/schemas.ts": {
+      "max-lines": 66,
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-deprecated": 2
+    },
+    "backend/lib/planning/tasks.ts": {
+      "complexity": 14,
+      "complexity listTasks": 3,
+      "complexity updateTask": 2,
+      "max-lines": 517,
+      "max-lines-per-function listDeadlines": 3,
+      "max-lines-per-function listTasks": 31,
+      "max-params nameTaken": 2,
+      "max-params present": 2,
+      "max-params presentTasks": 1,
+      "max-params renameList": 1,
+      "max-params updateTask": 1,
+      "standard/documented-exports": 8,
+      "standard/one-main-export": 13,
+      "standard/short-names": 13,
+      "typescript/explicit-function-return-type": 25,
+      "typescript/no-non-null-assertion": 8,
+      "typescript/prefer-nullish-coalescing": 1,
+      "typescript/prefer-optional-chain": 1,
+      "typescript/require-await": 1,
+      "typescript/strict-boolean-expressions": 1,
+      "unicorn/max-nested-calls": 2,
+      "unicorn/no-array-sort": 2,
+      "unicorn/no-await-expression-member": 4,
+      "unicorn/no-nested-ternary": 2
+    },
+    "backend/lib/repos/access.ts": {
+      "standard/documented-exports": 8,
+      "standard/one-main-export": 9,
+      "standard/short-names": 3,
+      "typescript/explicit-function-return-type": 8,
+      "unicorn/max-nested-calls": 2,
+      "unicorn/no-await-expression-member": 1
+    },
+    "backend/lib/repos/activity.ts": {
+      "max-lines-per-function repoProfileActivity": 15,
+      "max-params visible": 1,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "standard/short-names": 5,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/no-non-null-assertion": 3,
+      "typescript/no-unsafe-type-assertion": 1,
+      "unicorn/max-nested-calls": 4,
+      "unicorn/no-await-expression-member": 2
+    },
+    "backend/lib/repos/backend.ts": {
+      "no-console": 1,
+      "standard/documented-exports": 1,
+      "standard/no-global-state": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 3,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/method-signature-style": 8,
+      "typescript/no-unsafe-type-assertion": 3
+    },
+    "backend/lib/repos/console.ts": {
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/promise-function-async": 1
+    },
+    "backend/lib/repos/content.ts": {
+      "complexity": 1,
+      "complexity changed": 10,
+      "max-depth": 1,
+      "max-lines": 138,
+      "max-lines-per-function": 23,
+      "max-lines-per-function files": 33,
+      "max-params changed": 2,
+      "max-params fileContent": 1,
+      "max-params history": 2,
+      "no-magic-numbers": 2,
+      "promise/prefer-await-to-then": 1,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 7,
+      "standard/no-swallowed-errors": 2,
+      "standard/one-main-export": 7,
+      "standard/short-names": 7,
+      "typescript/explicit-function-return-type": 10,
+      "typescript/no-non-null-assertion": 6,
+      "typescript/prefer-nullish-coalescing": 4,
+      "typescript/promise-function-async": 1,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-array-sort": 3,
+      "unicorn/no-nested-ternary": 1,
+      "unicorn/prefer-code-point": 1,
+      "unicorn/text-encoding-identifier-case": 3
+    },
+    "backend/lib/repos/events.ts": {
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 1,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 2
+    },
+    "backend/lib/repos/git.ts": {
+      "complexity authorize": 9,
+      "complexity gitResponse": 2,
+      "complexity ownerStatus": 12,
+      "complexity proxy": 1,
+      "max-lines": 71,
+      "max-lines-per-function authorize": 5,
+      "max-lines-per-function ownerStatus": 4,
+      "max-params proxy": 1,
+      "no-console": 2,
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 1,
+      "standard/no-boolean-flags": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/no-non-null-assertion": 2,
+      "typescript/no-unnecessary-condition": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/prefer-optional-chain": 1,
+      "unicorn/no-await-expression-member": 2
+    },
+    "backend/lib/repos/grants.ts": {
+      "max-lines": 103,
+      "max-lines-per-function share": 1,
+      "max-params updateAccess": 1,
+      "standard/documented-exports": 2,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 4,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 9,
+      "typescript/no-non-null-assertion": 3,
+      "typescript/prefer-optional-chain": 1,
+      "unicorn/no-array-callback-reference": 2,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-await-expression-member": 8
+    },
+    "backend/lib/repos/repos.ts": {
+      "max-lines-per-function createRepo": 15,
+      "standard/documented-exports": 4,
+      "standard/one-main-export": 5,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-non-null-assertion": 1,
+      "unicorn/max-nested-calls": 3,
+      "unicorn/no-await-expression-member": 4
+    },
+    "backend/lib/repos/routes.ts": {
+      "max-lines": 188,
+      "max-lines-per-function repoRoutes": 278,
+      "standard/documented-exports": 1,
+      "standard/no-boolean-flags": 1,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-unsafe-type-assertion": 1,
+      "unicorn/consistent-function-scoping": 1,
+      "unicorn/max-nested-calls": 15
+    },
+    "backend/lib/repos/schemas.ts": {
+      "max-lines": 16,
+      "no-magic-numbers": 3,
+      "typescript/explicit-function-return-type": 1,
+      "unicorn/max-nested-calls": 4,
+      "unicorn/text-encoding-identifier-case": 1
+    },
+    "backend/lib/repos/tokens.ts": {
+      "max-lines-per-function createToken": 10,
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 4,
+      "standard/one-main-export": 3,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unnecessary-condition": 1,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-nested-ternary": 1,
+      "unicorn/prefer-code-point": 1
+    },
+    "backend/lib/screen-url.ts": {
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/search/backend.ts": {
+      "standard/documented-exports": 2,
+      "standard/no-global-state": 4,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 4,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 2
+    },
+    "backend/lib/search/cloudflare.ts": {
+      "max-lines-per-function cloudflareBackend": 6,
+      "no-console": 2,
+      "standard/documented-exports": 1,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/method-signature-style": 7,
+      "typescript/promise-function-async": 1,
+      "typescript/strict-boolean-expressions": 2,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-await-expression-member": 2
+    },
+    "backend/lib/search/collect.ts": {
+      "complexity driveDocs": 4,
+      "max-depth": 3,
+      "max-lines-per-function driveDocs": 4,
+      "no-console": 1,
+      "standard/documented-exports": 2,
+      "standard/no-global-state": 2,
+      "standard/no-swallowed-errors": 2,
+      "standard/one-main-export": 2,
+      "standard/short-names": 7,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/no-unnecessary-condition": 3,
+      "typescript/promise-function-async": 1,
+      "typescript/return-await": 1,
+      "unicorn/no-array-reduce": 1,
+      "unicorn/no-await-expression-member": 1,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/search/console.ts": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/promise-function-async": 1
+    },
+    "backend/lib/search/current.ts": {
+      "standard/documented-exports": 1,
+      "standard/short-names": 1,
+      "unicorn/no-await-expression-member": 1
+    },
+    "backend/lib/search/engine.ts": {
+      "complexity eligible": 19,
+      "complexity open": 27,
+      "complexity resolveScope": 13,
+      "complexity retrieve": 19,
+      "complexity runSearch": 4,
+      "max-lines": 521,
+      "max-lines-per-function eligible": 15,
+      "max-lines-per-function open": 22,
+      "max-lines-per-function resolveScope": 29,
+      "max-lines-per-function retrieve": 66,
+      "max-lines-per-function runSearch": 6,
+      "max-params open": 2,
+      "max-params retrieve": 2,
+      "no-console": 4,
+      "no-div-regex": 1,
+      "no-loop-func": 1,
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 1,
+      "standard/no-global-state": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 1,
+      "standard/short-names": 9,
+      "typescript/explicit-function-return-type": 10,
+      "typescript/no-non-null-assertion": 8,
+      "typescript/no-unsafe-type-assertion": 5,
+      "typescript/prefer-nullish-coalescing": 1,
+      "typescript/promise-function-async": 3,
+      "typescript/require-await": 1,
+      "typescript/strict-boolean-expressions": 1,
+      "typescript/use-unknown-in-catch-callback-variable": 3,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-array-for-each": 1,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-await-expression-member": 2,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/search/indexes.ts": {
+      "complexity ensureTableIndexes": 7,
+      "complexity provision": 18,
+      "complexity provisionConnected": 2,
+      "max-lines": 152,
+      "max-lines-per-function ensureTableIndexes": 11,
+      "max-lines-per-function provision": 79,
+      "max-params provision": 2,
+      "max-params provisionConnected": 3,
+      "no-console": 2,
+      "no-magic-numbers": 2,
+      "promise/prefer-await-to-then": 1,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 4,
+      "standard/no-boolean-flags": 1,
+      "standard/no-swallowed-errors": 2,
+      "standard/one-main-export": 9,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 8,
+      "typescript/no-non-null-assertion": 6,
+      "typescript/prefer-optional-chain": 3,
+      "typescript/promise-function-async": 3,
+      "typescript/unbound-method": 1,
+      "typescript/use-unknown-in-catch-callback-variable": 2,
+      "unicorn/consistent-function-scoping": 1,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-await-expression-member": 2
+    },
+    "backend/lib/search/layout.ts": {
+      "no-console": 1,
+      "standard/documented-exports": 1,
+      "unicorn/no-await-expression-member": 1
+    },
+    "backend/lib/search/local.ts": {
+      "complexity search": 5,
+      "max-lines-per-function localBackend": 17,
+      "no-magic-numbers": 1,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 1,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/method-signature-style": 3,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-await-expression-member": 1,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/search/pdf-hits.ts": {
+      "max-depth": 1,
+      "no-magic-numbers": 2,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 2,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-non-null-assertion": 1
+    },
+    "backend/lib/search/pdf-job.ts": {
+      "complexity prepareOne": 3,
+      "max-lines-per-function prepareOne": 37,
+      "no-console": 2,
+      "no-magic-numbers": 4,
+      "standard/documented-exports": 1,
+      "standard/no-swallowed-errors": 2,
+      "typescript/explicit-function-return-type": 4,
+      "unicorn/max-nested-calls": 7,
+      "unicorn/no-await-expression-member": 1
+    },
+    "backend/lib/search/pdf-sections.ts": {
+      "complexity splitPdf": 1,
+      "no-inner-declarations": 1,
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 2,
+      "unicorn/no-await-expression-member": 1
+    },
+    "backend/lib/search/records.ts": {
+      "complexity deliver": 8,
+      "complexity drain": 10,
+      "max-lines": 28,
+      "max-lines-per-function deliver": 10,
+      "max-lines-per-function drain": 13,
+      "max-params deliver": 2,
+      "max-params drain": 1,
+      "no-magic-numbers": 7,
+      "no-multi-assign": 1,
+      "no-shadow": 1,
+      "standard/documented-exports": 1,
+      "standard/no-swallowed-errors": 2,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 11,
+      "typescript/no-non-null-assertion": 3,
+      "typescript/no-unsafe-type-assertion": 1,
+      "unicorn/no-await-expression-member": 2
+    },
+    "backend/lib/search/routes.ts": {
+      "max-params searchRoutes": 1,
+      "no-magic-numbers": 2,
+      "standard/documented-exports": 1,
+      "standard/no-boolean-flags": 1,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/search/sync.ts": {
+      "complexity runSearchSync": 2,
+      "complexity step": 11,
+      "max-lines-per-function runSearchSync": 21,
+      "max-params step": 1,
+      "no-console": 3,
+      "no-magic-numbers": 5,
+      "standard/documented-exports": 1,
+      "standard/no-swallowed-errors": 2,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 2,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/search/text.ts": {
+      "standard/documented-exports": 2,
+      "standard/no-global-state": 2,
+      "standard/one-main-export": 5,
+      "typescript/strict-void-return": 1,
+      "unicorn/no-array-callback-reference": 2,
+      "unicorn/no-array-for-each": 2,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/search/types.ts": {
+      "typescript/consistent-type-definitions": 2,
+      "typescript/method-signature-style": 12
+    },
+    "backend/lib/session-claims.ts": {
+      "standard/short-names": 3,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 2,
+      "typescript/strict-boolean-expressions": 2
+    },
+    "backend/lib/shared/agent/avatar-motion.ts": {
+      "no-magic-numbers": 26,
+      "operator-assignment": 1,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 3,
+      "standard/short-names": 3,
+      "typescript/explicit-function-return-type": 5,
+      "unicorn/number-literal-case": 2,
+      "unicorn/prefer-code-point": 1,
+      "unicorn/prefer-math-trunc": 1
+    },
+    "backend/lib/shared/agent/avatar.ts": {
+      "standard/documented-exports": 3,
+      "standard/one-main-export": 4,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/lib/shared/agent/rules.ts": {
+      "standard/documented-exports": 4,
+      "standard/one-main-export": 4
+    },
+    "backend/lib/shared/auth-client.test.ts": {
+      "standard/no-global-state": 3
+    },
+    "backend/lib/shared/auth-client.ts": {
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-unnecessary-condition": 1,
+      "unicorn/no-await-expression-member": 1,
+      "unicorn/no-useless-undefined": 1
+    },
+    "backend/lib/shared/auth-links.test.ts": {
+      "unicorn/no-useless-undefined": 1
+    },
+    "backend/lib/shared/auth-links.ts": {
+      "standard/one-main-export": 4,
+      "typescript/explicit-function-return-type": 4
+    },
+    "backend/lib/shared/blog/posts.test.ts": {
+      "max-lines-per-function": 5,
+      "no-shadow": 1,
+      "standard/clear-names": 1,
+      "typescript/explicit-function-return-type": 1,
+      "vitest/prefer-comparison-matcher": 1
+    },
+    "backend/lib/shared/blog/posts.ts": {
+      "complexity parsePost": 13,
+      "max-lines-per-function parsePost": 22,
+      "max-params day": 1,
+      "max-params text": 1,
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 1,
+      "standard/no-boolean-flags": 2,
+      "standard/one-main-export": 2,
+      "typescript/no-base-to-string": 1,
+      "typescript/no-non-null-assertion": 2,
+      "typescript/no-unnecessary-type-assertion": 1,
+      "typescript/no-unsafe-type-assertion": 3,
+      "typescript/prefer-optional-chain": 1,
+      "typescript/strict-boolean-expressions": 1,
+      "unicorn/no-array-sort": 1,
+      "unicorn/prefer-type-error": 1
+    },
+    "backend/lib/shared/blog/sections.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 2,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-non-null-assertion": 3,
+      "unicorn/prefer-at": 1
+    },
+    "backend/lib/shared/clerk-sign-in.test.ts": {
+      "typescript/explicit-function-return-type": 2
+    },
+    "backend/lib/shared/clerk-sign-in.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 3,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/return-await": 2,
+      "typescript/use-unknown-in-catch-callback-variable": 1,
+      "unicorn/no-await-expression-member": 5
+    },
+    "backend/lib/shared/clerk.test.ts": {
+      "typescript/explicit-function-return-type": 1,
+      "typescript/strict-void-return": 1
+    },
+    "backend/lib/shared/clerk.ts": {
+      "no-promise-executor-return": 1,
+      "no-shadow": 1,
+      "standard/documented-exports": 1,
+      "standard/no-global-state": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 5,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/prefer-nullish-coalescing": 2,
+      "typescript/strict-void-return": 1
+    },
+    "backend/lib/shared/console/stats.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 3,
+      "typescript/explicit-function-return-type": 3
+    },
+    "backend/lib/shared/console/types.ts": {
+      "typescript/consistent-type-imports": 1
+    },
+    "backend/lib/shared/databases/fields.test.ts": {
+      "standard/no-boolean-flags": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/shared/databases/fields.ts": {
+      "complexity cleanSettings": 39,
+      "complexity parseValue": 61,
+      "max-lines": 243,
+      "max-lines-per-function cleanSettings": 61,
+      "max-lines-per-function parseValue": 73,
+      "no-magic-numbers": 7,
+      "standard/documented-exports": 3,
+      "standard/no-global-state": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 10,
+      "standard/short-names": 3,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-base-to-string": 1,
+      "typescript/no-non-null-assertion": 3,
+      "typescript/no-unnecessary-condition": 2,
+      "typescript/no-unnecessary-type-conversion": 1,
+      "typescript/no-unsafe-type-assertion": 4,
+      "typescript/strict-boolean-expressions": 1,
+      "typescript/switch-exhaustiveness-check": 1,
+      "unicorn/no-useless-undefined": 1
+    },
+    "backend/lib/shared/demo/data.ts": {
+      "max-params": 1,
+      "no-magic-numbers": 5,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "standard/short-names": 5,
+      "typescript/explicit-function-return-type": 3,
+      "unicorn/no-array-sort": 1
+    },
+    "backend/lib/shared/hosts.test.ts": {
+      "max-lines-per-function": 126,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/shared/hosts.ts": {
+      "complexity hostRedirect": 4,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 6,
+      "typescript/explicit-function-return-type": 10
+    },
+    "backend/lib/shared/items/refs.test.ts": {
+      "max-lines-per-function": 3
+    },
+    "backend/lib/shared/items/refs.ts": {
+      "standard/documented-exports": 2,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 5,
+      "standard/short-names": 1,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/lib/shared/planning/time.ts": {
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 6,
+      "standard/short-names": 3,
+      "typescript/no-non-null-assertion": 1
+    },
+    "backend/lib/shared/safe-path.test.ts": {
+      "no-script-url": 1
+    },
+    "backend/lib/shared/safe-path.ts": {
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/shared/seo/api-fallback.ts": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/lib/shared/seo/feeds.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 2,
+      "typescript/explicit-function-return-type": 2,
+      "unicorn/no-array-reduce": 1
+    },
+    "backend/lib/shared/seo/head.ts": {
+      "complexity pageHead": 3,
+      "max-lines-per-function pageHead": 1,
+      "standard/documented-exports": 8,
+      "standard/one-main-export": 10,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/strict-boolean-expressions": 2
+    },
+    "backend/lib/shared/seo/pages.ts": {
+      "standard/documented-exports": 1
+    },
+    "backend/lib/shared/seo/seo.test.ts": {
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 2
+    },
+    "backend/lib/shared/site-path.ts": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/shared/workspace/rules.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 3,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-non-null-assertion": 1
+    },
+    "backend/lib/sign-out.ts": {
+      "standard/no-global-state": 1,
+      "standard/one-main-export": 1,
+      "typescript/strict-boolean-expressions": 1
+    },
+    "backend/lib/sites.test.ts": {
+      "import/first": 1,
+      "max-lines-per-function": 9,
+      "standard/clear-names": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-unsafe-argument": 1
+    },
+    "backend/lib/teams/activity.ts": {
+      "complexity teamActivity": 4,
+      "max-lines-per-function teamActivity": 8,
+      "no-magic-numbers": 1,
+      "standard/clear-names": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/strict-boolean-expressions": 1
+    },
+    "backend/lib/teams/caller.ts": {
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "typescript/prefer-optional-chain": 1
+    },
+    "backend/lib/teams/console.ts": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/promise-function-async": 1
+    },
+    "backend/lib/teams/invitations.ts": {
+      "complexity": 2,
+      "complexity inviteAgent": 1,
+      "complexity listInvitations": 7,
+      "complexity loadInvitation": 1,
+      "max-lines": 211,
+      "max-lines-per-function describeInvitations": 25,
+      "max-lines-per-function inviteAgent": 45,
+      "max-lines-per-function listInvitations": 6,
+      "no-magic-numbers": 2,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 5,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-unsafe-type-assertion": 3,
+      "typescript/non-nullable-type-assertion-style": 2,
+      "typescript/prefer-optional-chain": 2,
+      "unicorn/no-await-expression-member": 4,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/teams/members.ts": {
+      "complexity removeMember": 1,
+      "max-lines": 39,
+      "max-params setMemberRole": 1,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 4,
+      "standard/short-names": 6,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 5,
+      "typescript/non-nullable-type-assertion-style": 1,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-await-expression-member": 1,
+      "unicorn/prefer-export-from": 1
+    },
+    "backend/lib/teams/model.ts": {
+      "complexity abilities": 13,
+      "max-lines": 31,
+      "max-params page": 1,
+      "max-params recordTeam": 1,
+      "standard/documented-exports": 8,
+      "standard/no-boolean-flags": 1,
+      "standard/one-main-export": 17,
+      "standard/short-names": 1,
+      "typescript/consistent-type-imports": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/prefer-optional-chain": 1,
+      "unicorn/no-await-expression-member": 4,
+      "unicorn/prefer-number-coercion": 1
+    },
+    "backend/lib/teams/routes.ts": {
+      "max-lines": 401,
+      "max-lines-per-function teamRoutes": 481,
+      "standard/documented-exports": 1,
+      "standard/no-boolean-flags": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 1,
+      "standard/short-names": 3,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-deprecated": 1,
+      "typescript/no-unnecessary-condition": 1,
+      "typescript/no-unsafe-type-assertion": 2,
+      "unicorn/max-nested-calls": 52,
+      "unicorn/no-await-expression-member": 2
+    },
+    "backend/lib/teams/schemas.ts": {
+      "max-lines": 72,
+      "typescript/no-deprecated": 1,
+      "typescript/prefer-nullish-coalescing": 2
+    },
+    "backend/lib/teams/teams.ts": {
+      "complexity createTeam": 3,
+      "complexity restoreTeam": 8,
+      "complexity updateTeam": 3,
+      "max-lines": 383,
+      "max-lines-per-function createTeam": 39,
+      "max-lines-per-function describeTeams": 30,
+      "max-lines-per-function restoreTeam": 46,
+      "max-lines-per-function transferTeam": 47,
+      "max-lines-per-function updateTeam": 12,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 7,
+      "standard/short-names": 2,
+      "typescript/consistent-type-imports": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/non-nullable-type-assertion-style": 1,
+      "unicorn/no-await-expression-member": 5,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/lib/transaction.ts": {
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/types/dom.d.ts": {
+      "typescript/consistent-type-definitions": 1,
+      "typescript/method-signature-style": 1
+    },
+    "backend/lib/users.ts": {
+      "complexity userForSession": 11,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 1,
+      "typescript/promise-function-async": 1
+    },
+    "backend/lib/workspace-creators.ts": {
+      "unicorn/prefer-set-has": 1
+    },
+    "backend/lib/workspace-input.ts": {
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/lib/workspace-setup.ts": {
+      "no-console": 1,
+      "standard/documented-exports": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/short-names": 1,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/non-nullable-type-assertion-style": 1,
+      "unicorn/no-await-expression-member": 1
+    },
+    "backend/lib/workspace/address.ts": {
+      "no-console": 1,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 3,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 2,
+      "typescript/explicit-function-return-type": 4
+    },
+    "backend/lib/workspace/branding.ts": {
+      "complexity updateBrand": 7,
+      "no-magic-numbers": 11,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 3,
+      "standard/one-main-export": 2,
+      "standard/short-names": 3,
+      "typescript/explicit-function-return-type": 6,
+      "unicorn/no-await-expression-member": 2,
+      "unicorn/prefer-number-properties": 1
+    },
+    "backend/lib/workspace/content.ts": {
+      "complexity contentResponse": 3,
+      "no-magic-numbers": 1,
+      "typescript/explicit-function-return-type": 2
+    },
+    "backend/lib/workspace/invitation.ts": {
+      "typescript/explicit-function-return-type": 2
+    },
+    "backend/lib/workspace/logo.ts": {
+      "complexity logoBytes": 3,
+      "no-magic-numbers": 4,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-non-null-assertion": 2,
+      "unicorn/no-nested-ternary": 1,
+      "unicorn/prefer-code-point": 1
+    },
+    "backend/lib/workspace/routes.ts": {
+      "max-lines-per-function workspaceRoutes": 33,
+      "no-magic-numbers": 2,
+      "standard/documented-exports": 1,
+      "standard/no-boolean-flags": 1,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/lib/workspace/sharing.ts": {
+      "complexity withSharing": 3,
+      "max-lines-per-function withSharing": 35,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/no-unsafe-argument": 3,
+      "typescript/no-unsafe-assignment": 1,
+      "typescript/prefer-nullish-coalescing": 1,
+      "unicorn/max-nested-calls": 5,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-await-expression-member": 1
+    },
+    "backend/lib/workspaces.ts": {
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 3,
+      "unicorn/no-await-expression-member": 1
+    },
+    "backend/middleware/00.hosts.ts": {
+      "complexity": 5,
+      "complexity serveSite": 13,
+      "max-lines-per-function serveSite": 31,
+      "no-magic-numbers": 3,
+      "standard/no-swallowed-errors": 1,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/method-signature-style": 1,
+      "typescript/no-unsafe-type-assertion": 2,
+      "unicorn/no-useless-undefined": 1
+    },
+    "backend/middleware/01.clerk.ts": {
+      "complexity": 16,
+      "max-lines-per-function": 9,
+      "no-implicit-coercion": 1
+    },
+    "backend/pages/agents.server.ts": {
+      "standard/short-names": 1,
+      "typescript/prefer-nullish-coalescing": 1
+    },
+    "backend/pages/agents/[slug].server.ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/pages/calendar.server.ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/pages/databases.server.ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/pages/drive.server.ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/pages/inbox.server.ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/pages/index.server.ts": {
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/pages/org-chart.server.ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/pages/preview/agentframe-app/agents.server.ts": {
+      "standard/short-names": 1,
+      "typescript/prefer-nullish-coalescing": 1
+    },
+    "backend/pages/preview/agentframe-app/search.server.ts": {
+      "no-magic-numbers": 1
+    },
+    "backend/pages/repositories.server.ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/pages/repositories/[id].server.ts": {
+      "typescript/no-non-null-assertion": 1
+    },
+    "backend/pages/search.server.ts": {
+      "no-magic-numbers": 1
+    },
+    "backend/pages/sign-in.server.ts": {
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/pages/tasks.server.ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/pages/webhooks.server.ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/routes/api/access-requests.ts": {
+      "standard/no-swallowed-errors": 1,
+      "typescript/no-unsafe-assignment": 1
+    },
+    "backend/routes/api/agents.ts": {
+      "standard/no-swallowed-errors": 1,
+      "typescript/no-unsafe-assignment": 1
+    },
+    "backend/routes/api/agents/[...path].ts": {
+      "unicorn/prefer-export-from": 3
+    },
+    "backend/routes/api/agents/[slug]/keys.ts": {
+      "standard/no-swallowed-errors": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-assignment": 1,
+      "typescript/promise-function-async": 3
+    },
+    "backend/routes/api/agents/[slug]/keys/[id].ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/routes/api/calendar/[...path].ts": {
+      "unicorn/prefer-export-from": 5
+    },
+    "backend/routes/api/invitations/[...path].ts": {
+      "unicorn/prefer-export-from": 5
+    },
+    "backend/routes/api/messages/[id]/attachments/[attachmentId].ts": {
+      "typescript/prefer-nullish-coalescing": 1
+    },
+    "backend/routes/api/messages/[id]/raw.ts": {
+      "typescript/prefer-nullish-coalescing": 1
+    },
+    "backend/routes/api/rsvp/[token].ts": {
+      "standard/no-swallowed-errors": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/routes/api/tasks/[...path].ts": {
+      "unicorn/prefer-export-from": 5
+    },
+    "backend/routes/api/teams/[...path].ts": {
+      "unicorn/prefer-export-from": 5
+    },
+    "backend/routes/api/webhooks/clerk.ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/routes/api/workspace/[...path].ts": {
+      "standard/clear-names": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/routes/api/workspaces.ts": {
+      "standard/no-swallowed-errors": 1,
+      "typescript/no-unsafe-assignment": 1
+    },
+    "backend/routes/git/[...path].ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/routes/install.sh.ts": {
+      "typescript/no-non-null-assertion": 1,
+      "typescript/no-unnecessary-type-assertion": 1
+    },
+    "backend/routes/mcp.ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/routes/preview/agentframe.ts": {
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/routes/preview/agentframe/about.ts": {
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/routes/preview/agentframe/notes.ts": {
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/routes/pricing.ts": {
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/routes/sign-out.ts": {
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/routes/sign-up.ts": {
+      "typescript/no-unsafe-type-assertion": 1
+    },
+    "backend/routes/sitemap.xml.ts": {
+      "typescript/method-signature-style": 1,
+      "typescript/no-unnecessary-type-assertion": 1
+    },
+    "backend/routes/v1/[...path].ts": {
+      "typescript/promise-function-async": 1
+    },
+    "backend/scripts/brand.mjs": {
+      "no-magic-numbers": 12,
+      "no-multi-assign": 1,
+      "standard/no-global-state": 1,
+      "typescript-only": 1,
+      "typescript/no-unsafe-argument": 1,
+      "typescript/promise-function-async": 1
+    },
+    "backend/scripts/db-diagram/mermaid.ts": {
+      "standard/one-main-export": 2,
+      "standard/short-names": 1,
+      "typescript/no-non-null-assertion": 1,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-array-sort": 1
+    },
+    "backend/scripts/local-mail-test.sh": {
+      "shellcheck/SC2155": 1
+    },
+    "backend/tests/server/access-requests.test.ts": {
+      "max-lines-per-function": 16,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 2
+    },
+    "backend/tests/server/agent-api.test.ts": {
+      "max-lines": 437,
+      "max-lines-per-function": 263,
+      "standard/clear-names": 1,
+      "standard/no-global-state": 2,
+      "standard/short-names": 3,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-unsafe-argument": 6,
+      "typescript/no-unsafe-assignment": 28,
+      "typescript/no-unsafe-call": 5,
+      "typescript/no-unsafe-member-access": 44,
+      "unicorn/no-array-sort": 5
+    },
+    "backend/tests/server/agent-mail.test.ts": {
+      "max-lines": 338,
+      "max-lines-per-function": 266,
+      "standard/clear-names": 1,
+      "standard/no-global-state": 3,
+      "standard/short-names": 2,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 7,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-unnecessary-type-assertion": 3,
+      "typescript/no-unsafe-argument": 3,
+      "typescript/no-unsafe-assignment": 6,
+      "typescript/no-unsafe-call": 5,
+      "typescript/no-unsafe-member-access": 38,
+      "typescript/no-unsafe-return": 1,
+      "unicorn/prefer-spread": 1
+    },
+    "backend/tests/server/apex-paths.test.ts": {
+      "standard/no-global-state": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/tests/server/application-store.test.ts": {
+      "standard/tests-beside-code": 1,
+      "typescript/consistent-type-imports": 1
+    },
+    "backend/tests/server/auth.test.ts": {
+      "max-lines-per-function": 2,
+      "standard/no-global-state": 1,
+      "standard/short-names": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-unnecessary-condition": 5,
+      "typescript/no-unnecessary-type-assertion": 1
+    },
+    "backend/tests/server/authentication-guide.test.ts": {
+      "standard/tests-beside-code": 1
+    },
+    "backend/tests/server/calendar-invitations.test.ts": {
+      "max-lines": 338,
+      "max-lines-per-function": 306,
+      "max-lines-per-function guestScenario": 6,
+      "standard/no-global-state": 1,
+      "standard/short-names": 12,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 8,
+      "typescript/no-unnecessary-type-assertion": 3,
+      "typescript/no-unsafe-argument": 1,
+      "typescript/no-unsafe-assignment": 2,
+      "typescript/no-unsafe-call": 2,
+      "typescript/no-unsafe-member-access": 19,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-useless-undefined": 1
+    },
+    "backend/tests/server/clerk-events.test.ts": {
+      "max-lines": 179,
+      "max-lines-per-function": 9,
+      "max-params": 1,
+      "no-implicit-coercion": 2,
+      "standard/clear-names": 1,
+      "standard/short-names": 2,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 9,
+      "vitest/prefer-strict-boolean-matchers": 4
+    },
+    "backend/tests/server/clerk-reconcile.test.ts": {
+      "max-lines-per-function": 42,
+      "no-implicit-coercion": 8,
+      "standard/short-names": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 2,
+      "vitest/prefer-strict-boolean-matchers": 1
+    },
+    "backend/tests/server/console-agents.test.ts": {
+      "max-lines-per-function": 73,
+      "standard/clear-names": 1,
+      "standard/no-global-state": 1,
+      "standard/short-names": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-unnecessary-type-assertion": 2,
+      "typescript/no-unsafe-member-access": 1
+    },
+    "backend/tests/server/console.test.ts": {
+      "max-lines": 479,
+      "max-lines-per-function": 158,
+      "max-lines-per-function seed": 12,
+      "max-params": 3,
+      "standard/clear-names": 1,
+      "standard/short-names": 2,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 11,
+      "typescript/no-explicit-any": 3,
+      "typescript/no-unnecessary-type-assertion": 4,
+      "typescript/no-unsafe-argument": 1,
+      "typescript/no-unsafe-assignment": 4,
+      "typescript/no-unsafe-call": 9,
+      "typescript/no-unsafe-member-access": 32
+    },
+    "backend/tests/server/cutover.test.ts": {
+      "standard/tests-beside-code": 1
+    },
+    "backend/tests/server/database-guard.test.ts": {
+      "max-lines-per-function": 6,
+      "standard/tests-beside-code": 1,
+      "typescript/no-unsafe-return": 1,
+      "typescript/return-await": 2
+    },
+    "backend/tests/server/databases-guide.test.ts": {
+      "standard/tests-beside-code": 1
+    },
+    "backend/tests/server/databases-isolation.test.ts": {
+      "max-lines-per-function": 37,
+      "promise/prefer-catch": 1,
+      "standard/clear-names": 1,
+      "standard/no-boolean-flags": 1,
+      "standard/no-global-state": 2,
+      "standard/short-names": 15,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 5,
+      "unicorn/no-array-sort": 2
+    },
+    "backend/tests/server/databases-parity.test.ts": {
+      "complexity": 2,
+      "import/no-duplicates": 1,
+      "max-lines": 2102,
+      "max-lines-per-function": 1236,
+      "max-lines-per-function fixture": 6,
+      "max-lines-per-function normalizer": 2,
+      "max-lines-per-function scenario": 734,
+      "max-params": 1,
+      "no-param-reassign": 1,
+      "standard/clear-names": 5,
+      "standard/short-names": 51,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 19,
+      "typescript/no-base-to-string": 5,
+      "typescript/no-unnecessary-type-conversion": 1,
+      "typescript/no-unsafe-argument": 13,
+      "typescript/no-unsafe-assignment": 14,
+      "typescript/no-unsafe-call": 9,
+      "typescript/no-unsafe-member-access": 126,
+      "typescript/restrict-template-expressions": 4,
+      "typescript/strict-boolean-expressions": 3,
+      "unicorn/no-array-sort": 8,
+      "vitest/prefer-expect-type-of": 1
+    },
+    "backend/tests/server/databases-people.test.ts": {
+      "max-lines": 60,
+      "max-lines-per-function": 133,
+      "promise/prefer-catch": 1,
+      "standard/no-boolean-flags": 1,
+      "standard/no-global-state": 2,
+      "standard/short-names": 21,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-unsafe-assignment": 5
+    },
+    "backend/tests/server/databases-service.test.ts": {
+      "max-lines": 423,
+      "max-lines-per-function": 396,
+      "promise/prefer-catch": 1,
+      "standard/no-global-state": 2,
+      "standard/short-names": 25,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 4,
+      "vitest/prefer-strict-boolean-matchers": 1
+    },
+    "backend/tests/server/databases-store.test.ts": {
+      "max-lines-per-function": 15,
+      "standard/clear-names": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/tests/server/docs-menu-names.test.ts": {
+      "standard/tests-beside-code": 1
+    },
+    "backend/tests/server/drive-console.test.ts": {
+      "max-lines-per-function": 26,
+      "max-params api": 1,
+      "standard/no-global-state": 2,
+      "standard/short-names": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-unnecessary-type-assertion": 1,
+      "typescript/no-unsafe-argument": 2,
+      "typescript/no-unsafe-assignment": 6,
+      "typescript/no-unsafe-member-access": 20
+    },
+    "backend/tests/server/drive-guide.test.ts": {
+      "standard/tests-beside-code": 1
+    },
+    "backend/tests/server/drive-names.test.ts": {
+      "standard/short-names": 1,
+      "standard/tests-beside-code": 1
+    },
+    "backend/tests/server/drive-page.test.ts": {
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-unnecessary-type-assertion": 1,
+      "typescript/no-unsafe-member-access": 1
+    },
+    "backend/tests/server/drive-store.test.ts": {
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 2
+    },
+    "backend/tests/server/drive.test.ts": {
+      "max-lines": 843,
+      "max-lines-per-function": 392,
+      "max-params": 4,
+      "promise/prefer-catch": 1,
+      "standard/clear-names": 1,
+      "standard/no-global-state": 2,
+      "standard/short-names": 44,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 13,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-unnecessary-type-assertion": 1,
+      "typescript/no-unsafe-argument": 17,
+      "typescript/no-unsafe-assignment": 34,
+      "typescript/no-unsafe-call": 16,
+      "typescript/no-unsafe-member-access": 100,
+      "typescript/no-unsafe-return": 2,
+      "typescript/require-array-sort-compare": 3,
+      "unicorn/no-array-sort": 5,
+      "unicorn/prefer-spread": 2
+    },
+    "backend/tests/server/frozen-reads.test.ts": {
+      "complexity": 5,
+      "import/max-dependencies": 1,
+      "max-depth": 2,
+      "max-lines": 117,
+      "max-lines-per-function": 222,
+      "no-console": 1,
+      "no-inner-declarations": 2,
+      "prefer-template": 3,
+      "standard/clear-names": 2,
+      "standard/short-names": 4,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/no-unnecessary-type-assertion": 1,
+      "typescript/no-unsafe-argument": 1,
+      "typescript/no-unsafe-assignment": 18,
+      "typescript/no-unsafe-member-access": 9,
+      "typescript/no-unsafe-return": 1,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-nested-ternary": 2,
+      "unicorn/no-useless-undefined": 1
+    },
+    "backend/tests/server/header-logo.test.ts": {
+      "standard/tests-beside-code": 1
+    },
+    "backend/tests/server/health.test.ts": {
+      "standard/tests-beside-code": 1
+    },
+    "backend/tests/server/home.test.ts": {
+      "max-lines-per-function": 22,
+      "max-params mail": 1,
+      "standard/no-global-state": 1,
+      "standard/short-names": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 3
+    },
+    "backend/tests/server/hosts.test.ts": {
+      "standard/tests-beside-code": 1,
+      "typescript/consistent-type-imports": 1,
+      "typescript/no-unsafe-assignment": 1
+    },
+    "backend/tests/server/install-script.test.ts": {
+      "import/first": 1,
+      "standard/tests-beside-code": 1
+    },
+    "backend/tests/server/items-parity.test.ts": {
+      "max-lines-per-function": 92,
+      "standard/short-names": 2,
+      "standard/tests-beside-code": 1,
+      "typescript/no-unsafe-argument": 6,
+      "typescript/no-unsafe-assignment": 1,
+      "typescript/no-unsafe-member-access": 28,
+      "vitest/prefer-strict-boolean-matchers": 2
+    },
+    "backend/tests/server/items.test.ts": {
+      "max-lines": 249,
+      "max-lines-per-function": 266,
+      "max-params": 2,
+      "promise/prefer-await-to-then": 1,
+      "standard/short-names": 23,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-unsafe-argument": 4,
+      "typescript/no-unsafe-assignment": 9,
+      "typescript/no-unsafe-call": 10,
+      "typescript/no-unsafe-member-access": 105,
+      "vitest/prefer-strict-boolean-matchers": 2
+    },
+    "backend/tests/server/keys-access.test.ts": {
+      "max-depth": 1,
+      "max-lines-per-function": 186,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-argument": 4,
+      "typescript/no-unsafe-assignment": 3,
+      "typescript/no-unsafe-member-access": 18,
+      "typescript/no-unsafe-return": 1
+    },
+    "backend/tests/server/mail/inbound.test.ts": {
+      "max-lines": 144,
+      "max-lines-per-function": 190,
+      "max-params fill": 1,
+      "promise/prefer-catch": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/consistent-type-imports": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/use-unknown-in-catch-callback-variable": 1,
+      "unicorn/no-useless-undefined": 1
+    },
+    "backend/tests/server/mail/routing.test.ts": {
+      "standard/clear-names": 1,
+      "standard/no-global-state": 3,
+      "standard/short-names": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-base-to-string": 1
+    },
+    "backend/tests/server/manager-triggers.test.ts": {
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-member-access": 1,
+      "typescript/no-unsafe-return": 1
+    },
+    "backend/tests/server/mcp.test.ts": {
+      "max-lines": 152,
+      "max-lines-per-function": 202,
+      "standard/no-global-state": 3,
+      "standard/short-names": 3,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-explicit-any": 2,
+      "typescript/no-unnecessary-type-assertion": 1,
+      "typescript/no-unsafe-argument": 4,
+      "typescript/no-unsafe-assignment": 29,
+      "typescript/no-unsafe-call": 9,
+      "typescript/no-unsafe-member-access": 72,
+      "typescript/no-unsafe-return": 1,
+      "unicorn/no-array-sort": 1,
+      "unicorn/number-literal-case": 4,
+      "unicorn/prefer-code-point": 2
+    },
+    "backend/tests/server/personal-credentials.test.ts": {
+      "max-lines-per-function": 44,
+      "standard/clear-names": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/consistent-type-imports": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-unsafe-member-access": 1
+    },
+    "backend/tests/server/planning-api.test.ts": {
+      "max-lines": 166,
+      "max-lines-per-function": 229,
+      "standard/no-global-state": 1,
+      "standard/short-names": 8,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-unsafe-assignment": 26,
+      "typescript/no-unsafe-call": 3,
+      "typescript/no-unsafe-member-access": 74,
+      "typescript/no-unsafe-return": 1
+    },
+    "backend/tests/server/planning-console.test.ts": {
+      "max-lines-per-function": 25,
+      "max-params call": 2,
+      "no-shadow": 1,
+      "standard/no-global-state": 1,
+      "standard/short-names": 3,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-unnecessary-type-assertion": 1,
+      "typescript/no-unsafe-assignment": 1,
+      "typescript/no-unsafe-call": 3,
+      "typescript/no-unsafe-member-access": 11,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/tests/server/planning-parity.test.ts": {
+      "complexity": 3,
+      "max-lines": 288,
+      "max-lines-per-function": 3,
+      "max-lines-per-function calendarScenario": 117,
+      "max-lines-per-function tasksScenario": 92,
+      "standard/clear-names": 2,
+      "standard/no-global-state": 1,
+      "standard/short-names": 11,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/no-unnecessary-type-conversion": 1,
+      "typescript/no-unsafe-argument": 2,
+      "typescript/no-unsafe-assignment": 2,
+      "typescript/no-unsafe-member-access": 17,
+      "typescript/strict-boolean-expressions": 1,
+      "unicorn/no-array-sort": 2,
+      "vitest/prefer-expect-type-of": 1
+    },
+    "backend/tests/server/repos-parity.test.ts": {
+      "complexity": 7,
+      "max-lines": 182,
+      "max-lines-per-function scenario": 92,
+      "max-params": 9,
+      "standard/no-global-state": 3,
+      "standard/short-names": 4,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/no-explicit-any": 4,
+      "typescript/no-unnecessary-type-assertion": 1,
+      "typescript/no-unsafe-argument": 6,
+      "typescript/no-unsafe-assignment": 11,
+      "typescript/no-unsafe-call": 1,
+      "typescript/no-unsafe-member-access": 13,
+      "typescript/no-unsafe-return": 2,
+      "typescript/strict-boolean-expressions": 1,
+      "unicorn/no-array-reduce": 1,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-useless-undefined": 1
+    },
+    "backend/tests/server/repos.test.ts": {
+      "max-lines": 212,
+      "max-lines-per-function": 220,
+      "max-params": 5,
+      "standard/no-global-state": 6,
+      "standard/short-names": 3,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 11,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-unsafe-argument": 4,
+      "typescript/no-unsafe-assignment": 9,
+      "typescript/no-unsafe-call": 3,
+      "typescript/no-unsafe-member-access": 37,
+      "unicorn/no-useless-undefined": 1,
+      "unicorn/text-encoding-identifier-case": 1
+    },
+    "backend/tests/server/search-cap.test.ts": {
+      "max-lines-per-function": 23,
+      "max-params": 1,
+      "no-promise-executor-return": 1,
+      "node/no-process-env": 3,
+      "standard/clear-names": 1,
+      "standard/no-global-state": 1,
+      "standard/short-names": 10,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 5,
+      "typescript/no-unnecessary-type-assertion": 2,
+      "typescript/no-unsafe-member-access": 9,
+      "typescript/strict-void-return": 1,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-useless-undefined": 1,
+      "vitest/prefer-mock-return-shorthand": 1
+    },
+    "backend/tests/server/search-connected.test.ts": {
+      "max-lines": 434,
+      "max-lines-per-function": 71,
+      "max-params": 1,
+      "operator-assignment": 1,
+      "standard/clear-names": 4,
+      "standard/no-global-state": 1,
+      "standard/short-names": 22,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 16,
+      "typescript/no-unnecessary-type-assertion": 3,
+      "typescript/no-unsafe-assignment": 9,
+      "typescript/no-unsafe-member-access": 32,
+      "typescript/no-unsafe-return": 1,
+      "unicorn/explicit-length-check": 1,
+      "unicorn/no-array-sort": 2,
+      "unicorn/no-unreadable-array-destructuring": 1,
+      "unicorn/no-useless-undefined": 2,
+      "vitest/prefer-mock-return-shorthand": 2
+    },
+    "backend/tests/server/search-parity.test.ts": {
+      "max-lines": 237,
+      "max-lines-per-function": 253,
+      "max-params": 1,
+      "standard/no-global-state": 1,
+      "standard/short-names": 19,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-unnecessary-type-assertion": 2,
+      "typescript/no-unsafe-argument": 1,
+      "typescript/no-unsafe-assignment": 3,
+      "typescript/no-unsafe-call": 4,
+      "typescript/no-unsafe-member-access": 20,
+      "unicorn/no-array-sort": 4
+    },
+    "backend/tests/server/search-pdf.test.ts": {
+      "max-lines": 24,
+      "max-lines-per-function": 71,
+      "standard/clear-names": 4,
+      "standard/short-names": 4,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 9,
+      "typescript/no-unnecessary-type-assertion": 3,
+      "typescript/no-unsafe-argument": 3,
+      "typescript/no-unsafe-assignment": 5,
+      "typescript/no-unsafe-call": 1,
+      "typescript/no-unsafe-member-access": 14,
+      "typescript/no-unsafe-return": 1,
+      "typescript/unbound-method": 2
+    },
+    "backend/tests/server/search-records.test.ts": {
+      "max-lines-per-function": 2,
+      "standard/clear-names": 2,
+      "standard/no-global-state": 2,
+      "standard/short-names": 2,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 6,
+      "typescript/no-unsafe-assignment": 2,
+      "typescript/no-unsafe-call": 1,
+      "typescript/no-unsafe-member-access": 4,
+      "typescript/no-unsafe-return": 1
+    },
+    "backend/tests/server/search.test.ts": {
+      "max-lines": 224,
+      "max-lines-per-function": 97,
+      "max-params": 2,
+      "standard/clear-names": 1,
+      "standard/no-global-state": 1,
+      "standard/short-names": 20,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 10,
+      "typescript/no-unnecessary-type-assertion": 1,
+      "typescript/no-unsafe-argument": 4,
+      "typescript/no-unsafe-assignment": 2,
+      "typescript/no-unsafe-call": 5,
+      "typescript/no-unsafe-member-access": 40,
+      "unicorn/no-array-sort": 1,
+      "vitest/prefer-expect-type-of": 1,
+      "vitest/prefer-strict-boolean-matchers": 1
+    },
+    "backend/tests/server/sign-out.test.ts": {
+      "standard/tests-beside-code": 1,
+      "typescript/consistent-type-imports": 1
+    },
+    "backend/tests/server/tasks-guide.test.ts": {
+      "standard/tests-beside-code": 1
+    },
+    "backend/tests/server/teams-acceptance.test.ts": {
+      "max-lines": 429,
+      "max-lines-per-function": 279,
+      "max-lines-per-function bareWorkspace": 2,
+      "max-params": 3,
+      "standard/no-boolean-flags": 1,
+      "standard/short-names": 26,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 10,
+      "typescript/no-unsafe-argument": 9,
+      "typescript/no-unsafe-assignment": 8,
+      "typescript/no-unsafe-call": 9,
+      "typescript/no-unsafe-member-access": 50,
+      "typescript/no-unsafe-return": 1,
+      "typescript/non-nullable-type-assertion-style": 1,
+      "typescript/strict-boolean-expressions": 1,
+      "unicorn/no-array-sort": 1
+    },
+    "backend/tests/server/teams-console.test.ts": {
+      "max-lines-per-function": 85,
+      "max-params call": 1,
+      "no-shadow": 1,
+      "standard/no-global-state": 1,
+      "standard/short-names": 3,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-unnecessary-type-assertion": 1,
+      "typescript/no-unsafe-argument": 1,
+      "typescript/no-unsafe-assignment": 1,
+      "typescript/no-unsafe-call": 6,
+      "typescript/no-unsafe-member-access": 26,
+      "unicorn/no-array-sort": 2,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/tests/server/teams.test.ts": {
+      "max-lines": 430,
+      "max-lines-per-function": 256,
+      "max-lines-per-function lifecycle": 77,
+      "max-params": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/short-names": 31,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 8,
+      "typescript/no-unsafe-argument": 18,
+      "typescript/no-unsafe-assignment": 14,
+      "typescript/no-unsafe-call": 18,
+      "typescript/no-unsafe-member-access": 104,
+      "typescript/no-unsafe-return": 1,
+      "unicorn/no-array-sort": 5,
+      "unicorn/no-useless-undefined": 1
+    },
+    "backend/tests/server/workspace-controls.test.ts": {
+      "max-lines": 117,
+      "max-lines-per-function": 276,
+      "standard/short-names": 7,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-unsafe-argument": 4,
+      "typescript/no-unsafe-assignment": 2,
+      "typescript/no-unsafe-member-access": 10,
+      "typescript/require-array-sort-compare": 1,
+      "unicorn/no-array-sort": 1
+    },
+    "backend/tests/server/workspaces.test.ts": {
+      "max-lines": 32,
+      "max-lines-per-function": 96,
+      "no-promise-executor-return": 1,
+      "standard/clear-names": 1,
+      "standard/no-global-state": 1,
+      "standard/short-names": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 6,
+      "typescript/no-explicit-any": 2,
+      "typescript/no-unnecessary-type-assertion": 5,
+      "typescript/no-unsafe-call": 2,
+      "typescript/no-unsafe-member-access": 9,
+      "typescript/require-array-sort-compare": 1,
+      "typescript/strict-void-return": 1,
+      "unicorn/no-array-sort": 2
+    },
+    "backend/tests/support/app.ts": {
+      "import/max-dependencies": 1,
+      "max-lines": 20,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/tests/support/auth-mock.ts": {
+      "standard/no-global-state": 2,
+      "typescript/consistent-type-imports": 1,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/strict-void-return": 2,
+      "unicorn/no-array-for-each": 2
+    },
+    "backend/tests/support/clerk-backend.ts": {
+      "standard/no-global-state": 2,
+      "typescript/consistent-type-imports": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "backend/tests/support/clerk.ts": {
+      "max-params signIn": 1,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-unsafe-call": 4,
+      "typescript/no-unsafe-member-access": 4,
+      "typescript/no-unsafe-return": 1
+    },
+    "backend/tests/support/connected-backend.ts": {
+      "max-lines-per-function connectedBackend": 11,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/method-signature-style": 2
+    },
+    "backend/tests/support/databases-surfaces.ts": {
+      "complexity rows": 2,
+      "max-lines": 145,
+      "max-params": 66,
+      "standard/short-names": 16,
+      "typescript/explicit-function-return-type": 10,
+      "typescript/no-unnecessary-type-parameters": 1,
+      "typescript/strict-boolean-expressions": 2,
+      "unicorn/no-nested-ternary": 2
+    },
+    "backend/tests/support/dom-setup.ts": {
+      "standard/no-global-state": 3,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-deprecated": 2,
+      "typescript/no-unnecessary-condition": 5,
+      "typescript/strict-boolean-expressions": 1,
+      "typescript/unbound-method": 2
+    },
+    "backend/tests/support/git-server.ts": {
+      "no-console": 1,
+      "no-promise-executor-return": 1,
+      "node/no-process-env": 1,
+      "promise/param-names": 2,
+      "promise/prefer-await-to-then": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-call": 2,
+      "typescript/no-unsafe-member-access": 2,
+      "typescript/strict-void-return": 1
+    },
+    "backend/tests/support/html-rewriter.ts": {
+      "typescript/explicit-function-return-type": 2,
+      "unicorn/prefer-spread": 1
+    },
+    "backend/tests/support/memory-d1.ts": {
+      "max-lines-per-function memoryD1": 21,
+      "standard/short-names": 2,
+      "typescript/method-signature-style": 2
+    },
+    "backend/tests/support/pdf-volume.ts": {
+      "max-lines-per-function volume": 2,
+      "no-shadow": 1,
+      "standard/clear-names": 1,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 3,
+      "unicorn/no-array-for-each": 1
+    },
+    "backend/tests/support/planning-surfaces.ts": {
+      "max-params": 6,
+      "standard/short-names": 10,
+      "typescript/explicit-function-return-type": 10,
+      "unicorn/no-nested-ternary": 1
+    },
+    "backend/tests/support/storage.ts": {
+      "standard/no-global-state": 1,
+      "typescript/explicit-function-return-type": 1,
+      "unicorn/prefer-spread": 2
+    },
+    "backend/tests/support/teams-surfaces.ts": {
+      "max-lines": 15,
+      "max-params": 6,
+      "standard/short-names": 15,
+      "typescript/explicit-function-return-type": 2,
+      "unicorn/no-nested-ternary": 1,
+      "unicorn/prefer-export-from": 1
+    },
+    "backend/tests/support/teams-world.ts": {
+      "max-lines-per-function seedWorld": 3,
+      "max-params api": 1,
+      "standard/no-boolean-flags": 1,
+      "standard/no-global-state": 1,
+      "typescript/no-base-to-string": 1,
+      "typescript/no-explicit-any": 2,
+      "typescript/no-unsafe-assignment": 2,
+      "typescript/no-unsafe-member-access": 1,
+      "typescript/strict-boolean-expressions": 1
+    },
+    "backend/tests/support/test-db.ts": {
+      "node/no-process-env": 1,
+      "typescript/explicit-function-return-type": 2,
+      "unicorn/no-array-sort": 1
+    },
+    "cli/src/args.ts": {
+      "complexity parseArgs": 19,
+      "max-lines-per-function parseArgs": 21,
+      "standard/one-main-export": 1,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-non-null-assertion": 3,
+      "typescript/no-unsafe-type-assertion": 2
+    },
+    "cli/src/bin.ts": {
+      "no-empty-function": 1,
+      "no-magic-numbers": 3,
+      "no-underscore-dangle": 2,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unnecessary-type-conversion": 1,
+      "typescript/no-unsafe-member-access": 1,
+      "typescript/no-unsafe-type-assertion": 2,
+      "typescript/prefer-nullish-coalescing": 2,
+      "typescript/promise-function-async": 2,
+      "typescript/use-unknown-in-catch-callback-variable": 1,
+      "unicorn/error-message": 1,
+      "unicorn/no-useless-undefined": 1
+    },
+    "cli/src/commands.ts": {
+      "complexity bodyOf": 4,
+      "complexity run": 5,
+      "max-lines": 650,
+      "no-multi-assign": 1,
+      "standard/documented-exports": 1,
+      "standard/no-swallowed-errors": 3,
+      "standard/one-main-export": 1,
+      "standard/short-names": 7,
+      "typescript/explicit-function-return-type": 8,
+      "typescript/no-meaningless-void-operator": 3,
+      "typescript/no-non-null-assertion": 15,
+      "typescript/no-unsafe-argument": 21,
+      "typescript/no-unsafe-assignment": 32,
+      "typescript/no-unsafe-call": 10,
+      "typescript/no-unsafe-member-access": 106,
+      "typescript/no-unsafe-return": 5,
+      "typescript/no-unsafe-type-assertion": 20,
+      "typescript/require-await": 3,
+      "typescript/strict-boolean-expressions": 8,
+      "unicorn/no-nested-ternary": 2
+    },
+    "cli/src/config-commands.ts": {
+      "complexity run": 36,
+      "max-lines": 95,
+      "max-lines-per-function run": 20,
+      "no-magic-numbers": 1,
+      "standard/no-swallowed-errors": 2,
+      "standard/short-names": 8,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-dynamic-delete": 2,
+      "typescript/no-unnecessary-condition": 2,
+      "typescript/no-unsafe-assignment": 10,
+      "typescript/no-unsafe-member-access": 14,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/prefer-nullish-coalescing": 3,
+      "typescript/strict-boolean-expressions": 3,
+      "unicorn/no-await-expression-member": 1,
+      "unicorn/no-nested-ternary": 2
+    },
+    "cli/src/config.ts": {
+      "complexity folderSelection": 7,
+      "complexity readConfig": 12,
+      "standard/documented-exports": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 4,
+      "standard/short-names": 4,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-unsafe-type-assertion": 3,
+      "typescript/strict-boolean-expressions": 1,
+      "unicorn/error-message": 3
+    },
+    "cli/src/databases-commands.ts": {
+      "max-lines": 930,
+      "max-params bare": 1,
+      "no-magic-numbers": 6,
+      "standard/clear-names": 1,
+      "standard/short-names": 24,
+      "typescript/explicit-function-return-type": 29,
+      "typescript/no-base-to-string": 2,
+      "typescript/no-non-null-assertion": 3,
+      "typescript/no-unsafe-argument": 28,
+      "typescript/no-unsafe-assignment": 49,
+      "typescript/no-unsafe-call": 16,
+      "typescript/no-unsafe-member-access": 197,
+      "typescript/no-unsafe-return": 14,
+      "typescript/no-unsafe-type-assertion": 43,
+      "typescript/strict-boolean-expressions": 20,
+      "unicorn/no-negated-condition": 1,
+      "unicorn/no-nested-ternary": 3,
+      "unicorn/prefer-type-error": 1
+    },
+    "cli/src/drive-commands.ts": {
+      "max-lines": 190,
+      "no-magic-numbers": 2,
+      "standard/no-swallowed-errors": 1,
+      "standard/short-names": 5,
+      "typescript/explicit-function-return-type": 7,
+      "typescript/no-meaningless-void-operator": 1,
+      "typescript/no-non-null-assertion": 5,
+      "typescript/no-unsafe-argument": 10,
+      "typescript/no-unsafe-assignment": 19,
+      "typescript/no-unsafe-call": 9,
+      "typescript/no-unsafe-member-access": 68,
+      "typescript/no-unsafe-return": 7,
+      "typescript/no-unsafe-type-assertion": 16,
+      "typescript/strict-boolean-expressions": 2,
+      "unicorn/no-negation-in-equality-check": 1,
+      "unicorn/no-nested-ternary": 1
+    },
+    "cli/src/helpers.ts": {
+      "standard/clear-names": 2,
+      "standard/documented-exports": 8,
+      "standard/one-main-export": 10,
+      "standard/short-names": 4,
+      "typescript/explicit-function-return-type": 10,
+      "typescript/no-explicit-any": 1,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/no-unsafe-assignment": 2,
+      "typescript/no-unsafe-call": 1,
+      "typescript/no-unsafe-member-access": 4,
+      "typescript/no-unsafe-return": 1,
+      "typescript/no-unsafe-type-assertion": 4,
+      "typescript/strict-boolean-expressions": 1
+    },
+    "cli/src/item-commands.ts": {
+      "no-magic-numbers": 1,
+      "standard/short-names": 1,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-unsafe-argument": 3,
+      "typescript/no-unsafe-assignment": 6,
+      "typescript/no-unsafe-call": 3,
+      "typescript/no-unsafe-member-access": 28,
+      "typescript/no-unsafe-return": 2,
+      "typescript/no-unsafe-type-assertion": 5,
+      "typescript/strict-boolean-expressions": 5
+    },
+    "cli/src/main.ts": {
+      "complexity": 25,
+      "complexity run": 56,
+      "max-lines": 117,
+      "max-lines-per-function": 27,
+      "max-lines-per-function run": 194,
+      "max-params": 3,
+      "max-params flagLine": 1,
+      "no-magic-numbers": 1,
+      "no-param-reassign": 1,
+      "prefer-template": 1,
+      "standard/clear-names": 1,
+      "standard/documented-exports": 2,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 2,
+      "typescript/explicit-function-return-type": 10,
+      "typescript/no-non-null-assertion": 5,
+      "typescript/no-unsafe-type-assertion": 3,
+      "typescript/prefer-nullish-coalescing": 1,
+      "typescript/strict-boolean-expressions": 1,
+      "unicorn/consistent-function-scoping": 2,
+      "unicorn/no-nested-ternary": 1,
+      "unicorn/prefer-export-from": 1,
+      "unicorn/prefer-set-has": 1
+    },
+    "cli/src/planning-commands.ts": {
+      "max-lines": 428,
+      "standard/short-names": 7,
+      "typescript/explicit-function-return-type": 13,
+      "typescript/no-unsafe-argument": 9,
+      "typescript/no-unsafe-assignment": 24,
+      "typescript/no-unsafe-call": 7,
+      "typescript/no-unsafe-member-access": 102,
+      "typescript/no-unsafe-return": 5,
+      "typescript/no-unsafe-type-assertion": 23,
+      "typescript/strict-boolean-expressions": 14,
+      "unicorn/no-nested-ternary": 2
+    },
+    "cli/src/render.ts": {
+      "standard/documented-exports": 5,
+      "standard/one-main-export": 5,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 6,
+      "typescript/no-non-null-assertion": 1,
+      "unicorn/no-array-callback-reference": 2
+    },
+    "cli/src/repos-commands.ts": {
+      "max-lines": 266,
+      "no-magic-numbers": 1,
+      "standard/short-names": 4,
+      "typescript/explicit-function-return-type": 8,
+      "typescript/no-non-null-assertion": 3,
+      "typescript/no-unsafe-argument": 14,
+      "typescript/no-unsafe-assignment": 27,
+      "typescript/no-unsafe-call": 21,
+      "typescript/no-unsafe-member-access": 104,
+      "typescript/no-unsafe-return": 11,
+      "typescript/no-unsafe-type-assertion": 20,
+      "typescript/strict-boolean-expressions": 7,
+      "unicorn/no-nested-ternary": 1
+    },
+    "cli/src/search-commands.ts": {
+      "no-magic-numbers": 3,
+      "standard/short-names": 1,
+      "typescript/no-unsafe-argument": 5,
+      "typescript/no-unsafe-assignment": 1,
+      "typescript/no-unsafe-call": 5,
+      "typescript/no-unsafe-member-access": 17,
+      "typescript/no-unsafe-return": 2,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/strict-boolean-expressions": 2
+    },
+    "cli/src/teams-commands.ts": {
+      "max-lines": 361,
+      "no-magic-numbers": 1,
+      "standard/one-main-export": 1,
+      "standard/short-names": 4,
+      "typescript/explicit-function-return-type": 8,
+      "typescript/no-non-null-assertion": 6,
+      "typescript/no-unsafe-argument": 12,
+      "typescript/no-unsafe-assignment": 29,
+      "typescript/no-unsafe-call": 11,
+      "typescript/no-unsafe-member-access": 110,
+      "typescript/no-unsafe-return": 10,
+      "typescript/no-unsafe-type-assertion": 24,
+      "typescript/prefer-nullish-coalescing": 1,
+      "typescript/strict-boolean-expressions": 6
+    },
+    "cli/src/types.ts": {
+      "max-params": 4,
+      "unicorn/custom-error-definition": 1
+    },
+    "cli/src/workspace-commands.ts": {
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-non-null-assertion": 2,
+      "typescript/no-unsafe-type-assertion": 1,
+      "typescript/promise-function-async": 3,
+      "typescript/strict-boolean-expressions": 1,
+      "unicorn/no-nested-ternary": 1
+    },
+    "cli/tests/bundle.test.ts": {
+      "max-lines-per-function": 61,
+      "no-promise-executor-return": 1,
+      "promise/prefer-await-to-then": 1,
+      "promise/prefer-catch": 1,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-unsafe-call": 2,
+      "typescript/no-unsafe-member-access": 2,
+      "typescript/strict-void-return": 2,
+      "typescript/use-unknown-in-catch-callback-variable": 1
+    },
+    "cli/tests/cli.test.ts": {
+      "max-lines": 897,
+      "max-lines-per-function": 755,
+      "standard/short-names": 39,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 4,
+      "typescript/no-unsafe-argument": 1,
+      "typescript/no-unsafe-assignment": 2,
+      "typescript/no-unsafe-call": 1,
+      "typescript/no-unsafe-member-access": 19
+    },
+    "cli/tests/folder.test.ts": {
+      "max-lines": 14,
+      "standard/short-names": 12,
+      "standard/tests-beside-code": 1,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-unsafe-assignment": 1,
+      "typescript/no-unsafe-member-access": 6,
+      "unicorn/error-message": 1,
+      "unicorn/no-useless-undefined": 5
+    },
+    "cli/tests/support.ts": {
+      "complexity fetch": 5,
+      "max-lines-per-function harness": 29,
+      "standard/short-names": 2,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-base-to-string": 2,
+      "typescript/no-misused-spread": 1,
+      "typescript/no-unsafe-return": 1,
+      "typescript/strict-boolean-expressions": 1,
+      "unicorn/no-nested-ternary": 1
+    },
+    "docs/next.config.mjs": {
+      "typescript-only": 1
+    },
+    "docs/postcss.config.mjs": {
+      "typescript-only": 1
+    },
+    "docs/shared/site-header.mjs": {
+      "typescript-only": 1
+    },
+    "docs/src/app/(docs)/[[...slug]]/page.tsx": {
+      "no-shadow": 1,
+      "react/jsx-pascal-case": 1,
+      "react/no-danger": 1,
+      "react/no-unstable-nested-components": 1,
+      "react/only-export-components": 2,
+      "standard/documented-exports": 3,
+      "standard/one-main-export": 2,
+      "typescript/explicit-function-return-type": 2,
+      "typescript/no-non-null-assertion": 1,
+      "typescript/require-await": 1
+    },
+    "docs/src/app/(docs)/layout.tsx": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "docs/src/app/layout.tsx": {
+      "react/no-danger": 2,
+      "react/only-export-components": 1,
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "docs/src/app/llms-full.txt/route.ts": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-non-null-assertion": 1
+    },
+    "docs/src/app/llms.txt/route.ts": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1,
+      "typescript/no-non-null-assertion": 1
+    },
+    "docs/src/app/not-found.tsx": {
+      "react/only-export-components": 1,
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "docs/src/components/mdx.tsx": {
+      "react/only-export-components": 1,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "typescript/explicit-function-return-type": 2
+    },
+    "docs/src/components/provider.tsx": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "docs/src/components/search.tsx": {
+      "standard/documented-exports": 1,
+      "typescript/explicit-function-return-type": 1
+    },
+    "docs/src/lib/layout.shared.tsx": {
+      "standard/documented-exports": 1
+    },
+    "docs/src/lib/seo.ts": {
+      "max-params pageJsonLd": 1,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 3,
+      "typescript/explicit-function-return-type": 1
+    },
+    "docs/src/lib/shared.ts": {
+      "standard/clear-names": 1
+    },
+    "scripts/build-cli.mjs": {
+      "no-magic-numbers": 1,
+      "standard/documented-exports": 1,
+      "standard/one-main-export": 1,
+      "typescript-only": 1,
+      "typescript/no-unsafe-argument": 1,
+      "unicorn/prefer-import-meta-properties": 1
+    },
+    "scripts/check-root.ts": {
+      "standard/documented-exports": 2,
+      "standard/no-global-state": 1,
+      "standard/one-main-export": 1,
+      "unicorn/no-array-sort": 1
+    },
+    "scripts/check-workflows.test.ts": {
+      "no-template-curly-in-string": 2,
+      "typescript/explicit-function-return-type": 3,
+      "typescript/no-floating-promises": 6,
+      "typescript/no-unnecessary-condition": 1
+    },
+    "scripts/check-workflows.ts": {
+      "complexity checkWorkflow": 11,
+      "max-depth": 1,
+      "max-lines-per-function checkWorkflow": 9,
+      "no-shadow": 2,
+      "standard/no-swallowed-errors": 1,
+      "standard/one-main-export": 1,
+      "standard/short-names": 1,
+      "typescript/consistent-type-definitions": 1,
+      "typescript/explicit-function-return-type": 2,
+      "unicorn/no-array-sort": 1
+    },
+    "scripts/console-output.mjs": {
+      "complexity checkFile": 1,
+      "standard/documented-exports": 2,
+      "standard/one-main-export": 1,
+      "typescript-only": 1,
+      "typescript/no-unsafe-argument": 13,
+      "typescript/no-unsafe-assignment": 2,
+      "typescript/no-unsafe-call": 9,
+      "typescript/no-unsafe-member-access": 10,
+      "typescript/strict-boolean-expressions": 8,
+      "unicorn/explicit-length-check": 1,
+      "unicorn/no-array-sort": 2
+    },
+    "scripts/docs/build.mjs": {
+      "max-lines": 20,
+      "standard/clear-names": 1,
+      "standard/short-names": 3,
+      "typescript-only": 1,
+      "typescript/no-unsafe-argument": 6,
+      "typescript/no-unsafe-assignment": 5,
+      "typescript/no-unsafe-call": 7,
+      "typescript/no-unsafe-member-access": 9,
+      "typescript/no-unsafe-return": 2,
+      "typescript/strict-boolean-expressions": 3,
+      "unicorn/no-array-sort": 1,
+      "unicorn/no-nested-ternary": 2,
+      "unicorn/prefer-import-meta-properties": 1
+    },
+    "scripts/docs/generate.mjs": {
+      "standard/clear-names": 1,
+      "standard/no-global-state": 2,
+      "standard/short-names": 4,
+      "typescript-only": 1,
+      "typescript/no-unsafe-argument": 3,
+      "typescript/no-unsafe-assignment": 10,
+      "typescript/no-unsafe-call": 24,
+      "typescript/no-unsafe-member-access": 56,
+      "typescript/no-unsafe-return": 8,
+      "typescript/strict-boolean-expressions": 6,
+      "unicorn/no-array-callback-reference": 1,
+      "unicorn/no-immediate-mutation": 1,
+      "unicorn/no-nested-ternary": 1,
+      "unicorn/prefer-import-meta-properties": 1
+    },
+    "scripts/enable-console.mjs": {
+      "typescript-only": 1
+    },
+    "scripts/paid-ui.mjs": {
+      "complexity violation": 2,
+      "standard/documented-exports": 1,
+      "standard/no-global-state": 2,
+      "typescript-only": 1,
+      "typescript/no-unsafe-argument": 6,
+      "typescript/no-unsafe-assignment": 2,
+      "typescript/no-unsafe-call": 8,
+      "typescript/no-unsafe-member-access": 8,
+      "typescript/strict-boolean-expressions": 4
+    },
+    "scripts/paid-ui.test.mjs": {
+      "import/first": 1,
+      "no-useless-concat": 7,
+      "typescript-only": 1,
+      "typescript/no-floating-promises": 3
+    },
+    "scripts/serve-console.mjs": {
+      "complexity": 20,
+      "max-lines-per-function": 27,
+      "no-magic-numbers": 1,
+      "standard/no-swallowed-errors": 1,
+      "standard/short-names": 1,
+      "typescript-only": 1,
+      "typescript/no-unsafe-argument": 3,
+      "typescript/no-unsafe-assignment": 2,
+      "typescript/no-unsafe-member-access": 3,
+      "typescript/prefer-nullish-coalescing": 2,
+      "typescript/strict-boolean-expressions": 1,
+      "typescript/strict-void-return": 4
+    }
+  },
+  "rules": "ddd8f5a631e2"
+}

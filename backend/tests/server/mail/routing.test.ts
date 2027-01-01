@@ -71,7 +71,7 @@ beforeEach(async () => {
         !u.pathname.startsWith(`/client/v4/zones/${zone}/email/routing/rules`) ||
         new Headers(init.headers).get("authorization") !== "Bearer fixture"
       ) {
-        throw new Error("Unexpected mail routing request: " + url);
+        throw new Error(`Unexpected mail routing request: ${url}`);
       }
       if (init.method === "GET") {
         const start = (Number(u.searchParams.get("page")) - 1) * 100;

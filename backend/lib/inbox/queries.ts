@@ -147,7 +147,11 @@ function olderThan(cursor: string) {
   );
 }
 
-export type MessageFilter = { agentSlug?: string | null; q?: string; before?: string };
+export type MessageFilter = {
+  agentSlug?: string | null | undefined;
+  q?: string | undefined;
+  before?: string | undefined;
+};
 
 /** A page of the workspace's mail, newest first, optionally of one agent, matching a search, and after a cursor. */
 export async function listMessages(

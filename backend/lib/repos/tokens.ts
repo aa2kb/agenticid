@@ -75,7 +75,7 @@ export async function listTokens(who: Who, repoId: string): Promise<GitToken[]> 
 export async function createToken(
   who: Who,
   repoId: string,
-  input: { scope: "read" | "write"; expiresIn?: number },
+  input: { scope: "read" | "write"; expiresIn?: number | undefined },
 ): Promise<{ token: GitToken; secret: string }> {
   const { repo, role } = await openRepo(who, repoId);
   if (input.scope !== "read" && input.scope !== "write") {

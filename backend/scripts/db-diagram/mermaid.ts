@@ -18,13 +18,16 @@ function keysOf(table: PgTable, column: string): string[] {
   const fk = cfg.foreignKeys.some((f) => f.reference().columns.some((c) => c.name === column));
   const unique =
     col.isUnique ||
-    cfg.indexes.some(
-      (i) =>
+    cfg.indexes.some((i) => {
+      const [only, ...others] = i.config.columns;
+      return (
         i.config.unique &&
-        i.config.columns.length === 1 &&
-        "name" in i.config.columns[0] &&
-        i.config.columns[0].name === column,
-    );
+        others.length === 0 &&
+        only !== undefined &&
+        "name" in only &&
+        only.name === column
+      );
+    });
   return [
     col.primary || composite ? "PK" : "",
     fk ? "FK" : "",
@@ -38,7 +41,7 @@ function entity(table: PgTable): string {
   const rows = cfg.columns.map((c) => {
     const keys = keysOf(table, c.name).join(", ");
     const note = c.notNull ? "" : ' "nullable"';
-    return `        ${c.getSQLType().split(" ")[0].toLowerCase()} ${c.name}${keys ? ` ${keys}` : ""}${note}`;
+    return `        ${c.getSQLType().replace(/ .*$/s, "").toLowerCase()} ${c.name}${keys ? ` ${keys}` : ""}${note}`;
   });
   return [`    ${cfg.name} {`, ...rows, "    }"].join("\n");
 }
@@ -50,6 +53,7 @@ function relations(tables: PgTable[]): Relation[] {
     return cfg.foreignKeys.map((f) => {
       const ref = f.reference();
       const column = ref.columns[0];
+      if (!column) throw new Error(`${cfg.name} has a foreign key without a column`);
       return {
         from: getTableName(ref.foreignTable),
         to: cfg.name,

@@ -18,6 +18,7 @@ import { grantApplies } from "./access";
 import type { Who } from "./access";
 import { isCustomerInstance, protectStore, restStore } from "./customer-d1";
 import type { DatabaseStore } from "./customer-d1";
+
 export * from "./customer-d1";
 
 let override: DatabaseStore | null = null;
@@ -41,7 +42,7 @@ export function databaseStore(): DatabaseStore | null {
         .from(databaseInstances)
         .where(eq(databaseInstances.d1Uuid, uuid))
         .limit(1);
-      return !!row && isCustomerInstance(row);
+      return row !== undefined && isCustomerInstance(row);
     });
   }
   return null;
@@ -50,7 +51,11 @@ export function databaseStore(): DatabaseStore | null {
 /** Resolve grants and D1 mappings together. Only the mapped, ready databases on this page can be queried. */
 export async function navigationPage(
   who: Who,
-  options: { databaseId?: string; cursor?: string; limit?: number },
+  options: {
+    databaseId?: string | undefined;
+    cursor?: string | undefined;
+    limit?: number | undefined;
+  },
 ) {
   const limit = options.limit ?? 25;
   const granted = db

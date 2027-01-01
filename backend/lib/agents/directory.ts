@@ -28,11 +28,11 @@ export type AgentTeamRef = {
 export type AgentEntry = Omit<ApiAgent, "manager" | "canCreateTeams"> & { teams: AgentTeamRef[] };
 export type DirectoryAgent = ApiAgent & { teams: AgentTeamRef[] };
 export type DirectoryQuery = {
-  q?: string;
-  teamId?: string;
-  status?: "active" | "suspended" | "deactivated" | "all";
-  cursor?: string;
-  limit?: number;
+  q?: string | undefined;
+  teamId?: string | undefined;
+  status?: "active" | "suspended" | "deactivated" | "all" | undefined;
+  cursor?: string | undefined;
+  limit?: number | undefined;
 };
 
 const forViewer = (

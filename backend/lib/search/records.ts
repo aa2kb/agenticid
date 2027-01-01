@@ -150,7 +150,7 @@ async function drain(row: IndexRow, backend: SearchBackend, now: number, report:
     spec.instance !== row.instance ||
     spec.workspaceId !== row.workspaceId
   ) {
-    throw Error("Wrong workspace");
+    throw new Error("Wrong workspace");
   }
   if (row.status === "pending") {
     await backend.ensure(spec);
