@@ -1,1 +1,0 @@
-import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{t}from"./settings-screen-D0l5_ybk.js";import{t as n}from"./jsx-runtime-DsDUoChv.js";var r=e(n(),1);function i(e){return(0,r.jsx)(t,{...e})}export{i as default};

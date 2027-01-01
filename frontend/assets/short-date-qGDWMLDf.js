@@ -1,0 +1,1 @@
+var e=e=>new Date(e).toLocaleDateString(`en-GB`,{day:`numeric`,month:`short`,year:`numeric`});export{e as t};
