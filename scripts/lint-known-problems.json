@@ -1,14 +1,5 @@
 {
   "problems": {
-    ".github/assets/banner.mjs": {
-      "max-params": 2,
-      "no-magic-numbers": 14,
-      "standard/short-names": 4,
-      "typescript-only": 1,
-      "typescript/no-unsafe-assignment": 1,
-      "typescript/no-unsafe-member-access": 16,
-      "unicorn/prefer-import-meta-properties": 1
-    },
     "backend/crons/search.ts": {
       "no-console": 1
     },
@@ -1919,14 +1910,6 @@
       "typescript/no-unnecessary-type-assertion": 1
     },
     "backend/routes/v1/[...path].ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/scripts/brand.mjs": {
-      "no-magic-numbers": 12,
-      "no-multi-assign": 1,
-      "standard/no-global-state": 1,
-      "typescript-only": 1,
-      "typescript/no-unsafe-argument": 1,
       "typescript/promise-function-async": 1
     },
     "backend/scripts/db-diagram/mermaid.ts": {

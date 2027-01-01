@@ -23,7 +23,7 @@
     "db:migrate": "void db migrate",
     "db:status": "void db status",
     "build:example": "VITE_CLERK_PUBLISHABLE_KEY=pk_test_$(printf 'example.invalid$' | base64) pnpm run build",
-    "favicon": "node scripts/brand.mjs"
+    "favicon": "node scripts/brand/build.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
