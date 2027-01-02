@@ -1,6 +1,6 @@
 import { agentAuthor } from "../agents/agent-author";
 import { getAgent } from "../agents/get-agent";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Actor } from "./actor";
 import { findKey } from "./find-key";
 import { mintKey } from "./mint-key";
@@ -8,8 +8,8 @@ import type { IssuedKey, KeyOptions } from "./mint-key";
 import { requireAdmin } from "./require-admin";
 import type { KeyTarget } from "./role-change";
 
-const noLongerValid = (): ApiProblem =>
-  new ApiProblem(401, "unauthorized", "A valid API key is required");
+const noLongerValid = (): ApiProblemError =>
+  new ApiProblemError(401, "unauthorized", "A valid API key is required");
 
 /** Replaces the calling key. A key that was revoked before or meanwhile gets no successor. */
 async function rotateKey(actor: Actor, target: KeyTarget, options: KeyOptions): Promise<IssuedKey> {

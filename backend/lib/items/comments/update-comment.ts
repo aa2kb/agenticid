@@ -3,7 +3,7 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../../api/problem";
+import { ApiProblemError } from "../../api/problem";
 import { editComment } from "../../databases/edit-comment";
 import type { ItemContext } from "../context";
 import type { RowPlace } from "../row-place";
@@ -24,7 +24,7 @@ async function editInRow(
   { commentId, body }: Edit,
 ): Promise<StoredComment> {
   if (ctx.console) {
-    throw new ApiProblem(403, "forbidden", "Edit this comment in the row's Timeline");
+    throw new ApiProblemError(403, "forbidden", "Edit this comment in the row's Timeline");
   }
   const who = { workspaceId: ctx.workspaceId, agentId: ctx.me.id };
   await checkRowComment(who, row, commentId);

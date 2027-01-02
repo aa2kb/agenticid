@@ -1,4 +1,4 @@
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import { can } from "./access";
 import type { DriveRow, Role, Who } from "./access";
 import { describeNode } from "./describe-node";

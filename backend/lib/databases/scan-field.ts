@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import type { FieldDef } from "@/lib/databases/fields";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { countRows } from "./count-rows";
 import { fieldDifference } from "./field-difference";
 import { ident } from "./ident";
@@ -22,7 +22,7 @@ async function readValues(source: Ready, tableKey: string, column: string): Prom
   const total = await countRows(source, tableKey);
   if (total === 0) return [];
   if (total > SCAN_LIMIT) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       413,
       "table_too_large",
       `This change needs to check every row, and the table has more than ${writeCount(SCAN_LIMIT)}. Archive rows or split the table first`,
@@ -46,7 +46,7 @@ export async function scanField(
   const measured = measureImpact(old, next, values);
   const { rewrites } = measured.impact;
   if (rewrites <= REWRITE_LIMIT) return measured;
-  throw new ApiProblem(
+  throw new ApiProblemError(
     413,
     "change_too_large",
     `Converting ${old.key} to ${next.key} rewrites ${writeCount(rewrites)} values; up to ${writeCount(REWRITE_LIMIT)} can be converted at once. Add a new field instead`,

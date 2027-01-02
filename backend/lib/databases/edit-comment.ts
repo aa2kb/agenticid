@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Who } from "./access";
 import { activityInsert } from "./activity-insert";
 import { cleanComment } from "./clean-comment";
@@ -23,7 +23,7 @@ export async function editComment(
   const source = await ready(opened);
   const { comment, refId } = await findComment(source, commentId);
   if (comment.author !== who.agentId) {
-    throw new ApiProblem(403, "forbidden", "Only the author can edit a comment");
+    throw new ApiProblemError(403, "forbidden", "Only the author can edit a comment");
   }
   const body = cleanComment(input.body);
   const at = Date.now();

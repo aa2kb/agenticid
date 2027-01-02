@@ -3,7 +3,7 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import { listVisibleTo } from "../planning/tasks/list-visible-to";
 import type { ItemContext } from "./context";
 

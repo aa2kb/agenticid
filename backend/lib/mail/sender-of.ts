@@ -3,7 +3,7 @@ import { and, asc, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { Actor } from "../keys/actor";
 
 export type Sender = {

@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 
 import { invalidRequest } from "../api/invalid";
-import { json } from "../api/route";
+import { json } from "../api/json";
 import { errorBody } from "../api/schemas";
 import { logoResponse } from "./logo-response";
 

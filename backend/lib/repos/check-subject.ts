@@ -3,12 +3,13 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { memberPeople } from "../member-people";
 import type { RepoRow, Subject, Who } from "./model";
 import { pickableTeams } from "./pickable-teams";
 
-const invalid = (message: string): ApiProblem => new ApiProblem(422, "invalid_subject", message);
+const invalid = (message: string): ApiProblemError =>
+  new ApiProblemError(422, "invalid_subject", message);
 
 async function checkAgent(workspaceId: string, agentId: string): Promise<void> {
   const [agent] = await db

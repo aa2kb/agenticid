@@ -11,7 +11,7 @@ import { db } from "@/server/database";
 import { directoryWrite } from "@/server/directory/directory-write";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { newId } from "../ids";
 import { hashKey } from "../keys/hash-key";
 import { atLeast } from "./at-least";
@@ -30,7 +30,7 @@ function checkedTtl(seconds: number): number {
   if (Number.isInteger(seconds) && seconds >= TOKEN_TTL.min && seconds <= TOKEN_TTL.max) {
     return seconds;
   }
-  throw new ApiProblem(
+  throw new ApiProblemError(
     422,
     "invalid_expiry",
     `expiresIn is in seconds, from ${TOKEN_TTL.min} to ${TOKEN_TTL.max} (90 days)`,

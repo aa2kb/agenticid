@@ -5,7 +5,7 @@ import { and, eq } from "void/db";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { newId } from "../ids";
 import { changeRecord } from "./change-record";
 import { getRepo } from "./get-repo";
@@ -18,8 +18,8 @@ import { storageFailed } from "./storage-failed";
 
 const DEFAULT_BRANCH = "main";
 
-const nameTaken = (): ApiProblem =>
-  new ApiProblem(409, "name_taken", "You already have a repository with this name");
+const nameTaken = (): ApiProblemError =>
+  new ApiProblemError(409, "name_taken", "You already have a repository with this name");
 
 async function hasRepoNamed(who: Who, nameKey: string): Promise<boolean> {
   const found = await db

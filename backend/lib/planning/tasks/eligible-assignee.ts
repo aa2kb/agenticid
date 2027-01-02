@@ -1,4 +1,4 @@
-import { ApiProblem } from "../../api/problem";
+import { ApiProblemError } from "../../api/problem";
 import { findAssignee } from "./find-assignee";
 import { reachesList } from "./reaches-list";
 import type { ListRow } from "./task-row";
@@ -13,7 +13,7 @@ export async function eligibleAssignee(list: ListRow, ref: string | null): Promi
     const teams = await teamsOf(workspaceId, agent.id);
     if (reachesList(list, { agentId: agent.id, teams })) return agent.id;
   }
-  throw new ApiProblem(
+  throw new ApiProblemError(
     422,
     "invalid_assignee",
     list.teamId

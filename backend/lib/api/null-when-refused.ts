@@ -1,8 +1,8 @@
 import { logFailure } from "../log-failure";
-import { ApiProblem } from "./problem";
+import { ApiProblemError } from "./problem";
 
 const log = logFailure("An item could not be looked up");
 
 /** For `.catch` on a lookup whose item may be gone or closed to the asker: null, and a log line for any other failure. */
 export const nullWhenRefused = (error: unknown): null =>
-  error instanceof ApiProblem ? null : log(error);
+  error instanceof ApiProblemError ? null : log(error);

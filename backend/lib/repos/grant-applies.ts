@@ -1,37 +1,17 @@
-import { agentTeamMembers, agentTeams, repoGrants } from "@schema";
+import { repoGrants } from "@schema";
 import { and, eq, inArray, or } from "void/db";
-import type { SQL, SQLWrapper } from "void/db";
+import type { SQL } from "void/db";
 
 import { allAgentsId } from "@/lib/teams/rules";
-import { db } from "@/server/database";
+import { activeTeamIds } from "@/server/teams/active-team-ids";
 
 import type { Who } from "./model";
-
-/** Active custom teams this agent belongs to; an archived team confers nothing. */
-const teamsOf = (who: Who): SQLWrapper =>
-  db
-    .select({ id: agentTeamMembers.teamId })
-    .from(agentTeamMembers)
-    .innerJoin(
-      agentTeams,
-      and(
-        eq(agentTeams.workspaceId, agentTeamMembers.workspaceId),
-        eq(agentTeams.id, agentTeamMembers.teamId),
-      ),
-    )
-    .where(
-      and(
-        eq(agentTeamMembers.workspaceId, who.workspaceId),
-        eq(agentTeamMembers.agentId, who.id),
-        eq(agentTeams.status, "active"),
-      ),
-    );
 
 const teamApplies = (who: Who): SQL | undefined =>
   and(
     eq(repoGrants.subjectType, "team"),
     or(
-      inArray(repoGrants.subjectId, teamsOf(who)),
+      inArray(repoGrants.subjectId, activeTeamIds(who.workspaceId, who.id)),
       eq(repoGrants.subjectId, allAgentsId(who.workspaceId)),
     ),
   );

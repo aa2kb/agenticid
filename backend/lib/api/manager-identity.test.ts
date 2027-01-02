@@ -2,9 +2,9 @@ import { Hono } from "hono";
 import { beforeEach, expect, it, vi } from "vitest";
 
 import type { Actor } from "../keys/actor";
+import { keyIdentity } from "./key-identity";
 import { managerIdentity } from "./manager-identity";
 import { onApiError } from "./on-api-error";
-import { keyIdentity } from "./route";
 import type { ApiEnv } from "./route";
 
 const keys = vi.hoisted(() => ({

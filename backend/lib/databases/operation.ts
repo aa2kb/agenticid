@@ -1,9 +1,9 @@
-import { json } from "../api/route";
-import type { routeWith } from "../api/route";
+import { json } from "../api/json";
+import type { DeclaredRoute } from "../api/route";
 import { errorBody } from "../api/schemas";
 
 /** One operation of the Databases API, with its path below `/databases`. */
-export type Operation = Parameters<typeof routeWith>[2];
+export type Operation = DeclaredRoute;
 
 export const TAGS = ["Databases"];
 export const NOT_READY = {

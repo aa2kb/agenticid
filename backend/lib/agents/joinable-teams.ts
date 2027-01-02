@@ -3,17 +3,21 @@ import { and, eq, inArray } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 
 type Joinable = Pick<typeof agentTeams.$inferSelect, "id" | "kind" | "status">;
 
 /** The team, unless an agent cannot join it. */
 function joinable(id: string, team: Joinable | undefined): Joinable {
   if (!team) {
-    throw new ApiProblem(422, "invalid_team", `teamIds: ${id} is not a team of this workspace`);
+    throw new ApiProblemError(
+      422,
+      "invalid_team",
+      `teamIds: ${id} is not a team of this workspace`,
+    );
   }
   if (team.status === "archived") {
-    throw new ApiProblem(422, "team_archived", `teamIds: ${id} is archived; restore it first`);
+    throw new ApiProblemError(422, "team_archived", `teamIds: ${id} is archived; restore it first`);
   }
   return team;
 }

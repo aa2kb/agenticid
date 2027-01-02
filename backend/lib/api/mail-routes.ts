@@ -2,9 +2,17 @@
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 
 import { requireMailSelf } from "../keys/require-mail-self";
-import { attachmentOwn, getOwn, getThread, listOwn, listThreads, markOwn } from "../mail/own";
-import { replyTo, sendNew } from "../mail/send";
+import { attachmentOwn } from "../mail/attachment-own";
+import { getOwn } from "../mail/get-own";
+import { getThread } from "../mail/get-thread";
+import { listOwn } from "../mail/list-own";
+import { listThreads } from "../mail/list-threads";
+import { markOwn } from "../mail/mark-own";
+import { replyTo } from "../mail/reply-to";
+import { sendMail } from "../mail/send-mail";
+import { body } from "./body";
 import { invalidRequest } from "./invalid";
+import { json } from "./json";
 import { keyRoute } from "./key-route";
 import {
   attachmentParams,
@@ -17,7 +25,6 @@ import {
   sendInput,
   threadList,
 } from "./mail-schemas";
-import { body, json } from "./route";
 import type { ApiEnv } from "./route";
 import { errorBody, idParam } from "./schemas";
 
@@ -68,7 +75,7 @@ export const mailRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest 
       request: { body: body(sendInput) },
       responses: { 201: json(sent, "The sent message"), ...SEND_ERRORS },
     }),
-    async (c) => c.json(await sendNew(c.var.actor, c.req.valid("json")), 201),
+    async (c) => c.json(await sendMail(c.var.actor, c.req.valid("json")), 201),
   )
   .openapi(
     keyRoute("any key", {
@@ -96,7 +103,7 @@ export const mailRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest 
     async (c) => {
       requireMailSelf(c.var.actor);
       return c.json(
-        { message: await markOwn(c.var.actor, c.req.valid("param").id, c.req.valid("json").read) },
+        { message: await markOwn(c.var.actor, c.req.valid("param").id, c.req.valid("json")) },
         200,
       );
     },

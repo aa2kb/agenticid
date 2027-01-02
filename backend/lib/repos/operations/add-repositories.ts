@@ -1,7 +1,8 @@
 import { z } from "@hono/zod-openapi";
 
+import { body } from "../../api/body";
+import { json } from "../../api/json";
 import type { Mount } from "../../api/mounted-route";
-import { body, json } from "../../api/route";
 import { sharingSchema } from "../../workspace/sharing";
 import { withSharing } from "../../workspace/with-sharing";
 import { connection } from "../connection";

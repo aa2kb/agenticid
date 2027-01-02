@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Who } from "./access";
 import { activeTable } from "./active-table";
 import { activityInsert } from "./activity-insert";
@@ -63,7 +63,7 @@ async function saveValues(
     rowUpdates(who, target, { ...edit, refId }),
   );
   if (results[0]?.length !== 0) return row;
-  throw new ApiProblem(
+  throw new ApiProblemError(
     409,
     "version_conflict",
     "Someone changed this row at the same moment. Reload it and apply your change again",
@@ -81,7 +81,7 @@ export async function updateRow(who: Who, target: RowTarget, input: RowChange): 
   const before = await findRow(source, tableKey, rowId);
   const current = presentRow(table, before);
   if (current.archivedAt !== null) {
-    throw new ApiProblem(409, "row_archived", "This row is archived");
+    throw new ApiProblemError(409, "row_archived", "This row is archived");
   }
   const version = checkVersion(current, input.version);
   // Only the values that differ are written and logged.

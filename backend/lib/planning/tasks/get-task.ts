@@ -1,4 +1,4 @@
-import { notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
 import type { Caller } from "../../teams/caller";
 import { resolveSubject } from "../access";
 import type { Target } from "../target";

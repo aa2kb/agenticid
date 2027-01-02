@@ -1,13 +1,13 @@
 import type { SendInput } from "../api/mail-schemas";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { decodeBase64 } from "../decode-base64";
 import { MAX_ATTACHMENT_BYTES } from "./limits";
 import type { MailFileContent } from "./mail-file";
 
 const MIB = 1024 * 1024;
 
-const invalidFiles = (reason: string): ApiProblem =>
-  new ApiProblem(400, "invalid_request", `attachments: ${reason}`);
+const invalidFiles = (reason: string): ApiProblemError =>
+  new ApiProblemError(400, "invalid_request", `attachments: ${reason}`);
 
 function decodeFile({
   filename,

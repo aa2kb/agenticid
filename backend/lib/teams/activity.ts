@@ -6,7 +6,7 @@ import type { SQL } from "void/db";
 import { jsonObject } from "@/lib/json-object";
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { agentsById } from "./agents-by-id";
 import type { AgentLite } from "./agents-by-id";
 import type { Caller } from "./caller";
@@ -38,7 +38,7 @@ const PAGE_MAX = 100;
 function timeOf(value: string, name: string): Date {
   const at = new Date(value);
   if (Number.isNaN(at.getTime())) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       400,
       "invalid_request",
       `${name}: Use an ISO date, such as 2026-12-01 or 2026-12-01T09:00:00Z`,
@@ -57,8 +57,8 @@ function filtersOf({ action, actor, since, until }: ActivityQuery): SQL[] {
 }
 
 const cursorAt = (event: EventRow): string => `${event.createdAt.getTime()}_${event.id}`;
-const badCursor = (): ApiProblem =>
-  new ApiProblem(400, "invalid_request", "cursor: Not a cursor from this list");
+const badCursor = (): ApiProblemError =>
+  new ApiProblemError(400, "invalid_request", "cursor: Not a cursor from this list");
 
 /** Where the page after the cursor starts; 400 when the cursor names no event of this list. */
 function startOf(events: EventRow[], cursor: string | undefined): number {

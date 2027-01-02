@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { expect, it } from "vitest";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { ApiEnv } from "../api/route";
 import { ConsoleCaller } from "./console-caller";
 import { consoleIdentity } from "./console-identity";
@@ -10,7 +10,7 @@ const app = new Hono<ApiEnv>()
   .use(consoleIdentity)
   .get("/", (c) => c.json({ actor: c.get("caller").actorId }));
 app.onError((error, c) =>
-  error instanceof ApiProblem ? c.json({ code: error.code }, error.status) : c.json({}, 500),
+  error instanceof ApiProblemError ? c.json({ code: error.code }, error.status) : c.json({}, 500),
 );
 
 it("passes on the person the console's handler signed in", async () => {

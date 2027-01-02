@@ -3,7 +3,7 @@ import { and, eq, inArray, isNull } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "./api/problem";
+import { ApiProblemError } from "./api/problem";
 import { memberClerkIds } from "./clerk-orgs";
 import { personName } from "./repos/person-name";
 
@@ -21,7 +21,7 @@ export async function memberPeople(workspaceId: string): Promise<MemberPerson[]>
   try {
     clerkIds = await memberClerkIds(workspace.orgId);
   } catch {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       503,
       "members_unavailable",
       "The workspace members cannot be read right now. Try again in a moment",

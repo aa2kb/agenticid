@@ -1,7 +1,8 @@
 import { z } from "@hono/zod-openapi";
 
+import { body } from "../../api/body";
+import { json } from "../../api/json";
 import type { Mount } from "../../api/mounted-route";
-import { body, json } from "../../api/route";
 import { createToken } from "../create-token";
 import { listTokens } from "../list-tokens";
 import { repoParam, tokenParam } from "../request-schemas";

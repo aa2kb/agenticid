@@ -1,6 +1,6 @@
 import { logger } from "void/log";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { logFailure } from "../log-failure";
 import type { AiSearchBinding, AiSearchResponse } from "./ai-search-binding";
 import { MAX_INSTANCES_PER_REQUEST, MAX_RESULTS_PER_REQUEST } from "./types";
@@ -13,8 +13,8 @@ import type { RawHit, SearchInput } from "./types";
  */
 const MATCH_THRESHOLD = 0.4;
 
-const unavailable = (): ApiProblem =>
-  new ApiProblem(503, "search_unavailable", "Search is not available right now. Try again");
+const unavailable = (): ApiProblemError =>
+  new ApiProblemError(503, "search_unavailable", "Search is not available right now. Try again");
 
 const ask = async (binding: AiSearchBinding, input: SearchInput): Promise<AiSearchResponse> =>
   binding.search({

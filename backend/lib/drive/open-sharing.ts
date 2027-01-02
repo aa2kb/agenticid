@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { can } from "./access";
 import type { DriveRow, Who } from "./access";
 import { openDrive } from "./open-drive";
@@ -7,10 +7,10 @@ import { openDrive } from "./open-drive";
 export async function openSharing(who: Who, driveId: string): Promise<DriveRow> {
   const { drive, role } = await openDrive(who, driveId);
   if (drive.kind === "private") {
-    throw new ApiProblem(409, "private_drive", "My Drive is private and cannot be shared");
+    throw new ApiProblemError(409, "private_drive", "My Drive is private and cannot be shared");
   }
   if (!can.manage(role)) {
-    throw new ApiProblem(403, "forbidden", "Only the owner can manage who has access");
+    throw new ApiProblemError(403, "forbidden", "Only the owner can manage who has access");
   }
   return drive;
 }

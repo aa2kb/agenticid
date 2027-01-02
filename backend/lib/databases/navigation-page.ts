@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import { db } from "@/server/database";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import { logFailure } from "../log-failure";
 import type { InstanceRow, Who } from "./access";
 import { isCustomerInstance } from "./customer-instance";

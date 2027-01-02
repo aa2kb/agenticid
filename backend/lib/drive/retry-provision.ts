@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { can } from "./access";
 import type { Who } from "./access";
 import type { DriveInfo } from "./describe-drives";
@@ -10,7 +10,7 @@ import { provision } from "./provision";
 export async function retryProvision(who: Who, driveId: string): Promise<DriveInfo> {
   const { bucket, role } = await openDrive(who, driveId);
   if (!can.write(role)) {
-    throw new ApiProblem(403, "forbidden", "Only the owner or an editor can do that");
+    throw new ApiProblemError(403, "forbidden", "Only the owner or an editor can do that");
   }
   await provision(bucket);
   return driveInfo(who, driveId);

@@ -18,5 +18,6 @@ export function mountedRoute<const Declared extends Operation>(
   operation: Declared,
 ): ReturnType<typeof routeWith<Declared & { path: string }>> {
   const path = `${prefix}${operation.path}`;
-  return routeWith(identify, prefix === "/v1", { ...operation, path });
+  const by = prefix === "/v1" ? "agent key" : "session";
+  return routeWith({ identify, by }, { ...operation, path });
 }

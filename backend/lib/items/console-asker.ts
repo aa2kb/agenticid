@@ -3,7 +3,7 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { callerForSession } from "../teams/caller-for-session";
 import type { Session } from "../teams/caller-for-session";
 import { Asker } from "./asker";
@@ -27,8 +27,8 @@ export async function consoleAsker(
   agentSlug: string | undefined,
 ): Promise<Asker> {
   const caller = await callerForSession(session).catch((error: unknown) => {
-    if (error instanceof ApiProblem && error.status === 403) {
-      throw new ApiProblem(403, "forbidden", "This workspace is not available");
+    if (error instanceof ApiProblemError && error.status === 403) {
+      throw new ApiProblemError(403, "forbidden", "This workspace is not available");
     }
     throw error;
   });

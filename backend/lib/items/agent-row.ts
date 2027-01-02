@@ -3,7 +3,7 @@ import { and, eq, or } from "void/db";
 
 import { db } from "@/server/database";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { ItemContext } from "./context";
 
 /** An agent of the workspace by its id or its slug. */

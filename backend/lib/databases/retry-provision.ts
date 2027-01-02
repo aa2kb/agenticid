@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { can } from "./access";
 import type { Who } from "./access";
 import { databaseInfo } from "./database-info";
@@ -10,7 +10,7 @@ import { provision } from "./provision";
 export async function retryProvision(who: Who, databaseId: string): Promise<DatabaseInfo> {
   const opened = await openDatabase(who, databaseId);
   if (!can.write(opened.role)) {
-    throw new ApiProblem(403, "forbidden", "Only an owner or an editor can do that");
+    throw new ApiProblemError(403, "forbidden", "Only an owner or an editor can do that");
   }
   await provision(opened.instance);
   return databaseInfo(who, databaseId);

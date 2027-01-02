@@ -1,5 +1,5 @@
-import type { ReplyInput, SendInput } from "../api/mail-schemas";
-import { notFound } from "../api/problem";
+import type { ReplyInput } from "../api/mail-schemas";
+import { notFound } from "../api/not-found";
 import type { Actor } from "../keys/actor";
 import { findOwn } from "./find-own";
 import { replyHeaders } from "./reply-headers";
@@ -7,10 +7,6 @@ import { replyRecipients } from "./reply-recipients";
 import { sendMail } from "./send-mail";
 import type { SentMail } from "./send-mail";
 import { senderOf } from "./sender-of";
-
-/** Sends a new message. */
-export const sendNew = async (actor: Actor, input: SendInput): Promise<SentMail> =>
-  sendMail(actor, input);
 
 /** Answers a message of the agent's own mail. The reply stays in the thread of the message it answers. */
 export async function replyTo(

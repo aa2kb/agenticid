@@ -1,4 +1,4 @@
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { Ready } from "./ready";
 import { rowSelect } from "./row-select";
 import { runStatements } from "./run-statements";

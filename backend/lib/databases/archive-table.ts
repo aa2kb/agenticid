@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Who } from "./access";
 import { activeTable } from "./active-table";
 import type { Catalog, TableDef } from "./load-catalog";
@@ -20,7 +20,7 @@ function checkUnused({ tables }: Catalog, key: string): void {
   const others = tables.filter((table) => !table.archived && table.key !== key);
   const users = others.flatMap((table) => relationsTo(key, table));
   if (users.length === 0) return;
-  throw new ApiProblem(
+  throw new ApiProblemError(
     409,
     "table_in_use",
     `Other tables still relate to "${key}": ${users.join(", ")}. Archive those fields first`,

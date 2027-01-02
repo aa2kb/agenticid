@@ -1,6 +1,6 @@
 import { defineHandler } from "void";
 
-import { ApiProblem } from "@/server/api/problem";
+import { ApiProblemError } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireUser, signedInUser } from "@/server/guards";
 import { consoleRepos } from "@/server/repos/console";
@@ -25,7 +25,7 @@ const handle = defineHandler(requireUser, async (c) => {
     response.headers.set("cache-control", "private, no-store");
     return response;
   } catch (error) {
-    if (error instanceof ApiProblem) {
+    if (error instanceof ApiProblemError) {
       return c.json(apiError(error.code, error.message), error.status);
     }
     throw error;

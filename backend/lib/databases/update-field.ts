@@ -1,6 +1,6 @@
 import type { FieldDef } from "@/lib/databases/fields";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Who } from "./access";
 import { activeTable } from "./active-table";
 import { checkSeen } from "./check-seen";
@@ -30,7 +30,7 @@ function checkValuesFit(
     ? " (a required field cannot be cleared)"
     : ". Preview the change, fix those values, or set clearInvalid to empty them";
   const first = impact.samples.slice(0, NAMED_SAMPLES).map(({ id, message }) => `${id} ${message}`);
-  throw new ApiProblem(
+  throw new ApiProblemError(
     409,
     "incompatible_values",
     `${impact.invalid} of ${impact.rows} row${impact.rows === 1 ? "" : "s"} would not fit ${next.key}${advice}. First: ${first.join("; ")}`,
@@ -60,7 +60,7 @@ export async function updateField(
   const { source, catalog } = await openSchema(who, databaseId, "change fields");
   const table = activeTable(catalog, tableKey);
   const old = findField(table, key);
-  if (old.archived) throw new ApiProblem(409, "field_archived", `${old.key} is archived`);
+  if (old.archived) throw new ApiProblemError(409, "field_archived", `${old.key} is archived`);
   if (!input.preview) checkSeen("field", old.updatedAt, input.updatedAt);
   const next = planField(table, old, input);
   const measured = await scanField(source, tableKey, { old, next });

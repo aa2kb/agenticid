@@ -1,4 +1,4 @@
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { Who } from "./access";
 import type { GrantInfo, GrantTarget } from "./grant-info";
 import { listGrants } from "./list-grants";

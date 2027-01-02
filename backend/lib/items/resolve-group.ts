@@ -1,6 +1,6 @@
 import type { ItemRef } from "@/lib/items/refs";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { ItemContext } from "./context";
 import { openItem } from "./open-item";
 import type { OpenedItem } from "./open-item";

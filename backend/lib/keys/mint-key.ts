@@ -8,7 +8,7 @@ import { atomic } from "@/server/transaction";
 
 import { auditEntry } from "../agents/audit-entry";
 import type { Author } from "../agents/audit-entry";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { newId } from "../ids";
 import type { Actor } from "./actor";
 import { hashKey } from "./hash-key";
@@ -39,7 +39,7 @@ export async function mintKey(
   { name, role, rotation }: KeyOptions & { rotation?: Actor },
 ): Promise<IssuedKey> {
   if (target.status !== "active") {
-    throw new ApiProblem(409, "agent_not_active", "Keys are issued for active agents only");
+    throw new ApiProblemError(409, "agent_not_active", "Keys are issued for active agents only");
   }
   const key = newKeySecret();
   const at = new Date();

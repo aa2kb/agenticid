@@ -1,8 +1,9 @@
 /** What the Tasks API offers on tasks, as OpenAPI reads it. */
 import { z } from "@hono/zod-openapi";
 
+import { body } from "../../api/body";
+import { json } from "../../api/json";
 import type { Operation } from "../../api/mounted-route";
-import { body, json } from "../../api/route";
 import { agentRef, subjectQuery } from "./subject-schemas";
 import { taskInput, taskPatch } from "./task-inputs";
 import { taskParam, taskSchema, tasksQuery } from "./task-schemas";

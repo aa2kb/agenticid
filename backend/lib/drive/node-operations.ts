@@ -1,7 +1,8 @@
 import { z } from "@hono/zod-openapi";
 
+import { body } from "../api/body";
+import { json } from "../api/json";
 import type { Operation } from "../api/mounted-route";
-import { body, json } from "../api/route";
 import { errorBody } from "../api/schemas";
 import { OPAQUE } from "./content-type-for";
 import { MAX_FILE_BYTES } from "./limits";

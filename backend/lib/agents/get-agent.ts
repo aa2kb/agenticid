@@ -1,7 +1,7 @@
 import { agents } from "@schema";
 import { eq } from "void/db";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { Actor } from "../keys/actor";
 import { selectAgents } from "./select-agents";
 import { toApiAgent } from "./to-api-agent";

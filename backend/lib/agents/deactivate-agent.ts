@@ -4,7 +4,7 @@ import { and, eq, isNull } from "void/db";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Actor } from "../keys/actor";
 import { agentAuthor } from "./agent-author";
 import { auditEntry } from "./audit-entry";
@@ -41,12 +41,12 @@ async function endAgent(actor: Actor, agentId: string): Promise<void> {
 export async function deactivateAgent(actor: Actor, agentId: string): Promise<ApiAgent> {
   const current = await getAgent(actor, agentId);
   if (agentId === actor.agentId) {
-    throw new ApiProblem(409, "cannot_deactivate_self", "An agent cannot deactivate itself");
+    throw new ApiProblemError(409, "cannot_deactivate_self", "An agent cannot deactivate itself");
   }
   if (current.status === "deactivated") return current;
   const owned = await ownedTeamNames(actor.workspaceId, agentId);
   if (owned.length > 0) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       409,
       "owns_teams",
       `This agent owns ${owned.map((name) => `"${name}"`).join(", ")}. Transfer ownership (teams transfer) or archive the team first; an admin can assign a replacement owner`,

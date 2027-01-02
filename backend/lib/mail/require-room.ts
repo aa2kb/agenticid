@@ -3,7 +3,7 @@ import { and, count, eq, gte } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Actor } from "../keys/actor";
 import { MAX_SENT_PER_AGENT_PER_DAY } from "./limits";
 
@@ -24,7 +24,7 @@ export async function requireRoom(actor: Actor): Promise<void> {
       ),
     );
   if ((row?.total ?? 0) < MAX_SENT_PER_AGENT_PER_DAY) return;
-  throw new ApiProblem(
+  throw new ApiProblemError(
     429,
     "send_limit",
     `An agent can send ${MAX_SENT_PER_AGENT_PER_DAY} messages in 24 hours. Try again later`,

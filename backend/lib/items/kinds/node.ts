@@ -1,6 +1,6 @@
 import { itemRef } from "@/lib/items/refs";
 
-import { notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
 import { can } from "../../drive/access";
 import { nodeWithDrive } from "../../drive/node-with-drive";
 import { agentSlug } from "../agent-slug";

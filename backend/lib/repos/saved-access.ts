@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Access } from "./access-entry";
 import { grantRows } from "./grant-rows";
 import type { GrantRow, RepoRow } from "./model";
@@ -12,7 +12,7 @@ export async function savedAccess(
   const rows = await grantRows(repo);
   const grant = rows.find((row) => isWanted(row));
   if (!grant) {
-    throw new ApiProblem(409, "conflict", "Access changed while you were saving. Try again");
+    throw new ApiProblemError(409, "conflict", "Access changed while you were saving. Try again");
   }
   return namedAccess(grant);
 }

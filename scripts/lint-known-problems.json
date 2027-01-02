@@ -1,25 +1,7 @@
 {
   "problems": {
-    "backend/lib/api/problem.ts": {
-      "standard/one-main-export": 1,
-      "unicorn/custom-error-definition": 1
-    },
-    "backend/lib/api/route.ts": {
-      "standard/no-boolean-flags": 1,
-      "standard/one-main-export": 2
-    },
     "backend/lib/context.ts": {
       "typescript/consistent-type-definitions": 1
-    },
-    "backend/lib/mail/own.ts": {
-      "standard/no-boolean-flags": 1,
-      "standard/one-main-export": 5
-    },
-    "backend/lib/mail/routing.ts": {
-      "no-console": 1
-    },
-    "backend/lib/mail/send.ts": {
-      "standard/one-main-export": 1
     },
     "backend/lib/shared/agent/avatar-motion.ts": {
       "no-magic-numbers": 26,

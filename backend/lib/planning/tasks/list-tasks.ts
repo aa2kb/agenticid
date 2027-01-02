@@ -1,4 +1,4 @@
-import { notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
 import type { Caller } from "../../teams/caller";
 import { pageOf } from "../../teams/page-of";
 import type { PageQuery } from "../../teams/page-of";

@@ -1,7 +1,7 @@
 import { displayValue } from "@/lib/databases/fields";
 import { itemRef } from "@/lib/items/refs";
 
-import { notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
 import { can } from "../../databases/access";
 import { searchableFields } from "../../search/searchable-fields";
 import { AREA_CRUMBS } from "../area-crumbs";

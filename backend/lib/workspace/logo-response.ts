@@ -3,7 +3,7 @@ import { eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import { logoBytes } from "./logo";
 
 /** The published logo behind a link. Changing or resetting a logo ends its old link. */

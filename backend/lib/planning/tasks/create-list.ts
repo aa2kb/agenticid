@@ -2,7 +2,7 @@ import { taskLists } from "@schema";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../../api/problem";
+import { ApiProblemError } from "../../api/problem";
 import { newId } from "../../ids";
 import type { Caller } from "../../teams/caller";
 import { resolveSubject } from "../access";
@@ -26,7 +26,7 @@ export async function createList(
   const teams = await teamsOf(caller.workspaceId, subject.id);
   const team = input.team ? teams.get(input.team) : undefined;
   if (input.team && !team) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       403,
       "forbidden",
       "Share a list only with an active team the agent belongs to",

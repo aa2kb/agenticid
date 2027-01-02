@@ -1,4 +1,4 @@
-import { notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
 import type { Caller } from "../caller";
 import { loadInvitation } from "./load-invitation";
 import type { LoadedInvitation } from "./load-invitation";

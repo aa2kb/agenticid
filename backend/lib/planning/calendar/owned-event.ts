@@ -1,4 +1,4 @@
-import { ApiProblem } from "../../api/problem";
+import { ApiProblemError } from "../../api/problem";
 import type { Caller } from "../../teams/caller";
 import { resolveSubject } from "../access";
 import type { Target } from "../target";
@@ -10,7 +10,7 @@ export async function ownedEvent(caller: Caller, { id, agent }: Target): Promise
   const subject = await resolveSubject(caller, agent, "write");
   const event = await openEvent(caller.workspaceId, { agentId: subject.id, eventId: id });
   if (event.ownerAgentId !== subject.id) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       403,
       "guest_cannot_edit",
       "Only the organizer can change or delete this event",

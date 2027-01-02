@@ -1,6 +1,6 @@
 import { LIMITS } from "@/lib/databases/fields";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { InstanceRow } from "./access";
 import { refreshUsage } from "./refresh-usage";
 
@@ -13,7 +13,7 @@ export async function checkCapacity(instance: InstanceRow): Promise<void> {
   if (known < LIMITS.capacityBytes * NEARLY_FULL) return;
   const { usedBytes } = await refreshUsage(instance, { force: true });
   if (usedBytes === null || usedBytes < LIMITS.capacityBytes) return;
-  throw new ApiProblem(
+  throw new ApiProblemError(
     413,
     "database_full",
     "This database reached its storage limit of 10 GB. Archive rows you do not need or move them to another database",

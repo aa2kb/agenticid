@@ -1,4 +1,5 @@
-import { ApiProblem, notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
+import { ApiProblemError } from "../api/problem";
 import { logFailure } from "../log-failure";
 import { can } from "./access";
 import type { Who } from "./access";
@@ -44,7 +45,7 @@ async function fetchBytes(read: () => Promise<StoredObject | null>): Promise<Sto
   } catch (error) {
     const isRefusal = error instanceof StorageError;
     logFailure(isRefusal ? "Drive read failed" : "Drive read stopped", "error")(error);
-    throw new ApiProblem(503, "drive_not_ready", "The file could not be read. Try again");
+    throw new ApiProblemError(503, "drive_not_ready", "The file could not be read. Try again");
   }
 }
 
@@ -58,7 +59,11 @@ export async function readFile(
   const { workspaceId } = who;
   const node = await findNode({ workspaceId, driveId, id: nodeId, kind: "file" });
   if (bucket.status !== "ready") {
-    throw new ApiProblem(503, "drive_not_ready", "The drive's storage is not ready yet. Try again");
+    throw new ApiProblemError(
+      503,
+      "drive_not_ready",
+      "The drive's storage is not ready yet. Try again",
+    );
   }
   const store = configuredStore();
   const range = parseRange(header, node.sizeBytes);

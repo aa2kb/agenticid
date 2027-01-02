@@ -4,7 +4,7 @@ import { and, eq } from "void/db";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../../api/problem";
+import { ApiProblemError } from "../../api/problem";
 import type { Caller } from "../caller";
 import { memberRow } from "../member-row";
 import { openCustomTeam } from "../open-custom-team";
@@ -56,7 +56,7 @@ export async function setMemberRole(
   const target = await memberRow(caller.workspaceId, teamId, wanted.agentId);
   if (!target) throw teamError.notMember();
   if (target.role === "owner") {
-    throw new ApiProblem(409, "owner_role_fixed", "The owner's role changes only by transfer");
+    throw new ApiProblemError(409, "owner_role_fixed", "The owner's role changes only by transfer");
   }
   if (target.role !== role) await storeRole(caller, target, role);
   const members = await roster(team);

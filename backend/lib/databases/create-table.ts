@@ -1,7 +1,7 @@
 import { LIMITS, checkBareName, labelFromName } from "@/lib/databases/fields";
 import type { FieldDef } from "@/lib/databases/fields";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Who } from "./access";
 import { buildField } from "./build-field";
 import type { FieldInput } from "./build-field";
@@ -40,12 +40,12 @@ function cleanKey(input: TableInput, { tables }: Catalog): string {
   const twin = tables.find((table) => table.key === key);
   if (!twin) return key;
   const note = twin.archived ? " (archived)" : "";
-  throw new ApiProblem(409, "name_taken", `The database already has a table "${key}"${note}`);
+  throw new ApiProblemError(409, "name_taken", `The database already has a table "${key}"${note}`);
 }
 
 function checkTableLimit({ tables }: Catalog): void {
   if (tables.filter((table) => !table.archived).length < LIMITS.maxTables) return;
-  throw new ApiProblem(409, "table_limit", `A database can have ${LIMITS.maxTables} tables`);
+  throw new ApiProblemError(409, "table_limit", `A database can have ${LIMITS.maxTables} tables`);
 }
 
 function buildTable(input: TableInput, catalog: Catalog): TableDef {

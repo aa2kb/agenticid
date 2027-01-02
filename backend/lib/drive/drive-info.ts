@@ -1,4 +1,4 @@
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { Who } from "./access";
 import { describeDrives } from "./describe-drives";
 import type { DriveInfo } from "./describe-drives";

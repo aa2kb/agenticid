@@ -3,7 +3,7 @@ import { and, eq, isNull, ne, sql } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { logFailure } from "../log-failure";
 import type { InstanceRow } from "./access";
 import { configuredStore } from "./configured-store";
@@ -12,8 +12,8 @@ import { errorText } from "./error-text";
 import { INSTALL } from "./install";
 import type { DatabaseStore } from "./store";
 
-const notReady = (message: string): ApiProblem =>
-  new ApiProblem(503, "database_not_ready", message);
+const notReady = (message: string): ApiProblemError =>
+  new ApiProblemError(503, "database_not_ready", message);
 
 /** Changes the mapping row unless another attempt already marked it ready. */
 async function updateUnready(

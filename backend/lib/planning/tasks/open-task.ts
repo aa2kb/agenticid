@@ -3,7 +3,7 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
 import { openList } from "./open-list";
 import type { OpenList } from "./open-list";
 import type { TaskRow } from "./task-row";

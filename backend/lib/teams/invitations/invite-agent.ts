@@ -1,4 +1,5 @@
-import { ApiProblem, notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
+import { ApiProblemError } from "../../api/problem";
 import { activeAgent } from "../active-agent";
 import type { Caller } from "../caller";
 import { memberRow } from "../member-row";
@@ -17,7 +18,7 @@ const MESSAGE_MAX = 280;
 
 function requireMessage(message: string): void {
   if (message.length > MESSAGE_MAX || /\p{Cc}/u.test(message.replaceAll("\n", ""))) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       400,
       "invalid_request",
       `message: At most ${MESSAGE_MAX} characters, no control characters`,
@@ -46,7 +47,7 @@ export async function inviteAgent(
   requireActive(team);
   await activeAgent(caller.workspaceId, agentId);
   if (await memberRow(caller.workspaceId, teamId, agentId)) {
-    throw new ApiProblem(409, "already_member", "That agent is already a member of this team");
+    throw new ApiProblemError(409, "already_member", "That agent is already a member of this team");
   }
   requireMessage(message);
   const pending = await pendingInvitation(teamId, agentId);

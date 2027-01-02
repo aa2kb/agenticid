@@ -1,7 +1,7 @@
 import { parseRef } from "@/lib/items/refs";
 import type { ItemKind, ItemRef } from "@/lib/items/refs";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { ItemContext } from "../items/context";
 import { isMissing } from "../items/is-missing";
 import type { ResolvedItem } from "../items/item";
@@ -21,14 +21,14 @@ const LOCATION_KINDS: ReadonlySet<ItemKind> = new Set<ItemKind>([
 function locationRef(value: string): ItemRef {
   const ref = parseRef(value);
   if (!ref) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       400,
       "invalid_scope",
       "The scope is all, an area (drive, inbox, databases, tasks, calendar, agents) or the link of a drive, folder, database, table, task list, calendar or inbox",
     );
   }
   if (!LOCATION_KINDS.has(ref.kind)) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       400,
       "invalid_scope",
       "Search inside a drive, folder, database, table, task list, calendar or inbox",
@@ -42,7 +42,7 @@ async function openLocation(ctx: ItemContext, ref: ItemRef): Promise<ResolvedIte
     return await resolveItem(ctx, ref);
   } catch (error) {
     if (!isMissing(error)) throw error;
-    throw new ApiProblem(404, "scope_not_found", "That location was not found");
+    throw new ApiProblemError(404, "scope_not_found", "That location was not found");
   }
 }
 

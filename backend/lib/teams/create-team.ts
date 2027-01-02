@@ -5,7 +5,7 @@ import { ALL_AGENTS_NAME, TEAM_LIMIT } from "@/lib/teams/rules";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { newId } from "../ids";
 import { activeAgent } from "./active-agent";
 import type { AgentLite } from "./agents-by-id";
@@ -34,7 +34,7 @@ async function requireMayCreate(caller: Caller, agentId: string): Promise<void> 
 async function ownerFor(caller: Caller, wanted: string | undefined): Promise<AgentLite> {
   const ownerId = wanted ?? caller.agentId;
   if (ownerId === null) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       400,
       "owner_required",
       "A workspace admin must choose an active agent as the team's owner (ownerId)",
@@ -55,7 +55,7 @@ async function requireRoom(workspaceId: string): Promise<void> {
     .from(agentTeams)
     .where(and(eq(agentTeams.workspaceId, workspaceId), eq(agentTeams.kind, "custom")));
   if ((custom?.total ?? 0) >= TEAM_LIMIT) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       409,
       "team_limit",
       `A workspace can have ${TEAM_LIMIT} teams, archived ones included`,

@@ -1,11 +1,11 @@
-import { ApiProblem } from "../../api/problem";
+import { ApiProblemError } from "../../api/problem";
 import { leadsList } from "./leads-list";
 import type { OpenList } from "./open-list";
 
 /** 403 unless the agent may rename and delete the list. */
 export function requireLead({ list, teams }: OpenList, agentId: string): void {
   if (leadsList(list, { agentId, teams })) return;
-  throw new ApiProblem(
+  throw new ApiProblemError(
     403,
     "forbidden",
     list.teamId

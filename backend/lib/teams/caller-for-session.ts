@@ -3,7 +3,8 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem, notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
+import { ApiProblemError } from "../api/problem";
 import { ADMIN_ROLE } from "../session-claims";
 import { workspaceForOrg } from "../workspaces";
 import type { Caller } from "./caller";
@@ -27,10 +28,10 @@ async function actingAgent(workspaceId: string, slug: string): Promise<string> {
  */
 export async function callerForSession(session: Session, actAs?: string): Promise<Caller> {
   const workspace = await workspaceForOrg(session.orgId);
-  if (!workspace) throw new ApiProblem(403, "forbidden", "This team is not available");
+  if (!workspace) throw new ApiProblemError(403, "forbidden", "This team is not available");
   const admin = session.orgRole === ADMIN_ROLE;
   if (actAs && !admin) {
-    throw new ApiProblem(403, "forbidden", "Only a workspace admin can act as an agent");
+    throw new ApiProblemError(403, "forbidden", "Only a workspace admin can act as an agent");
   }
   return {
     workspaceId: workspace.id,

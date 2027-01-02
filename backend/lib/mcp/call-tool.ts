@@ -1,6 +1,6 @@
 import { isRecord } from "@/lib/is-record";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Actor } from "../keys/actor";
 import { logFailure } from "../log-failure";
 import { RPC_CODES } from "./rpc";
@@ -39,7 +39,7 @@ export async function callTool(
   try {
     return { result: succeeded(await call.run(actor)) };
   } catch (error) {
-    if (error instanceof ApiProblem) return { result: refused(error.code, error.message) };
+    if (error instanceof ApiProblemError) return { result: refused(error.code, error.message) };
     logFailure(`MCP tool ${tool.name} failed`, "error")(error);
     return { result: refused("internal", "Something went wrong") };
   }

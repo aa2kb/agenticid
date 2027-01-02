@@ -1,4 +1,4 @@
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { Catalog, TableDef } from "./load-catalog";
 
 /** A table of the catalog that is not archived; the 404 otherwise. */

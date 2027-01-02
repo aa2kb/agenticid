@@ -1,7 +1,10 @@
 import { z } from "@hono/zod-openapi";
 
 import { requireMailSelf } from "../keys/require-mail-self";
-import { getOwn, getThread, listOwn, listThreads } from "../mail/own";
+import { getOwn } from "../mail/get-own";
+import { getThread } from "../mail/get-thread";
+import { listOwn } from "../mail/list-own";
+import { listThreads } from "../mail/list-threads";
 import { optionalId, pageCursor, pageLimit, READ_TARGET, requiredId } from "./input-parts";
 import { readAttachment } from "./read-attachment";
 import { readTool } from "./read-tool";

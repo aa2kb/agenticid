@@ -11,9 +11,10 @@ import { listDirectory } from "../agents/list-directory";
 import { reactivateAgent } from "../agents/reactivate-agent";
 import { updateAgent } from "../agents/update-agent";
 import { directoryQuery } from "../teams/api/directory-query";
+import { body } from "./body";
 import { invalidRequest } from "./invalid";
+import { json } from "./json";
 import { keyRoute } from "./key-route";
-import { body, json } from "./route";
 import type { ApiEnv } from "./route";
 import { agent, agentInput, agentPatch, directoryAgent, directoryEntry, idParam } from "./schemas";
 

@@ -1,7 +1,8 @@
 import { z } from "@hono/zod-openapi";
 
+import { body } from "../../api/body";
+import { json } from "../../api/json";
 import type { Mount } from "../../api/mounted-route";
-import { body, json } from "../../api/route";
 import { accessInput, accessSchema, accessUpdate } from "../access-schemas";
 import { removeAccess } from "../remove-access";
 import { accessParam, repoParam } from "../request-schemas";

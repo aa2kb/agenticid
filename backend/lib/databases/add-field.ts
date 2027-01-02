@@ -1,6 +1,6 @@
 import type { FieldDef } from "@/lib/databases/fields";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Who } from "./access";
 import { activeTable } from "./active-table";
 import { buildField } from "./build-field";
@@ -22,7 +22,7 @@ import { versionGuard } from "./version-guard";
 /** A required field without a default fits only a table that has no rows yet. */
 function checkRowsFit(field: FieldDef, rows: number): void {
   if (!field.required || field.default !== null || rows === 0) return;
-  throw new ApiProblem(
+  throw new ApiProblemError(
     409,
     "field_needs_default",
     `${rows} existing row${rows === 1 ? "" : "s"} would have no value for the required field ${field.key}. Give it a default, or add it as optional`,

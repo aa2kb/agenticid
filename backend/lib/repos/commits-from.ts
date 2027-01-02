@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { RepoRow } from "./model";
 import type { CommitMeta, RepoHandle } from "./storage-types";
 
@@ -12,7 +12,7 @@ export async function commitsFrom(
 ): Promise<CommitMeta[]> {
   const found = await handle.log({ ref, limit, offset });
   if (found.length === 0 && offset === 0 && ref !== repo.defaultBranch) {
-    throw new ApiProblem(404, "ref_not_found", "No such branch or commit");
+    throw new ApiProblemError(404, "ref_not_found", "No such branch or commit");
   }
   return found;
 }

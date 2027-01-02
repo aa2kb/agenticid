@@ -1,4 +1,5 @@
-import { ApiProblem, notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
+import { ApiProblemError } from "../api/problem";
 import { askedRef } from "./asked-ref";
 import { withRepo } from "./backend";
 import { commitsFrom } from "./commits-from";
@@ -36,7 +37,7 @@ async function entriesAt(
 ): Promise<FileEntry[]> {
   const readFolder = folderReader(handle, parts);
   const found = await readFolder(commits[0]);
-  if (!found) throw new ApiProblem(404, "not_found", "No such folder");
+  if (!found) throw new ApiProblemError(404, "not_found", "No such folder");
   const last = await lastChanges(commits, found, readFolder);
   return found
     .map((entry) => fileEntry(parts.join("/"), entry, last.get(entry.name)))

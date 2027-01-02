@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 
+import { json } from "../../api/json";
 import type { Mount } from "../../api/mounted-route";
-import { json } from "../../api/route";
 import { branches } from "../branches";
 import { fileContent } from "../file-content";
 import { listFiles } from "../list-files";

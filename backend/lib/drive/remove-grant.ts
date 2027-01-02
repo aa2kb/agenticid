@@ -4,7 +4,7 @@ import { and, eq } from "void/db";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { Who } from "./access";
 import { driveAudit } from "./drive-audit";
 import type { GrantTarget } from "./grant-info";

@@ -1,9 +1,9 @@
 import { expect, it, vi } from "vitest";
 
-import { attachmentOwn } from "../mail/own";
+import { attachmentOwn } from "../mail/attachment-own";
 import { readAttachment } from "./read-attachment";
 
-vi.mock("../mail/own", () => ({ attachmentOwn: vi.fn() }));
+vi.mock("../mail/attachment-own", () => ({ attachmentOwn: vi.fn() }));
 
 const actor = {
   workspaceId: "ws_1",

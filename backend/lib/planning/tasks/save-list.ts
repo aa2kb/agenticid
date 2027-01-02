@@ -4,7 +4,7 @@ import type { SQLWrapper } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../../api/problem";
+import { ApiProblemError } from "../../api/problem";
 import { atomic } from "../../transaction";
 
 /** The list as it will be stored: its name must be free among the owner's personal lists, or among the team's. */
@@ -32,8 +32,8 @@ async function isTaken(list: NamedList): Promise<boolean> {
   return sameName.some((other) => other.id !== list.id);
 }
 
-const nameExists = (): ApiProblem =>
-  new ApiProblem(409, "list_exists", "A list with this name already exists");
+const nameExists = (): ApiProblemError =>
+  new ApiProblemError(409, "list_exists", "A list with this name already exists");
 
 /** Writes a new or renamed list; 409 when another list has its name, also when that one was written at the same moment. */
 export async function saveList(list: NamedList, statements: SQLWrapper[]): Promise<void> {

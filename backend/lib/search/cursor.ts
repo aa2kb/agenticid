@@ -1,7 +1,7 @@
 import { jsonObject } from "@/lib/json-object";
 
 import { cursorText } from "../api/cursor-text";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { MAX_WINDOW } from "./types";
 
 const inWindow = (offset: unknown): offset is number =>
@@ -16,7 +16,7 @@ export const searchCursor = {
     if (!cursor) return 0;
     const { o: offset, f: madeFor } = jsonObject(cursorText.decode(cursor) ?? "");
     if (madeFor === print && inWindow(offset)) return offset;
-    throw new ApiProblem(
+    throw new ApiProblemError(
       400,
       "invalid_cursor",
       "The cursor is not valid for this search. Start from the first page",

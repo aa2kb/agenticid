@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { ApiProblem } from "../../api/problem";
+import { ApiProblemError } from "../../api/problem";
 import { assignableRole } from "./assignable-role";
 
 it("accepts the two roles an owner may give", () => {
@@ -10,7 +10,7 @@ it("accepts the two roles an owner may give", () => {
 
 it("moves ownership only by transfer", () => {
   expect(() => assignableRole("owner")).toThrow(
-    new ApiProblem(
+    new ApiProblemError(
       400,
       "invalid_role",
       "Ownership moves only by transfer. Roles you can give: manager, member",
@@ -20,7 +20,7 @@ it("moves ownership only by transfer", () => {
 
 it("names the roles when it is asked for an unknown one", () => {
   expect(() => assignableRole("king")).toThrow(
-    new ApiProblem(
+    new ApiProblemError(
       400,
       "invalid_role",
       "Unknown role. Roles: owner, manager, member (owner only by transfer)",

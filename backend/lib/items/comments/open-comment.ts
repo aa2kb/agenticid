@@ -4,7 +4,7 @@ import { and, eq } from "void/db";
 import { parseRef } from "@/lib/items/refs";
 import { db } from "@/server/database";
 
-import { notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
 import type { ItemContext } from "../context";
 import type { ResolvedItem } from "../item";
 import { resolveItem } from "../resolve";

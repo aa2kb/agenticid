@@ -4,7 +4,7 @@ import { and, eq, isNull } from "void/db";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import { changeRecord } from "./change-record";
 import type { Who } from "./model";
 import { openRepo } from "./open-repo";

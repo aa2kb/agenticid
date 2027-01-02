@@ -1,7 +1,7 @@
 import { defineHandler } from "void";
 import type { InferProps } from "void";
 
-import { ApiProblem } from "@/server/api/problem";
+import { ApiProblemError } from "@/server/api/problem";
 import { rsvpView } from "@/server/planning/rsvp/rsvp-view";
 
 export type Props = InferProps<typeof loader>;
@@ -15,7 +15,7 @@ export const loader = defineHandler(async (c) => {
   try {
     return { token, event: await rsvpView(token) };
   } catch (error) {
-    if (error instanceof ApiProblem) return { token, event: null };
+    if (error instanceof ApiProblemError) return { token, event: null };
     throw error;
   }
 });

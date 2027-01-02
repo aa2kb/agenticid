@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { newId } from "../ids";
 import { logFailure } from "../log-failure";
 import { ensureDriveIndex } from "../search/ensure-drive-index";
@@ -26,7 +26,7 @@ async function storeBytes({ bucket, node, store }: StoredFile, body: ArrayBuffer
     await store.put(bucket, objectKey, { body, contentType });
   } catch (error) {
     logFailure("Drive upload failed", "error")(error);
-    throw new ApiProblem(503, "drive_not_ready", "The file could not be stored. Try again");
+    throw new ApiProblemError(503, "drive_not_ready", "The file could not be stored. Try again");
   }
 }
 

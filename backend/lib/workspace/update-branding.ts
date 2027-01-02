@@ -6,7 +6,7 @@ import { atomic } from "@/server/transaction";
 
 import { auditEntry } from "../agents/audit-entry";
 import { forbidden } from "../api/forbidden";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Caller } from "../teams/caller";
 import { DEFAULT_BRANDING } from "./branding";
 import type { PublicBrand } from "./branding";
@@ -30,7 +30,7 @@ function requireContrast(patch: BrandingPatch, before: StoredBranding | undefine
   const background = patch.headerBackground ?? current.headerBackground;
   const text = patch.headerText ?? current.headerText;
   if (contrastRatio(background, text) >= MIN_CONTRAST) return;
-  throw new ApiProblem(
+  throw new ApiProblemError(
     400,
     "low_contrast",
     "Header text needs a contrast ratio of at least 4.5 to 1",
@@ -82,7 +82,11 @@ export async function updateBranding(
   } catch (error) {
     const now = await storedBranding(caller.workspaceId);
     if (now?.revision !== before?.revision) {
-      throw new ApiProblem(409, "branding_changed", "Reload the current branding and try again");
+      throw new ApiProblemError(
+        409,
+        "branding_changed",
+        "Reload the current branding and try again",
+      );
     }
     throw error;
   }

@@ -4,8 +4,9 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { apiNotFound } from "./api-not-found";
 import { forbidden } from "./forbidden";
+import { notFound } from "./not-found";
 import { onApiError } from "./on-api-error";
-import { ApiProblem, notFound } from "./problem";
+import { ApiProblemError } from "./problem";
 
 const log = vi.hoisted(() => ({ error: vi.fn<(message: string, fields: object) => void>() }));
 vi.mock("void/log", () => ({ logger: log }));
@@ -25,7 +26,7 @@ beforeEach(() => {
 });
 
 it.each([
-  [new ApiProblem(409, "slug_taken", "That address is taken"), 409, "slug_taken"],
+  [new ApiProblemError(409, "slug_taken", "That address is taken"), 409, "slug_taken"],
   [forbidden(), 403, "forbidden"],
   [notFound(), 404, "not_found"],
 ])("answers a refusal with its own status and code", async (problem, status, code) => {

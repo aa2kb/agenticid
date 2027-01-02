@@ -1,3 +1,5 @@
+import { logger } from "void/log";
+
 import { countDomainRules } from "./count-domain-rules";
 import { ensureRoute } from "./ensure-route";
 import { isOwnRule } from "./is-own-rule";
@@ -20,7 +22,7 @@ export type Routes = {
 const WARN_FROM = 150;
 
 const warnCapacity = (count: number): void => {
-  console.warn("Mail routing capacity", { count, limit: MAX_RULES });
+  logger.warn("Mail routing capacity", { count, limit: MAX_RULES });
 };
 
 const warnWhenReached = (count: number): void => {

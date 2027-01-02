@@ -6,10 +6,11 @@ import { listKeys } from "../keys/list-keys";
 import { requireAdmin } from "../keys/require-admin";
 import { revokeKey } from "../keys/revoke-key";
 import { principal } from "../workspace/sharing";
+import { body } from "./body";
 import { invalidRequest } from "./invalid";
+import { json } from "./json";
 import { keyRoute } from "./key-route";
-import { ApiProblem } from "./problem";
-import { body, json } from "./route";
+import { ApiProblemError } from "./problem";
 import type { ApiEnv } from "./route";
 import { apiKey, idParam, keyInput } from "./schemas";
 
@@ -61,7 +62,7 @@ export const keyRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest }
       requireAdmin(c.var.actor);
       const input = c.req.valid("json");
       if (!input.name && c.req.raw.body) {
-        throw new ApiProblem(
+        throw new ApiProblemError(
           400,
           "invalid_request",
           "Send a JSON key name or omit the body to rotate",

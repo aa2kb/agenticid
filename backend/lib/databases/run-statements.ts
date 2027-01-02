@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { D1Error } from "./d1-error";
 import type { Ready } from "./ready";
 import type { Row, Statement } from "./store";
@@ -28,18 +28,18 @@ const REFUSALS: readonly Refusal[] = [
 ];
 
 /** Turns a refusal from D1 into the API's answer. */
-function describeRefusal({ kind, message }: D1Error): ApiProblem {
+function describeRefusal({ kind, message }: D1Error): ApiProblemError {
   if (kind === "platform") {
-    return new ApiProblem(
+    return new ApiProblemError(
       503,
       "database_unavailable",
       "The database could not be reached right now. Try again",
     );
   }
   const known = REFUSALS.find(({ pattern }) => pattern.test(message));
-  if (known) return new ApiProblem(409, known.code, known.message);
+  if (known) return new ApiProblemError(409, known.code, known.message);
   const reason = message.slice(0, MAX_REASON);
-  return new ApiProblem(409, "conflict", `The database refused the change: ${reason}`);
+  return new ApiProblemError(409, "conflict", `The database refused the change: ${reason}`);
 }
 
 /** Runs the statements as one transaction. One result list of rows per statement. */

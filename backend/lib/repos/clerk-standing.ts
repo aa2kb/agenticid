@@ -1,6 +1,6 @@
 import { isClerkAPIResponseError } from "@clerk/backend/errors";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { accountEnabled } from "../clerk/account-enabled";
 import { organizationIdsOf } from "../clerk/organization-ids-of";
 import { directoryReady } from "../directory/directory-ready";
@@ -27,7 +27,7 @@ export async function clerkStanding(clerkUserId: string, orgId: string): Promise
   if (isDenied(organizations, (ids) => ids.includes(orgId))) return "inactive";
   for (const answer of [account, organizations]) {
     if (answer.status === "rejected" && !clerkUnavailable(answer.reason)) {
-      throw new ApiProblem(
+      throw new ApiProblemError(
         503,
         "members_unavailable",
         "Membership cannot be checked right now. Try again in a moment",

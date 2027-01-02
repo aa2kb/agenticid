@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Actor } from "../keys/actor";
 import { decodeFiles } from "./decode-files";
 import { deliverMail } from "./deliver-mail";
@@ -19,7 +19,7 @@ function refuseNobody(missing: readonly Rejected[]): never {
   const reason = names
     ? `No mailbox answers to ${names}. Check the address`
     : "A recipient address was refused";
-  throw new ApiProblem(422, "recipient_rejected", reason);
+  throw new ApiProblemError(422, "recipient_rejected", reason);
 }
 
 /**

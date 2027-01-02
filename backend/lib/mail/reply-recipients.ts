@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { MAX_RECIPIENTS } from "./limits";
 import type { MailRow } from "./select-own";
 
@@ -38,10 +38,14 @@ export function replyRecipients(
   const to = others(named.to);
   const cc = others(named.cc).filter((address) => !to.includes(address));
   if (to.length === 0) {
-    throw new ApiProblem(400, "invalid_request", "There is nobody to answer on this message");
+    throw new ApiProblemError(400, "invalid_request", "There is nobody to answer on this message");
   }
   if (to.length + cc.length > MAX_RECIPIENTS) {
-    throw new ApiProblem(400, "invalid_request", `At most ${MAX_RECIPIENTS} recipients in all`);
+    throw new ApiProblemError(
+      400,
+      "invalid_request",
+      `At most ${MAX_RECIPIENTS} recipients in all`,
+    );
   }
   return { to, cc };
 }

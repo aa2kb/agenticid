@@ -4,7 +4,7 @@
  * an Artifacts URL or token. A missing, unknown, expired or revoked token is 401; what the caller may not see is 404;
  * pushing without Write is 403.
  */
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { logFailure } from "../log-failure";
 import { authorizeGit } from "./authorize-git";
 import { forwardGit } from "./forward-git";
@@ -20,7 +20,7 @@ export async function gitResponse(request: Request): Promise<Response> {
   try {
     return (await authorizeGit(call)) ?? (await forwardGit(request, call));
   } catch (error) {
-    if (error instanceof ApiProblem) {
+    if (error instanceof ApiProblemError) {
       return gitRefusal.because({ status: error.status, message: error.message });
     }
     logFault(error);

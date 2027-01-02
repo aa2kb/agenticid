@@ -13,7 +13,8 @@ import { and, eq, or } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem, notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
+import { ApiProblemError } from "../api/problem";
 import type { Caller } from "../teams/caller";
 
 export type Subject = {
@@ -30,8 +31,8 @@ type Found = {
   status: typeof agents.$inferSelect.status;
 };
 
-const notYours = (): ApiProblem =>
-  new ApiProblem(403, "forbidden", "You can only open your own calendar and tasks");
+const notYours = (): ApiProblemError =>
+  new ApiProblemError(403, "forbidden", "You can only open your own calendar and tasks");
 
 /** An unknown agent and an agent the caller may not open look the same to a worker agent. */
 async function findAgent(caller: Caller, ref: string): Promise<Found> {
@@ -48,14 +49,14 @@ async function findAgent(caller: Caller, ref: string): Promise<Found> {
 
 function requireChange({ status }: Found, { write }: Subject): void {
   if (!write) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       403,
       "forbidden",
       "This is read-only: only the agent itself or a workspace admin can change it",
     );
   }
   if (status !== "active") {
-    throw new ApiProblem(409, "agent_inactive", "This agent is not active");
+    throw new ApiProblemError(409, "agent_inactive", "This agent is not active");
   }
 }
 
@@ -68,7 +69,7 @@ export async function resolveSubject(
   const named = ref?.trim() ?? "";
   const wanted = named === "" ? caller.agentId : named;
   if (!wanted) {
-    throw new ApiProblem(400, "agent_required", "Choose the agent: send agent=<id or slug>");
+    throw new ApiProblemError(400, "agent_required", "Choose the agent: send agent=<id or slug>");
   }
   const agent = await findAgent(caller, wanted);
   const write = caller.admin || agent.id === caller.agentId;

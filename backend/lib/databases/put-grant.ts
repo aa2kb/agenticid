@@ -4,7 +4,7 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { newId } from "../ids";
 import type { DatabaseRow, Who } from "./access";
 import { checkRole } from "./check-role";
@@ -73,5 +73,5 @@ export async function putGrant(
     ({ subject }) => subject.type === subjectType && subject.id === subjectId,
   );
   if (saved) return saved;
-  throw new ApiProblem(409, "conflict", "Access changed while you were saving. Try again");
+  throw new ApiProblemError(409, "conflict", "Access changed while you were saving. Try again");
 }

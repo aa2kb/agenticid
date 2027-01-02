@@ -3,7 +3,7 @@ import { itemComments } from "@schema";
 import type { ItemRef } from "@/lib/items/refs";
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../../api/problem";
+import { ApiProblemError } from "../../api/problem";
 import { newId } from "../../ids";
 import { nextCommentTime } from "../comment-time";
 import type { ItemContext } from "../context";
@@ -20,7 +20,7 @@ async function threadOf(ctx: ItemContext, ref: ItemRef, commentId: string): Prom
   const comments = await loadComments(ctx, ref);
   const parent = comments.find(({ id }) => id === commentId);
   if (parent && !parent.removed) return parent.parentId ?? parent.id;
-  throw new ApiProblem(422, "invalid_value", "parentId: reply to a comment of this item");
+  throw new ApiProblemError(422, "invalid_value", "parentId: reply to a comment of this item");
 }
 
 /** Adds a comment or a reply to an item the asker may comment on. */

@@ -1,6 +1,6 @@
 import { defineHandler } from "void";
 
-import { ApiProblem } from "@/server/api/problem";
+import { ApiProblemError } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireUser, signedInUser } from "@/server/guards";
 import { consoleAsker } from "@/server/items/console-asker";
@@ -18,7 +18,7 @@ export const GET = defineHandler(requireUser, async (c) => {
     response.headers.set("cache-control", "private, no-store");
     return response;
   } catch (error) {
-    if (error instanceof ApiProblem) {
+    if (error instanceof ApiProblemError) {
       return c.json(apiError(error.code, error.message), error.status);
     }
     throw error;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { routingLimit } from "./routing-limit";
 import { routingUnavailable } from "./routing-unavailable";
 
@@ -47,7 +47,7 @@ export function routingRequest(zone: string, token: string, send: typeof fetch):
       });
       return await readReply(response);
     } catch (error) {
-      throw error instanceof ApiProblem ? error : routingUnavailable();
+      throw error instanceof ApiProblemError ? error : routingUnavailable();
     }
   };
 }

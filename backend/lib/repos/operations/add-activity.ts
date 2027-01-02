@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 
+import { json } from "../../api/json";
 import type { Mount } from "../../api/mounted-route";
-import { json } from "../../api/route";
 import { repoActivity } from "../activity";
 import { activityQuery, repoParam } from "../request-schemas";
 import { eventSchema } from "../schemas";

@@ -3,7 +3,7 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { can } from "./access";
 import type { OpenedDrive, Who } from "./access";
 import { checkedName } from "./checked-name";
@@ -41,11 +41,11 @@ export async function openForWriting(
   const opened = await openDrive(who, driveId);
   if (!can.write(opened.role)) {
     // A Viewer sees the drive, so the refusal can say why; everyone else got 404 above.
-    throw new ApiProblem(403, "forbidden", "Your role on this drive does not allow that");
+    throw new ApiProblemError(403, "forbidden", "Your role on this drive does not allow that");
   }
   const trail = await folderTrail(opened.drive, parentId);
   if (trail.length >= MAX_DEPTH) {
-    throw new ApiProblem(409, "too_deep", `Folders can be nested ${MAX_DEPTH} levels deep`);
+    throw new ApiProblemError(409, "too_deep", `Folders can be nested ${MAX_DEPTH} levels deep`);
   }
   const { key: nameKey, name } = checkedName(rawName);
   const place = { workspaceId: who.workspaceId, driveId, parentId, name, nameKey };

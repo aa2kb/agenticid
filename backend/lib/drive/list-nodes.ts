@@ -3,7 +3,7 @@ import { and, asc, eq, sql } from "void/db";
 
 import { db } from "@/server/database";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import { can } from "./access";
 import type { DriveRow, Who } from "./access";
 import { folderTrail } from "./folder-trail";

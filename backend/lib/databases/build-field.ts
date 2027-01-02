@@ -8,7 +8,7 @@ import {
 } from "@/lib/databases/fields";
 import type { FieldDef, FieldType, Settings, Shown } from "@/lib/databases/fields";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { newId } from "../ids";
 import { cleanDefault } from "./clean-default";
 import { invalidInput } from "./invalid-input";
@@ -32,7 +32,7 @@ function cleanName(input: FieldInput, siblings: readonly FieldDef[]): string {
   const { name } = checked;
   const twin = siblings.find((field) => field.name === name);
   if (!twin) return name;
-  throw new ApiProblem(
+  throw new ApiProblemError(
     409,
     "name_taken",
     `The table already has a field named "${name}" (${twin.key})`,

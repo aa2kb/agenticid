@@ -1,6 +1,6 @@
 import { defineHandler } from "void";
 
-import { ApiProblem } from "@/server/api/problem";
+import { ApiProblemError } from "@/server/api/problem";
 import { consoleDatabases } from "@/server/databases/console";
 import { consoleActor } from "@/server/databases/console-actor";
 import { apiError } from "@/server/errors";
@@ -31,7 +31,7 @@ const handle = defineHandler(requireUser, async (c) => {
     }
     return response;
   } catch (error) {
-    if (error instanceof ApiProblem) {
+    if (error instanceof ApiProblemError) {
       return c.json(apiError(error.code, error.message), error.status);
     }
     throw error;

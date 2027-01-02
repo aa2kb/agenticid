@@ -1,7 +1,7 @@
 /** The shared Void handler of the console's Calendar and Tasks routes (/api/calendar…, /api/tasks…). */
 import { defineHandler } from "void";
 
-import { ApiProblem } from "@/server/api/problem";
+import { ApiProblemError } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireUser, signedInUser } from "@/server/guards";
 
@@ -29,7 +29,7 @@ export const handleConsolePlanning = defineHandler(requireUser, async (c) => {
     }
     return response;
   } catch (error) {
-    if (error instanceof ApiProblem) {
+    if (error instanceof ApiProblemError) {
       return c.json(apiError(error.code, error.message), error.status);
     }
     throw error;

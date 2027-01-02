@@ -1,8 +1,9 @@
 /** What the item links and comments API offers, as its OpenAPI description reads it. The handlers are in `routes.ts`. */
 import { z } from "@hono/zod-openapi";
 
+import { body } from "../api/body";
+import { json } from "../api/json";
 import type { Operation } from "../api/mounted-route";
-import { body, json } from "../api/route";
 import { errorBody } from "../api/schemas";
 import {
   commentInput,

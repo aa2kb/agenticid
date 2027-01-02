@@ -1,8 +1,8 @@
 import type { OpenAPIHono } from "@hono/zod-openapi";
 
+import { json } from "../../api/json";
 import { mountedRoute } from "../../api/mounted-route";
 import type { Mount } from "../../api/mounted-route";
-import { json } from "../../api/route";
 import type { ApiEnv } from "../../api/route";
 import { errorBody } from "../../api/schemas";
 

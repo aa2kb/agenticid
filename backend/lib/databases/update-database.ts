@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { isUniqueViolation } from "../is-unique-violation";
 import type { DatabaseRow, Who } from "./access";
 import { cleanDatabaseName } from "./clean-database-name";
@@ -11,8 +11,12 @@ import { saveDatabase } from "./save-database";
 
 type DetailsChange = { name?: string | undefined; description?: string | undefined };
 
-const nameTaken = (name: string): ApiProblem =>
-  new ApiProblem(409, "name_taken", `There is already a database called "${name}" in this scope`);
+const nameTaken = (name: string): ApiProblemError =>
+  new ApiProblemError(
+    409,
+    "name_taken",
+    `There is already a database called "${name}" in this scope`,
+  );
 
 async function planRename(
   who: Who,

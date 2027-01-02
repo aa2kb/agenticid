@@ -4,7 +4,7 @@ import { and, eq } from "void/db";
 import { itemRef } from "@/lib/items/refs";
 import { db } from "@/server/database";
 
-import { notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
 import { agentName } from "../agent-name";
 import { agentSlug } from "../agent-slug";
 import { AREA_CRUMBS } from "../area-crumbs";

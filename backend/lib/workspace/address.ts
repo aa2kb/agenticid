@@ -3,7 +3,7 @@ import { and, desc, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { Caller } from "../teams/caller";
 
 /** A workspace changes its address at most once in this many milliseconds. */

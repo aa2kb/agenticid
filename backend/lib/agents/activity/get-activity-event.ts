@@ -1,4 +1,4 @@
-import { notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
 import type { Caller } from "../../teams/caller";
 import { getAgentByRef } from "../get-agent-by-ref";
 import { ACTIVITY_TYPES } from "./activity-event";

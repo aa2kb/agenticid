@@ -1,6 +1,6 @@
 import { defineHandler } from "void";
 
-import { ApiProblem } from "@/server/api/problem";
+import { ApiProblemError } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireSameOriginJson } from "@/server/guards";
 import { jsonBody } from "@/server/json-body";
@@ -17,7 +17,7 @@ const failed = (
   c: { json: (body: unknown, status: number, headers: Record<string, string>) => Response },
   error: unknown,
 ): Response => {
-  if (error instanceof ApiProblem) {
+  if (error instanceof ApiProblemError) {
     return c.json(apiError(error.code, error.message), error.status, NO_STORE);
   }
   throw error;

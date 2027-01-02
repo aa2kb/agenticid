@@ -1,8 +1,9 @@
 /** What the Calendar API offers a guest, and the task deadlines a calendar shows, as OpenAPI reads it. */
 import { z } from "@hono/zod-openapi";
 
+import { body } from "../../api/body";
+import { json } from "../../api/json";
 import type { Operation } from "../../api/mounted-route";
-import { body, json } from "../../api/route";
 import { deadlinesAnswer, deadlinesQuery } from "./deadline-schemas";
 import { respondInput } from "./event-inputs";
 import { eventPage, eventParam, eventSchema, invitationsQuery } from "./event-schemas";

@@ -3,7 +3,7 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../../api/problem";
+import { ApiProblemError } from "../../api/problem";
 import type { Caller } from "../../teams/caller";
 import { atomic } from "../../transaction";
 import { resolveSubject } from "../access";
@@ -24,7 +24,7 @@ export async function respondToEvent(
   const { workspaceId } = caller;
   const event = await openEvent(workspaceId, { agentId: subject.id, eventId: id });
   if (event.ownerAgentId === subject.id) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       409,
       "organizer_cannot_respond",
       "You organize this event: there is nothing to answer",

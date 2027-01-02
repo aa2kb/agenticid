@@ -3,7 +3,7 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../../api/problem";
+import { ApiProblemError } from "../../api/problem";
 import { removeComment } from "../../databases/remove-comment";
 import type { ItemContext } from "../context";
 import { checkOwnComment } from "./check-own-comment";
@@ -19,7 +19,7 @@ export async function deleteComment(
   const opened = await openComment(ctx, commentId, rowRef);
   if (!opened.central) {
     if (ctx.console) {
-      throw new ApiProblem(403, "forbidden", "Remove this comment in the row's Timeline");
+      throw new ApiProblemError(403, "forbidden", "Remove this comment in the row's Timeline");
     }
     const who = { workspaceId: ctx.workspaceId, agentId: ctx.me.id };
     await checkRowComment(who, opened.row, commentId);

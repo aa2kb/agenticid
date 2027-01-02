@@ -3,7 +3,7 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { isUniqueViolation } from "../is-unique-violation";
 import type { InstanceRow, Who } from "./access";
 import { cleanDatabaseName } from "./clean-database-name";
@@ -24,10 +24,10 @@ type DatabaseInput = {
 
 const MAX_DATABASES_PER_AGENT = 50;
 
-function nameTaken({ name, teamId }: NewDatabase): ApiProblem {
+function nameTaken({ name, teamId }: NewDatabase): ApiProblemError {
   const place = teamId === null ? "your personal databases" : "this team";
   const message = `There is already a database called "${name}" in ${place}`;
-  return new ApiProblem(409, "name_taken", message);
+  return new ApiProblemError(409, "name_taken", message);
 }
 
 async function checkDatabaseLimit({ agentId, workspaceId }: Who): Promise<void> {
@@ -38,7 +38,7 @@ async function checkDatabaseLimit({ agentId, workspaceId }: Who): Promise<void> 
   );
   const owned = await db.$count(databases, isOwn);
   if (owned < MAX_DATABASES_PER_AGENT) return;
-  throw new ApiProblem(
+  throw new ApiProblemError(
     409,
     "database_limit",
     `An agent can create ${MAX_DATABASES_PER_AGENT} databases`,
@@ -60,7 +60,7 @@ async function tryProvision(instance: InstanceRow): Promise<void> {
     await provision(instance);
   } catch (error) {
     // `provision` stored and logged why it failed.
-    if (!(error instanceof ApiProblem)) throw error;
+    if (!(error instanceof ApiProblemError)) throw error;
   }
 }
 

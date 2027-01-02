@@ -4,11 +4,12 @@ import { and, eq } from "void/db";
 import { allAgentsId } from "@/lib/teams/rules";
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { ensureAllAgents } from "../teams/ensure-all-agents";
 import type { Who } from "./access";
 
-const refuseTeam = (message: string): ApiProblem => new ApiProblem(422, "invalid_team", message);
+const refuseTeam = (message: string): ApiProblemError =>
+  new ApiProblemError(422, "invalid_team", message);
 
 async function isActiveMember({ agentId, workspaceId }: Who, teamId: string): Promise<boolean> {
   const isMember = and(

@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { BucketStore } from "./bucket-store";
 import { bucketStore } from "./current-store";
 
@@ -7,5 +7,5 @@ export function configuredStore(): BucketStore {
   const store = bucketStore();
   if (store) return store;
   const message = "Drive storage is not configured on this server";
-  throw new ApiProblem(503, "storage_unavailable", message);
+  throw new ApiProblemError(503, "storage_unavailable", message);
 }

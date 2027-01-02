@@ -8,7 +8,7 @@ import { and, count, eq } from "void/db";
 import { AGENT_LIMIT } from "@/lib/agent/rules";
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { AgentInput } from "../api/schemas";
 import { newId } from "../ids";
 import { ensureAllAgents } from "../teams/ensure-all-agents";
@@ -50,14 +50,14 @@ async function addressOf(workspaceId: string, agentId: string): Promise<string> 
   return mailbox.address;
 }
 
-const taken = (): ApiProblem =>
-  new ApiProblem(409, "slug_taken", "slug is already used in this workspace");
+const taken = (): ApiProblemError =>
+  new ApiProblemError(409, "slug_taken", "slug is already used in this workspace");
 
 /** Refuses an agent the workspace has no room for, a slug in use and a manager it cannot have. */
 async function assertRoom(workspaceId: string, { slug, managerId }: AgentInput): Promise<void> {
   // A soft cap: requests at the same moment can pass it by one or two.
   if (await atAgentLimit(workspaceId)) {
-    throw new ApiProblem(409, "agent_limit", `A workspace can have ${AGENT_LIMIT} agents`);
+    throw new ApiProblemError(409, "agent_limit", `A workspace can have ${AGENT_LIMIT} agents`);
   }
   if (await slugTaken(workspaceId, slug)) throw taken();
   if (managerId) await assertManager(workspaceId, managerId);

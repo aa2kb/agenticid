@@ -4,7 +4,7 @@ import { and, eq } from "void/db";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { AgentPatch } from "../api/schemas";
 import type { Actor } from "../keys/actor";
 import { requireAdmin } from "../keys/require-admin";
@@ -27,10 +27,10 @@ function requireRights(actor: Actor, patch: AgentPatch): void {
 /** Refuses a deactivated agent, and a role for one that is not active. */
 function assertChangeable({ status }: ApiAgent, patch: AgentPatch): void {
   if (status === "deactivated") {
-    throw new ApiProblem(409, "agent_deactivated", "A deactivated agent cannot be changed");
+    throw new ApiProblemError(409, "agent_deactivated", "A deactivated agent cannot be changed");
   }
   if (patch.role && status !== "active") {
-    throw new ApiProblem(409, "agent_not_active", "Choose an active agent");
+    throw new ApiProblemError(409, "agent_not_active", "Choose an active agent");
   }
 }
 

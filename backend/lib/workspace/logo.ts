@@ -1,6 +1,6 @@
 import { decodeBase64 } from "@/server/decode-base64";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { isStaticSvg } from "./is-static-svg";
 
 const MAX_BYTES = 524_288;
@@ -10,8 +10,8 @@ export const MAX_LOGO_TEXT = 699_100;
 /** A checked logo image. */
 export type Logo = { type: string; bytes: Uint8Array<ArrayBuffer> };
 
-const invalid = (): ApiProblem =>
-  new ApiProblem(400, "invalid_logo", "Use a static SVG, PNG or WebP image under 512 KiB");
+const invalid = (): ApiProblemError =>
+  new ApiProblemError(400, "invalid_logo", "Use a static SVG, PNG or WebP image under 512 KiB");
 
 /** Where a PNG names its last chunk, before the four bytes of its checksum. */
 const PNG_END = { start: -8, end: -4 };

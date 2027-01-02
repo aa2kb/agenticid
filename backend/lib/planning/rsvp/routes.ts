@@ -5,8 +5,9 @@
  */
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi";
 
+import { body } from "../../api/body";
 import { invalidRequest } from "../../api/invalid";
-import { body, json } from "../../api/route";
+import { json } from "../../api/json";
 import type { ApiEnv } from "../../api/route";
 import { errorBody } from "../../api/schemas";
 import { rsvpInput, rsvpParam, rsvpSchema } from "../api/rsvp-schemas";

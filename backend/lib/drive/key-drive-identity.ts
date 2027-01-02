@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from "hono";
 
-import { keyIdentity } from "../api/route";
+import { keyIdentity } from "../api/key-identity";
 import type { ApiEnv } from "../api/route";
 import { requireDriveSelf } from "../keys/require-drive-self";
 

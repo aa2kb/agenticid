@@ -5,7 +5,7 @@ import type { SQLWrapper } from "void/db";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { activeAgent } from "./active-agent";
 import type { Caller } from "./caller";
 import { getTeam } from "./get-team";
@@ -30,10 +30,14 @@ async function planTransfer(caller: Caller, teamId: string, newOwnerId: string):
   const next = await activeAgent(workspaceId, newOwnerId);
   const current = await ownerOf(workspaceId, teamId);
   if (!standing.admin && current !== caller.agentId) {
-    throw new ApiProblem(409, "ownership_changed", "The team owner changed. Reload and try again");
+    throw new ApiProblemError(
+      409,
+      "ownership_changed",
+      "The team owner changed. Reload and try again",
+    );
   }
   if (current === next.id) {
-    throw new ApiProblem(409, "already_owner", "That agent already owns this team");
+    throw new ApiProblemError(409, "already_owner", "That agent already owns this team");
   }
   return { workspaceId, teamId, from: current, to: next.id, at: new Date() };
 }
@@ -56,7 +60,7 @@ async function requireTransferred({ workspaceId, teamId, from, to }: Transfer): 
   const owner = await ownerOf(workspaceId, teamId);
   if (owner === to) return;
   if (owner === null && from !== null) await makeOwner(teamId, from);
-  throw new ApiProblem(
+  throw new ApiProblemError(
     409,
     "ownership_changed",
     "The team changed while you were transferring it. Reload and try again",

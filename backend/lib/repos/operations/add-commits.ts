@@ -1,7 +1,7 @@
 import { z } from "@hono/zod-openapi";
 
+import { json } from "../../api/json";
 import type { Mount } from "../../api/mounted-route";
-import { json } from "../../api/route";
 import { getCommit } from "../get-commit";
 import { listCommits } from "../list-commits";
 import { commitParam, commitsQuery, repoParam } from "../request-schemas";

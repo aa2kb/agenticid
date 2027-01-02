@@ -1,4 +1,4 @@
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { Who } from "./model";
 import { openRepo } from "./open-repo";
 import { shownRepos } from "./shown-repos";

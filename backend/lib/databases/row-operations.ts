@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 
-import { body, json } from "../api/route";
+import { body } from "../api/body";
+import { json } from "../api/json";
 import { INVALID, NOT_READY, TAGS, VERSION } from "./operation";
 import type { Operation } from "./operation";
 import { rowParam, tableParam } from "./param-schemas";

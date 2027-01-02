@@ -1,7 +1,7 @@
 import { parseRef } from "@/lib/items/refs";
 import type { ItemRef } from "@/lib/items/refs";
 
-import { notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
 import type { ItemContext } from "../context";
 import type { ResolvedItem } from "../item";
 import { resolveItem } from "../resolve";

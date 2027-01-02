@@ -1,4 +1,4 @@
-import { notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
 import { agentRowFor } from "../agent-row";
 import { AREA_CRUMBS } from "../area-crumbs";
 import type { ItemContext } from "../context";

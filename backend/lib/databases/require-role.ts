@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { atLeast } from "./access";
 import type { Role } from "./access";
 
@@ -13,7 +13,7 @@ const TITLES: Readonly<Record<Role, string>> = {
 export function requireRole(role: Role, needed: Role, action: string): void {
   if (atLeast(role, needed)) return;
   const higher = needed === "owner" ? "" : " or higher";
-  throw new ApiProblem(
+  throw new ApiProblemError(
     403,
     "forbidden",
     `${action} needs the ${TITLES[needed]} role${higher} on this database`,

@@ -4,7 +4,7 @@ import { and, eq } from "void/db";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { activeAgent } from "./active-agent";
 import { agentsById } from "./agents-by-id";
 import type { Caller } from "./caller";
@@ -43,7 +43,7 @@ async function ownersFor(
     return { current, replacement: replacement.id };
   }
   if (!currentActive && wanted === undefined) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       409,
       "owner_inactive",
       "The team's owner is no longer active. A workspace admin can restore it with a new owner (ownerId)",

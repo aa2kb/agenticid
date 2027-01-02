@@ -51,7 +51,7 @@ it("refuses full domains before adding an agent, counting all pages", async ({ p
   provider.rules = Array.from({ length: 200 }, (_, index) => unmanagedRule(index));
   const log = vi.spyOn(console, "warn").mockImplementation(() => {});
   await expect(addRobin()).rejects.toMatchObject({ code: "mail_routing_limit", status: 409 });
-  expect(log).toHaveBeenCalledWith("Mail routing capacity", { count: 200, limit: 200 });
+  expect(log).toHaveBeenCalledWith('{"msg":"Mail routing capacity","count":200,"limit":200}');
   expect(provider.writes).toBe(0);
   expect(await db.select().from(agents)).toHaveLength(0);
 });

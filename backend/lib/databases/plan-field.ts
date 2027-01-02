@@ -1,7 +1,7 @@
 import { checkBareName, cleanSettings, fullName, labelFromName } from "@/lib/databases/fields";
 import type { FieldDef, FieldType, Settings, Shown } from "@/lib/databases/fields";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { cleanDefault } from "./clean-default";
 import type { FieldChange } from "./field-change";
 import { invalidInput } from "./invalid-input";
@@ -16,13 +16,13 @@ function cleanName(table: TableDef, old: FieldDef, wanted: string | undefined): 
   if (!checked.ok) throw invalidInput(`name: ${checked.message}`, "invalid_field");
   const { name } = checked;
   if (name === old.name || table.fields.every((field) => field.name !== name)) return name;
-  throw new ApiProblem(409, "name_taken", `The table already has a field named "${name}"`);
+  throw new ApiProblemError(409, "name_taken", `The table already has a field named "${name}"`);
 }
 
 function checkConvertible(old: FieldDef, type: FieldType): void {
   if (type === old.type) return;
   if (!UNCONVERTIBLE.has(type) && !UNCONVERTIBLE.has(old.type)) return;
-  throw new ApiProblem(
+  throw new ApiProblemError(
     409,
     "type_change_unsupported",
     `Fields of type ${old.type} cannot be converted. Add a new field and move the values`,
@@ -39,7 +39,7 @@ function planSettings(
   const cleaned = cleanSettings(type, given ?? kept);
   if (!cleaned.ok) throw invalidInput(`${key}: ${cleaned.message}`, "invalid_field");
   if (type === "relation" && cleaned.settings.table !== old.settings.table) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       409,
       "relation_target_locked",
       "A relation cannot point to another table. Add a new field",

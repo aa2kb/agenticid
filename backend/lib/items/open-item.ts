@@ -7,7 +7,7 @@
 import { itemPath, itemUrl, KIND_LABEL, refString } from "@/lib/items/refs";
 import type { ItemRef } from "@/lib/items/refs";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import { canonicalRef } from "./canonical-ref";
 import type { ItemContext } from "./context";
 import { isMissing } from "./is-missing";

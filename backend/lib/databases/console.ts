@@ -10,7 +10,7 @@ import { isRecord } from "@/lib/is-record";
 
 import { apiNotFound } from "../api/api-not-found";
 import { onApiError } from "../api/on-api-error";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { ApiEnv } from "../api/route";
 import type { Actor } from "../keys/actor";
 import { databaseRoutes } from "./routes";
@@ -20,7 +20,7 @@ const passedEnv = z.object({ actor: z.custom<Actor>(isRecord) });
 
 const identify: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const passed = passedEnv.safeParse(c.env);
-  if (!passed.success) throw new ApiProblem(401, "unauthorized", "Sign in required");
+  if (!passed.success) throw new ApiProblemError(401, "unauthorized", "Sign in required");
   c.set("actor", passed.data.actor);
   await next();
 };

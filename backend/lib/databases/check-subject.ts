@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { memberPeople } from "../member-people";
 import type { Who } from "./access";
 import type { GrantInput, SubjectType } from "./grant-info";
@@ -34,5 +34,5 @@ async function isPickable(who: Who, { subjectId, subjectType }: GrantInput): Pro
 /** Refuses to share with an agent, team, person or workspace this Owner cannot pick. */
 export async function checkSubject(who: Who, input: GrantInput): Promise<void> {
   if (await isPickable(who, input)) return;
-  throw new ApiProblem(422, "invalid_subject", REFUSALS[input.subjectType]);
+  throw new ApiProblemError(422, "invalid_subject", REFUSALS[input.subjectType]);
 }

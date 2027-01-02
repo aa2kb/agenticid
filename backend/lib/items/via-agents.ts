@@ -1,4 +1,4 @@
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { ItemContext } from "./context";
 import { isMissing } from "./is-missing";
 

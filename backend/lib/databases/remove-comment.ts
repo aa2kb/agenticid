@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { can } from "./access";
 import type { Who } from "./access";
 import { activityInsert } from "./activity-insert";
@@ -20,7 +20,7 @@ export async function removeComment(
   const { author, rowId: recordId, tableKey } = comment;
   const isOwn = author === who.agentId && can.comment(opened.role);
   if (!isOwn && !can.manage(opened.role)) {
-    throw new ApiProblem(403, "forbidden", "Only the author or an Owner can remove a comment");
+    throw new ApiProblemError(403, "forbidden", "Only the author or an Owner can remove a comment");
   }
   const at = Date.now();
   const changes = [{ comment: commentId, author }];

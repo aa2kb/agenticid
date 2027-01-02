@@ -3,7 +3,7 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import { abilities } from "./abilities";
 import type { Abilities } from "./abilities";
 import type { Caller } from "./caller";

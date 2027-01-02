@@ -4,7 +4,7 @@ import { and, eq } from "void/db";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { can } from "./access";
 import type { Who } from "./access";
 import { checkedName } from "./checked-name";
@@ -18,10 +18,10 @@ import { openDrive } from "./open-drive";
 export async function renameDrive(who: Who, driveId: string, rawName: string): Promise<DriveInfo> {
   const { drive, role } = await openDrive(who, driveId);
   if (drive.kind === "private") {
-    throw new ApiProblem(409, "private_drive", "My Drive keeps its name");
+    throw new ApiProblemError(409, "private_drive", "My Drive keeps its name");
   }
   if (!can.manage(role)) {
-    throw new ApiProblem(403, "forbidden", "Only the owner can rename a Shared Drive");
+    throw new ApiProblemError(403, "forbidden", "Only the owner can rename a Shared Drive");
   }
   const { name } = checkedName(rawName, DRIVE_NAME_MAX);
   const now = new Date();

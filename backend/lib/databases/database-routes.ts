@@ -2,7 +2,7 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 
 import { invalidRequest } from "../api/invalid";
 import type { Mount } from "../api/mounted-route";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { ApiEnv } from "../api/route";
 import { withSharing } from "../workspace/with-sharing";
 import { archiveDatabase } from "./archive-database";
@@ -40,7 +40,7 @@ export function databaseItemRoutes(mount: Mount): OpenAPIHono<ApiEnv> {
       const start = performance.now();
       const options = c.req.valid("query");
       if (options.databaseId && options.cursor) {
-        throw new ApiProblem(400, "invalid_request", "Use databaseId or cursor, not both");
+        throw new ApiProblemError(400, "invalid_request", "Use databaseId or cursor, not both");
       }
       const page = await navigationPage(whoOf(c.var.actor), options);
       c.header("Cache-Control", "private, no-store");

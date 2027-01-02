@@ -1,4 +1,5 @@
-import { ApiProblem, notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
+import { ApiProblemError } from "../../api/problem";
 import type { ItemContext } from "../context";
 import type { ResolvedItem } from "../item";
 import { checkMayComment } from "./check-may-comment";
@@ -12,5 +13,5 @@ export function checkOwnComment(ctx: ItemContext, { item, comment, change }: Cha
   if (comment.removed) throw notFound();
   checkMayComment(item);
   if (isOwnComment(ctx, comment)) return;
-  throw new ApiProblem(403, "forbidden", `Only the author can ${change} a comment`);
+  throw new ApiProblemError(403, "forbidden", `Only the author can ${change} a comment`);
 }

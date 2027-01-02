@@ -3,7 +3,7 @@ import { and, eq, ne, sql } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { errorText } from "../databases/error-text";
 import { logFailure } from "../log-failure";
 import type { BucketRow } from "./access";
@@ -36,7 +36,11 @@ export async function provision(bucket: BucketRow): Promise<void> {
     const lastError = errorText(error);
     await updateUnlessReady(bucket, { status: "failed", lastError, updatedAt: new Date() });
     logFailure(`Drive bucket ${bucket.id} could not be provisioned`, "error")(error);
-    throw new ApiProblem(503, "drive_not_ready", "The drive's storage is not ready yet. Try again");
+    throw new ApiProblemError(
+      503,
+      "drive_not_ready",
+      "The drive's storage is not ready yet. Try again",
+    );
   }
   const now = new Date();
   await updateUnlessReady(bucket, {

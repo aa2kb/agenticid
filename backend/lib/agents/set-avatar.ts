@@ -6,7 +6,7 @@ import type { Avatar } from "@/lib/agent/avatar";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Caller } from "../teams/caller";
 import { auditEntry } from "./audit-entry";
 import { canEditAvatar } from "./can-edit-avatar";
@@ -18,14 +18,14 @@ type AvatarChange = { [Part in keyof Avatar]?: Avatar[Part] | undefined };
 
 function assertEditable(caller: Caller, agent: ApiAgent): void {
   if (!canEditAvatar(caller, agent)) {
-    throw new ApiProblem(
+    throw new ApiProblemError(
       403,
       "forbidden",
       "Only the agent itself or a workspace admin can change its avatar",
     );
   }
   if (agent.status === "deactivated") {
-    throw new ApiProblem(409, "agent_deactivated", "A deactivated agent cannot be changed");
+    throw new ApiProblemError(409, "agent_deactivated", "A deactivated agent cannot be changed");
   }
 }
 
@@ -37,7 +37,7 @@ function changedLook(avatar: Avatar, change: AvatarChange): Avatar {
     color: change.color ?? avatar.color,
   };
   if (!isShape(look.shape) || !isEyes(look.eyes) || !isColor(look.color)) {
-    throw new ApiProblem(400, "invalid_request", "Unknown shape, eyes or color");
+    throw new ApiProblemError(400, "invalid_request", "Unknown shape, eyes or color");
   }
   return look;
 }

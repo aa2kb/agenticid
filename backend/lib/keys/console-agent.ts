@@ -5,7 +5,8 @@ import { db } from "@/server/database";
 
 import type { Author } from "../agents/audit-entry";
 import type { MemberSession } from "../agents/create-console-agent";
-import { ApiProblem, notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
+import { ApiProblemError } from "../api/problem";
 import { ADMIN_ROLE } from "../session-claims";
 import { workspaceForOrg } from "../workspaces";
 
@@ -18,9 +19,9 @@ export async function consoleAgent(
   slug: string,
 ): Promise<ConsoleAgent> {
   const workspace = await workspaceForOrg(orgId);
-  if (!workspace) throw new ApiProblem(403, "forbidden", "This team is not available");
+  if (!workspace) throw new ApiProblemError(403, "forbidden", "This team is not available");
   if (orgRole !== ADMIN_ROLE) {
-    throw new ApiProblem(403, "forbidden", "Only team admins can manage keys");
+    throw new ApiProblemError(403, "forbidden", "Only team admins can manage keys");
   }
   const [agent] = await db
     .select()

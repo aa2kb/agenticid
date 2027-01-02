@@ -84,7 +84,7 @@ it("warns once the domain reaches 150 rules", async () => {
   }));
   const log = vi.spyOn(console, "warn").mockImplementation(() => {});
   await api.ensure(box, elsewhere);
-  expect(log).toHaveBeenCalledWith("Mail routing capacity", { count: 150, limit: 200 });
+  expect(log).toHaveBeenCalledWith('{"msg":"Mail routing capacity","count":150,"limit":200}');
   log.mockRestore();
 });
 

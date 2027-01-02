@@ -5,7 +5,7 @@
 import { AGENT_LIMIT, displayName } from "@/lib/agent/rules";
 import type { AgentRef } from "@/lib/console/types";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { apiError } from "../errors";
 import type { ApiError } from "../errors";
 import { ADMIN_ROLE } from "../session-claims";
@@ -29,7 +29,7 @@ const fail = (status: Refusal["status"], code: string, message: string): Refusal
 });
 
 /** The refusals of the agent write a person can act on, in the words of the console; null for any other failure. */
-function refusalFor({ status, code, message }: ApiProblem): Refusal | null {
+function refusalFor({ status, code, message }: ApiProblemError): Refusal | null {
   if (code === "slug_taken") return fail(409, code, "That address is taken");
   if (code === "agent_limit") {
     return fail(409, code, `A team can have at most ${AGENT_LIMIT} agents`);
@@ -86,7 +86,7 @@ export async function createConsoleAgent(
   try {
     return { status: 201, body: { agent: await addAgent(workspace, userId, input.data) } };
   } catch (error) {
-    const refusal = error instanceof ApiProblem ? refusalFor(error) : null;
+    const refusal = error instanceof ApiProblemError ? refusalFor(error) : null;
     if (refusal) return refusal;
     throw error;
   }

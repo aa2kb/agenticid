@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { logFailure } from "../log-failure";
 import { withRepo } from "./backend";
 import { changedPaths } from "./changed-paths";
@@ -12,7 +12,7 @@ import type { CommitMeta, RepoHandle } from "./storage-types";
 
 export type CommitDetail = ApiCommit & { changes: Change[]; changesTruncated: boolean };
 
-const noSuchCommit = (): ApiProblem => new ApiProblem(404, "not_found", "No such commit");
+const noSuchCommit = (): ApiProblemError => new ApiProblemError(404, "not_found", "No such commit");
 
 /** A hash that names a tree or a file is not a commit either, and the storage refuses it. */
 async function findCommit(handle: RepoHandle, sha: string): Promise<CommitMeta> {

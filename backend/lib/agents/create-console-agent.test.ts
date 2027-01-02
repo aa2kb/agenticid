@@ -3,7 +3,7 @@ import { expect, it, vi } from "vitest";
 import { db, eq } from "void/db";
 
 import { newWorld } from "../../tests/support/new-world";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { createConsoleAgent } from "./create-console-agent";
 import type { MemberSession } from "./create-console-agent";
 import { writeAgent } from "./write-agent";
@@ -23,12 +23,12 @@ async function admin(): Promise<MemberSession> {
 }
 
 it.each([
-  [new ApiProblem(409, "slug_taken", "x"), 409, "That address is taken"],
-  [new ApiProblem(409, "agent_limit", "x"), 409, "A team can have at most 50 agents"],
-  [new ApiProblem(422, "invalid_team", "Not a team"), 422, "Not a team"],
-  [new ApiProblem(422, "team_archived", "Archived"), 422, "Archived"],
-  [new ApiProblem(409, "mail_routing_limit", "Full"), 409, "Full"],
-  [new ApiProblem(503, "mail_routing_unavailable", "Retry"), 503, "Retry"],
+  [new ApiProblemError(409, "slug_taken", "x"), 409, "That address is taken"],
+  [new ApiProblemError(409, "agent_limit", "x"), 409, "A team can have at most 50 agents"],
+  [new ApiProblemError(422, "invalid_team", "Not a team"), 422, "Not a team"],
+  [new ApiProblemError(422, "team_archived", "Archived"), 422, "Archived"],
+  [new ApiProblemError(409, "mail_routing_limit", "Full"), 409, "Full"],
+  [new ApiProblemError(503, "mail_routing_unavailable", "Retry"), 503, "Retry"],
 ])("tells the console about %o", async (problem, status, message) => {
   vi.mocked(writeAgent).mockRejectedValueOnce(problem);
   const body = { error: { code: problem.code, message } };
@@ -36,7 +36,7 @@ it.each([
 });
 
 it("passes any other failure on", async () => {
-  const problem = new ApiProblem(400, "invalid_manager", "x");
+  const problem = new ApiProblemError(400, "invalid_manager", "x");
   vi.mocked(writeAgent).mockRejectedValueOnce(problem);
   await expect(createConsoleAgent(await admin(), input)).rejects.toBe(problem);
 });

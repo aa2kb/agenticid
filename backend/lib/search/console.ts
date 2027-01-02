@@ -4,7 +4,7 @@ import type { MiddlewareHandler } from "hono";
 
 import { apiNotFound } from "../api/api-not-found";
 import { onApiError } from "../api/on-api-error";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { ApiEnv } from "../api/route";
 import { signedIn } from "../api/signed-in";
 import type { Actor } from "../keys/actor";
@@ -13,7 +13,7 @@ import { searchRoutes } from "./routes";
 
 const identify: MiddlewareHandler<ApiEnv> = async (c, next) => {
   const { actor, caller } = signedIn(c.env);
-  if (!actor || !caller) throw new ApiProblem(401, "unauthorized", "Sign in required");
+  if (!actor || !caller) throw new ApiProblemError(401, "unauthorized", "Sign in required");
   c.set("actor", actor);
   c.set("caller", caller);
   await next();

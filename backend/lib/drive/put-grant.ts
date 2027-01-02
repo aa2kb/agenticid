@@ -4,7 +4,7 @@ import type { SQLWrapper } from "void/db";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { newId } from "../ids";
 import type { DriveRow, Who } from "./access";
 import { checkSubject } from "./check-subject";
@@ -50,5 +50,5 @@ export async function putGrant(who: Who, driveId: string, input: GrantInput): Pr
     ({ subject }) => subject.type === input.subjectType && subject.id === input.subjectId,
   );
   if (saved) return saved;
-  throw new ApiProblem(409, "conflict", "Access changed while you were saving. Try again");
+  throw new ApiProblemError(409, "conflict", "Access changed while you were saving. Try again");
 }

@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { Opened } from "./access";
 import { configuredStore } from "./configured-store";
 import { provision } from "./provision";
@@ -13,7 +13,11 @@ export async function ready(opened: Opened): Promise<Ready> {
   const isReady = known.status === "ready" && known.d1Uuid !== null;
   const instance = isReady ? known : await provision(known);
   if (!instance.d1Uuid) {
-    throw new ApiProblem(503, "database_not_ready", "The database is not ready yet. Try again");
+    throw new ApiProblemError(
+      503,
+      "database_not_ready",
+      "The database is not ready yet. Try again",
+    );
   }
   return { store, uuid: instance.d1Uuid, opened: { ...opened, instance } };
 }

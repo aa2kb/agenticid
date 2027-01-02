@@ -1,4 +1,4 @@
-import { notFound } from "../../api/problem";
+import { notFound } from "../../api/not-found";
 import type { Who } from "../../databases/access";
 import { getComment } from "../../databases/get-comment";
 import type { RowPlace } from "../row-place";

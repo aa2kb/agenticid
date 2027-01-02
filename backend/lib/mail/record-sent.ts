@@ -4,7 +4,7 @@ import type { SQLWrapper } from "void/db";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { newId } from "../ids";
 import type { Actor } from "../keys/actor";
 import { logFailure } from "../log-failure";
@@ -86,7 +86,7 @@ const auditInsert = ({ workspaceId, agentId }: Actor, { id, at }: Placed): SQLWr
 /** The mail is gone; keep the answer honest rather than letting the caller send it twice. */
 function refuseUnrecorded(error: unknown): never {
   logFailure("sent mail could not be stored", "error")(error);
-  throw new ApiProblem(
+  throw new ApiProblemError(
     503,
     "sending_unavailable",
     "The message was sent but could not be recorded. Do not send it again",

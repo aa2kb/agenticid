@@ -1,7 +1,7 @@
 import { defineHandler } from "void";
 import type { CloudContext } from "void";
 
-import { ApiProblem } from "@/server/api/problem";
+import { ApiProblemError } from "@/server/api/problem";
 import { apiError } from "@/server/errors";
 import { requireUser, requireSameOriginJson, signedInUser } from "@/server/guards";
 import { callerForSession } from "@/server/teams/caller-for-session";
@@ -31,7 +31,7 @@ async function answerWorkspaceCall(c: CloudContext): Promise<Response> {
     });
     return await consoleTeams(c.req.raw, caller);
   } catch (error) {
-    if (error instanceof ApiProblem) {
+    if (error instanceof ApiProblemError) {
       return c.json(apiError(error.code, error.message), error.status);
     }
     throw error;

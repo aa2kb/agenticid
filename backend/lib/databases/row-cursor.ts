@@ -3,7 +3,7 @@ import { z } from "zod";
 import { jsonObject } from "@/lib/json-object";
 
 import { cursorText } from "../api/cursor-text";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { RowSort } from "./row-sort";
 import type { Cell } from "./store";
 
@@ -17,8 +17,8 @@ const cursorShape = z.object({
   id: z.string(),
 });
 
-const invalidCursor = (reason: string): ApiProblem =>
-  new ApiProblem(400, "invalid_cursor", `${reason}. Start from the first page`);
+const invalidCursor = (reason: string): ApiProblemError =>
+  new ApiProblemError(400, "invalid_cursor", `${reason}. Start from the first page`);
 
 /** Page cursors of a list of rows. A cursor only works with the sort it was made for. */
 export const rowCursor = {

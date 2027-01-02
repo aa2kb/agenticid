@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 
 import { getAgent } from "../agents/get-agent";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { callTool } from "./call-tool";
 
 vi.mock("void/db", async () => (await import("../../tests/support/test-db")).voidDbMock());
@@ -33,7 +33,7 @@ it("names the argument that is wrong", async () => {
 it("answers what the service refuses, and hides what it did not expect", async () => {
   const logged = vi.spyOn(console, "error").mockReturnValue();
   vi.mocked(getAgent)
-    .mockRejectedValueOnce(new ApiProblem(404, "not_found", "No such agent"))
+    .mockRejectedValueOnce(new ApiProblemError(404, "not_found", "No such agent"))
     .mockRejectedValueOnce(new TypeError("secret detail"));
   expect(await callTool(actor, { name: "whoami" })).toEqual(refusal("not_found", "No such agent"));
   expect(logged).not.toHaveBeenCalled();

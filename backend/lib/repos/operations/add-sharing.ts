@@ -1,5 +1,5 @@
+import { json } from "../../api/json";
 import type { Mount } from "../../api/mounted-route";
-import { json } from "../../api/route";
 import { accessListSchema, candidatesSchema } from "../access-schemas";
 import { listAccess } from "../list-access";
 import { repoParam } from "../request-schemas";

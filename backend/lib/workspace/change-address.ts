@@ -5,7 +5,7 @@ import { atomic } from "@/server/transaction";
 
 import { auditEntry } from "../agents/audit-entry";
 import { forbidden } from "../api/forbidden";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { logFailure } from "../log-failure";
 import { prepareRename } from "../mail/prepare-rename";
 import type { Caller } from "../teams/caller";
@@ -34,11 +34,15 @@ async function changeRefusal(
     return { nextAllowedAt, serverTime, error: { code: "address_cooldown", message } };
   }
   if (input.currentSlug !== slug) {
-    throw new ApiProblem(409, "address_changed", "Review the current address and confirm again");
+    throw new ApiProblemError(
+      409,
+      "address_changed",
+      "Review the current address and confirm again",
+    );
   }
   const { reason } = await availability(input.slug);
-  if (reason === "That address is taken") throw new ApiProblem(409, "slug_taken", reason);
-  if (reason) throw new ApiProblem(400, "invalid_slug", reason);
+  if (reason === "That address is taken") throw new ApiProblemError(409, "slug_taken", reason);
+  if (reason) throw new ApiProblemError(400, "invalid_slug", reason);
   return null;
 }
 

@@ -6,9 +6,9 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 
 import { invalidRequest } from "../api/invalid";
+import { json } from "../api/json";
 import { mountedRoute } from "../api/mounted-route";
 import type { Mount } from "../api/mounted-route";
-import { json } from "../api/route";
 import type { ApiEnv } from "../api/route";
 import { contextOf } from "../items/context-of";
 import { runSearch } from "./engine";

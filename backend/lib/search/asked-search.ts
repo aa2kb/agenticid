@@ -1,4 +1,4 @@
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { SearchRequest } from "./search-page";
 import { splitQuery } from "./split-query";
 
@@ -13,9 +13,13 @@ export function askedSearch(request: SearchRequest): {
   limit: number;
 } {
   const { query, typed } = splitQuery(request.query);
-  if (!query) throw new ApiProblem(400, "invalid_request", "Type something to search for");
+  if (!query) throw new ApiProblemError(400, "invalid_request", "Type something to search for");
   if (request.query.length > QUERY_MAX * 2) {
-    throw new ApiProblem(400, "invalid_request", `A search can be up to ${QUERY_MAX} characters`);
+    throw new ApiProblemError(
+      400,
+      "invalid_request",
+      `A search can be up to ${QUERY_MAX} characters`,
+    );
   }
   return {
     query: query.slice(0, QUERY_MAX),

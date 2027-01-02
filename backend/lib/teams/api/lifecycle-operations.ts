@@ -1,8 +1,9 @@
 /** What the Teams API offers on a team's life: ownership, archive, restore and activity, as OpenAPI reads it. */
 import { z } from "@hono/zod-openapi";
 
+import { body } from "../../api/body";
+import { json } from "../../api/json";
 import type { Operation } from "../../api/mounted-route";
-import { body, json } from "../../api/route";
 import { teamActivityQuery, teamActivitySchema } from "./activity-schemas";
 import { restoreInput, teamParam, teamSchema, transferInput, warningSchema } from "./team-schemas";
 

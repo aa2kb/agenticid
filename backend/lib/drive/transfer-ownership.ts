@@ -5,7 +5,7 @@ import type { SQLWrapper } from "void/db";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import { isActiveAgent } from "../databases/is-active-agent";
 import { newId } from "../ids";
 import type { DriveRow, Who } from "./access";
@@ -18,11 +18,11 @@ type Transfer = { drive: DriveRow; newOwnerId: string; at: Date };
 
 async function checkNewOwner(who: Who, newOwnerId: string): Promise<void> {
   if (newOwnerId === who.agentId) {
-    throw new ApiProblem(409, "already_owner", "You already own this drive");
+    throw new ApiProblemError(409, "already_owner", "You already own this drive");
   }
   if (await isActiveAgent(who, newOwnerId)) return;
   const message = "Pick an active agent of this workspace. A team cannot own a drive";
-  throw new ApiProblem(422, "invalid_owner", message);
+  throw new ApiProblemError(422, "invalid_owner", message);
 }
 
 const changeOwner = ({ agentId, workspaceId }: Who, transfer: Transfer): SQLWrapper =>
@@ -85,7 +85,7 @@ export async function transferOwnership(
     ]);
   } catch {
     const message = "The owner changed while you were transferring. Reload and try again";
-    throw new ApiProblem(409, "ownership_changed", message);
+    throw new ApiProblemError(409, "ownership_changed", message);
   }
   return driveInfo(who, drive.id);
 }

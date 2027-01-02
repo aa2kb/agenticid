@@ -1,7 +1,7 @@
 import { messages } from "@schema";
 import { eq } from "void/db";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { Actor } from "../keys/actor";
 import { selectOwn } from "./select-own";
 import type { MailRow } from "./select-own";

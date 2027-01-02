@@ -1,7 +1,7 @@
 import { decodeUtf8 } from "../decode-utf8";
 import { encodeBase64 } from "../encode-base64";
 import type { Actor } from "../keys/actor";
-import { attachmentOwn } from "../mail/own";
+import { attachmentOwn } from "../mail/attachment-own";
 
 const KIB = 1024;
 /** Text files up to this size come back as text, anything else as base64 up to the second limit. */

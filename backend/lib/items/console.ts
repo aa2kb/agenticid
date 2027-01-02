@@ -4,13 +4,13 @@ import type { MiddlewareHandler } from "hono";
 
 import { apiNotFound } from "../api/api-not-found";
 import { onApiError } from "../api/on-api-error";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 import type { ApiEnv } from "../api/route";
 import { Asker } from "./asker";
 import { itemRoutes } from "./routes";
 
 const identify: MiddlewareHandler<ApiEnv> = async (c, next) => {
-  if (!(c.env instanceof Asker)) throw new ApiProblem(401, "unauthorized", "Sign in required");
+  if (!(c.env instanceof Asker)) throw new ApiProblemError(401, "unauthorized", "Sign in required");
   c.set("actor", c.env.actor);
   c.set("caller", c.env.caller);
   await next();

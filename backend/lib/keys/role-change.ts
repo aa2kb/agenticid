@@ -6,7 +6,7 @@ import { db } from "@/server/database";
 
 import { auditEntry } from "../agents/audit-entry";
 import type { Author } from "../agents/audit-entry";
-import { ApiProblem } from "../api/problem";
+import { ApiProblemError } from "../api/problem";
 
 /** The agent whose key or role changes. */
 export type KeyTarget = Pick<typeof agents.$inferSelect, "id" | "status" | "role">;
@@ -18,7 +18,7 @@ export function roleChange(
   { role, at }: { role: KeyTarget["role"]; at: Date },
 ): SQLWrapper[] {
   if (agent.status !== "active") {
-    throw new ApiProblem(409, "agent_not_active", "Choose an active agent");
+    throw new ApiProblemError(409, "agent_not_active", "Choose an active agent");
   }
   return [
     db

@@ -1,5 +1,6 @@
+import { keyIdentity } from "./key-identity";
 import { managerIdentity } from "./manager-identity";
-import { keyIdentity, routeWith } from "./route";
+import { routeWith } from "./route";
 import type { ApiRoute, DeclaredRoute } from "./route";
 
 const IDENTITIES = { "any key": keyIdentity, manager: managerIdentity };
@@ -8,4 +9,4 @@ const IDENTITIES = { "any key": keyIdentity, manager: managerIdentity };
 export const keyRoute = <const R extends DeclaredRoute>(
   who: keyof typeof IDENTITIES,
   route: R,
-): ApiRoute<R> => routeWith(IDENTITIES[who], true, route);
+): ApiRoute<R> => routeWith({ identify: IDENTITIES[who], by: "agent key" }, route);

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { notFound } from "../api/problem";
+import { notFound } from "../api/not-found";
 import type { Ready } from "./ready";
 import { runStatements } from "./run-statements";
 
