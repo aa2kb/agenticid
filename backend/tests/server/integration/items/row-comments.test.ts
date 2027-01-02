@@ -11,7 +11,10 @@ import { refusalIn } from "./refusal";
 const editThrough = async (who: Person, id: string, ref: string): Promise<string> =>
   refusalIn(await api(who, "PATCH", `/v1/items/comments/${id}`, { body: "Changed", ref }));
 
-it("is changed by its author through the row it was written in, and through no other", async () => {
+const removeThrough = async (who: Person, id: string, ref: string): Promise<string> =>
+  refusalIn(await api(who, "DELETE", `/v1/items/comments/${id}?ref=${encodeURIComponent(ref)}`));
+
+it("is changed and removed by its author through the row it was written in, and through no other", async () => {
   const { ann } = await seedWorld();
   const { id: database, row } = await createRow(ann);
   const rows = `/v1/databases/${database}/tables/requests/rows`;
@@ -22,6 +25,7 @@ it("is changed by its author through the row it was written in, and through no o
   const refTo = (place: string): string => `row/${database}/requests/${place}`;
 
   expect(await editThrough(ann, id, refTo(other))).toBe("404 not_found: Not found");
+  expect(await removeThrough(ann, id, refTo(other))).toBe("404 not_found: Not found");
   expect((await comments(ann, refTo(row))).data).toMatchObject({
     comments: [{ body: "In the row" }],
   });
@@ -30,4 +34,8 @@ it("is changed by its author through the row it was written in, and through no o
     ref: refTo(row),
   });
   expect(posted.parse(changed.data).comment).toMatchObject({ id, body: "Changed" });
+
+  const ref = encodeURIComponent(refTo(row));
+  const removal = await api(ann, "DELETE", `/v1/items/comments/${id}?ref=${ref}`);
+  expect(removal.data).toEqual({ id, removed: true });
 });

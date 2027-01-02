@@ -7,6 +7,7 @@ import { ApiProblem } from "../../api/problem";
 import { removeComment } from "../../databases/remove-comment";
 import type { ItemContext } from "../context";
 import { checkOwnComment } from "./check-own-comment";
+import { checkRowComment } from "./check-row-comment";
 import { openComment } from "./open-comment";
 
 /** Removes the asker's own comment: its text is deleted and the replies to it stay. */
@@ -21,6 +22,7 @@ export async function deleteComment(
       throw new ApiProblem(403, "forbidden", "Remove this comment in the row's Timeline");
     }
     const who = { workspaceId: ctx.workspaceId, agentId: ctx.me.id };
+    await checkRowComment(who, opened.row, commentId);
     await removeComment(who, opened.row.databaseId, commentId);
     return { id: commentId, removed: true };
   }

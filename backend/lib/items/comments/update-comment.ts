@@ -3,17 +3,17 @@ import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { ApiProblem, notFound } from "../../api/problem";
+import { ApiProblem } from "../../api/problem";
 import { editComment } from "../../databases/timeline";
 import type { ItemContext } from "../context";
 import type { RowPlace } from "../row-place";
 import { checkOwnComment } from "./check-own-comment";
+import { checkRowComment } from "./check-row-comment";
 import { cleanBody } from "./clean-body";
 import type { ItemComment, StoredComment } from "./item-comment";
 import { openComment } from "./open-comment";
 import { presentComment } from "./present-comment";
 import { rowComment } from "./row-comment";
-import { rowComments } from "./row-comments";
 
 type Edit = { commentId: string; body: string };
 
@@ -27,8 +27,7 @@ async function editInRow(
     throw new ApiProblem(403, "forbidden", "Edit this comment in the row's Timeline");
   }
   const who = { workspaceId: ctx.workspaceId, agentId: ctx.me.id };
-  const comments = await rowComments(who, row);
-  if (!comments.some(({ id }) => id === commentId)) throw notFound();
+  await checkRowComment(who, row, commentId);
   return rowComment(await editComment(who, row.databaseId, commentId, { body }));
 }
 
