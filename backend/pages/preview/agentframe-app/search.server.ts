@@ -2,7 +2,7 @@ import { defineHandler } from "void";
 import type { InferProps } from "void";
 
 import { PREVIEW_CONSOLE } from "@/lib/demo/preview";
-import { searchStart } from "@/server/page-start/search-start";
+import { searchStart } from "@/lib/page-start/search-start";
 
 export type Props = InferProps<typeof loader>;
 

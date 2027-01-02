@@ -1,9 +1,9 @@
 import { defineHandler } from "void";
 import type { InferProps } from "void";
 
+import { searchStart } from "@/lib/page-start/search-start";
 import { webhooksPage } from "@/server/console/webhooks-page";
 import { requirePageUser, signedInUser } from "@/server/guards";
-import { searchStart } from "@/server/page-start/search-start";
 
 export type Props = InferProps<typeof loader>;
 

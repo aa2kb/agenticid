@@ -3,7 +3,7 @@ import type { InferProps } from "void";
 
 import { SAMPLE_AGENTS } from "@/lib/demo/data";
 import { PREVIEW_CONSOLE } from "@/lib/demo/preview";
-import { agentsStart } from "@/server/page-start/agents-start";
+import { agentsStart } from "@/lib/page-start/agents-start";
 
 export type Props = InferProps<typeof loader>;
 

@@ -1,9 +1,9 @@
 import { defineHandler } from "void";
 import type { InferProps } from "void";
 
+import { agentsStart } from "@/lib/page-start/agents-start";
 import { agentListPage } from "@/server/console/agent-list-page";
 import { requirePageUser, signedInUser } from "@/server/guards";
-import { agentsStart } from "@/server/page-start/agents-start";
 
 export type Props = InferProps<typeof loader>;
 
