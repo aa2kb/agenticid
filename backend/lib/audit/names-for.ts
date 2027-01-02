@@ -28,13 +28,16 @@ const actorOf =
   (row: AuditRow): string | null =>
     row.actorType === type ? row.actorId : null;
 
-const agentOf = (row: AuditRow): string | null => actorOf("agent")(row) ?? targetOf("agent")(row);
-
 /** Names for the ids that appear in these rows. Anything deleted or unknown is simply missing: the id is shown then. */
 export async function namesFor(workspaceId: string, rows: AuditRow[]): Promise<Names> {
   const keys = await keysOf(workspaceId, distinctIds(rows, targetOf("api_key")));
+  const agentIds = [
+    ...distinctIds(rows, actorOf("agent")),
+    ...distinctIds(rows, targetOf("agent")),
+    ...keys.map((key) => key.agentId),
+  ];
   const { agents, others } = await rowNames(workspaceId, {
-    agents: [...new Set([...distinctIds(rows, agentOf), ...keys.map((key) => key.agentId)])],
+    agents: [...new Set(agentIds)],
     people: distinctIds(rows, actorOf("member")),
     messages: distinctIds(rows, targetOf("message")),
   });

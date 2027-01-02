@@ -4,10 +4,12 @@ import { markSync } from "../directory/mark-sync";
 import { changeForEvent } from "./change-for-event";
 import type { ClerkEvent } from "./change-for-event";
 
+const followed = /^(?:user|organization|organizationMembership)\.(?:created|updated|deleted)$/;
+
 /** Writes one verified event to the directory. An error leaves everything as it was, and Clerk sends the event again. */
 export async function applyEvent(event: ClerkEvent): Promise<"absent" | "ignored" | "ok"> {
-  const { id } = event.data;
-  if (!id) throw new Error("Missing identity");
+  const id = event.data.id ?? "";
+  if (id === "" && followed.test(event.type)) throw new Error("Missing identity");
   const change = await changeForEvent(event, id);
   const result = await directoryWrite(async (tx) => {
     if (change === "ignored") return change;

@@ -43,3 +43,8 @@ it("writes nothing for an event the directory does not follow", async () => {
   await expect(applyEvent(eventOf("session.created", "sess_one"))).resolves.toBe("ignored");
   expect(directory.markSync).not.toHaveBeenCalled();
 });
+
+it("does not ask again for an event it does not follow, even without an identity", async () => {
+  await expect(applyEvent(eventOf("user.merged"))).resolves.toBe("ignored");
+  expect(directory.markSync).not.toHaveBeenCalled();
+});
