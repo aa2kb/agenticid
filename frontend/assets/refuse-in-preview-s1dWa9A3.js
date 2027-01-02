@@ -1,0 +1,1 @@
+import{in as e,ot as t}from"./console-shell-skQGDOF2.js";import{t as n}from"./preview-fetch-BOaetTXe.js";function r(){if(t())throw Object.assign(new e(n.message),{data:{error:n}})}export{r as t};

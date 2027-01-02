@@ -1,1 +1,0 @@
-import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{t}from"./button-kCLrnqxy.js";import{A as n}from"./console-shell-CtPrlCkN.js";import{t as r}from"./jsx-runtime-DsDUoChv.js";var i=e(r(),1);function a(e){let{label:r,busyLabel:a,isPending:o,disabled:s=!1}=e;return(0,i.jsx)(n,{children:(0,i.jsx)(t,{type:`submit`,disabled:o||s,"aria-busy":o,children:o?a:r})})}export{a as t};

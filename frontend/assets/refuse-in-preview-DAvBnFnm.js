@@ -1,1 +1,0 @@
-import{dt as e,ln as t}from"./console-shell-CtPrlCkN.js";import{t as n}from"./preview-fetch-BOaetTXe.js";function r(){if(e())throw Object.assign(new t(n.message),{data:{error:n}})}export{r as t};

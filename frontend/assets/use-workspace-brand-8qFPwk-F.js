@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-BLXQ4ufn.js";import{t}from"./react-DFmRXFOZ.js";import{ct as n}from"./console-shell-skQGDOF2.js";var r=e(t(),1),i=()=>(0,r.useContext)(n);export{i as t};

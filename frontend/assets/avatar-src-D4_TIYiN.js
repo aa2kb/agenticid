@@ -1,0 +1,1 @@
+var e=({shape:e,eyes:t,color:n},r=`square`)=>`/api/avatars/${e}-${n}-${t}.svg${r===`card`?`?frame=card`:``}`;export{e as t};
