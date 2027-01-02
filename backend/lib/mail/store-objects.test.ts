@@ -66,3 +66,18 @@ it("leaves the objects alone when it cannot tell whether the commit was saved", 
   await expect(storeObjects(objects, { commit: down, isCommitted })).rejects.toThrow("No answer");
   expect(await storedKeys()).toEqual(["one", "two"]);
 });
+
+it("answers with the caller's own error also when the objects cannot be removed", async () => {
+  const log = vi.spyOn(console, "error").mockReturnValue();
+  const spy = vi.spyOn(storage, "delete").mockRejectedValueOnce(new Error("private detail"));
+  const onRemoved = (): never => {
+    throw new Error("Do not send it again");
+  };
+  await expect(storeObjects(objects, { commit: down, onRemoved })).rejects.toThrow(
+    "Do not send it again",
+  );
+  spy.mockRestore();
+  expect(log).toHaveBeenCalledWith(
+    JSON.stringify({ msg: "mail objects could not be removed", error: "Error" }),
+  );
+});

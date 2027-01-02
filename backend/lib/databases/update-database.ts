@@ -1,4 +1,5 @@
 import { ApiProblem } from "../api/problem";
+import { isUniqueViolation } from "../is-unique-violation";
 import type { DatabaseRow, Who } from "./access";
 import { cleanDatabaseName } from "./clean-database-name";
 import { cleanDescription } from "./clean-description";
@@ -10,6 +11,9 @@ import { saveDatabase } from "./save-database";
 
 type DetailsChange = { name?: string | undefined; description?: string | undefined };
 
+const nameTaken = (name: string): ApiProblem =>
+  new ApiProblem(409, "name_taken", `There is already a database called "${name}" in this scope`);
+
 async function planRename(
   who: Who,
   { id, scopeKey }: DatabaseRow,
@@ -17,13 +21,7 @@ async function planRename(
 ): Promise<Partial<DatabaseRow>> {
   if (wanted === undefined) return {};
   const name = cleanDatabaseName(wanted);
-  if (await isNameTaken(who, name, { scopeKey, exceptId: id })) {
-    throw new ApiProblem(
-      409,
-      "name_taken",
-      `There is already a database called "${name}" in this scope`,
-    );
-  }
+  if (await isNameTaken(who, name, { scopeKey, exceptId: id })) throw nameTaken(name);
   return { name, nameKey: name.toLowerCase() };
 }
 
@@ -37,6 +35,9 @@ export async function updateDatabase(
   const renamed = await planRename(who, database, name);
   const described = description === undefined ? {} : { description: cleanDescription(description) };
   const set = { ...renamed, ...described };
-  await saveDatabase(who, database, { action: "database.updated", set });
+  await saveDatabase(who, database, { action: "database.updated", set }).catch((error: unknown) => {
+    // Another database can take the name after the check.
+    throw name !== undefined && isUniqueViolation(error) ? nameTaken(name) : error;
+  });
   return databaseInfo(who, database.id);
 }

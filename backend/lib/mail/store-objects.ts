@@ -1,12 +1,14 @@
 import { storage } from "void/storage";
 
+import { logFailure } from "../log-failure";
+
 type MailObject = { key: string; content: ArrayBuffer | Uint8Array; contentType: string };
 type Options = {
   /** Writes the rows that refer to the objects. */
   commit: () => Promise<void>;
   /** Tells whether a commit that failed was saved after all. Without it, a failure always counts as not saved. */
   isCommitted?: () => Promise<boolean>;
-  /** Called once the objects are removed, to answer with an error of its own. */
+  /** Called once the objects are removed, or could not be, to answer with an error of its own. */
   onRemoved?: (error: unknown) => never;
 };
 
@@ -27,7 +29,9 @@ export async function storeObjects(
     await commit();
   } catch (error) {
     if (await isCommitted?.()) return;
-    if (written.length > 0) await storage.delete(written);
+    if (written.length > 0) {
+      await storage.delete(written).catch(logFailure("mail objects could not be removed", "error"));
+    }
     onRemoved?.(error);
     throw error;
   }

@@ -4,12 +4,12 @@ import { and, eq } from "void/db";
 import { db } from "@/server/database";
 
 import { ApiProblem } from "../api/problem";
+import { isUniqueViolation } from "../is-unique-violation";
 import type { InstanceRow, Who } from "./access";
 import { cleanDatabaseName } from "./clean-database-name";
 import { cleanDescription } from "./clean-description";
 import { databaseInfo } from "./database-info";
 import type { DatabaseInfo } from "./describe-databases";
-import { errorText } from "./error-text";
 import { insertDatabase } from "./insert-database";
 import type { NewDatabase } from "./insert-database";
 import { isNameTaken } from "./is-name-taken";
@@ -50,7 +50,7 @@ async function insertOnce(who: Who, database: NewDatabase): Promise<InstanceRow>
   try {
     return await insertDatabase(who, database);
   } catch (error) {
-    throw /UNIQUE/i.test(errorText(error)) ? nameTaken(database) : error;
+    throw isUniqueViolation(error) ? nameTaken(database) : error;
   }
 }
 

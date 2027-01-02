@@ -24,7 +24,7 @@ type Sent = {
   /** The ids the sending service gave it. */
   messageIds: string[];
 };
-type Placed = { id: string; at: Date; recordKey: string; record: string };
+type Placed = { id: string; at: Date; recordKey: string; record: Uint8Array };
 
 const SNIPPET = 200;
 
@@ -33,10 +33,11 @@ const named = (list: string[]): string =>
 const snippetOf = (text: string): string => text.replaceAll(/\s+/g, " ").trim().slice(0, SNIPPET);
 
 /** The sent message as it is kept in the file storage. */
-function recordOf({ sender, out }: Sent, at: Date): string {
+function recordOf({ sender, out }: Sent, at: Date): Uint8Array {
   const { to, cc, bcc, subject, text, html = null } = out;
   const from = { address: sender.address, name: sender.name };
-  return JSON.stringify({ from, to, cc, bcc, subject, text, html, sentAt: at.toISOString() });
+  const record = { from, to, cc, bcc, subject, text, html, sentAt: at.toISOString() };
+  return new TextEncoder().encode(JSON.stringify(record));
 }
 
 function messageInsert(actor: Actor, sent: Sent, placed: Placed): SQLWrapper {
@@ -54,7 +55,7 @@ function messageInsert(actor: Actor, sent: Sent, placed: Placed): SQLWrapper {
     fromName: sender.name,
     subject: out.subject,
     snippet: snippetOf(out.text),
-    sizeBytes: record.length,
+    sizeBytes: record.byteLength,
     rawKey: recordKey,
     messageIdHeader: firstId ? bracketed(firstId) : "",
     providerMessageId: messageIds.join(" "),
@@ -99,8 +100,11 @@ export async function recordSent(actor: Actor, sent: Sent): Promise<string> {
   const prefix = mailPrefix(actor, at);
   const placed = { id, at, recordKey: `${prefix}/${id}.json`, record: recordOf(sent, at) };
   const files = placeFiles(sent.files, { prefix, messageId: id });
-  const content = new TextEncoder().encode(placed.record);
-  const record = { key: placed.recordKey, content, contentType: "application/json" };
+  const record = {
+    key: placed.recordKey,
+    content: placed.record,
+    contentType: "application/json",
+  };
   await storeObjects([record, ...files], {
     commit: async () =>
       atomic([

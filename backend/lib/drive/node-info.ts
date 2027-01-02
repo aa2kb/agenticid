@@ -14,7 +14,7 @@ export type NodeInfo = {
   updatedAt: number;
 };
 
-/** A file or folder as the API shows it; `creators` holds the agents' slugs by id. */
+/** A file or folder as the API shows it; `creators` holds the agents' display names by id. */
 export const toInfo = (node: NodeRow, creators: ReadonlyMap<string, string>): NodeInfo => ({
   id: node.id,
   kind: node.kind,
