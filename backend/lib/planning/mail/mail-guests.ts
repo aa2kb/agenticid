@@ -11,8 +11,8 @@
 import { APP_URL } from "@/lib/brand";
 
 import { logFailure } from "../../log-failure";
-import { senderOf } from "../../mail/own";
-import { sendMail } from "../../mail/send";
+import { sendMail } from "../../mail/send-mail";
+import { senderOf } from "../../mail/sender-of";
 import type { Caller } from "../../teams/caller";
 import { publicBrand } from "../../workspace/branding";
 import { invitationHtml } from "../../workspace/invitation";

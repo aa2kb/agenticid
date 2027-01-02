@@ -5,7 +5,8 @@ import { db } from "void/db";
 import { z } from "zod";
 
 import { newId } from "../../../../lib/ids";
-import { MAX_QUERY_CHARS, PAGE_SIZE } from "../../../../lib/inbox/queries";
+import { PAGE_SIZE } from "../../../../lib/inbox/list-messages";
+import { MAX_QUERY_CHARS } from "../../../../lib/inbox/search-text";
 import { request } from "../../../support/app";
 import { testEnv } from "../../../support/clerk";
 import { member, page, inboxPage, pages } from "./page";

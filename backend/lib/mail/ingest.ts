@@ -4,17 +4,13 @@ import { and, count, eq, gte } from "void/db";
 import { readOnly } from "@/server/cutover";
 import { db } from "@/server/database";
 
-/**
- * The single entry point for incoming mail, whatever brought it. It takes the envelope and the raw bytes,
- * and routes by the envelope recipient only, never by the To or any other header.
- */
-import { deferMail } from "./deferred";
+import { deferMail } from "./defer-mail";
 import { MAX_MESSAGES_PER_MAILBOX_PER_DAY } from "./limits";
 import { parseMail } from "./parse";
 import { findRecipient } from "./recipients";
 import type { Recipient } from "./recipients";
-import { storeMail } from "./store";
-import type { Envelope } from "./store";
+import { storeMail } from "./store-mail";
+import type { Envelope } from "./store-mail";
 
 export type Ingested =
   | { accepted: true; messageId: string }
@@ -27,6 +23,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * Mails arriving at the same moment can pass the limit by a few.
  */
 async function isMailboxFull({ workspaceId, agentId }: Recipient): Promise<boolean> {
+  const since = new Date(Date.now() - DAY_MS);
   const [row] = await db
     .select({ total: count() })
     .from(messages)
@@ -34,13 +31,17 @@ async function isMailboxFull({ workspaceId, agentId }: Recipient): Promise<boole
       and(
         eq(messages.workspaceId, workspaceId),
         eq(messages.agentId, agentId),
-        gte(messages.receivedAt, new Date(Date.now() - DAY_MS)),
+        gte(messages.receivedAt, since),
       ),
     );
   return (row?.total ?? 0) >= MAX_MESSAGES_PER_MAILBOX_PER_DAY;
 }
 
-/** `raw` is read only after the recipient is accepted and its mailbox has room. */
+/**
+ * The single entry point for incoming mail, whatever brought it. It takes the envelope and the raw bytes, and routes by the
+ * envelope recipient only, never by the To or any other header. `raw` is read only after the recipient is accepted and its
+ * mailbox has room.
+ */
 export async function ingestRawMessage(
   { from, to }: Envelope,
   raw: () => Promise<ArrayBuffer>,
@@ -53,8 +54,6 @@ export async function ingestRawMessage(
   }
   if (await isMailboxFull(recipient)) return { accepted: false, reason: "mailbox_full" };
   const bytes = await raw();
-  return {
-    accepted: true,
-    messageId: await storeMail(recipient, envelope, bytes, await parseMail(bytes)),
-  };
+  const mail = await parseMail(bytes);
+  return { accepted: true, messageId: await storeMail({ recipient, envelope, raw: bytes, mail }) };
 }

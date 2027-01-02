@@ -2,7 +2,7 @@
 import { defineHandler } from "void";
 
 import { requireUser } from "@/server/guards";
-import { listMessages } from "@/server/inbox/queries";
+import { listMessages } from "@/server/inbox/list-messages";
 import { workspaceForOrg } from "@/server/workspaces";
 
 export const GET = defineHandler(requireUser, async (c) => {

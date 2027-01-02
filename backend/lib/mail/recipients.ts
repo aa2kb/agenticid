@@ -1,18 +1,18 @@
-/**
- * Who an address belongs to. Looked up in D1 only (never derived from the subdomain), and only when the
- * mailbox, its agent and its workspace are all active.
- */
 import { agents, mailboxes, workspaces } from "@schema";
 import { and, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-export interface Recipient {
+export type Recipient = {
   workspaceId: string;
   agentId: string;
   mailboxId: string;
-}
+};
 
+/**
+ * Who an address belongs to. Looked up in the database only (never derived from the subdomain), and only when the mailbox, its
+ * agent and its workspace are all active. Undefined otherwise, without saying why.
+ */
 export async function findRecipient(address: string): Promise<Recipient | undefined> {
   const rows = await db
     .select({

@@ -2,256 +2,108 @@
  * An agent's own mail, for the agent API. Every query filters on the key's workspace and agent, so another agent's
  * id, or one of another workspace, is simply not found.
  */
-import { agents, attachments, mailboxes, messages } from "@schema";
-import { and, asc, desc, eq, isNull, lt, or, sql } from "void/db";
+import { messages } from "@schema";
+import { and, asc, desc, eq } from "void/db";
 
 import { db } from "@/server/database";
 
 import { notFound } from "../api/problem";
-import { downloadResponse } from "../inbox/download";
-import { searchText } from "../inbox/queries";
-import { textOf } from "../inbox/read";
-import { jsonList } from "../json-list";
+import { attachmentDownload } from "../inbox/attachment-download";
+import { messageCursor } from "../inbox/message-cursor";
 import type { Actor } from "../keys/actor";
+import { findOwn } from "./find-own";
+import { groupThreads } from "./group-threads";
+import type { ThreadPage } from "./group-threads";
+import { messageDetail } from "./message-detail";
+import type { MailDetail } from "./message-detail";
+import { mine } from "./mine";
+import { ownConditions } from "./own-conditions";
+import type { OwnFilter } from "./own-conditions";
+import { selectOwn } from "./select-own";
+import { summarizeThread } from "./summarize-thread";
+import type { ThreadSummary } from "./summarize-thread";
+import { toSummary } from "./to-summary";
+import type { MailSummary } from "./to-summary";
 
-type Row = typeof messages.$inferSelect;
-type Person = { address: string; name: string };
+const THREAD_MAX_MESSAGES = 100;
 
-const people = (json: string): Person[] => jsonList(json) as Person[];
-
-export const toSummary = (row: Row) => ({
-  id: row.id,
-  threadId: row.threadId || row.id,
-  direction: row.direction,
-  subject: row.subject,
-  from: { address: row.fromAddress, name: row.fromName },
-  to: people(row.toJson),
-  cc: people(row.ccJson),
-  snippet: row.snippet,
-  at: row.receivedAt.toISOString(),
-  read: row.direction === "out" || row.readAt !== null,
-  attachmentCount: row.attachmentCount,
-});
-
-const mine = (actor: Actor) =>
-  and(
-    eq(messages.workspaceId, actor.workspaceId),
-    eq(messages.agentId, actor.readAgentId ?? actor.agentId),
-  );
-
-export async function findOwn(actor: Actor, id: string): Promise<Row> {
-  const [row] = await db
-    .select()
-    .from(messages)
-    .where(and(mine(actor), eq(messages.id, id)))
-    .limit(1);
-  if (!row) throw notFound();
-  return row;
-}
-
-/** `<received/sent at ms>.<id>`, the last message of a page. */
-const olderThan = (cursor: string) => {
-  const [, at, id] = /^(\d{1,15})\.(\w{1,64})$/.exec(cursor) ?? [];
-  if (!at || !id) return undefined;
-  const when = new Date(Number(at));
-  return or(lt(messages.receivedAt, when), and(eq(messages.receivedAt, when), lt(messages.id, id)));
-};
-
-export type OwnFilter = {
-  direction?: "in" | "out" | undefined;
-  thread?: string | undefined;
-  unread?: boolean | undefined;
-  q?: string | undefined;
-  limit: number;
-  cursor?: string | undefined;
-};
-
+/** A page of the agent's own mail, newest first. */
 export async function listOwn(
   actor: Actor,
-  { direction, thread, unread, q, limit, cursor }: OwnFilter,
-) {
-  const text = searchText(q);
-  const rows = await db
-    .select()
-    .from(messages)
-    .where(
-      and(
-        mine(actor),
-        direction ? eq(messages.direction, direction) : undefined,
-        thread ? eq(messages.threadId, thread) : undefined,
-        unread ? and(eq(messages.direction, "in"), isNull(messages.readAt)) : undefined,
-        text
-          ? or(
-              ...[messages.subject, messages.fromName, messages.fromAddress].map(
-                (c) => sql`strpos(lower(${c}), lower(${text})) > 0`,
-              ),
-            )
-          : undefined,
-        cursor ? olderThan(cursor) : undefined,
-      ),
-    )
-    .orderBy(desc(messages.receivedAt), desc(messages.id))
-    .limit(limit + 1);
+  filter: OwnFilter,
+): Promise<{ messages: MailSummary[]; next: string | null }> {
+  const { limit } = filter;
+  const rows = await selectOwn(actor, {
+    where: ownConditions(filter),
+    order: [desc(messages.receivedAt), desc(messages.id)],
+    limit: limit + 1,
+  });
   const page = rows.slice(0, limit);
-  const last = page[page.length - 1];
+  const last = rows.length > limit ? page.at(-1) : undefined;
   return {
-    messages: page.map(toSummary),
-    next: rows.length > limit && last ? `${last.receivedAt.getTime()}.${last.id}` : null,
+    messages: page.map((row) => toSummary(row)),
+    next: last ? messageCursor.write({ at: last.receivedAt.getTime(), id: last.id }) : null,
   };
 }
 
-export async function detail(actor: Actor, row: Row) {
-  const files = await db
-    .select()
-    .from(attachments)
-    .where(and(eq(attachments.workspaceId, actor.workspaceId), eq(attachments.messageId, row.id)))
-    .orderBy(asc(attachments.id));
-  return {
-    ...toSummary(row),
-    body: await textOf(row),
-    messageId: row.messageIdHeader,
-    inReplyTo: row.inReplyTo,
-    references: row.referencesHeader,
-    files: files.map((f) => ({
-      id: f.id,
-      filename: f.filename || "attachment",
-      contentType: f.contentType,
-      sizeBytes: f.sizeBytes,
-    })),
-  };
-}
-
-export async function getOwn(actor: Actor, id: string) {
-  return detail(actor, await findOwn(actor, id));
+/** One message of the agent's own mail with its text. */
+export async function getOwn(actor: Actor, id: string): Promise<MailDetail> {
+  return messageDetail(actor, await findOwn(actor, id));
 }
 
 /** Marks received mail read or unread; sent mail is always read. */
-export async function markOwn(actor: Actor, id: string, read: boolean) {
+export async function markOwn(actor: Actor, id: string, read: boolean): Promise<MailDetail> {
   const row = await findOwn(actor, id);
-  if (row.direction === "in") {
-    const readAt = read ? (row.readAt ?? new Date()) : null;
-    await db
-      .update(messages)
-      .set({ readAt })
-      .where(and(mine(actor), eq(messages.id, id)));
-    row.readAt = readAt;
-  }
-  return detail(actor, row);
+  if (row.direction === "out") return messageDetail(actor, row);
+  const readAt = read ? (row.readAt ?? new Date()) : null;
+  await db
+    .update(messages)
+    .set({ readAt })
+    .where(and(mine(actor), eq(messages.id, id)));
+  return messageDetail(actor, { ...row, readAt });
 }
 
+/** One file of the agent's own mail as an opaque download. */
 export async function attachmentOwn(
   actor: Actor,
   id: string,
   attachmentId: string,
 ): Promise<Response> {
   await findOwn(actor, id);
-  const [file] = await db
-    .select()
-    .from(attachments)
-    .where(
-      and(
-        eq(attachments.workspaceId, actor.workspaceId),
-        eq(attachments.messageId, id),
-        eq(attachments.id, attachmentId),
-      ),
-    )
-    .limit(1);
-  const response = file ? await downloadResponse(file.r2Key, file.filename) : null;
+  const response = await attachmentDownload(actor.workspaceId, id, attachmentId);
   if (!response) throw notFound();
   return response;
 }
 
-const THREAD_MAX_MESSAGES = 100;
-
+/** A page of the agent's conversations, latest first. */
 export async function listThreads(
   actor: Actor,
-  { limit, cursor }: { limit: number; cursor?: string | undefined },
-) {
-  const [, at, id] = /^(\d{1,15})\.(\w{1,64})$/.exec(cursor ?? "") ?? [];
-  const last = sql<number>`max(${messages.receivedAt})`.mapWith(Number);
-  const groups = await db
-    .select({
-      threadId: messages.threadId,
-      total: sql<number>`count(*)::integer`,
-      unread: sql<number>`sum(case when ${messages.direction} = 'in' and ${messages.readAt} is null then 1 else 0 end)::integer`,
-      last,
-    })
-    .from(messages)
-    .where(mine(actor))
-    .groupBy(messages.threadId)
-    .having(
-      at && id
-        ? sql`(${last} < ${Number(at)} or (${last} = ${Number(at)} and ${messages.threadId} < ${id}))`
-        : undefined,
-    )
-    .orderBy(desc(last), desc(messages.threadId))
-    .limit(limit + 1);
+  { limit, cursor }: ThreadPage,
+): Promise<{ threads: ThreadSummary[]; next: string | null }> {
+  const groups = await groupThreads(actor, { limit: limit + 1, cursor });
   const page = groups.slice(0, limit);
-  const rows = await Promise.all(
-    page.map(async (g) => {
-      const [first] = await db
-        .select()
-        .from(messages)
-        .where(and(mine(actor), eq(messages.threadId, g.threadId)))
-        .orderBy(asc(messages.receivedAt), asc(messages.id))
-        .limit(1);
-      const [latest] = await db
-        .select()
-        .from(messages)
-        .where(and(mine(actor), eq(messages.threadId, g.threadId)))
-        .orderBy(desc(messages.receivedAt), desc(messages.id))
-        .limit(1);
-      return { g, first: first!, latest: latest! };
-    }),
-  );
-  const tail = page[page.length - 1];
+  const tail = groups.length > limit ? page.at(-1) : undefined;
   return {
-    threads: rows.map(({ g, first, latest }) => ({
-      id: g.threadId,
-      subject: first.subject,
-      messageCount: Number(g.total),
-      unreadCount: Number(g.unread ?? 0),
-      lastAt: latest.receivedAt.toISOString(),
-      lastSnippet: latest.snippet,
-      lastFrom: { address: latest.fromAddress, name: latest.fromName },
-    })),
-    next: groups.length > limit && tail ? `${Number(tail.last)}.${tail.threadId}` : null,
+    threads: await Promise.all(page.map(async (group) => summarizeThread(actor, group))),
+    next: tail ? messageCursor.write({ at: tail.last, id: tail.threadId }) : null,
   };
 }
 
 /** The whole conversation, oldest first, with the text of each message. */
-export async function getThread(actor: Actor, threadId: string) {
-  const rows = await db
-    .select()
-    .from(messages)
-    .where(and(mine(actor), eq(messages.threadId, threadId)))
-    .orderBy(asc(messages.receivedAt), asc(messages.id))
-    .limit(THREAD_MAX_MESSAGES);
-  if (rows.length === 0) throw notFound();
+export async function getThread(
+  actor: Actor,
+  threadId: string,
+): Promise<{ id: string; subject: string; messages: MailDetail[] }> {
+  const rows = await selectOwn(actor, {
+    where: [eq(messages.threadId, threadId)],
+    order: [asc(messages.receivedAt), asc(messages.id)],
+    limit: THREAD_MAX_MESSAGES,
+  });
+  const [first] = rows;
+  if (!first) throw notFound();
   return {
     id: threadId,
-    subject: rows[0]!.subject,
-    messages: await Promise.all(rows.map((r) => detail(actor, r))),
+    subject: first.subject,
+    messages: await Promise.all(rows.map(async (row) => messageDetail(actor, row))),
   };
-}
-
-/** The agent's own address and name, the From of everything it sends. */
-export async function senderOf(actor: Actor) {
-  const [row] = await db
-    .select({
-      address: mailboxes.address,
-      name: agents.displayName,
-      mailboxId: mailboxes.id,
-      status: mailboxes.status,
-    })
-    .from(mailboxes)
-    .innerJoin(
-      agents,
-      and(eq(agents.workspaceId, mailboxes.workspaceId), eq(agents.id, mailboxes.agentId)),
-    )
-    .where(and(eq(mailboxes.workspaceId, actor.workspaceId), eq(mailboxes.agentId, actor.agentId)))
-    .orderBy(asc(mailboxes.createdAt))
-    .limit(1);
-  if (!row) throw notFound();
-  return row;
 }

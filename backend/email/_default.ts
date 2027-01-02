@@ -8,7 +8,9 @@ import { MAILBOX_FULL_REASON } from "../lib/mail/limits";
 export const REJECT_REASON = "550 5.1.1 Recipient not available";
 
 export default defineEmail(async (message) => {
-  const result = await ingestRawMessage(message, () => new Response(message.raw).arrayBuffer());
+  const result = await ingestRawMessage(message, async () =>
+    new Response(message.raw).arrayBuffer(),
+  );
   if (!result.accepted) {
     message.setReject(result.reason === "mailbox_full" ? MAILBOX_FULL_REASON : REJECT_REASON);
   }

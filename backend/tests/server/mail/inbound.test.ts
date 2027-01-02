@@ -5,8 +5,8 @@ import { createInboundTestHarness } from "void/email/testing";
 import { storage } from "void/storage";
 
 import handler, { REJECT_REASON } from "../../../email/_default";
-import { bodyText } from "../../../lib/inbox/read";
-import { drainDeferredMail } from "../../../lib/mail/deferred";
+import { bodyText } from "../../../lib/inbox/body-text";
+import { drainDeferredMail } from "../../../lib/mail/drain-deferred-mail";
 import { ingestRawMessage } from "../../../lib/mail/ingest";
 import {
   MAILBOX_FULL_REASON,

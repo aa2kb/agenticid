@@ -3,7 +3,7 @@ import { defineHandler } from "void";
 
 import { apiError } from "@/server/errors";
 import { requireUser } from "@/server/guards";
-import { attachmentDownload } from "@/server/inbox/download";
+import { attachmentDownload } from "@/server/inbox/attachment-download";
 import { workspaceForOrg } from "@/server/workspaces";
 
 export const GET = defineHandler(requireUser, async (c) => {

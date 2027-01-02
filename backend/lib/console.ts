@@ -14,8 +14,10 @@ import type {
 
 import { listAudit } from "./audit";
 import { homeStats, NO_STATS } from "./home";
-import { listAgents, listMessages, searchText } from "./inbox/queries";
-import { readMessage } from "./inbox/read";
+import { listAgents } from "./inbox/list-agents";
+import { listMessages } from "./inbox/list-messages";
+import { readMessage } from "./inbox/read-message";
+import { searchText } from "./inbox/search-text";
 import { listConsoleKeys } from "./keys/console-keys";
 import type { ApiKeyInfo } from "./keys/read";
 import { ADMIN_ROLE } from "./session-claims";

@@ -7,7 +7,7 @@ import { avatarColumn } from "@/server/workspace/sharing";
 
 import { creationFor, liveConsole, mailDeliveryOn } from "./console";
 import { NO_STATS } from "./home";
-import { searchText } from "./inbox/queries";
+import { searchText } from "./inbox/search-text";
 import { ADMIN_ROLE } from "./session-claims";
 import { workspaceForOrg } from "./workspaces";
 

@@ -1,7 +1,3 @@
-/**
- * The visible words of an HTML mail body, for the reading pane and the list snippet. The result is plain text and is
- * only ever shown as text: sender HTML is never rendered (docs/inbound-mail.md).
- */
 import { decodeHTML } from "entities";
 
 import { logFailure } from "../log-failure";
@@ -35,6 +31,10 @@ const CELLS: ReadonlySet<string> = new Set(["td", "th"]);
 const BREAK = "\u0001";
 const MAX_HTML_CHARS = 2_000_000;
 
+/**
+ * The visible words of an HTML mail body, for the reading pane and the list snippet. The result is plain text and is
+ * only ever shown as text: sender HTML is never rendered (docs/inbound-mail.md).
+ */
 export async function htmlToText(html: string): Promise<string> {
   try {
     const stripped = new HTMLRewriter()
@@ -57,7 +57,8 @@ export async function htmlToText(html: string): Promise<string> {
         },
       })
       .transform(new Response(html.slice(0, MAX_HTML_CHARS).replaceAll(BREAK, "")));
-    const source = (await stripped.text())
+    const marked = await stripped.text();
+    const source = marked
       .replace(/^\s*<!doctype[^>]*>/i, "")
       .replaceAll(/\s+/g, " ")
       .replaceAll(BREAK, "\n");

@@ -6,9 +6,6 @@
     "backend/db/schema.ts": {
       "max-lines": 728
     },
-    "backend/email/_default.ts": {
-      "typescript/promise-function-async": 1
-    },
     "backend/lib/access-requests.ts": {
       "standard/documented-exports": 1
     },
@@ -385,27 +382,6 @@
     "backend/lib/ids.ts": {
       "typescript/explicit-function-return-type": 1
     },
-    "backend/lib/inbox/download.ts": {
-      "standard/documented-exports": 3,
-      "standard/one-main-export": 2
-    },
-    "backend/lib/inbox/queries.ts": {
-      "standard/documented-exports": 6,
-      "standard/one-main-export": 8,
-      "standard/short-names": 2,
-      "typescript/explicit-function-return-type": 8,
-      "typescript/no-non-null-assertion": 1,
-      "unicorn/no-array-callback-reference": 2,
-      "unicorn/no-useless-undefined": 1,
-      "unicorn/prefer-at": 1
-    },
-    "backend/lib/inbox/read.ts": {
-      "standard/documented-exports": 1,
-      "standard/one-main-export": 2,
-      "standard/short-names": 1,
-      "typescript/no-unsafe-type-assertion": 1,
-      "typescript/prefer-nullish-coalescing": 2
-    },
     "backend/lib/keys/access.ts": {
       "standard/documented-exports": 3,
       "standard/one-main-export": 5
@@ -453,90 +429,15 @@
       "standard/documented-exports": 1,
       "standard/one-main-export": 1
     },
-    "backend/lib/mail/deferred.ts": {
-      "complexity replay": 2,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 1,
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/lib/mail/html-text.ts": {
-      "standard/documented-exports": 1,
-      "unicorn/no-await-expression-member": 1
-    },
-    "backend/lib/mail/ingest.ts": {
-      "unicorn/max-nested-calls": 1
-    },
     "backend/lib/mail/own.ts": {
-      "max-lines": 31,
-      "max-lines-per-function listThreads": 5,
-      "standard/documented-exports": 7,
       "standard/no-boolean-flags": 1,
-      "standard/one-main-export": 9,
-      "standard/short-names": 4,
-      "typescript/explicit-function-return-type": 10,
-      "typescript/no-non-null-assertion": 3,
-      "typescript/no-unnecessary-condition": 1,
-      "typescript/no-unnecessary-type-conversion": 3,
-      "typescript/no-unsafe-type-assertion": 1,
-      "typescript/promise-function-async": 1,
-      "unicorn/no-array-callback-reference": 1,
-      "unicorn/no-useless-undefined": 1,
-      "unicorn/prefer-at": 2
-    },
-    "backend/lib/mail/parse.ts": {
-      "no-magic-numbers": 1,
-      "standard/documented-exports": 1,
-      "standard/short-names": 1,
-      "typescript/consistent-type-definitions": 1,
-      "typescript/prefer-nullish-coalescing": 2,
-      "unicorn/prefer-logical-operator-over-ternary": 1
-    },
-    "backend/lib/mail/recipients.ts": {
-      "standard/documented-exports": 1,
-      "typescript/consistent-type-definitions": 1
+      "standard/one-main-export": 5
     },
     "backend/lib/mail/routing.ts": {
       "no-console": 1
     },
     "backend/lib/mail/send.ts": {
-      "complexity replyTo": 2,
-      "complexity sendMail": 16,
-      "max-lines": 137,
-      "max-lines-per-function sendMail": 105,
-      "no-console": 2,
-      "standard/clear-names": 1,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 2,
-      "standard/short-names": 7,
-      "typescript/explicit-function-return-type": 5,
-      "typescript/no-non-null-assertion": 2,
-      "typescript/no-unsafe-type-assertion": 2,
-      "typescript/prefer-nullish-coalescing": 1,
-      "typescript/promise-function-async": 1,
-      "typescript/switch-exhaustiveness-check": 1,
-      "unicorn/consistent-function-scoping": 3,
-      "unicorn/max-nested-calls": 1,
-      "unicorn/no-array-callback-reference": 1,
-      "unicorn/no-nested-ternary": 1,
-      "unicorn/prefer-code-point": 1
-    },
-    "backend/lib/mail/store.ts": {
-      "complexity storeMail": 2,
-      "max-lines-per-function storeMail": 27,
-      "max-params storeMail": 3,
-      "standard/clear-names": 1,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 1,
-      "standard/short-names": 4,
-      "typescript/consistent-type-definitions": 1,
-      "typescript/explicit-function-return-type": 1
-    },
-    "backend/lib/mail/threads.ts": {
-      "max-params findThreadId": 1,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 2,
-      "unicorn/consistent-function-scoping": 1,
-      "unicorn/no-array-callback-reference": 1
+      "standard/one-main-export": 1
     },
     "backend/lib/mcp/server.ts": {
       "complexity callTool": 2,

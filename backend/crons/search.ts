@@ -8,7 +8,7 @@ import { defineScheduled } from "void";
 import { dailyDirectory } from "@/server/clerk-reconcile";
 import { readOnly } from "@/server/cutover";
 import { logFailure } from "@/server/log-failure";
-import { drainDeferredMail } from "@/server/mail/deferred";
+import { drainDeferredMail } from "@/server/mail/drain-deferred-mail";
 import { reconcileMail } from "@/server/mail/reconcile";
 import { runSearchSync } from "@/server/search/sync";
 
