@@ -1,7 +1,7 @@
 import { defineHandler } from "void";
 import type { InferProps } from "void";
 
-import { drivePage } from "@/server/console";
+import { drivePage } from "@/server/console/drive-page";
 import { requirePageUser, signedInUser } from "@/server/guards";
 
 export type Props = InferProps<typeof loader>;

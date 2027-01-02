@@ -1,5 +1,5 @@
 import { defineHandler } from "void";
-import type { CloudContext } from "void";
+import type { CloudContext, TypedHandler } from "void";
 
 import { consolePart } from "./console-parts";
 import { consoleShell } from "./console-shell";
@@ -7,7 +7,9 @@ import { screenUrl } from "./screen-url";
 import "./context";
 
 /** Read-only screen data. Use the same session, workspace checks and projection as the original page. */
-export function consolePage(load: (c: CloudContext) => unknown) {
+export function consolePage(
+  load: (c: CloudContext) => unknown,
+): TypedHandler<TypedHandler["__validators"], never> {
   return defineHandler(async (c) => {
     c.header("cache-control", "private, no-store");
     const part = c.req.header("x-console-part");

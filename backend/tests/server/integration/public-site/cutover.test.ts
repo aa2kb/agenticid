@@ -4,7 +4,8 @@ import { expect, it, vi } from "vitest";
 import { db } from "void/db";
 
 import tick from "../../../../crons/search";
-import { blocksWrite, readOnly } from "../../../../lib/cutover";
+import { readOnly } from "../../../../lib/cutover";
+import { blocksWrite } from "../../../../lib/cutover/blocks-write";
 import { request } from "../../../support/app";
 import { signIn, testEnv } from "../../../support/clerk";
 

@@ -7,7 +7,7 @@ import { requireUser, requireSameOriginJson, signedInUser } from "@/server/guard
 import { callerForSession } from "@/server/teams/caller-for-session";
 import { consoleTeams } from "@/server/teams/console";
 import { mayCreateWorkspace } from "@/server/workspace-creators";
-import { availability } from "@/server/workspace/address";
+import { availability } from "@/server/workspace/availability";
 
 async function answerWorkspaceCall(c: CloudContext): Promise<Response> {
   const orgId = c.get("orgId");

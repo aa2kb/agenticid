@@ -10,12 +10,12 @@ import type { CloudEnv } from "void";
 import { clerkKeys } from "@/server/auth-config";
 import { authenticate } from "@/server/clerk";
 import { apiError } from "@/server/errors";
-import { screenUrl } from "@/server/screen-url";
+import { toPublicUser } from "@/server/public-user";
 import "@/server/context";
+import { screenUrl } from "@/server/screen-url";
 import { openSession } from "@/server/session/open-session";
 import type { Session } from "@/server/session/session";
 import { skipsSession } from "@/server/session/skips-session";
-import { toPublicUser } from "@/server/users";
 
 const NOBODY: Session = { user: null, orgId: null, role: null };
 

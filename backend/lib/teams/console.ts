@@ -16,7 +16,7 @@ import { teamRoutes } from "./routes";
 
 const app = new OpenAPIHono<ApiEnv>();
 app.route("/", teamRoutes("/api", consoleIdentity));
-app.route("/", workspaceRoutes("/api", consoleIdentity, false));
+app.route("/", workspaceRoutes("/api", consoleIdentity));
 app.notFound(apiNotFound);
 app.onError(onApiError);
 

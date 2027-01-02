@@ -21,8 +21,12 @@ vi.mock("@clerk/backend", async (original) =>
   (await import("../../../support/clerk-backend")).clerkBackendMock(await original()),
 );
 vi.mock("@/server/clerk-orgs", () => ({
-  accountEnabled: async () => true,
   memberClerkIds: async () => [],
+}));
+vi.mock("@/server/clerk/account-enabled", () => ({
+  accountEnabled: async () => true,
+}));
+vi.mock("@/server/clerk/organization-ids-of", () => ({
   organizationIdsOf: async () => ["org_read"],
 }));
 

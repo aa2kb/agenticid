@@ -6,7 +6,7 @@
 import { defineScheduled } from "void";
 import { logger } from "void/log";
 
-import { dailyDirectory } from "@/server/clerk-reconcile";
+import { dailyDirectory } from "@/server/clerk/daily-directory";
 import { readOnly } from "@/server/cutover";
 import { logFailure } from "@/server/log-failure";
 import { drainDeferredMail } from "@/server/mail/drain-deferred-mail";

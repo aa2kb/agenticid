@@ -1,4 +1,6 @@
-import { readOnly, refuseWrite, requireSelect } from "../cutover";
+import { readOnly } from "../cutover";
+import { refuseWrite } from "../cutover/refuse-write";
+import { requireSelect } from "../cutover/require-select";
 import type { DatabaseStore } from "./store";
 
 /** Check the complete batch before handing any part of it to the REST client. */

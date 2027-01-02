@@ -1,7 +1,7 @@
 import { defineHandler } from "void";
 import type { InferProps } from "void";
 
-import { inboxPage } from "@/server/console";
+import { inboxPage } from "@/server/console/inbox-page";
 import { requirePageUser, signedInUser } from "@/server/guards";
 
 export type Props = InferProps<typeof loader>;

@@ -17,6 +17,7 @@ export type AccessRequestResult =
   | { status: 201; body: { ok: true } }
   | { status: 400 | 429; body: ApiError };
 
+/** Puts someone on the waiting list, or refuses a wrong form (400) and more people than one hour allows (429). */
 export async function requestAccess(body: unknown, now = new Date()): Promise<AccessRequestResult> {
   const parsed = accessRequestInput.safeParse(body);
   if (!parsed.success) {

@@ -5,7 +5,7 @@ import { mountedRoute } from "../api/mounted-route";
 import type { Mount } from "../api/mounted-route";
 import type { ApiEnv } from "../api/route";
 import { whoOf } from "../databases/who-of";
-import { withSharing } from "../workspace/sharing";
+import { withSharing } from "../workspace/with-sharing";
 import { createSharedDrive } from "./create-shared-drive";
 import { driveInfo } from "./drive-info";
 import {

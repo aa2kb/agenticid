@@ -16,7 +16,7 @@ export function clerkKeys(): ClerkKeys {
   return {
     secretKey,
     publishableKey: env.VITE_CLERK_PUBLISHABLE_KEY,
-    jwtKey: env.CLERK_JWT_KEY || undefined,
+    jwtKey: env.CLERK_JWT_KEY,
     authorizedParties: import.meta.env.PROD ? [APP_URL] : undefined,
   };
 }

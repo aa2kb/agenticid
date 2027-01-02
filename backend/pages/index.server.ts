@@ -4,9 +4,9 @@ import type { InferProps } from "void";
 import { isSiteHost } from "@/lib/hosts";
 import { notFoundHead } from "@/lib/seo/pages";
 import { redirectTo } from "@/server/answers/redirect-to";
-import { homePage } from "@/server/console";
-import { signInPath } from "@/server/guards";
+import { homePage } from "@/server/console/home-page";
 import { screenUrl } from "@/server/screen-url";
+import { signInPath } from "@/server/sign-in-path";
 
 export type Props = InferProps<typeof loader>;
 

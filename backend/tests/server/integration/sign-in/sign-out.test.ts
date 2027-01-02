@@ -1,7 +1,8 @@
 import "./setup";
 import { describe, expect, it, vi } from "vitest";
 
-import { expiredCookies, sessionCookieNames } from "@/server/sign-out";
+import { sessionCookieNames } from "@/server/session-cookie-names";
+import { expiredCookies } from "@/server/sign-out";
 
 import { request } from "../../../support/app";
 import { authenticate } from "../../../support/authenticate-spy";

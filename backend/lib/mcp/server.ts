@@ -2,7 +2,8 @@
  * The MCP server (docs/mcp.md): Streamable HTTP, stateless, JSON responses, one agent key per request.
  * JSON-RPC by hand: initialize, notifications, ping, tools/list and tools/call are all it speaks.
  */
-import { readOnly, retryWrite } from "@/server/cutover";
+import { readOnly } from "@/server/cutover";
+import { retryWrite } from "@/server/cutover/retry-write";
 
 import { actorForKey } from "../keys/actor";
 import type { Actor } from "../keys/actor";

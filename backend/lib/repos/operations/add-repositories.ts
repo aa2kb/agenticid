@@ -2,7 +2,8 @@ import { z } from "@hono/zod-openapi";
 
 import type { Mount } from "../../api/mounted-route";
 import { body, json } from "../../api/route";
-import { sharingSchema, withSharing } from "../../workspace/sharing";
+import { sharingSchema } from "../../workspace/sharing";
+import { withSharing } from "../../workspace/with-sharing";
 import { connection } from "../connection";
 import { createRepo } from "../create-repo";
 import { getRepo } from "../get-repo";

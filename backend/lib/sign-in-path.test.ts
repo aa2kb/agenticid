@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { signInPath } from "./guards";
+import { signInPath } from "./sign-in-path";
 
 describe("signInPath", () => {
   it("returns to same-site paths only", () => {

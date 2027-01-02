@@ -10,17 +10,19 @@ import { WORKSPACE_LIMIT_MESSAGE } from "@/lib/workspace/rules";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
-import { createOrganization, deleteOrganization } from "./clerk-orgs";
+import { createOrganization } from "./clerk/create-organization";
+import { deleteOrganization } from "./clerk/delete-organization";
 import { apiError } from "./errors";
 import type { ApiError } from "./errors";
 import { newId } from "./ids";
 import { logFailure } from "./log-failure";
+import { reachedWorkspaceLimit } from "./reached-workspace-limit";
 import { allAgentsInsert } from "./teams/all-agents-insert";
 import { mayCreateWorkspace } from "./workspace-creators";
 import { workspaceInput } from "./workspace-input";
 import type { WorkspaceInput } from "./workspace-input";
-import { availability } from "./workspace/address";
-import { reachedWorkspaceLimit, workspaceForOrg } from "./workspaces";
+import { availability } from "./workspace/availability";
+import { workspaceForOrg } from "./workspaces";
 
 export type CreatedWorkspace = {
   workspace: { id: string; slug: string; name: string; orgId: string };
@@ -85,11 +87,39 @@ async function writeWorkspace(
 
 async function discardOrganization(orgId: string): Promise<void> {
   // The organization has no workspace, so it shows no data; log it for clean-up if Clerk is unreachable.
-  await deleteOrganization(orgId).catch((error) =>
-    console.error(`Could not delete the unused Clerk organization ${orgId}`, error),
+  await deleteOrganization(orgId).catch(
+    logFailure(`Could not delete the unused Clerk organization ${orgId}`, "error"),
   );
 }
 
+const created = (id: string, orgId: string, { name, slug }: WorkspaceInput): Result => ({
+  status: 201,
+  body: { workspace: { id, slug, name, orgId } },
+});
+
+/** Writes the rows of a new organization, or takes the organization away again. */
+async function fillOrganization(
+  userId: string,
+  orgId: string,
+  input: WorkspaceInput,
+): Promise<Result> {
+  try {
+    return created(await writeWorkspace(userId, orgId, input), orgId, input);
+  } catch (error) {
+    // A lost answer can follow a successful write: keep the organization its workspace points to.
+    const written = await workspaceForOrg(orgId).catch(
+      logFailure("A new workspace could not be looked up"),
+    );
+    if (written) return created(written.id, orgId, input);
+    await discardOrganization(orgId);
+    // Two requests at once for one address: the unique column rejected the second one.
+    const raced = await conflict(userId, input.slug);
+    if (raced) return raced;
+    throw error;
+  }
+}
+
+/** Creates a workspace for this person, or says why not. `sessionEmail` is the verified one of the session. */
 export async function createWorkspace(
   user: User,
   sessionEmail: string | null,
@@ -109,28 +139,9 @@ export async function createWorkspace(
   const taken = await conflict(user.id, input.data.slug);
   if (taken) return taken;
 
-  const orgId = await createOrganization(input.data.name, user.clerkUserId).catch((error) => {
-    console.error("Clerk could not create the organization", error);
-    return null;
-  });
+  const orgId = await createOrganization(input.data.name, user.clerkUserId).catch(
+    logFailure("Clerk could not create the organization", "error"),
+  );
   if (!orgId) return fail(502, "sign_in_service", "Could not create the team. Try again");
-
-  const created = (id: string): Result => ({
-    status: 201,
-    body: { workspace: { id, slug: input.data.slug, name: input.data.name, orgId } },
-  });
-  try {
-    return created(await writeWorkspace(user.id, orgId, input.data));
-  } catch (error) {
-    // A lost answer can follow a successful write: keep the organization its workspace points to.
-    const written = await workspaceForOrg(orgId).catch(
-      logFailure("A new workspace could not be looked up"),
-    );
-    if (written) return created(written.id);
-    await discardOrganization(orgId);
-    // Two requests at once for one address: the unique column rejected the second one.
-    const raced = await conflict(user.id, input.data.slug);
-    if (raced) return raced;
-    throw error;
-  }
+  return fillOrganization(user.id, orgId, input.data);
 }

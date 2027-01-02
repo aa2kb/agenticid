@@ -3,8 +3,10 @@ import { clerkDirectory, clerkMemberships, clerkOrganizations, users } from "@sc
 import { expect, it } from "vitest";
 import { db } from "void/db";
 
-import { memberClerkIds, organizationIdsOf } from "@/server/clerk-orgs";
-import { dailyDirectory, reconcile } from "@/server/clerk-reconcile";
+import { memberClerkIds } from "@/server/clerk-orgs";
+import { reconcile } from "@/server/clerk-reconcile";
+import { dailyDirectory } from "@/server/clerk/daily-directory";
+import { organizationIdsOf } from "@/server/clerk/organization-ids-of";
 import { directoryReady } from "@/server/directory/directory-ready";
 import { directoryWrite } from "@/server/directory/directory-write";
 import { findUser } from "@/server/directory/find-user";

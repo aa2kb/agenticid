@@ -2,8 +2,6 @@ import type { User } from "@schema";
 import { defineMiddleware } from "void";
 import type { CloudContext } from "void";
 
-import { APP_PATH, SIGN_IN_PATH } from "@/lib/brand";
-import { safePath } from "@/lib/safe-path";
 /**
  * Access rules. middleware/01.clerk.ts only identifies the user; each handler decides access:
  * - API routes:   export const GET = defineHandler(requireUser, (c) => …)
@@ -14,6 +12,8 @@ import { screenUrl } from "@/server/screen-url";
 
 import "./context";
 import { apiError } from "./errors";
+import { redirectTo } from "./redirect-to";
+import { signInPath } from "./sign-in-path";
 
 /** API guard: 401 JSON without a signed-in user. */
 export const requireUser = defineMiddleware(async (c, next) => {
@@ -35,17 +35,11 @@ export const requireSameOriginJson = defineMiddleware(async (c, next) => {
   return next();
 });
 
-/** Sign-in URL that returns to `path` afterwards (same-site paths only). */
-export function signInPath(path: string): string {
-  const target = safePath(path) ?? APP_PATH;
-  return `${SIGN_IN_PATH}?${new URLSearchParams({ redirect: target })}`;
-}
-
 /** Page guard: sends visitors to sign-in and back to this page afterwards. */
 export const requirePageUser = defineMiddleware(async (c, next) => {
   if (!c.get("currentUser")) {
     const url = screenUrl(new URL(c.req.url));
-    return c.redirect(signInPath(url.pathname + url.search) as never);
+    return redirectTo(c, signInPath(url.pathname + url.search));
   }
   return next();
 });

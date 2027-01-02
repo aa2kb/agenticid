@@ -4,7 +4,7 @@ import { invalidRequest } from "../api/invalid";
 import type { Mount } from "../api/mounted-route";
 import { ApiProblem } from "../api/problem";
 import type { ApiEnv } from "../api/route";
-import { withSharing } from "../workspace/sharing";
+import { withSharing } from "../workspace/with-sharing";
 import { archiveDatabase } from "./archive-database";
 import { createDatabase } from "./create-database";
 import { databaseInfo } from "./database-info";

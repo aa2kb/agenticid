@@ -43,7 +43,7 @@ export async function authenticate(request: Request, keys: ClerkKeys): Promise<C
     const payload = state.toAuth().sessionClaims;
     const claims = toSessionClaims(payload);
     return claims
-      ? { kind: "signed-in", claims, issued: Number(payload.iat) * 1000 }
+      ? { kind: "signed-in", claims, issued: payload.iat * 1000 }
       : { kind: "signed-out" };
   } catch (error) {
     logFailure("A session could not be checked")(error);

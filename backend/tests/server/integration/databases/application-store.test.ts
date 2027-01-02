@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import { db, sql } from "void/db";
 
 import { restStore } from "@/server/databases/customer-d1";
-import { pingDb } from "@/server/health";
+import { pingDb } from "@/server/ping-db";
 import { atomic } from "@/server/transaction";
 
 vi.mock("void/db", async () => (await import("../../../support/test-db")).voidDbMock());

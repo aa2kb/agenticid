@@ -2,7 +2,8 @@ import { defineHandler } from "void";
 
 import { SIGN_IN_PATH } from "@/lib/brand";
 import { redirectTo } from "@/server/answers/redirect-to";
-import { expiredCookies, sessionCookieNames } from "@/server/sign-out";
+import { sessionCookieNames } from "@/server/session-cookie-names";
+import { expiredCookies } from "@/server/sign-out";
 
 /**
  * Ends the server's view of the session: expires the Clerk session cookies, then shows the sign-in page.

@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
-import { displaySchema } from "../../workspace/routes";
+import { displaySchema } from "../../workspace/api/branding-schemas";
 import { REPEATS, RESPONSES } from "../calendar/rules";
 
 /** The guest's private answer link (a guest outside the workspace): the one-event view the link opens. */

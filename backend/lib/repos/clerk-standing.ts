@@ -1,7 +1,8 @@
 import { isClerkAPIResponseError } from "@clerk/backend/errors";
 
 import { ApiProblem } from "../api/problem";
-import { accountEnabled, organizationIdsOf } from "../clerk-orgs";
+import { accountEnabled } from "../clerk/account-enabled";
+import { organizationIdsOf } from "../clerk/organization-ids-of";
 import { directoryReady } from "../directory/directory-ready";
 import { membership } from "../directory/membership";
 import { clerkUnavailable } from "./clerk-unavailable";

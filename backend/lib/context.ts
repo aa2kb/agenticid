@@ -1,7 +1,7 @@
 /** Typed request context (c.get / c.set) and the shared page data (useShared()), set by middleware/01.clerk.ts. */
 import type { User } from "@schema";
 
-import type { PublicUser } from "./users";
+import type { PublicUser } from "./public-user";
 
 declare module "void" {
   interface CloudContextVariables {

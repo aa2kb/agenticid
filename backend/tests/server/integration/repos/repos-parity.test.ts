@@ -17,8 +17,12 @@ vi.mock("@clerk/backend", async (original) =>
 );
 const orgMembers = vi.hoisted(() => new Map<string, string[]>());
 vi.mock("@/server/clerk-orgs", () => ({
-  accountEnabled: async () => true,
   memberClerkIds: async (orgId: string) => orgMembers.get(orgId) ?? [],
+}));
+vi.mock("@/server/clerk/account-enabled", () => ({
+  accountEnabled: async () => true,
+}));
+vi.mock("@/server/clerk/organization-ids-of", () => ({
   organizationIdsOf: async (clerkUserId: string) =>
     [...orgMembers].filter(([, ids]) => ids.includes(clerkUserId)).map(([org]) => org),
 }));

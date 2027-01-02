@@ -2,8 +2,8 @@ import "./setup";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
+import { displaySchema } from "@/server/workspace/api/branding-schemas";
 import { invitationHtml } from "@/server/workspace/invitation";
-import { displaySchema } from "@/server/workspace/routes";
 
 import { request } from "../../../support/app";
 import { api, cli, seedWorld } from "../../../support/teams-world";

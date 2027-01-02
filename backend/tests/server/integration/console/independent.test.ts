@@ -85,3 +85,11 @@ it("only returns the requested section within the selected workspace", async () 
   expect(await (await part("message", "?message=msg_beta")).json()).toBeNull();
   expect(await (await part("agent", "?slug=bot-beta")).json()).toEqual([]);
 });
+it("refuses a section without the name it needs, and every section outside a workspace", async () => {
+  for (const name of ["agent", "reports", "message"]) {
+    const refused = await part(name);
+    expect(refused.status, name).toBe(400);
+    expect(await refused.json()).toMatchObject({ error: { code: "invalid_input" } });
+  }
+  expect((await part("counts", "", member("unlinked"))).status).toBe(403);
+});

@@ -1,7 +1,9 @@
 import { PgDatabase as Database } from "drizzle-orm/pg-core";
 import { db as runtime } from "void/db";
 
-import { readOnly, refuseWrite, requireSelect } from "./cutover";
+import { readOnly } from "./cutover";
+import { refuseWrite } from "./cutover/refuse-write";
+import { selectOnlySession } from "./cutover/select-only-session";
 
 /**
  * Keep Void's request-local session. During a pause expose only the read builders and
@@ -10,21 +12,13 @@ import { readOnly, refuseWrite, requireSelect } from "./cutover";
  * Never change the shared driver, or return it through $client, batch or transaction.
  */
 export const db = new Proxy(runtime, {
-  get(target, key) {
+  get(target, key): unknown {
     if (!readOnly()) return Reflect.get(target, key);
     if (key === "then" || typeof key === "symbol") return undefined;
     if (key !== "select" && key !== "selectDistinct" && key !== "execute") return refuseWrite();
-    const session = new Proxy(Reflect.get(target, "session") as object, {
-      get(driver, method) {
-        const value = Reflect.get(driver, method);
-        if (method !== "prepareQuery" && method !== "prepareOneTimeQuery") return value;
-        return (query: { sql: string }, ...args: unknown[]) => {
-          requireSelect(query.sql);
-          return Reflect.apply(value, driver, [query, ...args]);
-        };
-      },
-    });
-    const reader = { session, dialect: Reflect.get(target, "dialect"), resultKind: "async" };
+    const session: unknown = Reflect.get(target, "session");
+    const dialect: unknown = Reflect.get(target, "dialect");
+    const reader = { session: selectOnlySession(session), dialect, resultKind: "async" };
     return Database.prototype[key].bind(reader);
   },
 });

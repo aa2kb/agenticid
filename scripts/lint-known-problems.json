@@ -1,8 +1,5 @@
 {
   "problems": {
-    "backend/lib/access-requests.ts": {
-      "standard/documented-exports": 1
-    },
     "backend/lib/api/problem.ts": {
       "standard/one-main-export": 1,
       "unicorn/custom-error-definition": 1
@@ -11,128 +8,8 @@
       "standard/no-boolean-flags": 1,
       "standard/one-main-export": 2
     },
-    "backend/lib/audit.ts": {
-      "complexity namesFor": 2,
-      "max-lines-per-function namesFor": 5,
-      "standard/documented-exports": 1,
-      "standard/short-names": 7,
-      "typescript/strict-void-return": 1,
-      "unicorn/no-array-callback-reference": 1,
-      "unicorn/no-array-for-each": 1,
-      "unicorn/no-nested-ternary": 1
-    },
-    "backend/lib/auth-config.ts": {
-      "typescript/prefer-nullish-coalescing": 1
-    },
-    "backend/lib/clerk-events.ts": {
-      "complexity": 16,
-      "complexity clerkEvent": 5,
-      "max-lines-per-function": 22,
-      "max-lines-per-function apply": 31,
-      "no-console": 1,
-      "no-magic-numbers": 1,
-      "standard/clear-names": 1,
-      "standard/documented-exports": 1,
-      "standard/short-names": 2,
-      "typescript/no-unnecessary-condition": 2,
-      "typescript/no-unsafe-argument": 1,
-      "typescript/no-unsafe-assignment": 1,
-      "typescript/no-unsafe-member-access": 2,
-      "typescript/switch-exhaustiveness-check": 1,
-      "unicorn/consistent-function-scoping": 1
-    },
-    "backend/lib/clerk-orgs.ts": {
-      "no-magic-numbers": 1,
-      "standard/documented-exports": 1,
-      "standard/one-main-export": 4,
-      "standard/short-names": 1,
-      "typescript/no-unnecessary-boolean-literal-compare": 1
-    },
-    "backend/lib/clerk-reconcile.ts": {
-      "no-console": 2,
-      "no-magic-numbers": 1,
-      "standard/clear-names": 1,
-      "standard/documented-exports": 1,
-      "standard/one-main-export": 1,
-      "typescript/promise-function-async": 7,
-      "unicorn/no-array-callback-reference": 1
-    },
-    "backend/lib/clerk-source.ts": {
-      "standard/documented-exports": 4,
-      "standard/one-main-export": 3,
-      "typescript/promise-function-async": 1
-    },
-    "backend/lib/clerk.ts": {
-      "typescript/no-unnecessary-type-conversion": 1
-    },
-    "backend/lib/console-page.ts": {
-      "typescript/explicit-function-return-type": 1
-    },
-    "backend/lib/console-parts.ts": {
-      "complexity consolePart": 22,
-      "max-lines-per-function consolePart": 42,
-      "max-params directory": 1,
-      "no-magic-numbers": 4,
-      "typescript/explicit-function-return-type": 4,
-      "typescript/no-non-null-assertion": 1,
-      "typescript/no-unsafe-return": 1,
-      "typescript/switch-exhaustiveness-check": 1,
-      "unicorn/no-nested-ternary": 1
-    },
-    "backend/lib/console-shell.ts": {
-      "complexity consoleShell": 27,
-      "max-lines-per-function consoleShell": 56,
-      "no-magic-numbers": 1,
-      "standard/documented-exports": 1,
-      "standard/short-names": 1,
-      "typescript/explicit-function-return-type": 2,
-      "typescript/prefer-nullish-coalescing": 2
-    },
-    "backend/lib/console.ts": {
-      "max-params agentPage": 1,
-      "max-params planningPage": 1,
-      "standard/documented-exports": 5,
-      "standard/one-main-export": 13,
-      "typescript/explicit-function-return-type": 9
-    },
     "backend/lib/context.ts": {
       "typescript/consistent-type-definitions": 1
-    },
-    "backend/lib/create-workspace.ts": {
-      "complexity createWorkspace": 1,
-      "no-console": 2,
-      "standard/documented-exports": 1,
-      "typescript/use-unknown-in-catch-callback-variable": 2
-    },
-    "backend/lib/cutover.ts": {
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 4
-    },
-    "backend/lib/database.ts": {
-      "typescript/no-unsafe-argument": 1,
-      "typescript/no-unsafe-assignment": 2,
-      "typescript/no-unsafe-return": 2,
-      "typescript/no-unsafe-type-assertion": 1,
-      "unicorn/no-useless-undefined": 1
-    },
-    "backend/lib/errors.ts": {
-      "standard/documented-exports": 1
-    },
-    "backend/lib/guards.ts": {
-      "standard/one-main-export": 1,
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/lib/health.ts": {
-      "standard/one-main-export": 1
-    },
-    "backend/lib/home.ts": {
-      "standard/documented-exports": 4,
-      "standard/no-boolean-flags": 1,
-      "standard/one-main-export": 3,
-      "typescript/explicit-function-return-type": 1
-    },
-    "backend/lib/ids.ts": {
-      "typescript/explicit-function-return-type": 1
     },
     "backend/lib/mail/own.ts": {
       "standard/no-boolean-flags": 1,
@@ -143,11 +20,6 @@
     },
     "backend/lib/mail/send.ts": {
       "standard/one-main-export": 1
-    },
-    "backend/lib/session-claims.ts": {
-      "standard/short-names": 3,
-      "typescript/no-unsafe-type-assertion": 2,
-      "typescript/strict-boolean-expressions": 2
     },
     "backend/lib/shared/agent/avatar-motion.ts": {
       "no-magic-numbers": 26,
@@ -333,98 +205,9 @@
       "standard/short-names": 2,
       "typescript/no-non-null-assertion": 1
     },
-    "backend/lib/sign-out.ts": {
-      "standard/one-main-export": 1,
-      "typescript/strict-boolean-expressions": 1
-    },
-    "backend/lib/sites.test.ts": {
-      "import/first": 1,
-      "max-lines-per-function": 9,
-      "standard/clear-names": 1,
-      "standard/tests-beside-code": 1,
-      "typescript/explicit-function-return-type": 1,
-      "typescript/no-explicit-any": 1,
-      "typescript/no-unsafe-argument": 1
-    },
     "backend/lib/types/dom.d.ts": {
       "typescript/consistent-type-definitions": 1,
       "typescript/method-signature-style": 1
-    },
-    "backend/lib/users.ts": {
-      "complexity userForSession": 11,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 1,
-      "typescript/promise-function-async": 1
-    },
-    "backend/lib/workspace-creators.ts": {
-      "unicorn/prefer-set-has": 1
-    },
-    "backend/lib/workspace-setup.ts": {
-      "standard/documented-exports": 1,
-      "standard/short-names": 1,
-      "typescript/no-unsafe-type-assertion": 1,
-      "typescript/non-nullable-type-assertion-style": 1,
-      "unicorn/no-await-expression-member": 1
-    },
-    "backend/lib/workspace/address.ts": {
-      "standard/clear-names": 1,
-      "standard/documented-exports": 3,
-      "standard/one-main-export": 2,
-      "typescript/explicit-function-return-type": 3
-    },
-    "backend/lib/workspace/branding.ts": {
-      "complexity updateBrand": 7,
-      "no-magic-numbers": 11,
-      "standard/clear-names": 1,
-      "standard/documented-exports": 3,
-      "standard/one-main-export": 2,
-      "standard/short-names": 3,
-      "typescript/explicit-function-return-type": 4,
-      "unicorn/no-await-expression-member": 2,
-      "unicorn/prefer-number-properties": 1
-    },
-    "backend/lib/workspace/content.ts": {
-      "complexity contentResponse": 3,
-      "no-magic-numbers": 1,
-      "typescript/explicit-function-return-type": 1
-    },
-    "backend/lib/workspace/logo.ts": {
-      "complexity logoBytes": 3,
-      "no-magic-numbers": 4,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 1,
-      "typescript/no-non-null-assertion": 2,
-      "unicorn/no-nested-ternary": 1,
-      "unicorn/prefer-code-point": 1
-    },
-    "backend/lib/workspace/routes.ts": {
-      "max-lines-per-function workspaceRoutes": 33,
-      "no-magic-numbers": 2,
-      "standard/documented-exports": 1,
-      "standard/no-boolean-flags": 1,
-      "standard/short-names": 1,
-      "typescript/explicit-function-return-type": 1,
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/lib/workspace/sharing.ts": {
-      "complexity withSharing": 3,
-      "max-lines-per-function withSharing": 35,
-      "standard/documented-exports": 1,
-      "standard/one-main-export": 1,
-      "standard/short-names": 1,
-      "typescript/explicit-function-return-type": 3,
-      "typescript/no-non-null-assertion": 1,
-      "typescript/no-unsafe-argument": 3,
-      "typescript/no-unsafe-assignment": 1,
-      "typescript/prefer-nullish-coalescing": 1,
-      "unicorn/max-nested-calls": 5,
-      "unicorn/no-array-callback-reference": 1,
-      "unicorn/no-await-expression-member": 1
-    },
-    "backend/lib/workspaces.ts": {
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 3,
-      "unicorn/no-await-expression-member": 1
     },
     "backend/scripts/db-diagram/mermaid.ts": {
       "standard/one-main-export": 2,

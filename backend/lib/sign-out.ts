@@ -5,20 +5,8 @@
  */
 import { APP_URL, SITE_URL } from "@/lib/brand";
 
-/**
- * Cookies that sign-out leaves alone: the sidebar's own state. Every other cookie of the request goes, because a
- * Clerk session can sit in cookies that scripts cannot see or list (HttpOnly) under names and domains we do not control.
- */
-const KEEP: ReadonlySet<string> = new Set(["sidebar_state"]);
-
 const APP_HOST = new URL(APP_URL).hostname;
 const SITE_HOST = new URL(SITE_URL).hostname;
-
-/** Names of the cookies to expire in a Cookie header. */
-export function sessionCookieNames(cookieHeader: string | null | undefined): string[] {
-  const names = (cookieHeader ?? "").split(";").map((part) => part.split("=")[0]?.trim() ?? "");
-  return [...new Set(names.filter((name) => name && !KEEP.has(name)))];
-}
 
 /**
  * Set-Cookie values that expire each named cookie. A cookie is identified by name, domain and path, so each is expired
