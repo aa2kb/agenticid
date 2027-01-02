@@ -3,6 +3,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { useSyncExternalStore } from "react";
 import { aroundEach, vi } from "vitest";
 
+import type * as authClientModule from "@/lib/auth-client";
 import type { SessionState, SessionUser, SignInMode, SignInStatus } from "@/lib/auth-client";
 
 type State = { user: SessionUser | null; pending: boolean; status: SignInStatus };
@@ -61,7 +62,7 @@ export const authCalls = {
   }),
   signOut: vi.fn(async () => setAuth({ user: null })),
   openOrganization: vi.fn(async (_orgId: string) => {}),
-  manageAccount: vi.fn(),
+  manageAccount: vi.fn<() => void>(),
 };
 
 function useAuthState(): State {
@@ -86,8 +87,8 @@ function useSession(): SessionState {
 }
 
 /** Module replacement for @/lib/auth-client. */
-export async function authClientMock() {
-  const actual = await vi.importActual<typeof import("@/lib/auth-client")>("@/lib/auth-client");
+export async function authClientMock(): Promise<typeof authClientModule> {
+  const actual = await vi.importActual<typeof authClientModule>("@/lib/auth-client");
   return {
     ...actual,
     authClient: {

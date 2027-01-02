@@ -21,7 +21,7 @@ class NodeHTMLRewriter {
       new ReadableStream<Uint8Array>({
         start: async (controller) => {
           const rewriter = new WasmRewriter((chunk) => {
-            if (chunk.length > 0) controller.enqueue(chunk.slice());
+            if (chunk.length > 0) controller.enqueue(new Uint8Array(chunk));
           });
           try {
             for (const [selector, handlers] of this.#elements) rewriter.on(selector, handlers);

@@ -12,7 +12,7 @@ const keys = generateKeyPairSync("rsa", {
 });
 
 /** A production-style publishable key (pk_live_): development keys add Clerk's dev-browser handshake to page requests. */
-export const TEST_PUBLISHABLE_KEY = `pk_live_${Buffer.from("clerk.example.com$").toString("base64")}`;
+export const TEST_PUBLISHABLE_KEY = `pk_live_${btoa("clerk.example.com$")}`;
 
 /** The env the server sees in tests; a test may change WORKSPACE_CREATORS and MAIL_DELIVERY. */
 export const testEnv = {
@@ -23,14 +23,20 @@ export const testEnv = {
   MAIL_DELIVERY: undefined as string | undefined,
 };
 
-export function voidEnvMock() {
+/** Module replacement for void/env. */
+export function voidEnvMock(): { env: typeof testEnv } {
   return { env: testEnv };
 }
 
 /** Header `cat` of Clerk session tokens: without it Clerk rejects the token type. */
 const SESSION_TOKEN_CATEGORY = "cl_B7d4PD111AAA";
 
-const json64 = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+/** JSON in the base64 that token parts use. */
+function json64(value: unknown): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(value));
+  const encoded = btoa(String.fromCodePoint(...bytes));
+  return encoded.replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
 
 /** A Clerk-style RS256 session token with our custom claims (clerk/config.json → session.claims). */
 export function sessionToken(claims: Record<string, unknown>, ttlSeconds = 60): string {
@@ -57,15 +63,12 @@ export function clerkIdFor(email: string): string {
   return `user_test_${email.toLowerCase().replaceAll(/[^a-z0-9]/g, "_")}`;
 }
 
+/** A signed-in person: their Clerk account and session token. */
 export type TestUser = { email: string; clerkUserId: string; token: string };
 
 /** Signs in as a Clerk user: the token goes in `Authorization: Bearer` or the `__session` cookie. */
-export function signIn(
-  email: string,
-  firstName = "Test",
-  lastName = "User",
-  clerkUserId = clerkIdFor(email),
-): TestUser {
+export function signIn(email: string, firstName = "Test", lastName = "User"): TestUser {
+  const clerkUserId = clerkIdFor(email);
   return {
     email,
     clerkUserId,

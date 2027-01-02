@@ -3,6 +3,7 @@
  * organizations and memberships live in memory, one set per test file. Use it with:
  * vi.mock("@clerk/backend", async (original) => (await import("./clerk-backend")).clerkBackendMock(await original()));
  */
+import type * as clerkSdk from "@clerk/backend";
 import { vi } from "vitest";
 import type { Mock } from "vitest";
 
@@ -36,10 +37,20 @@ export function clerkApi(): ClerkApi {
   };
 }
 
-export function clerkBackendMock(actual: typeof import("@clerk/backend"), api = clerkApi()) {
+type ClerkDouble = {
+  authenticateRequest: clerkSdk.ClerkClient["authenticateRequest"];
+  organizations: Pick<ClerkApi, "createOrganization" | "deleteOrganization">;
+  users: Pick<ClerkApi, "getOrganizationMembershipList">;
+};
+type ClerkSdkDouble = Omit<typeof clerkSdk, "createClerkClient"> & {
+  createClerkClient: (options: clerkSdk.ClerkOptions) => ClerkDouble;
+};
+
+/** The SDK with every client's organizations and memberships served by `api`. */
+export function clerkBackendMock(actual: typeof clerkSdk, api = clerkApi()): ClerkSdkDouble {
   return {
     ...actual,
-    createClerkClient: (options: Parameters<typeof actual.createClerkClient>[0]) => {
+    createClerkClient: (options) => {
       const real = actual.createClerkClient(options);
       return {
         authenticateRequest: real.authenticateRequest.bind(real),

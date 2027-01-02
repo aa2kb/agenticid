@@ -2,19 +2,12 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 
+import { InertMediaQuery } from "./inert-media-query";
+
 // jsdom lacks matchMedia (used by motion's reduced-motion check).
 beforeEach(() => {
   if (typeof window.matchMedia === "function") return;
-  vi.stubGlobal("matchMedia", (query: string): MediaQueryList => ({
-    matches: false,
-    media: query,
-    onchange: null,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => false,
-  }));
+  vi.stubGlobal("matchMedia", (query: string) => new InertMediaQuery(query));
 });
 
 afterEach(() => {
@@ -27,7 +20,7 @@ class InertObserver {
   observe(): void {}
   unobserve(): void {}
   disconnect(): void {}
-  takeRecords() {
+  takeRecords(): never[] {
     return [];
   }
 }
@@ -41,8 +34,8 @@ for (const name of ["IntersectionObserver", "ResizeObserver"]) {
   }
 }
 
-// jsdom has no layout; the command menu scrolls its highlighted row into view.
-if (typeof Element !== "undefined") Element.prototype.scrollIntoView ??= () => {};
-
-// Base UI scroll areas ask for running animations; jsdom has none.
-Element.prototype.getAnimations ??= () => [];
+/** jsdom has no layout (the command menu scrolls its highlighted row into view) and no animations (Base UI scroll areas ask for them). */
+const missingMethods = { scrollIntoView: (): void => {}, getAnimations: (): Animation[] => [] };
+for (const [name, method] of Object.entries(missingMethods)) {
+  if (!(name in Element.prototype)) Object.assign(Element.prototype, { [name]: method });
+}

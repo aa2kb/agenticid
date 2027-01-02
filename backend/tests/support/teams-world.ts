@@ -15,6 +15,7 @@ import type { Person, World } from "./new-world";
 
 export type { Person, World } from "./new-world";
 
+/** The world with every member in the team of all agents. */
 export async function seedWorld(): Promise<World> {
   const world = await newWorld();
   await ensureAllAgents(world.workspaceId);
@@ -26,12 +27,11 @@ export type Outcome = { ok: boolean; code: string | null; data: unknown };
 
 const refusal = z.object({ error: z.object({ code: z.string() }) });
 
-/** An API call. */
+/** An API call: the person, the method, then the path and what to send. */
 export async function api(
   who: Person | { key: string },
   method: string,
-  path: string,
-  body?: unknown,
+  ...[path, body]: readonly [path: string, body?: unknown]
 ): Promise<Outcome & { status: number }> {
   const sent = body === undefined ? undefined : JSON.stringify(body);
   const res = await request(path, {
@@ -50,6 +50,41 @@ const cliFailure = z.object({
   error: z.looseObject({ code: z.string(), message: z.string() }).optional(),
 });
 
+/** What the CLI sends over the network, answered by the app in this process. */
+async function appFetch(
+  input: string | URL | Request,
+  { method, body, headers }: RequestInit = {},
+): Promise<Response> {
+  const url = new URL(input instanceof Request ? input.url : input);
+  const given = Object.fromEntries(new Headers(headers));
+  const type = body === undefined ? {} : { "content-type": "application/json" };
+  return request(url.pathname + url.search, {
+    bearer: given.authorization?.replace("Bearer ", ""),
+    method: method === "GET" ? undefined : (method as "POST" | undefined),
+    body: body as string | undefined,
+    headers: { ...given, ...type },
+  });
+}
+
+/** The CLI's surroundings: one key, no files, no terminal, and what it prints collected in two lists. */
+function commandLineIo(key: string, out: string[], err: string[]): Io {
+  return {
+    env: { AGENTICID_API_KEY: key, AGENTICID_API_URL: TEST_ORIGIN },
+    tty: false,
+    stdin: async () => "",
+    secret: async () => null,
+    out: (text) => void out.push(text),
+    bytes: () => {},
+    err: (text) => void err.push(text),
+    configDir: "/cfg",
+    readFile: async () => {
+      throw Object.assign(new Error("No such file"), { code: "ENOENT" });
+    },
+    writeFile: async () => {},
+    fetch: appFetch,
+  };
+}
+
 /** One CLI command line against the same app. Output is parsed JSON; an error is the JSON on stderr. */
 export async function cli(
   who: { key: string },
@@ -57,34 +92,7 @@ export async function cli(
 ): Promise<Outcome & { exit: number }> {
   const out: string[] = [];
   const err: string[] = [];
-  const io: Io = {
-    env: { AGENTICID_API_KEY: who.key, AGENTICID_API_URL: TEST_ORIGIN },
-    tty: false,
-    stdin: async () => "",
-    secret: async () => null,
-    out: (t) => void out.push(t),
-    bytes: () => {},
-    err: (t) => void err.push(t),
-    configDir: "/cfg",
-    readFile: async () => {
-      throw Object.assign(new Error("No such file"), { code: "ENOENT" });
-    },
-    writeFile: async () => {},
-    fetch: async (input: string | URL | Request, init?: RequestInit) => {
-      const url = new URL(String(input));
-      const headers = Object.fromEntries(
-        Object.entries((init?.headers ?? {}) as Record<string, string>),
-      );
-      const method = init?.method ?? "GET";
-      return request(url.pathname + url.search, {
-        bearer: headers.authorization?.replace("Bearer ", ""),
-        method: method === "GET" ? undefined : (method as "POST"),
-        body: init?.body as string | undefined,
-        headers: { ...headers, ...(init?.body ? { "content-type": "application/json" } : {}) },
-      });
-    },
-  };
-  const exit = await run(argv, io);
+  const exit = await run(argv, commandLineIo(who.key, out, err));
   if (exit === 0) {
     const shown = out.join("");
     const data: unknown = shown === "" ? null : JSON.parse(shown);
@@ -93,4 +101,11 @@ export async function cli(
   const failed = cliFailure.parse(JSON.parse(err.join("") || "{}"));
   const error = failed.error ?? { code: `exit_${exit}`, message: "" };
   return { exit, ok: false, code: error.code, data: { error } };
+}
+
+/** What one CLI command line prints on a terminal: text for a person instead of JSON. */
+export async function cliText(who: { key: string }, ...argv: string[]): Promise<string> {
+  const out: string[] = [];
+  await run(argv, { ...commandLineIo(who.key, out, []), tty: true });
+  return out.join("");
 }

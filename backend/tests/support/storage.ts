@@ -29,8 +29,8 @@ function memoryStorage(): MemoryStorage {
       const body = objects.get(key);
       return body
         ? {
-            body: new Blob([body.slice()]).stream(),
-            arrayBuffer: async () => body.slice().buffer,
+            body: new Blob([new Uint8Array(body)]).stream(),
+            arrayBuffer: async () => new Uint8Array(body).buffer,
           }
         : null;
     },
