@@ -1,7 +1,9 @@
 import { agents, apiKeys, workspaces } from "@schema";
 import { db } from "void/db";
 
-import { hashKey, newKeySecret, shownPrefix } from "@/server/keys/secret";
+import { hashKey } from "@/server/keys/hash-key";
+import { newKeySecret } from "@/server/keys/new-key-secret";
+import { shownPrefix } from "@/server/keys/shown-prefix";
 
 import { uniqueName } from "../../../support/unique-name";
 

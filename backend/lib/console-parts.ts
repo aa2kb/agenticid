@@ -11,7 +11,7 @@ import { listAudit } from "./audit";
 import { apiError } from "./errors";
 import { ACTIVITY_LIMIT, agentCounts, busiestAgents, messagesPerDay } from "./home";
 import { readMessage } from "./inbox/read-message";
-import { inventory } from "./keys/read";
+import { inventory } from "./keys/inventory";
 import { ADMIN_ROLE } from "./session-claims";
 import { workspaceForOrg } from "./workspaces";
 

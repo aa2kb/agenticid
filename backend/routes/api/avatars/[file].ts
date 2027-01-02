@@ -1,6 +1,7 @@
 import { defineHandler } from "void";
 
-import { avatarSvg, parseAvatarFile } from "@/server/agents/avatar-svg";
+import { avatarSvg } from "@/server/agents/avatar/avatar-svg";
+import { parseAvatarFile } from "@/server/agents/avatar/parse-avatar-file";
 
 /** An avatar's picture: GET /api/avatars/<shape>-<color>-<eyes>.svg (add ?frame=card for the portrait of a profile card). Public and the same forever for the same name, so it is cached for good. */
 export const GET = defineHandler((c) => {

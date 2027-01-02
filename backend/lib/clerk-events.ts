@@ -5,15 +5,13 @@ import { logger } from "void/log";
 import { APP_URL } from "@/lib/brand";
 
 import { currentProfile } from "./clerk-source";
-import {
-  deleteUser,
-  directoryWrite,
-  findUser,
-  markSync,
-  putMember,
-  putOrg,
-  putUser,
-} from "./directory";
+import { deleteUser } from "./directory/delete-user";
+import { directoryWrite } from "./directory/directory-write";
+import { findUser } from "./directory/find-user";
+import { markSync } from "./directory/mark-sync";
+import { putMember } from "./directory/put-member";
+import { putOrg } from "./directory/put-org";
+import { putUser } from "./directory/put-user";
 import { errorKind } from "./error-kind";
 import { logFailure } from "./log-failure";
 

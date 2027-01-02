@@ -4,7 +4,7 @@ import { and, eq, isNull } from "void/db";
 import { readOnly } from "@/server/cutover";
 import { db } from "@/server/database";
 
-import { hashKey } from "../keys/secret";
+import { hashKey } from "../keys/hash-key";
 import { atLeast } from "./at-least";
 import { disableToken } from "./disable-token";
 import type { GitCall } from "./git-call";

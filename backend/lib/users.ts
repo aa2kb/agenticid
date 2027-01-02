@@ -3,7 +3,9 @@ import { env } from "void/env";
 
 import { currentProfile } from "./clerk-source";
 import { readOnly } from "./cutover";
-import { directoryWrite, findUser, putUser } from "./directory";
+import { directoryWrite } from "./directory/directory-write";
+import { findUser } from "./directory/find-user";
+import { putUser } from "./directory/put-user";
 import type { SessionClaims } from "./session-claims";
 
 export async function userForSession(claims: SessionClaims): Promise<User | null> {

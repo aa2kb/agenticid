@@ -6,7 +6,7 @@ import { ApiProblem } from "../api/problem";
 import { body, json, keyIdentity, routeWith } from "../api/route";
 import type { ApiEnv } from "../api/route";
 import { errorBody } from "../api/schemas";
-import { requireDriveSelf } from "../keys/access";
+import { requireDriveSelf } from "../keys/require-drive-self";
 /**
  * The Drive API, written once and mounted twice: /v1/drives… for agent keys (scope drive:self) and /api/drives… for
  * the console (Clerk session plus the agent the person is acting as). Both call the same services, so both enforce

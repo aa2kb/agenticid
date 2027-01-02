@@ -9,7 +9,7 @@ import { readOnly, retryWrite } from "@/server/cutover";
 import { ApiProblem } from "../api/problem";
 import { actorForKey } from "../keys/actor";
 import type { Actor } from "../keys/actor";
-import { forReading } from "../keys/subject";
+import { forReading } from "../keys/for-reading";
 import { parseJson } from "../shared/parse-json";
 import { toolByName, tools, UNTRUSTED } from "./tools";
 

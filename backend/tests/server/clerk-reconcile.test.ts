@@ -5,7 +5,11 @@ import { db } from "void/db";
 
 import { memberClerkIds, organizationIdsOf } from "@/server/clerk-orgs";
 import { dailyDirectory, reconcile } from "@/server/clerk-reconcile";
-import { directoryReady, directoryWrite, markSync, findUser, membership } from "@/server/directory";
+import { directoryReady } from "@/server/directory/directory-ready";
+import { directoryWrite } from "@/server/directory/directory-write";
+import { findUser } from "@/server/directory/find-user";
+import { markSync } from "@/server/directory/mark-sync";
+import { membership } from "@/server/directory/membership";
 
 import { request } from "../support/app";
 import { testEnv, sessionToken } from "../support/clerk";

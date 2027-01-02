@@ -2,7 +2,9 @@ import { apiKeys, messages } from "@schema";
 import { expect, it as base, vi } from "vitest";
 import { db, eq } from "void/db";
 
-import { hashKey, newKeySecret, shownPrefix } from "@/server/keys/secret";
+import { hashKey } from "@/server/keys/hash-key";
+import { newKeySecret } from "@/server/keys/new-key-secret";
+import { shownPrefix } from "@/server/keys/shown-prefix";
 
 import { openOutbox } from "../../../support/mail-test";
 import { deliverLast } from "./deliver-last";

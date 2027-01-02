@@ -1,4 +1,4 @@
-import { getAgentByRef } from "../../agents/read";
+import { getAgentByRef } from "../../agents/get-agent-by-ref";
 import { AREA_CRUMBS } from "../area-crumbs";
 import type { ItemContext } from "../context";
 import type { KindItem } from "../item";

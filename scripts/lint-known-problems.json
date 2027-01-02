@@ -9,88 +9,6 @@
     "backend/lib/access-requests.ts": {
       "standard/documented-exports": 1
     },
-    "backend/lib/agents/audit-entry.ts": {
-      "max-params": 4,
-      "standard/documented-exports": 1,
-      "standard/one-main-export": 1,
-      "typescript/explicit-function-return-type": 2
-    },
-    "backend/lib/agents/avatar-svg.test.ts": {
-      "max-lines-per-function": 10,
-      "standard/short-names": 1,
-      "unicorn/no-array-callback-reference": 1
-    },
-    "backend/lib/agents/avatar-svg.ts": {
-      "max-params move": 1,
-      "no-magic-numbers": 27,
-      "standard/one-main-export": 3,
-      "standard/short-names": 4,
-      "typescript/explicit-function-return-type": 1,
-      "typescript/no-non-null-assertion": 6,
-      "typescript/no-unsafe-type-assertion": 3
-    },
-    "backend/lib/agents/console-input.ts": {
-      "no-magic-numbers": 1
-    },
-    "backend/lib/agents/create-from-console.ts": {
-      "complexity createConsoleAgent": 8,
-      "max-lines-per-function createConsoleAgent": 8,
-      "standard/documented-exports": 1
-    },
-    "backend/lib/agents/create.ts": {
-      "complexity writeAgent": 1,
-      "max-lines-per-function writeAgent": 25,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 1,
-      "typescript/explicit-function-return-type": 1,
-      "typescript/no-non-null-assertion": 1,
-      "typescript/no-useless-default-assignment": 2
-    },
-    "backend/lib/agents/deactivate.ts": {
-      "standard/documented-exports": 1,
-      "standard/one-main-export": 1
-    },
-    "backend/lib/agents/directory.ts": {
-      "max-lines-per-function teamsFor": 38,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 1,
-      "standard/short-names": 3,
-      "typescript/explicit-function-return-type": 1,
-      "unicorn/no-await-expression-member": 1
-    },
-    "backend/lib/agents/manager-check.ts": {
-      "standard/documented-exports": 1
-    },
-    "backend/lib/agents/profile.ts": {
-      "complexity fileEvents": 5,
-      "complexity getProfile": 1,
-      "max-lines": 445,
-      "max-lines-per-function emailEvents": 2,
-      "max-lines-per-function fileEvents": 38,
-      "max-lines-per-function getProfile": 53,
-      "max-lines-per-function teamActionEvents": 1,
-      "no-magic-numbers": 1,
-      "standard/documented-exports": 4,
-      "standard/one-main-export": 5,
-      "standard/short-names": 12,
-      "typescript/explicit-function-return-type": 2,
-      "typescript/no-unsafe-type-assertion": 3,
-      "unicorn/max-nested-calls": 13,
-      "unicorn/no-array-sort": 1,
-      "unicorn/no-await-expression-member": 1,
-      "unicorn/no-nested-ternary": 4
-    },
-    "backend/lib/agents/read.ts": {
-      "standard/documented-exports": 1,
-      "standard/one-main-export": 2,
-      "typescript/explicit-function-return-type": 1,
-      "typescript/no-unsafe-type-assertion": 2,
-      "unicorn/no-array-callback-reference": 1
-    },
-    "backend/lib/agents/update.ts": {
-      "complexity updateAgent": 7,
-      "standard/documented-exports": 1
-    },
     "backend/lib/api/agent-routes.ts": {
       "unicorn/max-nested-calls": 6
     },
@@ -263,18 +181,6 @@
       "max-params timeline": 2,
       "standard/one-main-export": 1
     },
-    "backend/lib/directory.ts": {
-      "complexity putMember": 2,
-      "complexity putUser": 31,
-      "complexity saveOrg": 1,
-      "max-params revoke": 1,
-      "no-implicit-coercion": 4,
-      "standard/documented-exports": 8,
-      "standard/one-main-export": 9,
-      "typescript/explicit-function-return-type": 2,
-      "typescript/prefer-nullish-coalescing": 2,
-      "unicorn/no-await-expression-member": 1
-    },
     "backend/lib/drive/console.ts": {
       "standard/documented-exports": 1,
       "standard/one-main-export": 1,
@@ -381,53 +287,6 @@
     },
     "backend/lib/ids.ts": {
       "typescript/explicit-function-return-type": 1
-    },
-    "backend/lib/keys/access.ts": {
-      "standard/documented-exports": 3,
-      "standard/one-main-export": 5
-    },
-    "backend/lib/keys/actor.ts": {
-      "standard/documented-exports": 1,
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/lib/keys/console-answer.ts": {
-      "standard/documented-exports": 1,
-      "typescript/explicit-function-return-type": 1,
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/lib/keys/console-keys.ts": {
-      "standard/documented-exports": 4,
-      "standard/one-main-export": 3,
-      "typescript/explicit-function-return-type": 1
-    },
-    "backend/lib/keys/issue.ts": {
-      "complexity issueKey": 2,
-      "max-params mint": 1,
-      "max-params roleChange": 1,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 2,
-      "typescript/explicit-function-return-type": 1,
-      "unicorn/no-await-expression-member": 1
-    },
-    "backend/lib/keys/read.ts": {
-      "no-magic-numbers": 1,
-      "standard/documented-exports": 4,
-      "standard/one-main-export": 3,
-      "typescript/no-non-null-assertion": 1,
-      "unicorn/no-await-expression-member": 1,
-      "unicorn/no-nested-ternary": 1
-    },
-    "backend/lib/keys/revoke.ts": {
-      "standard/documented-exports": 1
-    },
-    "backend/lib/keys/secret.ts": {
-      "standard/documented-exports": 3,
-      "standard/one-main-export": 3,
-      "unicorn/prefer-code-point": 1
-    },
-    "backend/lib/keys/subject.ts": {
-      "standard/documented-exports": 1,
-      "standard/one-main-export": 1
     },
     "backend/lib/mail/own.ts": {
       "standard/no-boolean-flags": 1,
@@ -915,7 +774,7 @@
     },
     "backend/tests/server/clerk-events.test.ts": {
       "max-lines": 179,
-      "max-lines-per-function": 9,
+      "max-lines-per-function": 8,
       "max-params": 1,
       "no-implicit-coercion": 2,
       "standard/clear-names": 1,

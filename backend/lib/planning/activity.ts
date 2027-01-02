@@ -11,7 +11,7 @@ import { and, desc, eq, inArray } from "void/db";
 
 import { db } from "@/server/database";
 
-import type { ActivityEvent } from "../agents/profile";
+import type { ActivityEvent } from "../agents/activity/activity-event";
 import { agentsById } from "../teams/agents-by-id";
 import type { Caller } from "../teams/caller";
 import type { PlanningRow } from "./activity/activity-entry";

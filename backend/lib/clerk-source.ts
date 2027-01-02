@@ -3,7 +3,7 @@ import type { User as RemoteUser, ClerkClient } from "@clerk/backend";
 import { isClerkAPIResponseError } from "@clerk/backend/errors";
 
 import { clerkKeys } from "./auth-config";
-import type { ClerkProfile } from "./directory";
+import type { ClerkProfile } from "./directory/put-user";
 
 export function source(): ClerkClient {
   const { secretKey, publishableKey } = clerkKeys();

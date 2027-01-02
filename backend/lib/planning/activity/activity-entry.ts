@@ -1,6 +1,6 @@
 import type { planningEvents } from "@schema";
 
-import type { ActivityEvent } from "../../agents/profile";
+import type { ActivityEvent } from "../../agents/activity/activity-event";
 
 export type PlanningRow = typeof planningEvents.$inferSelect;
 

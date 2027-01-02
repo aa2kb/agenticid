@@ -8,12 +8,12 @@ import { eq } from "void/db";
 import type { SQLWrapper } from "void/db";
 
 import { db } from "@/server/database";
-import { directoryWrite } from "@/server/directory";
+import { directoryWrite } from "@/server/directory/directory-write";
 import { atomic } from "@/server/transaction";
 
 import { ApiProblem } from "../api/problem";
 import { newId } from "../ids";
-import { hashKey } from "../keys/secret";
+import { hashKey } from "../keys/hash-key";
 import { atLeast } from "./at-least";
 import { changeRecord } from "./change-record";
 import { forbidden } from "./forbidden";

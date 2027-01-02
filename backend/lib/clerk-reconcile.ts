@@ -11,16 +11,14 @@ import { env } from "void/env";
 
 import { lookup, profile, source } from "./clerk-source";
 import { db } from "./database";
-import {
-  closeMemberships,
-  deleteUser,
-  directoryWrite,
-  markSync,
-  putMember,
-  putOrg,
-  putUser,
-} from "./directory";
-import type { Member } from "./directory";
+import { closeMemberships } from "./directory/close-memberships";
+import { deleteUser } from "./directory/delete-user";
+import { directoryWrite } from "./directory/directory-write";
+import { markSync } from "./directory/mark-sync";
+import { putMember } from "./directory/put-member";
+import type { Member } from "./directory/put-member";
+import { putOrg } from "./directory/put-org";
+import { putUser } from "./directory/put-user";
 
 type Page<T> = { data: T[]; totalCount: number };
 async function complete<T extends { id: string }>(

@@ -1,10 +1,10 @@
 /** /v1/agents/{id}/keys and /v1/keys/{id}: thin handlers over backend/lib/keys/. */
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 
-import { requireAdmin } from "../keys/access";
-import { issueKey } from "../keys/issue";
-import { listKeys } from "../keys/read";
-import { revokeKey } from "../keys/revoke";
+import { issueKey } from "../keys/issue-key";
+import { listKeys } from "../keys/list-keys";
+import { requireAdmin } from "../keys/require-admin";
+import { revokeKey } from "../keys/revoke-key";
 import { principal } from "../workspace/sharing";
 import { invalidRequest } from "./invalid";
 import { ApiProblem } from "./problem";

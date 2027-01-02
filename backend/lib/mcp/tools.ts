@@ -3,7 +3,7 @@ import { z } from "@hono/zod-openapi";
 
 import { COMMENT_MAX } from "@/lib/items/refs";
 
-import { getAgent } from "../agents/read";
+import { getAgent } from "../agents/get-agent";
 import type { markInput } from "../api/mail-schemas";
 import { replyInput, sendInput } from "../api/mail-schemas";
 import { decodeUtf8 } from "../decode-utf8";
@@ -14,8 +14,8 @@ import { updateComment } from "../items/comments/update-comment";
 import { keyContext } from "../items/key-context";
 import { refOf as itemRef } from "../items/ref-of";
 import { resolveItem } from "../items/resolve";
-import { requireMailSelf } from "../keys/access";
 import type { Actor } from "../keys/actor";
+import { requireMailSelf } from "../keys/require-mail-self";
 import { attachmentOwn, getOwn, getThread, listOwn, listThreads, markOwn } from "../mail/own";
 import { replyTo, sendNew } from "../mail/send";
 import { runSearch } from "../search/engine";

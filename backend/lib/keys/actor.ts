@@ -8,9 +8,10 @@ import { and, eq, isNull } from "void/db";
 import { readOnly } from "@/server/cutover";
 import { db } from "@/server/database";
 
+import { hasKeyPrefix } from "./has-key-prefix";
+import { hashKey } from "./hash-key";
 import { MAIL_SELF, scopesFor } from "./scopes";
 import type { Scope } from "./scopes";
-import { hasKeyPrefix, hashKey } from "./secret";
 
 export type Actor = {
   workspaceId: string;
@@ -26,9 +27,13 @@ export type Actor = {
   userId?: string;
 };
 
+const isAllowed = (scope: string, allowed: readonly string[]): scope is Scope =>
+  scope === MAIL_SELF || allowed.includes(scope);
+
 /** "Last used" is written at most this often. */
 const USE_RESOLUTION_MS = 60_000;
 
+/** The agent behind the header, or null when its key opens nothing. */
 export async function actorForKey(authorization: string | undefined): Promise<Actor | null> {
   const secret = authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];
   if (!secret || !hasKeyPrefix(secret)) return null;
@@ -65,9 +70,7 @@ export async function actorForKey(authorization: string | undefined): Promise<Ac
   }
   // A permission taken from the agent stops working at once, whatever the key was issued with.
   const allowed = scopesFor(row.permissions);
-  const scopes = key.scopes
-    .split(" ")
-    .filter((s): s is Scope => allowed.includes(s as Scope) || s === MAIL_SELF);
+  const scopes = key.scopes.split(" ").filter((scope): scope is Scope => isAllowed(scope, allowed));
   return {
     role: row.role,
     workspaceId: key.workspaceId,

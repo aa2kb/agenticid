@@ -1,7 +1,7 @@
-/** A workspace admin adds an agent from the console (backend/lib/agents/create-from-console.ts). */
+/** A workspace admin adds an agent from the console (backend/lib/agents/create-console-agent.ts). */
 import { defineHandler } from "void";
 
-import { createConsoleAgent } from "@/server/agents/create-from-console";
+import { createConsoleAgent } from "@/server/agents/create-console-agent";
 import { requireSameOriginJson, requireUser, signedInUser } from "@/server/guards";
 import { jsonBody } from "@/server/json-body";
 

@@ -9,7 +9,7 @@ import { and, desc, eq, isNull } from "void/db";
 import { parseRef } from "@/lib/items/refs";
 import { db } from "@/server/database";
 
-import type { ActivityEvent } from "../agents/profile";
+import type { ActivityEvent } from "../agents/activity/activity-event";
 import { nullWhenRefused } from "../api/null-when-refused";
 import { agentsById } from "../teams/agents-by-id";
 import type { Caller } from "../teams/caller";

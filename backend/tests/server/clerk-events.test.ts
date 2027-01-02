@@ -15,7 +15,8 @@ import { db, eq } from "void/db";
 import { APP_URL } from "@/lib/brand";
 import { apiDocument } from "@/server/api/app";
 import { clerkEvent } from "@/server/clerk-events";
-import { membership, findUser } from "@/server/directory";
+import { findUser } from "@/server/directory/find-user";
+import { membership } from "@/server/directory/membership";
 import { createToken } from "@/server/repos/create-token";
 import { userForSession } from "@/server/users";
 
@@ -189,7 +190,6 @@ it("closes sessions and Git tokens atomically without reviving credentials on un
   const id = "user_owner";
   const org = "org_owner";
   const w = "ws_owner";
-  const repo = "rp_owner";
   const now = new Date();
   remote.getUser.mockResolvedValueOnce(person(id));
   await send("user.created", data(id));
@@ -203,7 +203,7 @@ it("closes sessions and Git tokens atomically without reviving credentials on un
     createdAt: now,
   });
   await db.insert(repos).values({
-    id: repo,
+    id: "rp_owner",
     workspaceId: w,
     name: "test",
     nameKey: "test",
@@ -213,7 +213,7 @@ it("closes sessions and Git tokens atomically without reviving credentials on un
     updatedAt: now,
   });
   const mint = () =>
-    createToken({ workspaceId: w, type: "user", id: owner.id }, repo, { scope: "read" });
+    createToken({ workspaceId: w, type: "user", id: owner.id }, "rp_owner", { scope: "read" });
   await mint();
   const bearer = sessionToken({
     sub: id,

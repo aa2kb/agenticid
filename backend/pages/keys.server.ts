@@ -6,7 +6,7 @@ import { asc, eq } from "void/db";
 import { liveConsole } from "@/server/console";
 import { db } from "@/server/database";
 import { requirePageUser, signedInUser } from "@/server/guards";
-import { inventory } from "@/server/keys/read";
+import { inventory } from "@/server/keys/inventory";
 import { ADMIN_ROLE } from "@/server/session-claims";
 import { workspaceForOrg } from "@/server/workspaces";
 

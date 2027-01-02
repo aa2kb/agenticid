@@ -2,7 +2,8 @@ import { isClerkAPIResponseError } from "@clerk/backend/errors";
 
 import { ApiProblem } from "../api/problem";
 import { accountEnabled, organizationIdsOf } from "../clerk-orgs";
-import { directoryReady, membership } from "../directory";
+import { directoryReady } from "../directory/directory-ready";
+import { membership } from "../directory/membership";
 import { clerkUnavailable } from "./clerk-unavailable";
 import type { OwnerStanding } from "./model";
 

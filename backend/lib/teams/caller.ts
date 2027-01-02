@@ -1,9 +1,9 @@
+import type { Actor } from "../keys/actor";
 /**
  * Who is acting on teams. Agent keys act as themselves; a key with `agents:write` is also a workspace admin. The
  * console's signed-in person is a workspace admin (org:admin) or a read-only member and acts as no agent.
  */
-import { isManager } from "../keys/access";
-import type { Actor } from "../keys/actor";
+import { isManager } from "../keys/is-manager";
 
 export type Caller = {
   workspaceId: string;

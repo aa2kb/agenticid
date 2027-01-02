@@ -1,12 +1,10 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 
-import {
-  getActivityEvent,
-  getProfile,
-  listActivity,
-  randomizeAvatar,
-  setAvatar,
-} from "../../agents/profile";
+import { getActivityEvent } from "../../agents/activity/get-activity-event";
+import { listActivity } from "../../agents/activity/list-activity";
+import { getProfile } from "../../agents/get-profile";
+import { randomizeAvatar } from "../../agents/randomize-avatar";
+import { setAvatar } from "../../agents/set-avatar";
 import { invalidRequest } from "../../api/invalid";
 import { mountedRoute } from "../../api/mounted-route";
 import type { Mount } from "../../api/mounted-route";

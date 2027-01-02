@@ -13,7 +13,7 @@ import { databaseRoutes, keyDatabaseIdentity } from "../databases/routes";
 import { driveRoutes, keyDriveIdentity } from "../drive/routes";
 import { apiError } from "../errors";
 import { itemRoutes } from "../items/routes";
-import { dataPath } from "../keys/subject";
+import { dataPath } from "../keys/data-path";
 import { planningRoutes } from "../planning/routes";
 import { rsvpRoutes } from "../planning/rsvp/routes";
 import { keyRepoIdentity, repoRoutes } from "../repos/routes";

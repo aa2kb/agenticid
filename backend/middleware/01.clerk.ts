@@ -9,7 +9,8 @@ import { authenticate } from "@/server/clerk";
  * It never blocks; access is decided per handler with requireUser / requirePageUser (backend/lib/guards.ts).
  * Page requests with a stale session get Clerk's handshake redirect, which refreshes the cookie and returns.
  */
-import { directoryReady, membership } from "@/server/directory";
+import { directoryReady } from "@/server/directory/directory-ready";
+import { membership } from "@/server/directory/membership";
 import { screenUrl } from "@/server/screen-url";
 import "@/server/context";
 import { toPublicUser, userForSession } from "@/server/users";

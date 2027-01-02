@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
-import { ACTIVITY_TYPES } from "../../agents/profile";
+import { ACTIVITY_TYPES } from "../../agents/activity/activity-event";
 import { avatarSchema } from "../../api/schemas";
 import { roleSchema, statusSchema } from "./team-schemas";
 

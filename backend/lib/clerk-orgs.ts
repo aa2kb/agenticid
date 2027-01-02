@@ -6,7 +6,8 @@ import { and, eq } from "void/db";
 
 import { clerkKeys } from "./auth-config";
 import { db } from "./database";
-import { directoryReady, liveMember } from "./directory";
+import { directoryReady } from "./directory/directory-ready";
+import { liveMember } from "./directory/live-member";
 
 function client(): ClerkClient {
   const { secretKey, publishableKey } = clerkKeys();

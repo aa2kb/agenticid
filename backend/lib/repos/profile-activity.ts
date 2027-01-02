@@ -4,7 +4,7 @@ import type { SQL } from "void/db";
 
 import { db } from "@/server/database";
 
-import type { ActivityEvent } from "../agents/profile";
+import type { ActivityEvent } from "../agents/activity/activity-event";
 import type { Caller } from "../teams/caller";
 import { eventViewer } from "./event-viewer";
 import type { RepoRow, Who } from "./model";

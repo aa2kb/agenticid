@@ -4,7 +4,9 @@ import { describe, expect, it as base, vi } from "vitest";
 import { db } from "void/db";
 import { z } from "zod";
 
-import { hashKey, newKeySecret, shownPrefix } from "@/server/keys/secret";
+import { hashKey } from "@/server/keys/hash-key";
+import { newKeySecret } from "@/server/keys/new-key-secret";
+import { shownPrefix } from "@/server/keys/shown-prefix";
 
 import { request } from "../../../support/app";
 import { openOutbox } from "../../../support/mail-test";

@@ -3,8 +3,8 @@ import { expect, it as base, vi } from "vitest";
 import { db, eq } from "void/db";
 
 import { actorForKey } from "@/server/keys/actor";
-import { issueKey } from "@/server/keys/issue";
-import { hashKey } from "@/server/keys/secret";
+import { hashKey } from "@/server/keys/hash-key";
+import { issueKey } from "@/server/keys/issue-key";
 import { findRecipient } from "@/server/mail/recipients";
 
 import { agentClient } from "./agent-client";

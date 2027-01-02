@@ -1,10 +1,10 @@
 /** The audit row of a change to agents or keys; add it to the same batch as the change. */
 import { auditLog } from "@schema";
+import type { SQLWrapper } from "void/db";
 
 import { db } from "@/server/database";
 
 import { newId } from "../ids";
-import type { Actor } from "../keys/actor";
 
 export type AuditTarget =
   | "workspace"
@@ -21,14 +21,14 @@ export type AuditTarget =
 /** Who made the change, in which workspace. */
 export type Author = { workspaceId: string; actorType: "agent" | "member"; actorId: string };
 
-export const auditEntry = (
-  { workspaceId, actorType, actorId }: Author,
-  action: string,
-  targetType: AuditTarget,
-  targetId: string,
-  at = new Date(),
-) =>
-  db.insert(auditLog).values({
+/** What was changed, and when (now, unless the change already has a time). */
+type Changed = [targetType: AuditTarget, targetId: string, at?: Date];
+
+/** The statement that writes one audit row. */
+export function auditEntry(author: Author, action: string, ...changed: Changed): SQLWrapper {
+  const { workspaceId, actorType, actorId } = author;
+  const [targetType, targetId, createdAt = new Date()] = changed;
+  return db.insert(auditLog).values({
     id: newId("au"),
     workspaceId,
     actorType,
@@ -36,21 +36,6 @@ export const auditEntry = (
     action,
     targetType,
     targetId,
-    createdAt: at,
+    createdAt,
   });
-
-/** For changes made through the agent API. */
-export const auditByAgent = (
-  actor: Actor,
-  action: string,
-  targetType: AuditTarget,
-  targetId: string,
-  at = new Date(),
-) =>
-  auditEntry(
-    { workspaceId: actor.workspaceId, actorType: "agent", actorId: actor.agentId },
-    action,
-    targetType,
-    targetId,
-    at,
-  );
+}

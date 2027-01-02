@@ -3,7 +3,7 @@ import { afterEach, expect, it as base, vi } from "vitest";
 import { db, eq } from "void/db";
 
 import { MAIL_DOMAIN } from "@/lib/brand";
-import { writeAgent } from "@/server/agents/create";
+import { writeAgent } from "@/server/agents/write-agent";
 import { prepareRename } from "@/server/mail/prepare-rename";
 import { findRecipient } from "@/server/mail/recipients";
 import { reconcileMail } from "@/server/mail/reconcile";

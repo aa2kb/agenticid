@@ -3,11 +3,13 @@ import { OpenAPIHono, z } from "@hono/zod-openapi";
 
 import { AGENT_LIMIT } from "@/lib/agent/rules";
 
-import { createAgent } from "../agents/create";
-import { deactivateAgent, reactivateAgent } from "../agents/deactivate";
-import { getDirectoryAgent, listDirectory } from "../agents/directory";
-import { getAgent } from "../agents/read";
-import { updateAgent } from "../agents/update";
+import { createAgent } from "../agents/create-agent";
+import { deactivateAgent } from "../agents/deactivate-agent";
+import { getAgent } from "../agents/get-agent";
+import { getDirectoryAgent } from "../agents/get-directory-agent";
+import { listDirectory } from "../agents/list-directory";
+import { reactivateAgent } from "../agents/reactivate-agent";
+import { updateAgent } from "../agents/update-agent";
 import { directoryQuery } from "../teams/api/directory-query";
 import { invalidRequest } from "./invalid";
 import { body, json, keyRoute } from "./route";

@@ -1,7 +1,7 @@
 /** /v1/me/messages and /v1/me/threads: thin handlers over backend/lib/mail/. Reads default to the caller. Only Admin may select another mailbox. */
 import { OpenAPIHono, z } from "@hono/zod-openapi";
 
-import { requireMailSelf } from "../keys/access";
+import { requireMailSelf } from "../keys/require-mail-self";
 import { attachmentOwn, getOwn, getThread, listOwn, listThreads, markOwn } from "../mail/own";
 import { replyTo, sendNew } from "../mail/send";
 import { invalidRequest } from "./invalid";

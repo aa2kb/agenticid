@@ -5,10 +5,11 @@ import type { MiddlewareHandler } from "hono";
 import { createMiddleware } from "hono/factory";
 
 import { linkResponses } from "../items/links";
-import { requireManager } from "../keys/access";
 import { actorForKey } from "../keys/actor";
 import type { Actor } from "../keys/actor";
-import { dataPath, forReading } from "../keys/subject";
+import { dataPath } from "../keys/data-path";
+import { forReading } from "../keys/for-reading";
+import { requireManager } from "../keys/require-manager";
 import type { Caller } from "../teams/caller";
 import { ApiProblem } from "./problem";
 import { errorBody } from "./schemas";

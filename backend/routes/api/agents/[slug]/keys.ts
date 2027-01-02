@@ -1,13 +1,15 @@
 import { defineHandler } from "void";
-/** A workspace admin lists and issues keys of an agent from the console (backend/lib/keys/console-keys.ts). */
+/** A workspace admin lists and issues keys of an agent from the console (backend/lib/keys/). */
 import { z } from "zod";
 
 import { ApiProblem } from "@/server/api/problem";
 import { keyInput, accessRole } from "@/server/api/schemas";
 import { requireSameOriginJson, requireUser, signedInUser } from "@/server/guards";
 import { jsonBody } from "@/server/json-body";
-import { consoleKeyAnswer } from "@/server/keys/console-answer";
-import { issueConsoleKey, listConsoleKeys, setConsoleRole } from "@/server/keys/console-keys";
+import { consoleKeyAnswer } from "@/server/keys/console-key-answer";
+import { issueConsoleKey } from "@/server/keys/issue-console-key";
+import { listConsoleKeys } from "@/server/keys/list-console-keys";
+import { setConsoleRole } from "@/server/keys/set-console-role";
 
 const session = (c: Parameters<typeof signedInUser>[0]) => ({
   userId: signedInUser(c).id,
