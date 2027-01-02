@@ -2,7 +2,7 @@
 import { z } from "@hono/zod-openapi";
 
 import { linkFields } from "../items/link-schema";
-import { DRIVE_NAME_MAX, NAME_MAX } from "./names";
+import { DRIVE_NAME_MAX, NAME_MAX } from "./limits";
 
 const role = z.enum(["owner", "editor", "viewer"]);
 

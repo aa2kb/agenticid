@@ -10,7 +10,8 @@ import { HTTPException } from "hono/http-exception";
 import { SITE_URL } from "@/lib/brand";
 
 import { databaseRoutes, keyDatabaseIdentity } from "../databases/routes";
-import { driveRoutes, keyDriveIdentity } from "../drive/routes";
+import { keyDriveIdentity } from "../drive/key-drive-identity";
+import { driveRoutes } from "../drive/routes";
 import { apiError } from "../errors";
 import { itemRoutes } from "../items/routes";
 import { dataPath } from "../keys/data-path";
@@ -79,13 +80,13 @@ api.openAPIRegistry.registerComponent("securitySchemes", "agentKey", {
 api.route("/", agentRoutes);
 api.route("/", keyRoutes);
 api.route("/", mailRoutes);
-api.route("/", driveRoutes("/v1", keyDriveIdentity, true));
-api.route("/", databaseRoutes("/v1", keyDatabaseIdentity, true));
-api.route("/", repoRoutes("/v1", keyRepoIdentity, true));
+api.route("/", driveRoutes("/v1", keyDriveIdentity));
+api.route("/", databaseRoutes("/v1", keyDatabaseIdentity));
+api.route("/", repoRoutes("/v1", keyRepoIdentity));
 api.route("/", teamRoutes("/v1", keyTeamIdentity));
 api.route("/", planningRoutes("/v1", keyTeamIdentity));
 api.route("/", itemRoutes("/v1", keyTeamIdentity));
-api.route("/", searchRoutes("/v1", keyTeamIdentity, true, "api"));
+api.route("/", searchRoutes("/v1", keyTeamIdentity));
 api.route("/", rsvpRoutes());
 api.route("/", workspaceRoutes("/v1", keyTeamIdentity, true));
 api.route("/", logoRoute);

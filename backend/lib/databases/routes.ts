@@ -4,9 +4,9 @@
  * same permissions. Every operation has a command in the `agenticid` CLI.
  */
 import { OpenAPIHono } from "@hono/zod-openapi";
-import type { MiddlewareHandler } from "hono";
 
 import { invalidRequest } from "../api/invalid";
+import type { Mount } from "../api/mounted-route";
 import { keyIdentity } from "../api/route";
 import type { ApiEnv } from "../api/route";
 import { databaseItemRoutes } from "./database-routes";
@@ -18,18 +18,16 @@ import { tableRoutes } from "./table-routes";
 import { timelineRoutes } from "./timeline-routes";
 
 /** Every agent key may use Databases: what it can see and do comes from the grants it has, not from a key scope. */
-export const keyDatabaseIdentity: MiddlewareHandler<ApiEnv> = keyIdentity;
+export const keyDatabaseIdentity: Mount["identify"] = keyIdentity;
 
 /**
  * Every route of Databases under `prefix` ("/v1" or "/api"). `identify` sets the calling agent as `actor`.
- * `documented`: the public API lists these routes under the agent-key security scheme.
  */
 export function databaseRoutes(
-  prefix: string,
-  identify: MiddlewareHandler<ApiEnv>,
-  documented: boolean,
+  prefix: Mount["prefix"],
+  identify: Mount["identify"],
 ): OpenAPIHono<ApiEnv> {
-  const mount = { prefix, identify, documented };
+  const mount = { prefix, identify };
   const app = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest });
   app.route("/", databaseItemRoutes(mount));
   app.route("/", storageRoutes(mount));

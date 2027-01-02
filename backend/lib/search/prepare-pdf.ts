@@ -4,7 +4,7 @@ import type { SQL } from "void/db";
 
 import { db } from "@/server/database";
 
-import type { BucketStore, NewObject } from "../drive/store";
+import type { BucketStore, NewObject } from "../drive/bucket-store";
 import { logFailure } from "../log-failure";
 import { claimPdf } from "./claim-pdf";
 import { connectedFor } from "./connected-for";

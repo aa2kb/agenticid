@@ -1,4 +1,5 @@
-import { can, driveInfo } from "../../drive/drives";
+import { can } from "../../drive/access";
+import { driveInfo } from "../../drive/drive-info";
 import { agentSlug } from "../agent-slug";
 import { AREA_CRUMBS } from "../area-crumbs";
 import type { ItemContext } from "../context";

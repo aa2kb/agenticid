@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
+import type { Mount } from "../../api/mounted-route";
 import { body, json } from "../../api/route";
 import { accessInput, accessSchema, accessUpdate } from "../access-schemas";
 import { removeAccess } from "../remove-access";
@@ -7,7 +8,7 @@ import { accessParam, repoParam } from "../request-schemas";
 import { shareRepo } from "../share-repo";
 import { updateAccess } from "../update-access";
 import { INVALID, repoRoute } from "./repo-route";
-import type { Mount, RepoApi } from "./repo-route";
+import type { RepoApi } from "./repo-route";
 import { requester } from "./requester";
 
 const revokedSchema = z.object({ id: z.string(), revoked: z.literal(true) });

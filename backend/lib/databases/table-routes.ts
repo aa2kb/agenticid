@@ -1,13 +1,13 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 
 import { invalidRequest } from "../api/invalid";
+import type { Mount } from "../api/mounted-route";
 import type { ApiEnv } from "../api/route";
 import { archiveTable } from "./archive-table";
 import { createTable } from "./create-table";
 import { getTable } from "./get-table";
 import { listTables } from "./list-tables";
 import { mountOperation } from "./mount-operation";
-import type { Mount } from "./mount-operation";
 import {
   archiveTableOperation,
   createTableOperation,

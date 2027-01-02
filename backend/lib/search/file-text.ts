@@ -1,6 +1,6 @@
 import { logger } from "void/log";
 
-import type { BucketStore } from "../drive/store";
+import type { BucketStore } from "../drive/bucket-store";
 import { errorKind } from "../error-kind";
 
 /** A Worker request may make at most 1,000 subrequests (R2 reads count), so a sync reads the text of at most this many files. */

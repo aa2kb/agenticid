@@ -12,6 +12,7 @@ import type { ApiRow } from "./present-row";
 import { presentTable } from "./present-table";
 import type { ApiTable } from "./present-table";
 import { runStatements } from "./run-statements";
+import type { TableTarget } from "./targets";
 
 type ItemRows = {
   /** The database and this caller's role in it. */
@@ -24,8 +25,7 @@ type ItemRows = {
 /** A small group from one table. Check current grants and live fields before reading any row. */
 export async function rowsForItems(
   who: Who,
-  databaseId: string,
-  tableKey: string,
+  { databaseId, table: tableKey }: TableTarget,
   ids: string[],
 ): Promise<ItemRows> {
   const { catalog, source } = await openCatalog(who, databaseId);

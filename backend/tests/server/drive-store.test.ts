@@ -1,8 +1,10 @@
 /** The R2 client: signed S3 calls, bucket creation that converges, byte ranges. */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { parseRange, s3Store, StorageError } from "@/server/drive/store";
-import type { BucketStore } from "@/server/drive/store";
+import type { BucketStore } from "@/server/drive/bucket-store";
+import { parseRange } from "@/server/drive/parse-range";
+import { s3Store } from "@/server/drive/s3-store";
+import { StorageError } from "@/server/drive/storage-error";
 
 afterEach(() => vi.unstubAllGlobals());
 

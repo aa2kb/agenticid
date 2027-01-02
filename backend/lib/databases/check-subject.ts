@@ -1,12 +1,8 @@
-import { agents } from "@schema";
-import { and, eq } from "void/db";
-
-import { db } from "@/server/database";
-
 import { ApiProblem } from "../api/problem";
 import { memberPeople } from "../member-people";
 import type { Who } from "./access";
 import type { GrantInput, SubjectType } from "./grant-info";
+import { isActiveAgent } from "./is-active-agent";
 import { pickableTeams } from "./pickable-teams";
 
 const REFUSALS: Readonly<Record<SubjectType, string>> = {
@@ -15,15 +11,6 @@ const REFUSALS: Readonly<Record<SubjectType, string>> = {
   user: "Pick a member of this workspace who has signed in to AgenticID",
   workspace: "Pick this workspace",
 };
-
-async function isActiveAgent({ workspaceId }: Who, agentId: string): Promise<boolean> {
-  const [agent] = await db
-    .select({ status: agents.status })
-    .from(agents)
-    .where(and(eq(agents.workspaceId, workspaceId), eq(agents.id, agentId)))
-    .limit(1);
-  return agent?.status === "active";
-}
 
 async function isPickable(who: Who, { subjectId, subjectType }: GrantInput): Promise<boolean> {
   switch (subjectType) {

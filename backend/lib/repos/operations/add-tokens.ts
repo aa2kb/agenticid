@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
+import type { Mount } from "../../api/mounted-route";
 import { body, json } from "../../api/route";
 import { createToken } from "../create-token";
 import { listTokens } from "../list-tokens";
@@ -7,7 +8,7 @@ import { repoParam, tokenParam } from "../request-schemas";
 import { revokeToken } from "../revoke-token";
 import { createdTokenSchema, tokenInput, tokenSchema } from "../token-schemas";
 import { INVALID, repoRoute } from "./repo-route";
-import type { Mount, RepoApi } from "./repo-route";
+import type { RepoApi } from "./repo-route";
 import { requester } from "./requester";
 
 const tokenList = z.object({ tokens: z.array(tokenSchema) });

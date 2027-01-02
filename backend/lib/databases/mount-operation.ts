@@ -1,25 +1,9 @@
-import type { MiddlewareHandler } from "hono";
-
-import { routeWith } from "../api/route";
-import type { ApiEnv } from "../api/route";
+import { mountedRoute } from "../api/mounted-route";
+import type { Mount } from "../api/mounted-route";
 import type { Operation } from "./operation";
 
-/** Where the Databases API is mounted and who identifies its callers. */
-export type Mount = {
-  /** "/v1" for agent keys, "/api" for the console. */
-  prefix: string;
-  /** Sets the calling agent as `actor`. */
-  identify: MiddlewareHandler<ApiEnv>;
-  /** Whether the public API lists the routes under the agent-key security scheme. */
-  documented: boolean;
-};
-type Mounted<R extends Operation> = ReturnType<typeof routeWith<R & { path: string }>>;
+type Mounted<R extends Operation> = ReturnType<typeof mountedRoute<R & { path: string }>>;
 
-/** The route of an operation under this mount. */
-export function mountOperation<const R extends Operation>(
-  { documented, identify, prefix }: Mount,
-  operation: R,
-): Mounted<R> {
-  const path = `${prefix}/databases${operation.path}`;
-  return routeWith(identify, documented, { ...operation, path });
-}
+/** The route of an operation of the Databases API under this mount. */
+export const mountOperation = <const R extends Operation>(mount: Mount, operation: R): Mounted<R> =>
+  mountedRoute(mount, { ...operation, path: `/databases${operation.path}` });

@@ -1,6 +1,6 @@
 /** In-memory drive buckets for tests, with the calls a test wants to see. */
-import { StorageError } from "@/server/drive/store";
-import type { BucketStore } from "@/server/drive/store";
+import type { BucketStore } from "@/server/drive/bucket-store";
+import { StorageError } from "@/server/drive/storage-error";
 
 export type MemoryBucket = BucketStore & {
   buckets: Map<string, Map<string, { bytes: Uint8Array; contentType: string }>>;

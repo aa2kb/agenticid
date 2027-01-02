@@ -3,7 +3,7 @@ import { and, asc, eq, isNull, ne, or } from "void/db";
 
 import { db } from "@/server/database";
 
-import type { BucketStore } from "../drive/store";
+import type { BucketStore } from "../drive/bucket-store";
 import { expiredLease } from "./expired-lease";
 import { removeParts } from "./remove-parts";
 

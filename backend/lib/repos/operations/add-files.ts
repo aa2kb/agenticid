@@ -1,5 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
+import type { Mount } from "../../api/mounted-route";
 import { json } from "../../api/route";
 import { branches } from "../branches";
 import { fileContent } from "../file-content";
@@ -8,7 +9,7 @@ import { readFile } from "../read-file";
 import { fileQuery, filesQuery, repoParam } from "../request-schemas";
 import { branchSchema, fileSchema, filesSchema } from "../schemas";
 import { INVALID, repoRoute, STORAGE } from "./repo-route";
-import type { Mount, RepoApi } from "./repo-route";
+import type { RepoApi } from "./repo-route";
 import { requester } from "./requester";
 
 const branchList = z.object({ branches: z.array(branchSchema) });

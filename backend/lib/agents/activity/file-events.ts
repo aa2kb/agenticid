@@ -3,8 +3,8 @@ import { and, desc, eq } from "void/db";
 
 import { db } from "@/server/database";
 
-import { rolesFor } from "../../drive/drives";
-import type { DriveRow } from "../../drive/drives";
+import type { DriveRow } from "../../drive/access";
+import { rolesFor } from "../../drive/roles-for";
 import type { Caller } from "../../teams/caller";
 import type { ActivityEvent } from "./activity-event";
 import { holdsAdminKey } from "./holds-admin-key";

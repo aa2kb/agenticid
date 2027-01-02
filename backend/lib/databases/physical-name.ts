@@ -1,4 +1,5 @@
-import { base32, uuidBytes } from "../drive/names";
+import { base32 } from "../drive/base32";
+import { uuidBytes } from "../drive/uuid-bytes";
 
 export const D1_NAME_PREFIX = "agenticid-db-";
 

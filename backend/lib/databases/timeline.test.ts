@@ -5,9 +5,10 @@ import { db, eq } from "void/db";
 import type { Who } from "@/server/databases/access";
 import { addComment } from "@/server/databases/add-comment";
 import { addRow } from "@/server/databases/add-row";
+import { editComment } from "@/server/databases/edit-comment";
 import { putGrant } from "@/server/databases/put-grant";
 import { removeComment } from "@/server/databases/remove-comment";
-import { editComment, timeline } from "@/server/databases/timeline";
+import { timeline } from "@/server/databases/timeline";
 import { updateRow } from "@/server/databases/update-row";
 
 import { seedDatabaseTeam } from "../../tests/support/database-team";
@@ -53,23 +54,39 @@ async function seedComment(): Promise<Seeded> {
 
 it("lets only the author edit a comment", async () => {
   const { ann, bob, databaseId, rowId, commentId } = await seedComment();
-  const refused = await refusal(editComment(ann, databaseId, commentId, { body: "x" }));
+  const refused = await refusal(editComment(ann, { databaseId, commentId }, { body: "x" }));
   expect(refused.status).toBe(403);
-  await editComment(bob, databaseId, commentId, { body: "hello again" });
-  const { counts } = await timeline(ann, databaseId, "orders", rowId);
+  await editComment(bob, { databaseId, commentId }, { body: "hello again" });
+  const { counts } = await timeline(ann, { databaseId, table: "orders", row: rowId });
   expect(counts).toEqual({ all: 4, comments: 1, activity: 3 });
-  const comments = await timeline(ann, databaseId, "orders", rowId, { filter: "comments" });
+  const comments = await timeline(
+    ann,
+    { databaseId, table: "orders", row: rowId },
+    { filter: "comments" },
+  );
   expect(comments.entries).toHaveLength(1);
 });
 
 it("records comments and activity, and drops a removed comment", async () => {
   const { ann, databaseId, rowId, commentId } = await seedComment();
   await removeComment(ann, databaseId, commentId);
-  const { counts } = await timeline(ann, databaseId, "orders", rowId);
+  const { counts } = await timeline(ann, { databaseId, table: "orders", row: rowId });
   expect(counts.comments).toBe(0);
   const events = await db
     .select()
     .from(databaseEvents)
     .where(eq(databaseEvents.databaseId, databaseId));
   expect(events.map(({ action }) => action)).toEqual(expect.arrayContaining(ACTIONS));
+});
+
+it("refuses an author who may no longer comment, and an empty text", async () => {
+  const { ann, bob, databaseId, commentId } = await seedComment();
+  const target = { databaseId, commentId };
+  expect(await refusal(editComment(bob, target, { body: " " }))).toMatchObject({ status: 422 });
+  await putGrant(ann, databaseId, {
+    subjectType: "agent",
+    subjectId: bob.agentId,
+    role: "viewer",
+  });
+  expect(await refusal(editComment(bob, target, { body: "x" }))).toMatchObject({ status: 403 });
 });

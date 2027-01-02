@@ -1,6 +1,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 
 import { invalidRequest } from "../api/invalid";
+import type { Mount } from "../api/mounted-route";
 import { ApiProblem } from "../api/problem";
 import type { ApiEnv } from "../api/route";
 import { withSharing } from "../workspace/sharing";
@@ -18,7 +19,6 @@ import {
 import { isFlagOn } from "./is-flag-on";
 import { listDatabases } from "./list-databases";
 import { mountOperation } from "./mount-operation";
-import type { Mount } from "./mount-operation";
 import { navigationPage } from "./navigation-page";
 import { updateDatabase } from "./update-database";
 import { whoOf } from "./who-of";

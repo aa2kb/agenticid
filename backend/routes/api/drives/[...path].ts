@@ -1,7 +1,8 @@
 import { defineHandler } from "void";
 
 import { ApiProblem } from "@/server/api/problem";
-import { consoleActor, consoleDrive } from "@/server/drive/console";
+import { consoleDrive } from "@/server/drive/console";
+import { consoleActor } from "@/server/drive/console-actor";
 import { apiError } from "@/server/errors";
 import { requireUser } from "@/server/guards";
 

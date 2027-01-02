@@ -1,8 +1,8 @@
 import { itemRef } from "@/lib/items/refs";
 
 import { notFound } from "../../api/problem";
-import { can } from "../../drive/drives";
-import { nodeWithDrive } from "../../drive/nodes";
+import { can } from "../../drive/access";
+import { nodeWithDrive } from "../../drive/node-with-drive";
 import { agentSlug } from "../agent-slug";
 import { AREA_CRUMBS } from "../area-crumbs";
 import type { ItemContext } from "../context";

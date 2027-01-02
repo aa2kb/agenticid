@@ -4,7 +4,7 @@ import { and, eq } from "void/db";
 import { db } from "@/server/database";
 
 import { ApiProblem } from "../../api/problem";
-import { editComment } from "../../databases/timeline";
+import { editComment } from "../../databases/edit-comment";
 import type { ItemContext } from "../context";
 import type { RowPlace } from "../row-place";
 import { checkOwnComment } from "./check-own-comment";
@@ -28,7 +28,7 @@ async function editInRow(
   }
   const who = { workspaceId: ctx.workspaceId, agentId: ctx.me.id };
   await checkRowComment(who, row, commentId);
-  return rowComment(await editComment(who, row.databaseId, commentId, { body }));
+  return rowComment(await editComment(who, { databaseId: row.databaseId, commentId }, { body }));
 }
 
 /** Changes the text of the asker's own comment. */

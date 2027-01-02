@@ -1,12 +1,13 @@
 import { z } from "@hono/zod-openapi";
 
+import type { Mount } from "../../api/mounted-route";
 import { json } from "../../api/route";
 import { getCommit } from "../get-commit";
 import { listCommits } from "../list-commits";
 import { commitParam, commitsQuery, repoParam } from "../request-schemas";
 import { commitDetailSchema, commitSchema } from "../schemas";
 import { repoRoute, STORAGE } from "./repo-route";
-import type { Mount, RepoApi } from "./repo-route";
+import type { RepoApi } from "./repo-route";
 import { requester } from "./requester";
 
 const commitPage = z.object({

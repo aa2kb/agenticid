@@ -4,9 +4,9 @@
  * operation has a command in the `agenticid` CLI.
  */
 import { OpenAPIHono } from "@hono/zod-openapi";
-import type { MiddlewareHandler } from "hono";
 
 import { invalidRequest } from "../api/invalid";
+import type { Mount } from "../api/mounted-route";
 import { keyIdentity } from "../api/route";
 import type { ApiEnv } from "../api/route";
 import { addActivity } from "./operations/add-activity";
@@ -16,16 +16,15 @@ import { addRepositories } from "./operations/add-repositories";
 import { addSharing } from "./operations/add-sharing";
 import { addTokens } from "./operations/add-tokens";
 
-export const keyRepoIdentity: MiddlewareHandler<ApiEnv> = keyIdentity;
+export const keyRepoIdentity: Mount["identify"] = keyIdentity;
 
 /** The Repositories API under `prefix`, for the callers that `identify` recognises. Its description lists them in this order. */
 export function repoRoutes(
-  prefix: string,
-  identify: MiddlewareHandler<ApiEnv>,
-  documented: boolean,
+  prefix: Mount["prefix"],
+  identify: Mount["identify"],
 ): OpenAPIHono<ApiEnv> {
   const api = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest });
-  const mount = { prefix, identify, documented };
+  const mount = { prefix, identify };
   addRepositories(api, mount);
   addFiles(api, mount);
   addCommits(api, mount);

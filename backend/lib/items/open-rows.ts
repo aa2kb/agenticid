@@ -17,7 +17,7 @@ export async function openRows(
   rowIds: string[],
 ): Promise<OpenedRows> {
   const { value, agentId } = await viaAgents(ctx, async (who) =>
-    rowsForItems(who, table.databaseId, table.tableKey, rowIds),
+    rowsForItems(who, { databaseId: table.databaseId, table: table.tableKey }, rowIds),
   );
   return { ...value, slug: await agentSlug(ctx.workspaceId, agentId) };
 }

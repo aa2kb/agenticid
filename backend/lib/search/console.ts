@@ -19,7 +19,7 @@ const identify: MiddlewareHandler<ApiEnv> = async (c, next) => {
 };
 
 const app = new OpenAPIHono<ApiEnv>();
-app.route("/", searchRoutes("/api", identify, false, "console"));
+app.route("/", searchRoutes("/api", identify));
 app.notFound(apiNotFound);
 app.onError(onApiError);
 

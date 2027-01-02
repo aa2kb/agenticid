@@ -1,5 +1,5 @@
 import { ApiProblem } from "../api/problem";
-import { cleanName } from "../drive/names";
+import { cleanName } from "../drive/clean-name";
 
 export const DATABASE_NAME_MAX = 80;
 

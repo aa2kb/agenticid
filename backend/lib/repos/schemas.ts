@@ -4,8 +4,10 @@ import { z } from "@hono/zod-openapi";
 import { grantRole, identitySchema, subjectSchema } from "./subject-schemas";
 
 const DESCRIPTION_MAX = 500;
+/** What the platform calls the encoding of text. */
+const { encoding: TEXT_ENCODING } = new TextDecoder();
 /** How a file's content is written in a JSON answer: as it is, or as base64 when it is not text. */
-export const FILE_ENCODINGS = ["utf-8", "base64"] as const;
+export const FILE_ENCODINGS = [TEXT_ENCODING, "base64"] as const;
 
 export const repoSchema = z
   .object({

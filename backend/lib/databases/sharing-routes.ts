@@ -1,11 +1,11 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 
 import { invalidRequest } from "../api/invalid";
+import type { Mount } from "../api/mounted-route";
 import type { ApiEnv } from "../api/route";
 import { candidates } from "./candidates";
 import { listGrants } from "./list-grants";
 import { mountOperation } from "./mount-operation";
-import type { Mount } from "./mount-operation";
 import { putGrant } from "./put-grant";
 import { revokeGrant } from "./revoke-grant";
 import {

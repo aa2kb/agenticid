@@ -1,17 +1,15 @@
 /** The physical bucket name: lossless, R2-compatible, derived only from the two immutable ids. */
 import { describe, expect, it } from "vitest";
 
-import {
-  base32,
-  bytesUuid,
-  cleanName,
-  contentTypeFor,
-  idsFromPhysicalName,
-  logicalKey,
-  physicalBucketName,
-  unbase32,
-  uuidBytes,
-} from "@/server/drive/names";
+import { base32 } from "@/server/drive/base32";
+import { bytesUuid } from "@/server/drive/bytes-uuid";
+import { cleanName } from "@/server/drive/clean-name";
+import { contentTypeFor } from "@/server/drive/content-type-for";
+import { idsFromPhysicalName } from "@/server/drive/ids-from-physical-name";
+import { logicalKey } from "@/server/drive/logical-key";
+import { physicalBucketName } from "@/server/drive/physical-bucket-name";
+import { unbase32 } from "@/server/drive/unbase32";
+import { uuidBytes } from "@/server/drive/uuid-bytes";
 
 const TEAM = "0b1c2d3e-4f50-4162-8374-95a6b7c8d9e0";
 const BUCKET = "f0e1d2c3-b4a5-4968-9788-796a5b4c3d2e";

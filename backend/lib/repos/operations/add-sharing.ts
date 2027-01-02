@@ -1,3 +1,4 @@
+import type { Mount } from "../../api/mounted-route";
 import { json } from "../../api/route";
 import { accessListSchema, candidatesSchema } from "../access-schemas";
 import { listAccess } from "../list-access";
@@ -5,7 +6,7 @@ import { repoParam } from "../request-schemas";
 import { shareCandidates } from "../share-candidates";
 import { addGrantChanges } from "./add-grant-changes";
 import { repoRoute } from "./repo-route";
-import type { Mount, RepoApi } from "./repo-route";
+import type { RepoApi } from "./repo-route";
 import { requester } from "./requester";
 
 function addList(api: RepoApi, mount: Mount): void {

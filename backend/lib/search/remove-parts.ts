@@ -1,6 +1,6 @@
 import type { searchPdfs } from "@schema";
 
-import type { BucketStore } from "../drive/store";
+import type { BucketStore } from "../drive/bucket-store";
 import { sectionKey } from "./section-key";
 
 /** Deletes every text part that was written for a PDF. */

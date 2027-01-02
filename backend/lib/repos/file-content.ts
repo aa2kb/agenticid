@@ -1,5 +1,5 @@
-import { unsatisfiable } from "../drive/deliver";
-import { parseRange } from "../drive/store";
+import { parseRange } from "../drive/parse-range";
+import { unsatisfiable } from "../drive/unsatisfiable";
 import type { Who } from "./model";
 import { openFile } from "./open-file";
 import type { FileQuery } from "./open-file";
