@@ -1,7 +1,7 @@
 import { defineHandler } from "void";
 
-import { isSiteHost } from "@/lib/hosts";
-import { robotsTxt } from "@/lib/seo/feeds";
+import { isSiteHost } from "@/lib/hosts/is-site-host";
+import { robotsTxt } from "@/lib/seo/robots-txt";
 
 /** GET /robots.txt: the apex points crawlers to the sitemap; the app host is not indexed . */
 export const GET = defineHandler((c) =>

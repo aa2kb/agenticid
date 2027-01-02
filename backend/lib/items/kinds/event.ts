@@ -1,7 +1,7 @@
 import { calendarEvents, calendarGuests } from "@schema";
 import { and, eq } from "void/db";
 
-import { itemRef } from "@/lib/items/refs";
+import { itemRef } from "@/lib/items/item-ref";
 import { db } from "@/server/database";
 
 import { notFound } from "../../api/not-found";

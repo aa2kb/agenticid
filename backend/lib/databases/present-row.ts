@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { showValue } from "@/lib/databases/fields";
-import type { Shown } from "@/lib/databases/fields";
+import type { Shown } from "@/lib/databases/field-def";
+import { showValue } from "@/lib/databases/show-value";
 
 import type { TableDef } from "./load-catalog";
 import type { Row } from "./store";

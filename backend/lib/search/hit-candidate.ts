@@ -1,4 +1,4 @@
-import { itemRef } from "@/lib/items/refs";
+import { itemRef } from "@/lib/items/item-ref";
 
 import type { Candidate } from "./candidate";
 import { hitRef } from "./hit-ref";

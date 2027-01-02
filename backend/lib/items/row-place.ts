@@ -1,4 +1,4 @@
-import type { ItemRef } from "@/lib/items/refs";
+import type { ItemRef } from "@/lib/items/item-ref";
 
 export type RowPlace = { databaseId: string; tableKey: string; rowId: string };
 

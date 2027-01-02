@@ -1,7 +1,7 @@
 import { itemComments } from "@schema";
 import { and, eq } from "void/db";
 
-import { parseRef } from "@/lib/items/refs";
+import { parseRef } from "@/lib/items/parse-ref";
 import { db } from "@/server/database";
 
 import { notFound } from "../../api/not-found";

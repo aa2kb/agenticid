@@ -1,4 +1,4 @@
-import { FIELD_TYPES } from "@/lib/databases/fields";
+import { FIELD_TYPES } from "@/lib/databases/field-types";
 
 import { request } from "../../../api/request";
 import { checkPlainName } from "../../../databases/check-plain-name";

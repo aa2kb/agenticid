@@ -1,5 +1,6 @@
-import { poseOf, REST_OPEN } from "@/lib/agent/avatar-motion";
+import { REST_OPEN } from "@/lib/agent/avatar-motion";
 import type { Motion, Pose } from "@/lib/agent/avatar-motion";
+import { poseOf } from "@/lib/agent/pose-of";
 
 import { playOnce } from "./play-once";
 import { roundHundredths } from "./round-hundredths";

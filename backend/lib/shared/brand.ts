@@ -3,9 +3,9 @@ export const PRODUCT_NAME = "AgenticID";
 
 /** Production address. Clerk session tokens must be minted for it (backend/lib/auth-config.ts). */
 export const APP_URL = "https://app.agenticid.cloud";
-/** The landing page, on the apex domain (backend/lib/shared/hosts.ts). */
+/** The landing page, on the apex domain (backend/lib/shared/hosts/). */
 export const SITE_URL = "https://agenticid.cloud";
-/** The developer docs, on the apex (backend/lib/shared/hosts.ts): guides and CLI reference, and the API reference. */
+/** The developer docs, on the apex (backend/lib/shared/hosts/): guides and CLI reference, and the API reference. */
 export const DOCS_URL = `${SITE_URL}/docs`;
 export const API_REFERENCE_URL = `${SITE_URL}/docs/api-reference`;
 /** The two hosts the docs used to have; they now redirect (301) to DOCS_URL and API_REFERENCE_URL. */

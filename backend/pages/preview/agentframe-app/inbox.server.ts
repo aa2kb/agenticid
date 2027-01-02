@@ -1,8 +1,8 @@
 import { defineHandler } from "void";
 import type { InferProps } from "void";
 
-import { sampleInbox } from "@/lib/demo/data";
 import { PREVIEW_CONSOLE } from "@/lib/demo/preview";
+import { sampleInbox } from "@/lib/demo/sample-inbox";
 
 export type Props = InferProps<typeof loader>;
 

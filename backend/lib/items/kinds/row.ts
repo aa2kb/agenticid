@@ -1,5 +1,5 @@
-import { displayValue } from "@/lib/databases/fields";
-import { itemRef } from "@/lib/items/refs";
+import { displayValue } from "@/lib/databases/display-value";
+import { itemRef } from "@/lib/items/item-ref";
 
 import { notFound } from "../../api/not-found";
 import { can } from "../../databases/access";

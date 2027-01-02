@@ -1,9 +1,4 @@
 [
-  {
-    "file": "backend/lib/shared/blog/sections.ts",
-    "rule": "no-control-regex",
-    "reason": "the NUL marks are this function's own placeholders for code"
-  },
   { "file": "frontend/**", "rule": "ignored-files", "reason": "Build output or generated types" },
   {
     "file": "backend/public/**",

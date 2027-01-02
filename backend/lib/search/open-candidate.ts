@@ -1,4 +1,4 @@
-import type { ItemRef } from "@/lib/items/refs";
+import type { ItemRef } from "@/lib/items/item-ref";
 
 import { isMissing } from "../items/is-missing";
 import type { ResolvedItem } from "../items/item";

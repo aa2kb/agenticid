@@ -1,5 +1,5 @@
 import { MAIL_DOMAIN } from "@/lib/brand";
-import { dayOf } from "@/lib/planning/time";
+import { dayOf } from "@/lib/planning/day-of";
 
 import type { EventRow } from "../calendar/event-row";
 import { foldLine } from "./fold-line";

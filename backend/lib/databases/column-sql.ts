@@ -1,10 +1,11 @@
+import type { FieldDef } from "@/lib/databases/field-def";
 /**
  * SQL for the user's tables, built only from validated identifiers (lower case letters, digits, underscores) and bound
  * values. The only values written into SQL text are the defaults and checks of DDL (CREATE/ALTER cannot bind), and those
  * are numbers that passed Number.isSafeInteger or strings with every quote doubled.
  */
-import { SQL_TYPE } from "@/lib/databases/fields";
-import type { FieldDef, FieldType } from "@/lib/databases/fields";
+import { SQL_TYPE } from "@/lib/databases/field-types";
+import type { FieldType } from "@/lib/databases/field-types";
 
 import { ident } from "./ident";
 

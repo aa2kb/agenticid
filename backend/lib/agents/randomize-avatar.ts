@@ -1,4 +1,4 @@
-import { randomAvatar } from "@/lib/agent/avatar";
+import { randomAvatar } from "@/lib/agent/random-avatar";
 
 import type { Caller } from "../teams/caller";
 import { setAvatar } from "./set-avatar";

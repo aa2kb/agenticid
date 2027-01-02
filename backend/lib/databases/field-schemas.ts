@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 
-import { FIELD_TYPES, LIMITS } from "@/lib/databases/fields";
+import { FIELD_TYPES } from "@/lib/databases/field-types";
+import { LIMITS } from "@/lib/databases/limits";
 
 import { flagSchema, valueSchema } from "./schema-parts";
 

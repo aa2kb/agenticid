@@ -1,6 +1,8 @@
+import type { Avatar } from "../agent/avatar";
+
 /** What the console screens show. Live pages fill it from D1 and R2, sample pages from backend/lib/shared/demo/data.ts. */
 export type AgentRef = {
-  avatar?: import("../agent/avatar").Avatar | undefined;
+  avatar?: Avatar | undefined;
   slug: string;
   name: string;
   address: string;

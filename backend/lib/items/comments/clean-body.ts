@@ -1,4 +1,4 @@
-import { COMMENT_MAX } from "@/lib/items/refs";
+import { COMMENT_MAX } from "@/lib/items/comment-limit";
 
 import { ApiProblemError } from "../../api/problem";
 

@@ -1,7 +1,7 @@
 import { messages } from "@schema";
 import { and, asc, eq, or } from "void/db";
 
-import { itemRef } from "@/lib/items/refs";
+import { itemRef } from "@/lib/items/item-ref";
 import { db } from "@/server/database";
 
 import { notFound } from "../../api/not-found";

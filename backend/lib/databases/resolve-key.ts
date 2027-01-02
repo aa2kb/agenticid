@@ -1,5 +1,5 @@
-import { parseFullName } from "@/lib/databases/fields";
-import type { FieldDef } from "@/lib/databases/fields";
+import type { FieldDef } from "@/lib/databases/field-def";
+import { parseFullName } from "@/lib/databases/parse-full-name";
 
 import { invalidInput } from "./invalid-input";
 import type { TableDef } from "./load-catalog";

@@ -1,4 +1,5 @@
-import type { FieldType, Shown } from "@/lib/databases/fields";
+import type { Shown } from "@/lib/databases/field-def";
+import type { FieldType } from "@/lib/databases/field-types";
 
 import type { ApiField } from "./present-field";
 

@@ -1,6 +1,6 @@
 import { expect, it, vi } from "vitest";
 
-import type { DeveloperSite } from "@/lib/hosts";
+import type { DeveloperSite } from "@/lib/hosts/developer-sites";
 
 import { serveSite } from "./serve-site";
 

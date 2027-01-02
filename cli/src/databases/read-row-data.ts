@@ -1,4 +1,4 @@
-import { parseFullName } from "@/lib/databases/fields";
+import { parseFullName } from "@/lib/databases/parse-full-name";
 
 import { readList } from "../flags/read-list";
 import { usageError } from "../flags/usage-error";

@@ -1,11 +1,14 @@
+import { KIND_LABEL } from "@/lib/items/item-kinds";
 /**
  * Opens an item by its ref: its title, details, current parent and breadcrumbs, and what the asker may do with its
  * discussion. Every kind goes through the access check its own area already has; a missing item and an item the asker may
  * not open give the same 404, and the answer names no parent the asker cannot open. The parent is read from today's data,
  * so a rename or a move never breaks a link.
  */
-import { itemPath, itemUrl, KIND_LABEL, refString } from "@/lib/items/refs";
-import type { ItemRef } from "@/lib/items/refs";
+import { itemPath } from "@/lib/items/item-path";
+import type { ItemRef } from "@/lib/items/item-ref";
+import { itemUrl } from "@/lib/items/item-url";
+import { refString } from "@/lib/items/ref-string";
 
 import { notFound } from "../api/not-found";
 import { canonicalRef } from "./canonical-ref";

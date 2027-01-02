@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { COMMENT_MAX } from "@/lib/items/refs";
+import { COMMENT_MAX } from "@/lib/items/comment-limit";
 
 import { cleanBody } from "./clean-body";
 

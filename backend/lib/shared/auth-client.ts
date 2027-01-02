@@ -1,12 +1,15 @@
 /**
  * Auth for the web app, backed by Clerk. Pages use only this object, so tests swap it in one place
- * (src/test/auth-mock.ts). Account features (name change, email change, devices) go here too when needed.
+ * (backend/tests/support/auth-mock.ts). Account features (name change, email change, devices) go here too when needed.
  */
 import { useAuth, useClerk, useUser } from "@clerk/react";
 import { useEffect, useState } from "react";
 
-import { clerk } from "./clerk";
-import * as signIn from "./clerk-sign-in";
+import { loadClerk } from "@/lib/sign-in/load-clerk";
+import { resendCode } from "@/lib/sign-in/resend-code";
+import { saveName } from "@/lib/sign-in/save-name";
+import { sendCode } from "@/lib/sign-in/send-code";
+import { verifyCode } from "@/lib/sign-in/verify-code";
 
 export type SessionUser = {
   id: string;
@@ -21,7 +24,7 @@ export type SessionState = {
 
 /** Signed in, and first and last name are known. */
 export function hasProfile(user: SessionUser | null | undefined): boolean {
-  return Boolean(user?.firstName?.trim() && user?.lastName?.trim());
+  return [user?.firstName, user?.lastName].every((name) => Boolean(name?.trim()));
 }
 
 /** Clerk's session and user, in the shape the pages read. */
@@ -75,23 +78,21 @@ export const authClient = {
   useSession,
   useAccount,
   useStatus,
-  signIn: {
-    sendCode: signIn.sendCode,
-    resendCode: signIn.resendCode,
-    verifyCode: signIn.verifyCode,
-    saveName: signIn.saveName,
+  signIn: { sendCode, resendCode, verifyCode, saveName },
+  /** Ends the session on this device. */
+  signOut: async (): Promise<void> => {
+    const instance = await loadClerk();
+    await instance.signOut(() => {
+      // With a callback Clerk does not redirect: the page load that follows is ours (shared/hooks/use-sign-out.ts).
+    });
   },
-  /** The empty callback stops Clerk's own redirect: the page load that follows is ours (shared/hooks/use-sign-out.ts). */
-  signOut: async () => (await clerk()).signOut(() => undefined),
   /**
    * Makes this Clerk Organization the session's active one (the next page load shows its workspace). setActive tells
    * Clerk's server only while the window has focus; without touch() the next page load would go back to no team.
    */
-  openOrganization: async (orgId: string) => {
-    const instance = await clerk();
+  openOrganization: async (orgId: string): Promise<void> => {
+    const instance = await loadClerk();
     await instance.setActive({ organization: orgId });
     await instance.session?.touch();
   },
 };
-
-export type { SignInMode } from "./clerk-sign-in";

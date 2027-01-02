@@ -1,5 +1,5 @@
-import { SQL_TYPE } from "@/lib/databases/fields";
-import type { FieldDef } from "@/lib/databases/fields";
+import type { FieldDef } from "@/lib/databases/field-def";
+import { SQL_TYPE } from "@/lib/databases/field-types";
 
 import { fieldDifference } from "./field-difference";
 import { ident } from "./ident";

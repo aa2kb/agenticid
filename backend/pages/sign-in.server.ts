@@ -1,7 +1,8 @@
 import { defineHandler } from "void";
 import type { InferProps } from "void";
 
-import { emailFromSearch, redirectFromSearch } from "@/lib/auth-links";
+import { emailFromSearch } from "@/lib/sign-in/email-from-search";
+import { redirectFromSearch } from "@/lib/sign-in/redirect-from-search";
 import { redirectTo } from "@/server/answers/redirect-to";
 import "@/server/context";
 

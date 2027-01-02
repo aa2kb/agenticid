@@ -1,5 +1,5 @@
-import { showValue } from "@/lib/databases/fields";
-import type { Shown } from "@/lib/databases/fields";
+import type { Shown } from "@/lib/databases/field-def";
+import { showValue } from "@/lib/databases/show-value";
 
 import type { FieldValue } from "./read-values";
 import type { Row } from "./store";

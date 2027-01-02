@@ -1,5 +1,7 @@
-import { LIMITS, checkBareName, labelFromName } from "@/lib/databases/fields";
-import type { FieldDef } from "@/lib/databases/fields";
+import { checkBareName } from "@/lib/databases/check-bare-name";
+import type { FieldDef } from "@/lib/databases/field-def";
+import { labelFromName } from "@/lib/databases/label-from-name";
+import { LIMITS } from "@/lib/databases/limits";
 
 import { ApiProblemError } from "../api/problem";
 import type { Who } from "./access";

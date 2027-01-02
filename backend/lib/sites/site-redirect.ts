@@ -1,5 +1,6 @@
-import { SITES_PREFIX, siteBasePath } from "@/lib/hosts";
-import type { DeveloperSite } from "@/lib/hosts";
+import { SITES_PREFIX } from "@/lib/hosts/developer-sites";
+import type { DeveloperSite } from "@/lib/hosts/developer-sites";
+import { siteBasePath } from "@/lib/hosts/site-base-path";
 
 /**
  * A redirect between the static files, as the visitor may see it: to the same site's path under its base path on the apex,

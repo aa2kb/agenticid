@@ -1,5 +1,6 @@
 import { SIGN_OUT_PATH } from "@/lib/brand";
-import { isRetiredAppPath, isSiteHost } from "@/lib/hosts";
+import { isSiteHost } from "@/lib/hosts/is-site-host";
+import { isRetiredAppPath } from "@/lib/is-retired-app-path";
 
 const PATHS: ReadonlySet<string> = new Set(["/api/webhooks/clerk", "/mcp", SIGN_OUT_PATH]);
 

@@ -1,8 +1,9 @@
+import { displayName } from "@/lib/agent/display-name";
 /**
  * A workspace admin adds an agent from the console. The workspace is the session's own organization, never the
  * request's; the write is the same one the agent API uses (agent, mailbox and audit entry together).
  */
-import { AGENT_LIMIT, displayName } from "@/lib/agent/rules";
+import { AGENT_LIMIT } from "@/lib/agent/rules";
 import type { AgentRef } from "@/lib/console/types";
 
 import { ApiProblemError } from "../api/problem";

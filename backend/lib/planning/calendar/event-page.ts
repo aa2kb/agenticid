@@ -2,7 +2,7 @@ import { calendarEvents } from "@schema";
 import { and, asc, eq, gt, lt, ne, or } from "void/db";
 import type { SQL } from "void/db";
 
-import { isoLocal } from "@/lib/planning/time";
+import { isoLocal } from "@/lib/planning/iso-local";
 import { db } from "@/server/database";
 
 import type { Caller } from "../../teams/caller";

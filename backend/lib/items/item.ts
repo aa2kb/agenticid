@@ -1,5 +1,5 @@
 /** What opening an item answers: its title, details, parent and breadcrumbs, and what the asker may do with its discussion. */
-import type { ItemKind } from "@/lib/items/refs";
+import type { ItemKind } from "@/lib/items/item-kinds";
 
 export type Crumb = { label: string; path: string; ref: string | null };
 export type Detail = { label: string; value: string };

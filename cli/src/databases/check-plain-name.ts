@@ -1,4 +1,4 @@
-import { checkBareName } from "@/lib/databases/fields";
+import { checkBareName } from "@/lib/databases/check-bare-name";
 
 import { CliError, EXIT } from "../types";
 

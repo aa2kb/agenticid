@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
-import { LIMITS } from "@/lib/databases/fields";
+import { LIMITS } from "@/lib/databases/limits";
 
 export const timelineQuery = z.object({
   filter: z.enum(["all", "comments", "activity"]).optional(),

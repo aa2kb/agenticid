@@ -9,7 +9,7 @@ export default defineConfig({
     meta: [
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { name: "theme-color", content: "#0a0a0a" },
-      // Not indexed unless a public page says otherwise: its head() sets "index, follow" (backend/lib/shared/seo/head.ts, docs/features/seo-and-blog.md).
+      // Not indexed unless a public page says otherwise: its head() sets "index, follow" (backend/lib/shared/seo/page-head.ts, docs/features/seo-and-blog.md).
       { name: "robots", content: "noindex, nofollow" },
     ],
     link: [

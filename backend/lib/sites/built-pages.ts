@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { SITES_PREFIX } from "@/lib/hosts";
-import type { SitemapEntry } from "@/lib/seo/feeds";
+import { SITES_PREFIX } from "@/lib/hosts/developer-sites";
+import type { SitemapEntry } from "@/lib/seo/sitemap-entries";
 
 import type { StaticAssets } from "./static-assets";
 

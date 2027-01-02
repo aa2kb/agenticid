@@ -1,5 +1,7 @@
-import { isColor, isEyes, isShape } from "@/lib/agent/avatar";
 import type { Avatar } from "@/lib/agent/avatar";
+import { isColor } from "@/lib/agent/is-color";
+import { isEyes } from "@/lib/agent/is-eyes";
+import { isShape } from "@/lib/agent/is-shape";
 
 import type { AgentRow } from "./select-agents";
 

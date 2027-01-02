@@ -1,12 +1,8 @@
-import {
-  AVATAR_COLORS,
-  AVATAR_EYES,
-  AVATAR_SHAPES,
-  isColor,
-  isEyes,
-  isShape,
-} from "@/lib/agent/avatar";
+import { AVATAR_COLORS, AVATAR_EYES, AVATAR_SHAPES } from "@/lib/agent/avatar";
 import type { Avatar } from "@/lib/agent/avatar";
+import { isColor } from "@/lib/agent/is-color";
+import { isEyes } from "@/lib/agent/is-eyes";
+import { isShape } from "@/lib/agent/is-shape";
 
 /** The names of a look as stored or asked for, before they are checked. */
 export type AvatarNames = { shape?: string; eyes?: string; color?: string };

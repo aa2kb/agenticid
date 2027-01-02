@@ -1,4 +1,4 @@
-import type { ItemKind } from "@/lib/items/refs";
+import type { ItemKind } from "@/lib/items/item-kinds";
 
 /** Where one search looks. */
 export type Scope = {

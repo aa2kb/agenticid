@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { LIMITS } from "@/lib/databases/fields";
+import { LIMITS } from "@/lib/databases/limits";
 
 import { timeCursor } from "../api/time-cursor";
 import type { Ready } from "./ready";

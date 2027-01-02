@@ -1,4 +1,4 @@
-import { refString } from "@/lib/items/refs";
+import { refString } from "@/lib/items/ref-string";
 
 import type { Candidate } from "./candidate";
 import { MAX_WINDOW } from "./types";

@@ -1,5 +1,6 @@
-import { parseValue, showValue } from "@/lib/databases/fields";
-import type { FieldDef, Shown } from "@/lib/databases/fields";
+import type { FieldDef, Shown } from "@/lib/databases/field-def";
+import { parseValue } from "@/lib/databases/parse-value";
+import { showValue } from "@/lib/databases/show-value";
 
 import { convertValue } from "./convert-value";
 import type { Impact } from "./field-change";

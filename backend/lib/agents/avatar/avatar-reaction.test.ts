@@ -1,6 +1,9 @@
 import { expect, it } from "vitest";
 
-import { MOTION_SEEDS, motionMs, poseOf, seedAt } from "@/lib/agent/avatar-motion";
+import { MOTION_SEEDS } from "@/lib/agent/avatar-motion";
+import { motionMs } from "@/lib/agent/motion-ms";
+import { poseOf } from "@/lib/agent/pose-of";
+import { seedAt } from "@/lib/agent/seed-at";
 
 import { avatarSvg } from "./avatar-svg";
 

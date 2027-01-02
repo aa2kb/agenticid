@@ -1,7 +1,8 @@
 import { defineHandler } from "void";
 
 import { posts } from "@/lib/blog/posts";
-import { sitemapEntries, sitemapXml } from "@/lib/seo/feeds";
+import { sitemapEntries } from "@/lib/seo/sitemap-entries";
+import { sitemapXml } from "@/lib/seo/sitemap-xml";
 import { builtPages } from "@/server/sites/built-pages";
 
 /** GET /sitemap.xml on the apex: the landing site, blog posts and developer docs with their last change dates . */

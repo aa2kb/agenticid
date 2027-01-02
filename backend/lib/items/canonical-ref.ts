@@ -1,5 +1,5 @@
-import { itemRef } from "@/lib/items/refs";
-import type { ItemRef } from "@/lib/items/refs";
+import { itemRef } from "@/lib/items/item-ref";
+import type { ItemRef } from "@/lib/items/item-ref";
 
 import { nullWhenRefused } from "../api/null-when-refused";
 import { agentRowFor } from "./agent-row";

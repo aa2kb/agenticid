@@ -1,5 +1,6 @@
-import { isItemKind, itemRef } from "@/lib/items/refs";
-import type { ItemRef } from "@/lib/items/refs";
+import { isItemKind } from "@/lib/items/is-item-kind";
+import { itemRef } from "@/lib/items/item-ref";
+import type { ItemRef } from "@/lib/items/item-ref";
 
 import type { IndexRow } from "./index-row";
 import type { RawHit } from "./types";

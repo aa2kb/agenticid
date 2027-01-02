@@ -5,7 +5,7 @@ import {
 } from "@schema";
 import { eq } from "void/db";
 
-import { slugError } from "@/lib/workspace/rules";
+import { slugError } from "@/lib/workspace/slug-error";
 import { db } from "@/server/database";
 
 /** Whether a workspace could take an address, and if not, why. */

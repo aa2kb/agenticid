@@ -1,5 +1,6 @@
-import { itemPath, refString } from "@/lib/items/refs";
-import type { ItemRef } from "@/lib/items/refs";
+import { itemPath } from "@/lib/items/item-path";
+import type { ItemRef } from "@/lib/items/item-ref";
+import { refString } from "@/lib/items/ref-string";
 
 import type { Crumb } from "./item";
 

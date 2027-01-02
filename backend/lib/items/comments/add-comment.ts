@@ -1,6 +1,6 @@
 import { itemComments } from "@schema";
 
-import type { ItemRef } from "@/lib/items/refs";
+import type { ItemRef } from "@/lib/items/item-ref";
 import { db } from "@/server/database";
 
 import { ApiProblemError } from "../../api/problem";

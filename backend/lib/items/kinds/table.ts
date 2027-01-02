@@ -1,4 +1,4 @@
-import { itemRef } from "@/lib/items/refs";
+import { itemRef } from "@/lib/items/item-ref";
 
 import { can } from "../../databases/access";
 import { databaseInfo } from "../../databases/database-info";

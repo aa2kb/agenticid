@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import { db } from "void/db";
 
 import names from "@/lib/workspace/blocklist.json";
-import { reservedSlug, slugError } from "@/lib/workspace/rules";
+import { reservedSlug } from "@/lib/workspace/reserved-slug";
+import { slugError } from "@/lib/workspace/slug-error";
 
 import { request, TEST_ORIGIN } from "../../../support/app";
 import { signIn, testEnv } from "../../../support/clerk";

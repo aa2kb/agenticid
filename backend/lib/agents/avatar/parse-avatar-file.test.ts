@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { avatarSrc } from "@/lib/agent/avatar";
+import { avatarSrc } from "@/lib/agent/avatar-src";
 
 import { parseAvatarFile } from "./parse-avatar-file";
 

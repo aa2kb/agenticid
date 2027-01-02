@@ -1,7 +1,7 @@
 import { agentTeamInvitations, agentTeams } from "@schema";
 import { eq } from "void/db";
 
-import { DAY_MS } from "@/lib/planning/time";
+import { DAY_MS } from "@/lib/planning/time-zone";
 import { INVITATION_DAYS } from "@/lib/teams/rules";
 import { db } from "@/server/database";
 

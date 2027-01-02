@@ -1,5 +1,6 @@
-import { showDecimal } from "@/lib/databases/fields";
-import type { FieldDef, FieldType, Settings, Shown } from "@/lib/databases/fields";
+import type { FieldDef, Settings, Shown } from "@/lib/databases/field-def";
+import type { FieldType } from "@/lib/databases/field-types";
+import { showDecimal } from "@/lib/databases/show-decimal";
 
 export type ApiField = {
   id: string;

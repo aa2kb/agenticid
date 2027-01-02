@@ -1,4 +1,4 @@
-import { dayOf } from "@/lib/console/stats";
+import { dayOf } from "@/lib/console/day-of";
 
 import { listAudit } from "../../audit";
 import { ACTIVITY_LIMIT } from "../../home";

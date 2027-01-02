@@ -1,7 +1,7 @@
 import { driveNodes } from "@schema";
 import { and, desc, eq, ilike, inArray } from "void/db";
 
-import { itemRef } from "@/lib/items/refs";
+import { itemRef } from "@/lib/items/item-ref";
 import { db } from "@/server/database";
 
 import type { Candidate } from "./candidate";

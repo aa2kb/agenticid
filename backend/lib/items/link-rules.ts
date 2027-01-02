@@ -1,7 +1,9 @@
 import { APP_URL } from "@/lib/brand";
 import { isRecord } from "@/lib/is-record";
-import { itemRef, itemUrl, refString } from "@/lib/items/refs";
-import type { ItemKind } from "@/lib/items/refs";
+import type { ItemKind } from "@/lib/items/item-kinds";
+import { itemRef } from "@/lib/items/item-ref";
+import { itemUrl } from "@/lib/items/item-url";
+import { refString } from "@/lib/items/ref-string";
 
 import type { Area } from "./item";
 

@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 
-import { isAppHost, isRetiredAppPath } from "@/lib/hosts";
+import { isAppHost } from "@/lib/hosts/is-app-host";
+import { isRetiredAppPath } from "@/lib/is-retired-app-path";
 
 import { isRedirect } from "./is-redirect";
 import { replaceResponse } from "./replace-response";

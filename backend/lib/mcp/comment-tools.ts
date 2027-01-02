@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
-import { COMMENT_MAX } from "@/lib/items/refs";
+import { COMMENT_MAX } from "@/lib/items/comment-limit";
 
 import { addComment } from "../items/comments/add-comment";
 import { deleteComment } from "../items/comments/delete-comment";

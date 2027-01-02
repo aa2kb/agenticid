@@ -1,4 +1,4 @@
-import { parseInstant } from "@/lib/planning/time";
+import { parseInstant } from "@/lib/planning/parse-instant";
 
 import { invalidField } from "../invalid-field";
 import type { EventTimes } from "./event-row";

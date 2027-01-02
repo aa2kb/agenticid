@@ -1,7 +1,7 @@
 import { defineHandler, defineHead } from "void";
 import type { InferProps } from "void";
 
-import { isSiteHost } from "@/lib/hosts";
+import { isSiteHost } from "@/lib/hosts/is-site-host";
 import { notFoundHead } from "@/lib/seo/pages";
 import { redirectTo } from "@/server/answers/redirect-to";
 import { homePage } from "@/server/console/home-page";

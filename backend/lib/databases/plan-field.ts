@@ -1,5 +1,9 @@
-import { checkBareName, cleanSettings, fullName, labelFromName } from "@/lib/databases/fields";
-import type { FieldDef, FieldType, Settings, Shown } from "@/lib/databases/fields";
+import { checkBareName } from "@/lib/databases/check-bare-name";
+import { cleanSettings } from "@/lib/databases/clean-settings";
+import type { FieldDef, Settings, Shown } from "@/lib/databases/field-def";
+import type { FieldType } from "@/lib/databases/field-types";
+import { fullName } from "@/lib/databases/full-name";
+import { labelFromName } from "@/lib/databases/label-from-name";
 
 import { ApiProblemError } from "../api/problem";
 import { cleanDefault } from "./clean-default";

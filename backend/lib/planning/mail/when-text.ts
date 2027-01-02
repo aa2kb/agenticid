@@ -1,4 +1,5 @@
-import { OFFSET_LABEL, TIME_ZONE, dayOf } from "@/lib/planning/time";
+import { dayOf } from "@/lib/planning/day-of";
+import { OFFSET_LABEL, TIME_ZONE } from "@/lib/planning/time-zone";
 
 import type { EventRow } from "../calendar/event-row";
 import { lastDay } from "../last-day";

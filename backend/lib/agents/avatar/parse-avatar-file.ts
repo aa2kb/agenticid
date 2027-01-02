@@ -1,5 +1,7 @@
-import { isColor, isEyes, isShape } from "@/lib/agent/avatar";
 import type { Avatar } from "@/lib/agent/avatar";
+import { isColor } from "@/lib/agent/is-color";
+import { isEyes } from "@/lib/agent/is-eyes";
+import { isShape } from "@/lib/agent/is-shape";
 
 /** `round-emerald-oval.svg` → the look it names, or null. */
 export function parseAvatarFile(file: string): Avatar | null {

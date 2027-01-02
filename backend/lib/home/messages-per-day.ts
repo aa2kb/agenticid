@@ -1,7 +1,8 @@
 import { messages } from "@schema";
 import { and, count, eq, gte, sql } from "void/db";
 
-import { CHART_DAYS, DAY_MS, dailySeries } from "@/lib/console/stats";
+import { dailySeries } from "@/lib/console/daily-series";
+import { CHART_DAYS, DAY_MS } from "@/lib/console/stats";
 import { db } from "@/server/database";
 
 import { firstDay } from "./first-day";

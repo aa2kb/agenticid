@@ -1,4 +1,4 @@
-import { DAY_MS } from "@/lib/planning/time";
+import { DAY_MS } from "@/lib/planning/time-zone";
 
 import { invalidField } from "../invalid-field";
 import { allDayTimes } from "./all-day-times";

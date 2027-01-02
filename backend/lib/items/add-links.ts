@@ -1,5 +1,5 @@
 import { isRecord } from "@/lib/is-record";
-import { itemUrl } from "@/lib/items/refs";
+import { itemUrl } from "@/lib/items/item-url";
 
 import { LINK_RULES } from "./link-rules";
 import type { ItemLink } from "./link-rules";

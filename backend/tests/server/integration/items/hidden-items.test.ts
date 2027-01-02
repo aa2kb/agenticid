@@ -2,7 +2,7 @@
 import "./setup";
 import { expect, it } from "vitest";
 
-import { ITEM_KIND_LIST } from "@/lib/items/refs";
+import { ITEM_KIND_LIST } from "@/lib/items/item-kinds";
 
 import { api, seedWorld } from "../../../support/teams-world";
 import type { Person } from "../../../support/teams-world";

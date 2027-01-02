@@ -1,7 +1,9 @@
 /** Body of POST /api/agents, checked with the same rules as the form. */
 import { z } from "zod";
 
-import { agentSlugError, firstNameError, lastNameError } from "@/lib/agent/rules";
+import { agentSlugError } from "@/lib/agent/agent-slug-error";
+import { firstNameError } from "@/lib/agent/first-name-error";
+import { lastNameError } from "@/lib/agent/last-name-error";
 
 import { avatarInput } from "../api/schemas";
 

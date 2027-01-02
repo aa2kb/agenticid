@@ -1,5 +1,5 @@
-import { SITES_PREFIX } from "@/lib/hosts";
-import type { DeveloperSite } from "@/lib/hosts";
+import { SITES_PREFIX } from "@/lib/hosts/developer-sites";
+import type { DeveloperSite } from "@/lib/hosts/developer-sites";
 
 import type { StaticAssets } from "./static-assets";
 

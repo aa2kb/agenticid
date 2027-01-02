@@ -1,7 +1,9 @@
-/** Sends each production host to what it serves, before Clerk looks at the request (backend/lib/shared/hosts.ts). */
+/** Sends each production host to what it serves, before Clerk looks at the request (backend/lib/shared/hosts/host-redirect.ts). */
 import { defineMiddleware } from "void";
 
-import { developerSite, hostRedirect, SITES_PREFIX } from "@/lib/hosts";
+import { developerSite } from "@/lib/hosts/developer-site";
+import { SITES_PREFIX } from "@/lib/hosts/developer-sites";
+import { hostRedirect } from "@/lib/hosts/host-redirect";
 import { finishAnswer } from "@/server/answers/finish-answer";
 import { replaceResponse } from "@/server/answers/replace-response";
 import { readOnly } from "@/server/cutover";

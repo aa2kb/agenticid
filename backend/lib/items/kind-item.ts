@@ -1,4 +1,5 @@
-import type { ItemKind, ItemRef } from "@/lib/items/refs";
+import type { ItemKind } from "@/lib/items/item-kinds";
+import type { ItemRef } from "@/lib/items/item-ref";
 
 import type { ItemContext } from "./context";
 import type { KindItem } from "./item";

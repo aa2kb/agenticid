@@ -1,4 +1,5 @@
-import { dailySeries, dayOf } from "@/lib/console/stats";
+import { dailySeries } from "@/lib/console/daily-series";
+import { dayOf } from "@/lib/console/day-of";
 import type { HomeStats } from "@/lib/console/types";
 
 import { listAudit } from "./audit";

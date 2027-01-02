@@ -1,4 +1,4 @@
-import type { ItemRef } from "@/lib/items/refs";
+import type { ItemRef } from "@/lib/items/item-ref";
 
 import type { IndexRow } from "./index-row";
 import type { PdfRange } from "./section-key";

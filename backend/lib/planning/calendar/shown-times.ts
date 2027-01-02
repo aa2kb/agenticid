@@ -1,4 +1,5 @@
-import { dayOf, isoLocal } from "@/lib/planning/time";
+import { dayOf } from "@/lib/planning/day-of";
+import { isoLocal } from "@/lib/planning/iso-local";
 
 import { lastDay } from "../last-day";
 import type { EventTimes } from "./event-row";

@@ -8151,7 +8151,7 @@ var databasesCreate = {
   }
 };
 
-// backend/lib/shared/databases/fields.ts
+// backend/lib/shared/databases/field-types.ts
 var FIELD_TYPES = [
   "short_text",
   "long_text",
@@ -8182,9 +8182,11 @@ var SUFFIX = {
   person: "person",
   relation: "relation"
 };
-var SUFFIX_TO_TYPE = new Map(
-  Object.entries(SUFFIX).map(([type, suffix]) => [suffix, type])
-);
+
+// backend/lib/shared/databases/field-problem.ts
+var fieldProblem = (message) => ({ ok: false, message });
+
+// backend/lib/shared/databases/limits.ts
 var LIMITS = {
   /** D1 allows 100 columns per table. */
   maxColumns: 100,
@@ -8204,32 +8206,26 @@ var LIMITS = {
   /** One D1 database holds up to 10 GB on Workers Paid. */
   capacityBytes: 10 * 1024 ** 3
 };
+
+// backend/lib/shared/databases/check-bare-name.ts
 var BARE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$/;
-var FULL = /^([a-z][a-z0-9]*(?:_[a-z0-9]+)*)__([a-z]+)$/;
 function checkBareName(raw, what = "name") {
-  if (typeof raw !== "string" || !raw) return { ok: false, message: `Give the ${what}` };
+  if (typeof raw !== "string" || !raw) return fieldProblem(`Give the ${what}`);
   if (raw.includes("__")) {
-    return {
-      ok: false,
-      message: `The ${what} "${raw}" contains "__", which is reserved. Give the bare ${what} and the type separately; the column becomes ${what === "name" ? "<name>__<type>" : "that name"}`
-    };
+    const column = what === "name" ? "<name>__<type>" : "that name";
+    return fieldProblem(
+      `The ${what} "${raw}" contains "__", which is reserved. Give the bare ${what} and the type separately; the column becomes ${column}`
+    );
   }
   if (raw.length > LIMITS.nameMax) {
-    return { ok: false, message: `The ${what} can have up to ${LIMITS.nameMax} characters` };
+    return fieldProblem(`The ${what} can have up to ${LIMITS.nameMax} characters`);
   }
   if (!BARE.test(raw)) {
-    return {
-      ok: false,
-      message: `The ${what} "${raw}" must use lower case letters, digits and single underscores, and start with a letter`
-    };
+    return fieldProblem(
+      `The ${what} "${raw}" must use lower case letters, digits and single underscores, and start with a letter`
+    );
   }
   return { ok: true, name: raw };
-}
-function parseFullName(key) {
-  const match = FULL.exec(key);
-  if (!match) return null;
-  const type = SUFFIX_TO_TYPE.get(match[2]);
-  return type ? { name: match[1], type } : null;
 }
 
 // cli/src/databases/check-plain-name.ts
@@ -8915,6 +8911,17 @@ function describeRow({ id, version, archivedAt, data }) {
   return `${id}  (version ${version}${state})
 ${values.join("\n")}
 `;
+}
+
+// backend/lib/shared/databases/parse-full-name.ts
+var FULL = /^([a-z][a-z0-9]*(?:_[a-z0-9]+)*)__([a-z]+)$/;
+var SUFFIX_TO_TYPE = new Map(
+  FIELD_TYPES.map((type) => [SUFFIX[type], type])
+);
+function parseFullName(key) {
+  const [, name = "", suffix = ""] = FULL.exec(key) ?? [];
+  const type = SUFFIX_TO_TYPE.get(suffix);
+  return type ? { name, type } : null;
 }
 
 // cli/src/databases/read-row-data.ts

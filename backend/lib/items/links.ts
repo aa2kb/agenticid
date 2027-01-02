@@ -8,7 +8,7 @@ import type { Context } from "hono";
 import { createMiddleware } from "hono/factory";
 
 import { isRecord } from "@/lib/is-record";
-import { ITEM_PATH } from "@/lib/items/refs";
+import { ITEM_PATH } from "@/lib/items/item-path";
 
 import type { ApiEnv } from "../api/route";
 import { jsonBody } from "../json-body";

@@ -1,8 +1,8 @@
 import { agents, agentTeamMembers, mailboxes } from "@schema";
 import type { SQL, SQLWrapper } from "void/db";
 
-import { randomAvatar } from "@/lib/agent/avatar";
 import type { Avatar } from "@/lib/agent/avatar";
+import { randomAvatar } from "@/lib/agent/random-avatar";
 import { db } from "@/server/database";
 
 import type { AgentInput } from "../api/schemas";

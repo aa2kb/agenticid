@@ -5,8 +5,9 @@
  */
 import { z } from "zod";
 
-import { FIELD_TYPES, fullName } from "@/lib/databases/fields";
-import type { FieldDef } from "@/lib/databases/fields";
+import type { FieldDef } from "@/lib/databases/field-def";
+import { FIELD_TYPES } from "@/lib/databases/field-types";
+import { fullName } from "@/lib/databases/full-name";
 
 import type { Ready } from "./ready";
 import type { Row } from "./store";

@@ -1,5 +1,6 @@
-import { parseValue, showValue } from "@/lib/databases/fields";
-import type { FieldDef, Shown, Stored } from "@/lib/databases/fields";
+import type { FieldDef, Shown, Stored } from "@/lib/databases/field-def";
+import { parseValue } from "@/lib/databases/parse-value";
+import { showValue } from "@/lib/databases/show-value";
 
 import { invalidInput } from "./invalid-input";
 import type { TableDef } from "./load-catalog";

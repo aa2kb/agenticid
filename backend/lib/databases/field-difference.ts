@@ -1,4 +1,4 @@
-import type { FieldDef } from "@/lib/databases/fields";
+import type { FieldDef } from "@/lib/databases/field-def";
 
 export type FieldDifference = {
   type: boolean;

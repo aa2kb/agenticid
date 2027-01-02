@@ -4,7 +4,8 @@ import { useSyncExternalStore } from "react";
 import { aroundEach, vi } from "vitest";
 
 import type * as authClientModule from "@/lib/auth-client";
-import type { SessionState, SessionUser, SignInMode, SignInStatus } from "@/lib/auth-client";
+import type { SessionState, SessionUser, SignInStatus } from "@/lib/auth-client";
+import type { SignInMode } from "@/lib/sign-in/sign-in-types";
 
 type State = { user: SessionUser | null; pending: boolean; status: SignInStatus };
 

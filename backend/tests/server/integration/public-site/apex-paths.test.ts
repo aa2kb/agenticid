@@ -3,13 +3,14 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { APP_SECTIONS, hostRedirect } from "@/lib/hosts";
+import { APP_SECTIONS } from "@/lib/hosts/app-sections";
+import { hostRedirect } from "@/lib/hosts/host-redirect";
 
 /**
  * The apex serves the landing site (the landing Worker's pages, LANDING) and answers an unknown path with a real 404; a path in an app
  * section goes to the app host. So every top-level page or route folder must be a landing page, an app section, or a file
  * with an extension: a new top-level page that is none of these would be a public page nobody listed (or an app page the apex
- * would 404). This test fails until the new page is placed in one of them (backend/lib/shared/hosts.ts).
+ * would 404). This test fails until the new page is placed in one of them (backend/lib/shared/hosts/).
  */
 const LANDING = ["about", "notes", "blog"];
 const NOT_PAGES: ReadonlySet<string> = new Set(["layout", "_not-found", "index"]);
@@ -24,7 +25,7 @@ describe("apex paths", () => {
     for (const name of new Set([...top("pages"), ...top("routes")])) {
       expect(
         LANDING.includes(name) || APP_SECTIONS.includes(name),
-        `/${name} is neither a landing page nor an app section (backend/lib/shared/hosts.ts)`,
+        `/${name} is neither a landing page nor an app section (backend/lib/shared/hosts/)`,
       ).toBe(true);
     }
   });

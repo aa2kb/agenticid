@@ -6,7 +6,7 @@ import { auditLog, workspaces } from "@schema";
 import type { User } from "@schema";
 
 import { MAIL_DOMAIN } from "@/lib/brand";
-import { WORKSPACE_LIMIT_MESSAGE } from "@/lib/workspace/rules";
+import { WORKSPACE_LIMIT_MESSAGE } from "@/lib/workspace/limits";
 import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 

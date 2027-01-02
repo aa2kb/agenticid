@@ -1,7 +1,8 @@
 /** The item links and comments API's shapes, declared once: validation and the OpenAPI description come from these. */
 import { z } from "@hono/zod-openapi";
 
-import { COMMENT_MAX, ITEM_KIND_LIST } from "@/lib/items/refs";
+import { COMMENT_MAX } from "@/lib/items/comment-limit";
+import { ITEM_KIND_LIST } from "@/lib/items/item-kinds";
 
 /** Longer than any ref or permanent link. */
 const REF_MAX = 600;

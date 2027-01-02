@@ -6,7 +6,7 @@
 import { itemComments } from "@schema";
 import { and, desc, eq, isNull } from "void/db";
 
-import { parseRef } from "@/lib/items/refs";
+import { parseRef } from "@/lib/items/parse-ref";
 import { db } from "@/server/database";
 
 import type { ActivityEvent } from "../agents/activity/activity-event";

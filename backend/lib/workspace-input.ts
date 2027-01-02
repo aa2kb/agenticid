@@ -1,6 +1,7 @@
 import { z } from "zod";
 
-import { nameError, slugError } from "@/lib/workspace/rules";
+import { nameError } from "@/lib/workspace/name-error";
+import { slugError } from "@/lib/workspace/slug-error";
 
 const checked = (text: z.ZodString, error: (value: string) => string | null): z.ZodString =>
   text.superRefine((value, ctx) => {

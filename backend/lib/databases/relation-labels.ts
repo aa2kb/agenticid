@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { FieldDef } from "@/lib/databases/fields";
+import type { FieldDef } from "@/lib/databases/field-def";
 
 import { ident } from "./ident";
 import { inCondition } from "./in-condition";

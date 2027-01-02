@@ -1,8 +1,8 @@
 import { itemComments } from "@schema";
 import { and, asc, eq } from "void/db";
 
-import type { ItemRef } from "@/lib/items/refs";
-import { refString } from "@/lib/items/refs";
+import type { ItemRef } from "@/lib/items/item-ref";
+import { refString } from "@/lib/items/ref-string";
 import { db } from "@/server/database";
 
 import type { ItemContext } from "../context";

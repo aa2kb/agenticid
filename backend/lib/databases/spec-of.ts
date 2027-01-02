@@ -1,5 +1,5 @@
-import { parseValue } from "@/lib/databases/fields";
-import type { FieldDef } from "@/lib/databases/fields";
+import type { FieldDef } from "@/lib/databases/field-def";
+import { parseValue } from "@/lib/databases/parse-value";
 
 import type { ColumnSpec } from "./column-sql";
 

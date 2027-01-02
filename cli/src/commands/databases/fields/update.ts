@@ -1,5 +1,5 @@
 import type { DatabaseFieldUpdateResult } from "@/lib/api/operations";
-import { FIELD_TYPES } from "@/lib/databases/fields";
+import { FIELD_TYPES } from "@/lib/databases/field-types";
 
 import type { OperationBody } from "../../../api/operation-input";
 import { request } from "../../../api/request";

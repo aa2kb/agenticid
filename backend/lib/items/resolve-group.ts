@@ -1,4 +1,4 @@
-import type { ItemRef } from "@/lib/items/refs";
+import type { ItemRef } from "@/lib/items/item-ref";
 
 import { notFound } from "../api/not-found";
 import type { ItemContext } from "./context";

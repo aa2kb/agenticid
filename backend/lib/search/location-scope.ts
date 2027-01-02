@@ -1,5 +1,6 @@
-import { parseRef } from "@/lib/items/refs";
-import type { ItemKind, ItemRef } from "@/lib/items/refs";
+import type { ItemKind } from "@/lib/items/item-kinds";
+import type { ItemRef } from "@/lib/items/item-ref";
+import { parseRef } from "@/lib/items/parse-ref";
 
 import { ApiProblemError } from "../api/problem";
 import type { ItemContext } from "../items/context";

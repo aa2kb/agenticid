@@ -1,5 +1,6 @@
-import { siteAssetPath, siteBasePath } from "@/lib/hosts";
-import type { DeveloperSite } from "@/lib/hosts";
+import type { DeveloperSite } from "@/lib/hosts/developer-sites";
+import { siteAssetPath } from "@/lib/hosts/site-asset-path";
+import { siteBasePath } from "@/lib/hosts/site-base-path";
 
 import { isRedirect } from "../answers/is-redirect";
 import { fetchAsset } from "./fetch-asset";

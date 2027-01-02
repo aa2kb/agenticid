@@ -1,4 +1,4 @@
-import type { ItemKind } from "@/lib/items/refs";
+import type { ItemKind } from "@/lib/items/item-kinds";
 
 export type SearchRequest = {
   query: string;

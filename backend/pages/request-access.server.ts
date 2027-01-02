@@ -1,7 +1,7 @@
 import { defineHandler } from "void";
 import type { InferProps } from "void";
 
-import { emailFromSearch } from "@/lib/auth-links";
+import { emailFromSearch } from "@/lib/sign-in/email-from-search";
 
 export type Props = InferProps<typeof loader>;
 

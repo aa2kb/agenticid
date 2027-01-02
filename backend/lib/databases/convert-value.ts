@@ -1,4 +1,5 @@
-import type { FieldType, Shown } from "@/lib/databases/fields";
+import type { Shown } from "@/lib/databases/field-def";
+import type { FieldType } from "@/lib/databases/field-types";
 
 type Present = Exclude<Shown, null>;
 type Conversion = (shown: Present, oldType: FieldType) => unknown;

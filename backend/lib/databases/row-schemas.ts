@@ -1,6 +1,6 @@
 import { z } from "@hono/zod-openapi";
 
-import { LIMITS } from "@/lib/databases/fields";
+import { LIMITS } from "@/lib/databases/limits";
 
 import { linkFields } from "../items/link-schema";
 import { flagSchema, valueSchema } from "./schema-parts";

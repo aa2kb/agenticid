@@ -1,4 +1,4 @@
-import { isDay } from "@/lib/planning/time";
+import { isDay } from "@/lib/planning/is-day";
 
 import { invalidField } from "./invalid-field";
 

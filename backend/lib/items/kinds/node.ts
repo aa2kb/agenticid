@@ -1,4 +1,4 @@
-import { itemRef } from "@/lib/items/refs";
+import { itemRef } from "@/lib/items/item-ref";
 
 import { notFound } from "../../api/not-found";
 import { can } from "../../drive/access";

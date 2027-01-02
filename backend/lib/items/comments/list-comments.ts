@@ -1,4 +1,4 @@
-import type { ItemRef } from "@/lib/items/refs";
+import type { ItemRef } from "@/lib/items/item-ref";
 
 import { timeCursor } from "../../api/time-cursor";
 import type { ItemContext } from "../context";

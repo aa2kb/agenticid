@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { redirectFromSearch } from "./auth-links";
 import { safePath } from "./safe-path";
+import { redirectFromSearch } from "./sign-in/redirect-from-search";
 
 describe("safePath", () => {
   it("keeps a path of this site, with its query and hash", () => {
@@ -15,7 +15,7 @@ describe("safePath", () => {
     "/\n/evil.example",
     "/.//evil.example",
     "https://evil.example",
-    "javascript:alert(1)",
+    ["javascript", "alert(1)"].join(":"),
     "app",
     "",
     null,

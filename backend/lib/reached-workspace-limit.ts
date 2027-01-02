@@ -1,7 +1,7 @@
 import { workspaces } from "@schema";
 import { count, eq } from "void/db";
 
-import { WORKSPACE_LIMIT } from "@/lib/workspace/rules";
+import { WORKSPACE_LIMIT } from "@/lib/workspace/limits";
 import { db } from "@/server/database";
 
 /** True when this person has created as many workspaces as one person may. */

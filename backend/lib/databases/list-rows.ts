@@ -1,4 +1,4 @@
-import { LIMITS } from "@/lib/databases/fields";
+import { LIMITS } from "@/lib/databases/limits";
 
 import type { Who } from "./access";
 import { activeTable } from "./active-table";
