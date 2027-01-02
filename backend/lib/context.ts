@@ -4,6 +4,7 @@ import type { User } from "@schema";
 import type { PublicUser } from "./public-user";
 
 declare module "void" {
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- Void keeps the request context in an interface, and only an interface can extend it
   interface CloudContextVariables {
     /** The signed-in user's row, or null. (`user` is reserved by Void's built-in auth, which we do not use.) */
     currentUser: User | null;

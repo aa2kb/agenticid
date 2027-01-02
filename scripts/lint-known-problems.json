@@ -1,12 +1,4 @@
 {
-  "problems": {
-    "backend/lib/context.ts": {
-      "typescript/consistent-type-definitions": 1
-    },
-    "backend/lib/types/dom.d.ts": {
-      "typescript/consistent-type-definitions": 1,
-      "typescript/method-signature-style": 1
-    }
-  },
+  "problems": {},
   "rules": "a0bfbc4b57b3"
 }

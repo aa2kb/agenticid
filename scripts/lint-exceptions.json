@@ -1,5 +1,9 @@
 [
-  { "file": "frontend/**", "rule": "ignored-files", "reason": "Build output or generated types" },
+  {
+    "file": "frontend/**",
+    "rule": "ignored-files",
+    "reason": "Build output or generated types"
+  },
   {
     "file": "backend/public/**",
     "rule": "ignored-files",
@@ -14,5 +18,10 @@
     "file": "backend/lib/search/local-instance.ts",
     "rule": "standard/no-global-state",
     "reason": "The one place that keeps the built-in matcher's index in memory between requests; it is made again when missing"
+  },
+  {
+    "file": "backend/lib/context.ts",
+    "rule": "typescript/consistent-type-definitions",
+    "reason": "Void keeps the request context in an interface, and only an interface can extend it"
   }
 ]
