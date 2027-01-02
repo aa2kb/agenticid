@@ -49,7 +49,7 @@ async function readFolderChoice(line: CommandLine, io: Io, config: Config): Prom
   throw new CliError(
     "missing_workspace",
     "No saved workspace for .agenticid. Run agenticid login --workspace <name>",
-    EXIT.signIn,
+    { exit: EXIT.signIn },
   );
 }
 

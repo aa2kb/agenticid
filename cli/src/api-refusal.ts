@@ -23,7 +23,9 @@ export async function apiRefusal(response: Response): Promise<CliError> {
   return new CliError(
     own ? code : `http_${response.status}`,
     own ? message : `The API answered ${response.status}`,
-    response.status === SIGNED_OUT ? EXIT.signIn : EXIT.refused,
-    cooldownOf(response, body),
+    {
+      exit: response.status === SIGNED_OUT ? EXIT.signIn : EXIT.refused,
+      cooldown: cooldownOf(response, body),
+    },
   );
 }

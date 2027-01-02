@@ -1,7 +1,6 @@
-import { docsLlms } from "@/lib/source";
+import { servePageList } from "@/lib/serve-page-list";
 
 export const revalidate = false;
 
-export async function GET(): Promise<Response> {
-  return (await docsLlms.serve("/llms-full.txt"))!;
-}
+/** The docs for AI agents, as one text file. */
+export const GET = async (): Promise<Response> => servePageList("/llms-full.txt");

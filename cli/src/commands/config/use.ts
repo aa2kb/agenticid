@@ -10,7 +10,7 @@ import { CliError, EXIT } from "../../types";
 import type { Command } from "../../types";
 
 function missing(code: string, message: string): CliError {
-  return new CliError(code, message, EXIT.signIn);
+  return new CliError(code, message, { exit: EXIT.signIn });
 }
 
 function findWorkspace(config: Config, name: string): Workspace {

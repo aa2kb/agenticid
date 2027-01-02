@@ -13,7 +13,7 @@ function brokenConfig(io: Io): CliError {
   return new CliError(
     "invalid_config",
     `${configPath(io)} is not a valid AgenticID config. Fix or remove it, then run agenticid login`,
-    EXIT.usage,
+    { exit: EXIT.usage },
   );
 }
 

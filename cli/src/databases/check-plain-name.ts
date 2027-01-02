@@ -17,5 +17,5 @@ export function checkPlainName(name: string, kind: "field" | "table"): void {
   if (!name.includes("__")) return;
   const { label, place, code } = CHECKS[kind];
   const check = checkBareName(name, label);
-  if (!check.ok) throw new CliError(code, `${place}: ${check.message}`, EXIT.refused);
+  if (!check.ok) throw new CliError(code, `${place}: ${check.message}`, { exit: EXIT.refused });
 }

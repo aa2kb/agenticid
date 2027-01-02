@@ -3,9 +3,10 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import * as schema from "../../db/schema.ts";
-import { tablesOf, toMarkdown } from "./mermaid.ts";
+import { listTables } from "./list-tables.ts";
+import { toMarkdown } from "./to-markdown.ts";
 
 const out = path.resolve(import.meta.dirname, "../../db/database-schema.md");
 mkdirSync(path.dirname(out), { recursive: true });
-writeFileSync(out, toMarkdown(tablesOf(schema)));
+writeFileSync(out, toMarkdown(listTables(schema)));
 console.log(`Wrote ${path.relative(process.cwd(), out)}`);

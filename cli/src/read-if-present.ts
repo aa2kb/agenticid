@@ -10,6 +10,6 @@ export async function readIfPresent(io: Io, path: string): Promise<string | null
     return new TextDecoder().decode(await io.readFile(path));
   } catch (error) {
     if (isMissing(error)) return null;
-    throw new CliError("usage", `Cannot read ${path}`, EXIT.usage);
+    throw new CliError("usage", `Cannot read ${path}`, { exit: EXIT.usage });
   }
 }

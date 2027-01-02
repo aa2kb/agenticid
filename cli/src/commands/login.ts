@@ -39,7 +39,7 @@ function checkFlags(context: Context): void {
 function checkOwner({ chosenAgent }: Context, id: string): void {
   if (chosenAgent === null || chosenAgent === id) return;
   const message = `This key belongs to agent ${id}, not ${chosenAgent}`;
-  throw new CliError("wrong_agent", message, EXIT.usage);
+  throw new CliError("wrong_agent", message, { exit: EXIT.usage });
 }
 
 function saveAgentKey(workspace: Workspace, key: string, { id, displayName }: Agent): void {

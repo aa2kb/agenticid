@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 
-import { harness } from "../tests/support";
+import { createTerminal } from "../tests/support/create-terminal";
 import { legacySignIns } from "./legacy-sign-ins";
 
 const signInsOf = async (text?: string): ReturnType<typeof legacySignIns> => {
   const files = text === undefined ? {} : { "/old.json": text };
-  return legacySignIns({ ...harness({ files }).io, legacyConfigFile: "/old.json" });
+  return legacySignIns({ ...createTerminal({ files }).io, legacyConfigFile: "/old.json" });
 };
 
 it("lists the saved keys with their server", async () => {

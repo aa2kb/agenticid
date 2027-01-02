@@ -57,7 +57,8 @@ async function appFetch(
 ): Promise<Response> {
   const url = new URL(input instanceof Request ? input.url : input);
   const given = Object.fromEntries(new Headers(headers));
-  const type = body === undefined ? {} : { "content-type": "application/json" };
+  const type: Record<string, string> =
+    body === undefined ? {} : { "content-type": "application/json" };
   return request(url.pathname + url.search, {
     bearer: given.authorization?.replace("Bearer ", ""),
     method: method === "GET" ? undefined : (method as "POST" | undefined),

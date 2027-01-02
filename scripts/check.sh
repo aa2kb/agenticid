@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-node --test 'scripts/*.test.ts' 'scripts/{console-files,console-server,paid-code}/*.test.ts'
+node --test 'scripts/*.test.ts' 'scripts/{console-files,console-server,paid-code,repo-root,workflows}/*.test.ts'
 node scripts/paid-ui.ts
 node scripts/check-root.ts
 node scripts/check-workflows.ts

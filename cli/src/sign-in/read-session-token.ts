@@ -8,6 +8,6 @@ export function readSessionToken({ io }: Context): string {
   throw new CliError(
     "not_signed_in",
     "Set AGENTICID_SESSION_TOKEN to a short-lived member session",
-    EXIT.signIn,
+    { exit: EXIT.signIn },
   );
 }

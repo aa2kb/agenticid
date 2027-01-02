@@ -1,50 +1,19 @@
 // The one shared, branded header of the developer docs (docs/features/developer-docs.md). The Fumadocs site
-// (src/app/layout.tsx) and the Scalar API reference page (scripts/docs/api-reference/render-page.ts) both render exactly this markup, style and
+// (src/components/site-header.tsx) and the Scalar API reference page (scripts/docs/api-reference/render-page.ts) both render exactly this markup, style and
 // script, so the logo, the top-level navigation and the mobile menu are identical on every page, nested pages and direct
 // links included. Only the active section differs: the script reads it from the address (Guides, CLI Reference, API
 // Reference) and follows in-page navigations. Content and sidebars below the header are free to differ per section.
 
-export const HEADER_HEIGHT = 56;
-export const DOCS_PATH = "/docs";
-export const API_REFERENCE_PATH = "/docs/api-reference";
-export const CLI_PATH = "/docs/cli";
-export const CONSOLE_URL = "https://app.agenticid.cloud/";
+import { API_REFERENCE_PATH, CLI_PATH } from "./header/addresses.ts";
+import { HEADER_TREE } from "./header/header-tree.ts";
+import { writeHtml } from "./header/write-html.ts";
 
-const sections = [
-  { id: "guides", label: "Guides", href: DOCS_PATH },
-  { id: "cli", label: "CLI Reference", href: CLI_PATH },
-  { id: "api", label: "API Reference", href: API_REFERENCE_PATH },
-];
+const HEADER_HEIGHT = 56;
 
-const links = (cls: string): string =>
-  sections
-    .map((s) => `<a class="${cls}" data-section="${s.id}" href="${s.href}">${s.label}</a>`)
-    .join("");
+/** The markup, for pages that are not built with React. */
+export const HEADER_HTML = writeHtml(HEADER_TREE);
 
-export const HEADER_HTML = `<header class="agid-header" id="agid-header">
-  <div class="agid-bar">
-    <a class="agid-brand" href="/" aria-label="AgenticID home">
-      <img src="/agenticid-horizontal.svg" alt="AgenticID" width="130" height="32">
-      <span class="agid-tag">Docs</span>
-    </a>
-    <nav class="agid-nav" aria-label="Documentation sections">${links("agid-link")}</nav>
-    <div class="agid-actions">
-      <a class="agid-link agid-product" href="/">Product</a>
-      <a class="agid-console" href="${CONSOLE_URL}">Console</a>
-    </div>
-    <button class="agid-burger" id="agid-burger" type="button" aria-expanded="false" aria-controls="agid-menu">
-      <svg class="agid-open" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-      <svg class="agid-close" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      <span class="agid-burger-label">Site menu</span>
-    </button>
-  </div>
-  <nav class="agid-menu" id="agid-menu" aria-label="Site menu" hidden>
-    ${links("agid-menu-link")}
-    <a class="agid-menu-link" href="/">Product</a>
-    <a class="agid-menu-link" href="${CONSOLE_URL}">Console</a>
-  </nav>
-</header>`;
-
+/** The style, for light and dark and for phones. */
 export const HEADER_CSS = `
 :root { --agid-h: ${HEADER_HEIGHT}px; --fd-banner-height: ${HEADER_HEIGHT}px; --scalar-custom-header-height: ${HEADER_HEIGHT}px; }
 .agid-header { color-scheme: light; --agid-bg: #ffffff; --agid-fg: #0a0a0a; --agid-muted: #525252; --agid-line: rgba(0,0,0,.1); --agid-accent: #2563eb; --agid-hover: rgba(0,0,0,.05);
@@ -85,6 +54,7 @@ html.dark .agid-header, body.dark-mode .agid-header { color-scheme: dark; --agid
 }
 `;
 
+/** Opens the phone menu and marks the section of the current address. */
 export const HEADER_JS = `(function () {
   var header = document.getElementById("agid-header");
   if (!header || header.getAttribute("data-bound")) return;

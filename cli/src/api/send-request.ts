@@ -62,7 +62,7 @@ export async function sendRequest(connection: Connection, request: ApiRequest): 
     const message = isTimeout(error)
       ? `No answer from ${apiUrl} within 30 seconds`
       : `Cannot reach ${apiUrl}`;
-    throw new CliError("network", message, EXIT.network);
+    throw new CliError("network", message, { exit: EXIT.network });
   });
   if (!response.ok) throw await apiRefusal(response);
   return response;

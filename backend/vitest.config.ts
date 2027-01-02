@@ -25,6 +25,7 @@ export default mergeConfig(
             include: [
               "lib/**/*.test.ts",
               "scripts/api-types/**/*.test.ts",
+              "scripts/local-mail-test/**/*.test.ts",
               "tests/server/**/*.test.ts",
             ],
             exclude: ["lib/shared/**", "node_modules/**"],

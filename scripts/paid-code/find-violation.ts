@@ -8,15 +8,16 @@ const interfacePath =
   /(^|\/)(ui-(registry|adapted)\.json|components\.json|reui(-premium)?|react-?bits(-pro|-starter)?|pikaicons\.json|src\/(templates|reui|hooks)|components\/(adapted|blocks|icons|ui)|ports?\/agentframe)(\/|$)/i;
 
 const docsViews: ReadonlySet<string> = new Set([
-  "docs/src/app/(docs)/[[...slug]]/page.tsx",
   "docs/src/app/(docs)/layout.tsx",
   "docs/src/app/global.css",
-  "docs/src/app/layout.tsx",
-  "docs/src/app/not-found.tsx",
-  "docs/src/components/mdx.tsx",
-  "docs/src/components/provider.tsx",
-  "docs/src/components/search.tsx",
-  "docs/src/lib/layout.shared.tsx",
+  "docs/src/components/create-page-link.tsx",
+  "docs/src/components/docs-article.tsx",
+  "docs/src/components/docs-provider.tsx",
+  "docs/src/components/mdx-card.tsx",
+  "docs/src/components/not-found-page.tsx",
+  "docs/src/components/root-layout.tsx",
+  "docs/src/components/search-dialog.tsx",
+  "docs/src/components/site-header.tsx",
 ]);
 
 const isCompiled = (path: string): boolean =>

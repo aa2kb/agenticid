@@ -48,11 +48,12 @@ describe("Workspace controls", () => {
       expect((await request(path)).status).toBe(401);
       expect((await api(world.ann, "GET", path)).data).toMatchObject({ canEdit: false });
       expect((await api(world.ann, "PATCH", path, body)).status).toBe(403);
-      for (const refused of [
+      const refusals: Omit<Change, "path">[] = [
         { bearer: session("basic_member") },
         { bearer, headers: { origin: "https://other.example" } },
         { bearer, headers: { "x-console-org": "wrong" } },
-      ]) {
+      ];
+      for (const refused of refusals) {
         expect(await changeInConsole({ path, ...refused }, body)).toBe(403);
       }
       expect(await changeInConsole({ path, bearer }, body)).toBe(200);

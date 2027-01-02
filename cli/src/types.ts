@@ -69,14 +69,18 @@ export type Context = {
 
 export type Cooldown = { nextAllowedAt: string; serverTime: string; retryAfter: number };
 
+/** The exit code to stop with, and when the next try is allowed if the API said so. */
+type Stop = { exit: number; cooldown?: Cooldown | undefined };
+
 /** Thrown to stop with an exit code; main.ts prints the error JSON on stderr. */
 export class CliError extends Error {
   readonly code: string;
   readonly exit: number;
   readonly cooldown: Cooldown | undefined;
 
-  constructor(code: string, message: string, exit: number, cooldown?: Cooldown) {
+  constructor(code: string, message: string, { exit, cooldown }: Stop) {
     super(message);
+    this.name = "CliError";
     this.code = code;
     this.exit = exit;
     this.cooldown = cooldown;

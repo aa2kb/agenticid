@@ -95,8 +95,9 @@ var CliError = class extends Error {
   code;
   exit;
   cooldown;
-  constructor(code, message, exit, cooldown) {
+  constructor(code, message, { exit, cooldown }) {
     super(message);
+    this.name = "CliError";
     this.code = code;
     this.exit = exit;
     this.cooldown = cooldown;
@@ -106,7 +107,7 @@ var EXIT = { ok: 0, usage: 1, signIn: 2, refused: 3, network: 4 };
 
 // cli/src/flags/usage-error.ts
 function usageError(message) {
-  return new CliError("usage", message, EXIT.usage);
+  return new CliError("usage", message, { exit: EXIT.usage });
 }
 
 // cli/src/flags/read-argument.ts
@@ -340,7 +341,7 @@ function readSwitch({ parsed }, name) {
 
 // cli/src/api/not-found.ts
 function notFound(message) {
-  return new CliError("not_found", message, EXIT.refused);
+  return new CliError("not_found", message, { exit: EXIT.refused });
 }
 
 // cli/src/agents/find-agent-id.ts
@@ -7445,7 +7446,7 @@ async function readIfPresent(io, path) {
     return new TextDecoder().decode(await io.readFile(path));
   } catch (error) {
     if (isMissing(error)) return null;
-    throw new CliError("usage", `Cannot read ${path}`, EXIT.usage);
+    throw new CliError("usage", `Cannot read ${path}`, { exit: EXIT.usage });
   }
 }
 
@@ -7478,7 +7479,7 @@ function brokenConfig(io) {
   return new CliError(
     "invalid_config",
     `${configPath(io)} is not a valid AgenticID config. Fix or remove it, then run agenticid login`,
-    EXIT.usage
+    { exit: EXIT.usage }
   );
 }
 function parseFile(io, text2) {
@@ -7532,7 +7533,7 @@ function checkFlags(context) {
 function checkOwner({ chosenAgent }, id) {
   if (chosenAgent === null || chosenAgent === id) return;
   const message = `This key belongs to agent ${id}, not ${chosenAgent}`;
-  throw new CliError("wrong_agent", message, EXIT.usage);
+  throw new CliError("wrong_agent", message, { exit: EXIT.usage });
 }
 function saveAgentKey(workspace, key, { id, displayName }) {
   workspace.agents = { ...workspace.agents, [id]: agentEntry(key, displayName) };
@@ -7819,7 +7820,7 @@ ${describeKeys(workspaces)}`
 
 // cli/src/commands/config/use.ts
 function missing(code, message) {
-  return new CliError(code, message, EXIT.signIn);
+  return new CliError(code, message, { exit: EXIT.signIn });
 }
 function findWorkspace(config, name) {
   const workspace = config.workspaces[name];
@@ -7893,7 +7894,7 @@ function readSessionToken({ io }) {
   throw new CliError(
     "not_signed_in",
     "Set AGENTICID_SESSION_TOKEN to a short-lived member session",
-    EXIT.signIn
+    { exit: EXIT.signIn }
   );
 }
 
@@ -8240,7 +8241,7 @@ function checkPlainName(name, kind) {
   if (!name.includes("__")) return;
   const { label, place, code } = CHECKS[kind];
   const check = checkBareName(name, label);
-  if (!check.ok) throw new CliError(code, `${place}: ${check.message}`, EXIT.refused);
+  if (!check.ok) throw new CliError(code, `${place}: ${check.message}`, { exit: EXIT.refused });
 }
 
 // cli/src/databases/describe-field.ts
@@ -9839,7 +9840,7 @@ async function readUserFile(io, path) {
   try {
     return await io.readFile(path);
   } catch {
-    throw new CliError("usage", `Cannot read ${path}`, EXIT.usage);
+    throw new CliError("usage", `Cannot read ${path}`, { exit: EXIT.usage });
   }
 }
 
@@ -12637,8 +12638,10 @@ async function apiRefusal(response) {
   return new CliError(
     own ? code : `http_${response.status}`,
     own ? message : `The API answered ${response.status}`,
-    response.status === SIGNED_OUT ? EXIT.signIn : EXIT.refused,
-    cooldownOf(response, body)
+    {
+      exit: response.status === SIGNED_OUT ? EXIT.signIn : EXIT.refused,
+      cooldown: cooldownOf(response, body)
+    }
   );
 }
 
@@ -12647,7 +12650,7 @@ function notSignedIn() {
   return new CliError(
     "not_signed_in",
     "Not signed in. Run `agenticid login --workspace <workspace> --agent <agent-id>` (or `--main`), or set AGENTICID_API_KEY",
-    EXIT.signIn
+    { exit: EXIT.signIn }
   );
 }
 
@@ -12686,7 +12689,7 @@ async function sendRequest(connection, request2) {
   const init = { method: request2.method, headers, ...writeBody(request2), signal };
   const response = await io.fetch(writeUrl(connection, request2), init).catch((error) => {
     const message = isTimeout(error) ? `No answer from ${apiUrl} within 30 seconds` : `Cannot reach ${apiUrl}`;
-    throw new CliError("network", message, EXIT.network);
+    throw new CliError("network", message, { exit: EXIT.network });
   });
   if (!response.ok) throw await apiRefusal(response);
   return response;
@@ -12715,7 +12718,7 @@ function requirePickedKey(chosen, { workspace, agent = "" }) {
   throw new CliError(
     "missing_agent",
     `No saved key for agent ${agent} in workspace ${workspace}. Run agenticid login --workspace ${workspace} --agent ${agent}`,
-    EXIT.signIn
+    { exit: EXIT.signIn }
   );
 }
 function chooseKey(line, place, saved) {
@@ -12750,7 +12753,7 @@ function parseNames(bytes) {
 }
 var NOT_READABLE = 'Expected a readable .agenticid file with only workspace and/or agent, like {"workspace":"acme","agent":"ag_123"}';
 async function readFolder(io) {
-  const broken = new CliError("invalid_folder", NOT_READABLE, EXIT.usage);
+  const broken = new CliError("invalid_folder", NOT_READABLE, { exit: EXIT.usage });
   try {
     const bytes = await io.folderFile?.();
     if (!bytes) return void 0;
@@ -12791,7 +12794,7 @@ async function readFolderChoice(line, io, config) {
   throw new CliError(
     "missing_workspace",
     "No saved workspace for .agenticid. Run agenticid login --workspace <name>",
-    EXIT.signIn
+    { exit: EXIT.signIn }
   );
 }
 async function choosePlace(line, io, config) {

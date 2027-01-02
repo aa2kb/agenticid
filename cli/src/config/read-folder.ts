@@ -38,7 +38,7 @@ const NOT_READABLE =
  * name, like ~/.agenticid itself). The error never shows what the file holds.
  */
 export async function readFolder(io: Io): Promise<FolderSelection | undefined> {
-  const broken = new CliError("invalid_folder", NOT_READABLE, EXIT.usage);
+  const broken = new CliError("invalid_folder", NOT_READABLE, { exit: EXIT.usage });
   try {
     const bytes = await io.folderFile?.();
     if (!bytes) return undefined;

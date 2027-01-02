@@ -39,7 +39,7 @@ function requirePickedKey(chosen: ChosenKey, { workspace, agent = "" }: Place): 
   throw new CliError(
     "missing_agent",
     `No saved key for agent ${agent} in workspace ${workspace}. Run agenticid login --workspace ${workspace} --agent ${agent}`,
-    EXIT.signIn,
+    { exit: EXIT.signIn },
   );
 }
 
