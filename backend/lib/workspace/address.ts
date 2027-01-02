@@ -12,7 +12,7 @@ import { atomic } from "@/server/transaction";
 import { auditEntry } from "../agents/audit-entry";
 import { ApiProblem, forbidden, notFound } from "../api/problem";
 import { logFailure } from "../log-failure";
-import { prepareRename } from "../mail/reconcile";
+import { prepareRename } from "../mail/prepare-rename";
 import type { Caller } from "../teams/caller";
 
 const DAY = 86_400_000;

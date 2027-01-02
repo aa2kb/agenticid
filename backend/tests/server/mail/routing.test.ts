@@ -4,10 +4,11 @@ import { db, eq } from "void/db";
 
 import { MAIL_DOMAIN } from "@/lib/brand";
 import { writeAgent } from "@/server/agents/create";
+import { prepareRename } from "@/server/mail/prepare-rename";
 import { findRecipient } from "@/server/mail/recipients";
-import { prepareRename, reconcileMail } from "@/server/mail/reconcile";
+import { reconcileMail } from "@/server/mail/reconcile";
 import { client } from "@/server/mail/routing";
-import type { Rule } from "@/server/mail/routing";
+import type { Rule } from "@/server/mail/routing-rule";
 
 vi.mock("void/db", async () => (await import("../../support/test-db")).voidDbMock());
 vi.mock("void/env", () => ({

@@ -2,97 +2,72 @@ import { mailboxes } from "@schema";
 import { and, eq } from "void/db";
 import { logger } from "void/log";
 
-import { MAIL_DOMAIN } from "@/lib/brand";
 import { db } from "@/server/database";
 
 import { errorKind } from "../error-kind";
-import { fresh, matches, owned, owner, routing } from "./routing";
-import type { Box, Rule } from "./routing";
+import { configuredRoutes } from "./configured-routes";
+import { isOrphanRule } from "./is-orphan-rule";
+import { isRuleFor } from "./is-rule-for";
+import { needsRoute } from "./needs-route";
+import type { Routes } from "./routing";
+import type { Rule } from "./routing-rule";
+import { selectMailboxes } from "./select-mailboxes";
+import type { MailboxRow } from "./select-mailboxes";
 
-const columns = { id: mailboxes.id, address: mailboxes.address, status: mailboxes.status };
-type Row = Pick<typeof mailboxes.$inferSelect, "status" | "id" | "address">;
-type Routes = NonNullable<ReturnType<typeof routing>>;
-const wanted = (box: Row) => box.status !== "disabled" && box.address.endsWith(`@${MAIL_DOMAIN}`);
-const live = (rule: Rule, box: Box): boolean => rule.enabled && matches(rule, box);
-const setStatus = (box: Row, status: "active" | "pending") =>
-  db
-    .update(mailboxes)
-    .set({ status })
-    .where(
-      and(
-        eq(mailboxes.id, box.id),
-        eq(mailboxes.address, box.address),
-        eq(mailboxes.status, box.status),
-      ),
-    );
+/** The most changes at the provider in one run. */
+const MAX_CHANGES = 12;
 
-/** Only remove rules created for a mailbox, never an operator's rule, a catch-all or an unrelated domain. */
-export async function removeRoutes(api: Routes, rules: Rule[], boxes: Box[]): Promise<void> {
-  for (const rule of rules) {
-    if (boxes.some((box) => matches(rule, box))) await api.remove(rule);
+/** Changes the status only while the mailbox is still as it was read. */
+async function setStatus(box: MailboxRow, status: "active" | "pending"): Promise<void> {
+  if (box.status === status) return;
+  const unchanged = and(
+    eq(mailboxes.id, box.id),
+    eq(mailboxes.address, box.address),
+    eq(mailboxes.status, box.status),
+  );
+  await db.update(mailboxes).set({ status }).where(unchanged);
+}
+
+/** Runs one repair and answers what kind of failure it met, if any. */
+async function failureOf(repair: () => Promise<void>): Promise<string[]> {
+  try {
+    await repair();
+    return [];
+  } catch (error) {
+    return [errorKind(error)];
   }
 }
 
-/** Reserve the new literal addresses before changing a workspace. The trigger still serializes the rename. */
-export async function prepareRename(
-  workspaceId: string,
-  slug: string,
-): Promise<(() => Promise<void>) | undefined> {
-  const api = routing();
-  if (!api) return;
-  const boxes = (
-    await db.select(columns).from(mailboxes).where(eq(mailboxes.workspaceId, workspaceId))
-  ).filter(wanted);
-  if (boxes.length === 0) return;
-  const rules = await api.list();
-  for (const box of boxes) {
-    await api.ensure(
-      { id: box.id, address: `${box.address.split(".")[0]}.${slug}@${MAIL_DOMAIN}` },
-      rules,
-    );
-  }
-  return async () => removeRoutes(api, rules, boxes);
+async function removeRule(api: Routes, rule: Rule, rules: Rule[]): Promise<void> {
+  await api.remove(rule);
+  rules.splice(rules.indexOf(rule), 1);
 }
 
-export async function reconcileMail(api = routing()): Promise<void> {
+async function addRoute(api: Routes, box: MailboxRow, rules: Rule[]): Promise<void> {
+  await api.ensure(box, rules);
+  await setStatus({ ...box, status: "pending" }, "active");
+}
+
+/**
+ * Brings the mail routes in line with the mailboxes: removes the rules we made that no mailbox needs, adds the missing ones
+ * and marks each mailbox active only while its route is live. What does not fit in one run waits for the next.
+ */
+export async function reconcileMail(api: Routes | null = configuredRoutes()): Promise<void> {
   if (!api) return;
   const rules = await api.list();
-  const boxes = await db.select(columns).from(mailboxes);
-  const required = boxes.filter(wanted);
-  let budget = 12;
+  const boxes = await selectMailboxes();
+  const orphans = rules.filter((rule) => isOrphanRule(rule, boxes)).slice(0, MAX_CHANGES);
+  let budget = MAX_CHANGES - orphans.length;
   const failures: string[] = [];
-  // Leave a short window for a create or rename whose reservation precedes its D1 transaction.
-  // Iterate over a copy, because each removal takes the rule out of `rules`.
-  for (const rule of rules.slice()) {
-    if (!budget || !owned(rule) || required.some((box) => matches(rule, box))) continue;
-    if (
-      boxes.some((box) => !box.address.endsWith(`@${MAIL_DOMAIN}`) && owner(rule)?.[1] === box.id)
-    ) {
-      continue;
-    }
-    if (fresh(rule)) continue;
-    budget--;
-    try {
-      await api.remove(rule);
-      rules.splice(rules.indexOf(rule), 1);
-    } catch (error) {
-      failures.push(errorKind(error));
-    }
+  for (const rule of orphans) {
+    failures.push(...(await failureOf(async () => removeRule(api, rule, rules))));
   }
-  for (const box of required) {
-    if (rules.some((r) => live(r, box))) {
-      if (box.status === "pending") await setStatus(box, "active");
-      continue;
-    }
-    if (box.status === "active") await setStatus(box, "pending");
-    if (!budget) continue;
-    budget--;
-    try {
-      await api.ensure(box, rules);
-      await setStatus({ ...box, status: "pending" }, "active");
-    } catch (error) {
-      failures.push(errorKind(error));
-    }
+  for (const box of boxes.filter((row) => needsRoute(row))) {
+    const isLive = rules.some((rule) => rule.enabled && isRuleFor(rule, box));
+    await setStatus(box, isLive ? "active" : "pending");
+    if (isLive || budget === 0) continue;
+    budget -= 1;
+    failures.push(...(await failureOf(async () => addRoute(api, box, rules))));
   }
   if (failures.length > 0) logger.warn("Mailbox routing repairs pending", { failures });
 }

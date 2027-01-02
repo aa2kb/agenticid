@@ -495,34 +495,8 @@
       "standard/documented-exports": 1,
       "typescript/consistent-type-definitions": 1
     },
-    "backend/lib/mail/reconcile.ts": {
-      "complexity reconcileMail": 7,
-      "standard/documented-exports": 1,
-      "standard/one-main-export": 2,
-      "typescript/explicit-function-return-type": 2,
-      "unicorn/no-array-callback-reference": 2,
-      "unicorn/no-await-expression-member": 1,
-      "unicorn/prefer-spread": 1
-    },
     "backend/lib/mail/routing.ts": {
-      "complexity ensure": 13,
-      "complexity readAll": 2,
-      "complexity request": 1,
-      "max-lines-per-function client": 52,
-      "no-console": 2,
-      "no-magic-numbers": 6,
-      "no-promise-executor-return": 2,
-      "standard/clear-names": 2,
-      "standard/documented-exports": 6,
-      "standard/one-main-export": 5,
-      "standard/short-names": 4,
-      "typescript/explicit-function-return-type": 2,
-      "typescript/no-unnecessary-condition": 2,
-      "typescript/no-unnecessary-type-assertion": 1,
-      "typescript/strict-boolean-expressions": 1,
-      "typescript/strict-void-return": 2,
-      "unicorn/no-negated-condition": 1,
-      "unicorn/no-nested-ternary": 1
+      "no-console": 1
     },
     "backend/lib/mail/send.ts": {
       "complexity replyTo": 2,

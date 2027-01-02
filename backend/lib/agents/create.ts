@@ -13,7 +13,7 @@ import { ApiProblem } from "../api/problem";
 import type { AgentInput } from "../api/schemas";
 import { newId } from "../ids";
 import type { Actor } from "../keys/actor";
-import { routing } from "../mail/routing";
+import { configuredRoutes as routing } from "../mail/configured-routes";
 import { ensureAllAgents } from "../teams/ensure-all-agents";
 import { recordTeam } from "../teams/record-team";
 import { atomic } from "../transaction";
