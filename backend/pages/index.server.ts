@@ -3,6 +3,7 @@ import type { InferProps } from "void";
 
 import { isSiteHost } from "@/lib/hosts";
 import { notFoundHead } from "@/lib/seo/pages";
+import { redirectTo } from "@/server/answers/redirect-to";
 import { homePage } from "@/server/console";
 import { signInPath } from "@/server/guards";
 import { screenUrl } from "@/server/screen-url";
@@ -18,7 +19,7 @@ export const loader = defineHandler(async (c) => {
   const url = screenUrl(new URL(c.req.url));
   if (isSiteHost(url)) return c.notFound();
   const user = c.get("currentUser");
-  if (!user) return c.redirect(signInPath(url.pathname + url.search) as never);
+  if (!user) return redirectTo(c, signInPath(url.pathname + url.search));
   return homePage(user, c.get("orgId"), c.get("orgRole"));
 });
 

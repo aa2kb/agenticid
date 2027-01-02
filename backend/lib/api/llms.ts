@@ -1,10 +1,15 @@
-/** /llms.txt: the same API description as plain text, for agents. */
+import { isRecord } from "@/lib/is-record";
+
 type Spec = { info: { title: string; description?: string }; paths?: Record<string, object> };
 
+const summaryOf = (operation: unknown): string =>
+  isRecord(operation) && typeof operation.summary === "string" ? operation.summary : "";
+
+/** /llms.txt: the same API description as plain text, for agents. */
 export function llmsText({ info, paths = {} }: Spec): string {
   const lines = Object.entries(paths).flatMap(([path, operations]) =>
-    Object.entries(operations as Record<string, { summary?: string }>).map(
-      ([method, { summary }]) => `- ${method.toUpperCase()} ${path}: ${summary ?? ""}`,
+    Object.entries(operations).map(
+      ([method, operation]) => `- ${method.toUpperCase()} ${path}: ${summaryOf(operation)}`,
     ),
   );
   return [

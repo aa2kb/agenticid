@@ -1,4 +1,4 @@
-/** The parts every route declaration shares: key authentication, permission checks and documented errors. */
+/** The parts every route declaration shares: who is calling, links in the answer and documented errors. */
 import { createRoute } from "@hono/zod-openapi";
 import type { RouteConfig, z } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
@@ -9,44 +9,25 @@ import { actorForKey } from "../keys/actor";
 import type { Actor } from "../keys/actor";
 import { dataPath } from "../keys/data-path";
 import { forReading } from "../keys/for-reading";
-import { requireManager } from "../keys/require-manager";
 import type { Caller } from "../teams/caller";
 import { ApiProblem } from "./problem";
 import { errorBody } from "./schemas";
 
 export type ApiEnv = { Variables: { actor: Actor; caller: Caller } };
 
-const authenticate = createMiddleware<ApiEnv>(async (c, next) => {
-  const actor = await actorForKey(c.req.header("authorization"));
-  if (!actor) throw new ApiProblem(401, "unauthorized", "A valid API key is required");
-  const targets = c.req.queries("agent") ?? [];
-  if (dataPath(c.req.path) && targets.length > 0) {
-    if (c.req.method !== "GET" || targets.length !== 1) {
-      throw new ApiProblem(
-        400,
-        "invalid_request",
-        "An agent selector is only allowed once on a read",
-      );
-    }
-    c.set("actor", await forReading(actor, targets[0]));
-  } else {
-    c.set("actor", actor);
-  }
-  await next();
-});
-
-const managerOnly = createMiddleware<ApiEnv>(async (c, next) => {
-  requireManager(c.var.actor);
-  await next();
-});
-
-export const json = <T extends z.ZodType>(schema: T, description: string) => ({
+/** An answer whose body is JSON of this shape. */
+export const json = <T extends z.ZodType>(
+  schema: T,
+  description: string,
+): { description: string; content: { "application/json": { schema: T } } } => ({
   description,
   content: { "application/json": { schema } },
 });
 
 /** A request body that must be there and be JSON. */
-export const body = <T extends z.ZodType>(schema: T) => ({
+export const body = <T extends z.ZodType>(
+  schema: T,
+): { required: boolean; content: { "application/json": { schema: T } } } => ({
   required: true,
   content: { "application/json": { schema } },
 });
@@ -59,43 +40,56 @@ const ERRORS = {
   409: "Conflicts with the current state",
 };
 
-type Who = "any key" | "manager";
-
-const withErrors = (responses: RouteConfig["responses"]) => ({
+/** The documented answers of a route: its own, and the refusals every route shares. */
+const withErrors = (responses: RouteConfig["responses"]): RouteConfig["responses"] => ({
   ...Object.fromEntries(
     Object.entries(ERRORS).map(([status, text]) => [status, json(errorBody, text)]),
   ),
   ...responses,
 });
 
-/** A route behind an agent key. `manager` routes are refused before the request body is read. */
-export function keyRoute<const R extends Omit<RouteConfig, "middleware" | "security">>(
-  who: Who,
-  route: R,
-) {
-  return createRoute({
-    ...route,
-    security: [{ agentKey: [] }],
-    middleware: (who === "manager"
-      ? [authenticate, managerOnly, linkResponses]
-      : [authenticate, linkResponses]) as unknown as [typeof authenticate],
-    responses: withErrors(route.responses),
-  });
-}
+/** What a route declares itself; the caller, the links and the shared errors are added to it. */
+export type DeclaredRoute = Omit<RouteConfig, "middleware" | "security">;
+type SharedParts = {
+  middleware: [MiddlewareHandler<ApiEnv>, MiddlewareHandler<ApiEnv>];
+  responses: RouteConfig["responses"];
+};
+export type ApiRoute<R extends DeclaredRoute> = ReturnType<
+  typeof createRoute<R["path"], R & SharedParts>
+>;
 
 /** A route whose caller is identified by `identify` (it sets `actor`): agent keys for /v1, the console session for /api. */
-export function routeWith<const R extends Omit<RouteConfig, "middleware" | "security">>(
+export function routeWith<const R extends DeclaredRoute>(
   identify: MiddlewareHandler<ApiEnv>,
   security: boolean,
   route: R,
-) {
-  return createRoute({
+): ApiRoute<R> {
+  return createRoute<R["path"], R & SharedParts>({
     ...route,
     ...(security ? { security: [{ agentKey: [] }] } : {}),
-    middleware: [identify, linkResponses] as unknown as [typeof authenticate],
+    middleware: [identify, linkResponses],
     responses: withErrors(route.responses),
   });
 }
 
-/** The key authentication of the public API, for routes built with routeWith. */
-export const keyIdentity: MiddlewareHandler<ApiEnv> = authenticate;
+/** Who a request acts as: the key's agent, or on a read of its data the agent an Admin selected with `?agent=`. */
+async function actorFor(key: Actor, method: string, selected: string[]): Promise<Actor> {
+  if (selected.length === 0) return key;
+  if (method !== "GET" || selected.length !== 1) {
+    throw new ApiProblem(
+      400,
+      "invalid_request",
+      "An agent selector is only allowed once on a read",
+    );
+  }
+  return forReading(key, selected[0]);
+}
+
+/** The key authentication of the public API: sets `actor`, or refuses the request with 401. */
+export const keyIdentity = createMiddleware<ApiEnv>(async (c, next) => {
+  const key = await actorForKey(c.req.header("authorization"));
+  if (!key) throw new ApiProblem(401, "unauthorized", "A valid API key is required");
+  const selected = dataPath(c.req.path) ? c.req.queries("agent") : undefined;
+  c.set("actor", await actorFor(key, c.req.method, selected ?? []));
+  await next();
+});

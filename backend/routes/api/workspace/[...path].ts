@@ -9,7 +9,7 @@ import { consoleTeams } from "@/server/teams/console";
 import { mayCreateWorkspace } from "@/server/workspace-creators";
 import { availability } from "@/server/workspace/address";
 
-async function handle(c: CloudContext): Promise<Response> {
+async function answerWorkspaceCall(c: CloudContext): Promise<Response> {
   const orgId = c.get("orgId");
   const expected = c.req.header("x-console-org");
   if (expected && expected !== orgId) {
@@ -38,5 +38,5 @@ async function handle(c: CloudContext): Promise<Response> {
   }
 }
 
-export const GET = defineHandler(requireUser, handle);
-export const PATCH = defineHandler(requireUser, requireSameOriginJson, handle);
+export const GET = defineHandler(requireUser, answerWorkspaceCall);
+export const PATCH = defineHandler(requireUser, requireSameOriginJson, answerWorkspaceCall);

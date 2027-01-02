@@ -2,7 +2,8 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { MiddlewareHandler } from "hono";
 
-import { apiNotFound, onApiError } from "../api/app";
+import { apiNotFound } from "../api/api-not-found";
+import { onApiError } from "../api/on-api-error";
 import { ApiProblem } from "../api/problem";
 import type { ApiEnv } from "../api/route";
 import { signedIn } from "../api/signed-in";

@@ -10,7 +10,7 @@ import { assert, beforeEach, describe, expect, it, vi } from "vitest";
  */
 import { db, eq } from "void/db";
 
-import { apiDocument } from "@/server/api/app";
+import { apiDocument } from "@/server/api/api-document";
 import { consoleDatabases } from "@/server/databases/console";
 import { navigationSchema } from "@/server/databases/navigation-schemas";
 

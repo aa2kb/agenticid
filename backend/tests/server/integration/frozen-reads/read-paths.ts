@@ -1,4 +1,4 @@
-import { apiDocument } from "@/server/api/app";
+import { apiDocument } from "@/server/api/api-document";
 
 import type { Fixture } from "./seed";
 

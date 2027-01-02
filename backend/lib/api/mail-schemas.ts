@@ -10,7 +10,11 @@ import {
   MAX_HTML_CHARS,
 } from "../mail/limits";
 
-const address = z.email().max(320).openapi({ example: "ada@example.com" });
+/** The longest mail address there is: 64 before the @, 255 after it. */
+const MAX_ADDRESS_CHARS = 320;
+const PAGE_SIZE = 25;
+
+const address = z.email().max(MAX_ADDRESS_CHARS).openapi({ example: "ada@example.com" });
 const addresses = z.array(address).max(MAX_RECIPIENTS);
 
 const file = z.strictObject({
@@ -134,12 +138,12 @@ export const listQuery = z.object({
     .optional()
     .openapi({ description: "`true`: only received mail not yet read" }),
   q: z.string().max(100).optional().openapi({ description: "Subject or sender contains" }),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
+  limit: z.coerce.number().int().min(1).max(100).default(PAGE_SIZE),
   cursor: z.string().max(100).optional(),
 });
 
 export const pageQuery = z.object({
-  limit: z.coerce.number().int().min(1).max(100).default(25),
+  limit: z.coerce.number().int().min(1).max(100).default(PAGE_SIZE),
   cursor: z.string().max(100).optional(),
 });
 

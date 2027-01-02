@@ -1,4 +1,4 @@
-import { forbidden } from "../api/problem";
+import { forbidden } from "../api/forbidden";
 import type { Actor } from "./actor";
 
 /** Managing roles and keys: only agents with the Admin role. */

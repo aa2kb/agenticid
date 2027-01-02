@@ -8,5 +8,5 @@ export type Props = InferProps<typeof loader>;
 
 export const loader = defineHandler(requirePageUser, async (c) => ({
   ...(await repositoriesPage(signedInUser(c), c.get("orgId"))),
-  repo: c.req.param("id")!,
+  repo: c.req.param("id") ?? "",
 }));

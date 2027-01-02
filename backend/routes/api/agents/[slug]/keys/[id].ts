@@ -5,7 +5,7 @@ import { requireSameOriginJson, requireUser, signedInUser } from "@/server/guard
 import { consoleKeyAnswer } from "@/server/keys/console-key-answer";
 import { revokeConsoleKey } from "@/server/keys/revoke-console-key";
 
-export const DELETE = defineHandler(requireUser, requireSameOriginJson, (c) =>
+export const DELETE = defineHandler(requireUser, requireSameOriginJson, async (c) =>
   consoleKeyAnswer(
     c,
     async () => ({

@@ -1,6 +1,7 @@
 import { defineHandler } from "void";
 
 import { SIGN_IN_PATH } from "@/lib/brand";
+import { redirectTo } from "@/server/answers/redirect-to";
 import { expiredCookies, sessionCookieNames } from "@/server/sign-out";
 
 /**
@@ -16,5 +17,5 @@ export const GET = defineHandler((c) => {
     c.header("Set-Cookie", cookie, { append: true });
   }
   c.header("Cache-Control", "no-store");
-  return c.redirect(SIGN_IN_PATH as never);
+  return redirectTo(c, SIGN_IN_PATH);
 });

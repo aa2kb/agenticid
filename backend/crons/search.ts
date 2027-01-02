@@ -4,6 +4,7 @@
  * so the built-in matcher is never affected.
  */
 import { defineScheduled } from "void";
+import { logger } from "void/log";
 
 import { dailyDirectory } from "@/server/clerk-reconcile";
 import { readOnly } from "@/server/cutover";
@@ -26,6 +27,6 @@ export default defineScheduled(async () => {
     report.enabled &&
     (report.created || report.ready || report.failed || report.synced || report.stopped)
   ) {
-    console.log("Search sources", JSON.stringify(report));
+    logger.info("Search sources", { ...report });
   }
 });

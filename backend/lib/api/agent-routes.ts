@@ -12,13 +12,20 @@ import { reactivateAgent } from "../agents/reactivate-agent";
 import { updateAgent } from "../agents/update-agent";
 import { directoryQuery } from "../teams/api/directory-query";
 import { invalidRequest } from "./invalid";
-import { body, json, keyRoute } from "./route";
+import { keyRoute } from "./key-route";
+import { body, json } from "./route";
 import type { ApiEnv } from "./route";
 import { agent, agentInput, agentPatch, directoryAgent, directoryEntry, idParam } from "./schemas";
 
 const one = z.object({ agent });
 /** Managers get `Agent`, other keys `AgentEntry`. */
 const listed = z.union([directoryAgent, directoryEntry]);
+const me = z.object({ agent, scopes: z.array(z.string()) });
+const directoryPage = z.object({
+  agents: z.array(listed),
+  next: z.string().nullable(),
+  total: z.number(),
+});
 
 export const agentRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest })
   .openapi(
@@ -27,7 +34,7 @@ export const agentRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest
       path: "/v1/me",
       summary: "Your own identity and this key's scopes",
       responses: {
-        200: json(z.object({ agent, scopes: z.array(z.string()) }), "The calling agent"),
+        200: json(me, "The calling agent"),
       },
     }),
     async (c) =>
@@ -45,10 +52,7 @@ export const agentRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest
         "Search with `q`, narrow to one team with `teamId` (All Agents: every active agent) or to one `status`, and page with `limit` and `cursor`. Each agent lists its teams; every active agent is in All Agents.",
       request: { query: directoryQuery },
       responses: {
-        200: json(
-          z.object({ agents: z.array(listed), next: z.string().nullable(), total: z.number() }),
-          "A page of agents, by slug",
-        ),
+        200: json(directoryPage, "A page of agents, by slug"),
       },
     }),
     async (c) => c.json(await listDirectory(c.var.actor, c.req.valid("query")), 200),

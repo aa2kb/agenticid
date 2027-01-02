@@ -6,6 +6,6 @@ import { requirePageUser, signedInUser } from "@/server/guards";
 
 export type Props = InferProps<typeof loader>;
 
-export const loader = defineHandler(requirePageUser, (c) =>
+export const loader = defineHandler(requirePageUser, async (c) =>
   drivePage(signedInUser(c), c.get("orgId"), { agent: c.req.query("agent") }),
 );

@@ -9,5 +9,8 @@ it("logs what failed without the error's own words and answers null", async () =
   await expect(refused.catch(logFailure("Will retry"))).resolves.toBeNull();
   expect(warn).toHaveBeenCalledWith('{"msg":"Will retry","error":"TypeError"}');
   expect(logFailure("Gave up", "error")(new RangeError("secret"))).toBeNull();
-  expect(error).toHaveBeenCalledWith('{"msg":"Gave up","error":"RangeError"}');
+  const line = String(error.mock.calls[0]?.[0]);
+  expect(line).toContain('"msg":"Gave up","error":"RangeError","at":["at ');
+  expect(line).toContain("log-failure.test.ts");
+  expect(line).not.toContain("secret");
 });

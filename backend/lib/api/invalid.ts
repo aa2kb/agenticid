@@ -1,12 +1,14 @@
-/** Turns a failed validation into the standard error body, naming the first field at fault. */
-import type { Hook } from "@hono/zod-openapi";
+import type { Context } from "hono";
+import type { z } from "zod";
 
 import { apiError } from "../errors";
 import type { ApiEnv } from "./route";
 
-// The hook serves every route's input and path types.
-export const invalidRequest: Hook<any, ApiEnv, any, any> = (result, c) => {
-  if (result.success) return;
+type Validation = { success: true } | { success: false; error: z.core.$ZodError };
+
+/** Turns a failed validation into the standard error body, naming the first field at fault. */
+export function invalidRequest(result: Validation, c: Context<ApiEnv>): Response | undefined {
+  if (result.success) return undefined;
   const issue = result.error.issues[0];
   const field = issue?.path.join(".");
   return c.json(
@@ -16,4 +18,4 @@ export const invalidRequest: Hook<any, ApiEnv, any, any> = (result, c) => {
     ),
     400,
   );
-};
+}

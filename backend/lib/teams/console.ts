@@ -5,7 +5,8 @@
  */
 import { OpenAPIHono } from "@hono/zod-openapi";
 
-import { apiNotFound, onApiError } from "../api/app";
+import { apiNotFound } from "../api/api-not-found";
+import { onApiError } from "../api/on-api-error";
 import type { ApiEnv } from "../api/route";
 import { workspaceRoutes } from "../workspace/routes";
 import type { Caller } from "./caller";

@@ -1,4 +1,5 @@
 import { defineHandler } from "void";
+import type { CloudContext } from "void";
 /** A workspace admin lists and issues keys of an agent from the console (backend/lib/keys/). */
 import { z } from "zod";
 
@@ -11,21 +12,21 @@ import { issueConsoleKey } from "@/server/keys/issue-console-key";
 import { listConsoleKeys } from "@/server/keys/list-console-keys";
 import { setConsoleRole } from "@/server/keys/set-console-role";
 
-const session = (c: Parameters<typeof signedInUser>[0]) => ({
+const memberSession = (c: CloudContext): Parameters<typeof listConsoleKeys>[0] => ({
   userId: signedInUser(c).id,
   orgId: c.get("orgId"),
   orgRole: c.get("orgRole"),
 });
 
-export const GET = defineHandler(requireUser, (c) =>
+export const GET = defineHandler(requireUser, async (c) =>
   consoleKeyAnswer(
     c,
-    async () => ({ apiKeys: await listConsoleKeys(session(c), c.req.param("slug") ?? "") }),
+    async () => ({ apiKeys: await listConsoleKeys(memberSession(c), c.req.param("slug") ?? "") }),
     200,
   ),
 );
 
-export const POST = defineHandler(requireUser, requireSameOriginJson, (c) =>
+export const POST = defineHandler(requireUser, requireSameOriginJson, async (c) =>
   consoleKeyAnswer(
     c,
     async () => {
@@ -38,20 +39,20 @@ export const POST = defineHandler(requireUser, requireSameOriginJson, (c) =>
       }
       const input = keyInput.or(z.strictObject({})).safeParse(payload);
       if (!input.success) throw new ApiProblem(400, "invalid_request", "Invalid key label or role");
-      return issueConsoleKey(session(c), c.req.param("slug") ?? "", input.data);
+      return issueConsoleKey(memberSession(c), c.req.param("slug") ?? "", input.data);
     },
     201,
   ),
 );
 
-export const PATCH = defineHandler(requireUser, requireSameOriginJson, (c) =>
+export const PATCH = defineHandler(requireUser, requireSameOriginJson, async (c) =>
   consoleKeyAnswer(
     c,
     async () => {
       const input = await jsonBody(c.req);
       const role = z.strictObject({ role: accessRole }).safeParse(input);
       if (!role.success) throw new ApiProblem(400, "invalid_request", "Choose Agent or Admin");
-      return setConsoleRole(session(c), c.req.param("slug") ?? "", role.data.role);
+      return setConsoleRole(memberSession(c), c.req.param("slug") ?? "", role.data.role);
     },
     200,
   ),

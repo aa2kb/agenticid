@@ -1,70 +1,15 @@
 {
   "problems": {
-    "backend/crons/search.ts": {
-      "no-console": 1
-    },
-    "backend/db/schema.ts": {
-      "max-lines": 728
-    },
     "backend/lib/access-requests.ts": {
       "standard/documented-exports": 1
     },
-    "backend/lib/api/agent-routes.ts": {
-      "unicorn/max-nested-calls": 6
-    },
-    "backend/lib/api/app.ts": {
-      "import/max-dependencies": 1,
-      "no-console": 1,
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 3,
-      "typescript/explicit-function-return-type": 1,
-      "typescript/no-non-null-assertion": 1,
-      "typescript/no-unnecessary-condition": 1
-    },
-    "backend/lib/api/cli-samples.test.ts": {
-      "max-lines-per-function": 6,
-      "typescript/explicit-function-return-type": 1,
-      "unicorn/no-array-sort": 1
-    },
-    "backend/lib/api/cli-samples.ts": {
-      "max-lines": 165,
-      "standard/one-main-export": 1,
-      "typescript/no-unsafe-assignment": 1,
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/lib/api/invalid.ts": {
-      "standard/documented-exports": 1,
-      "typescript/no-explicit-any": 3
-    },
-    "backend/lib/api/key-routes.ts": {
-      "typescript/no-unnecessary-condition": 1,
-      "unicorn/max-nested-calls": 5
-    },
-    "backend/lib/api/llms.ts": {
-      "standard/documented-exports": 1,
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/lib/api/mail-routes.ts": {
-      "standard/short-names": 1,
-      "typescript/return-await": 1
-    },
-    "backend/lib/api/mail-schemas.ts": {
-      "no-magic-numbers": 3
-    },
     "backend/lib/api/problem.ts": {
-      "standard/documented-exports": 2,
-      "standard/one-main-export": 2,
-      "unicorn/custom-error-definition": 2
+      "standard/one-main-export": 1,
+      "unicorn/custom-error-definition": 1
     },
     "backend/lib/api/route.ts": {
-      "standard/documented-exports": 1,
       "standard/no-boolean-flags": 1,
-      "standard/one-main-export": 3,
-      "typescript/explicit-function-return-type": 5,
-      "typescript/no-unsafe-type-assertion": 2
-    },
-    "backend/lib/api/schemas.ts": {
-      "no-magic-numbers": 3
+      "standard/one-main-export": 2
     },
     "backend/lib/audit.ts": {
       "complexity namesFor": 2,
@@ -480,131 +425,6 @@
       "standard/documented-exports": 2,
       "standard/one-main-export": 3,
       "unicorn/no-await-expression-member": 1
-    },
-    "backend/middleware/00.hosts.ts": {
-      "complexity": 5,
-      "complexity serveSite": 13,
-      "max-lines-per-function serveSite": 31,
-      "no-magic-numbers": 3,
-      "standard/short-names": 2,
-      "typescript/method-signature-style": 1,
-      "typescript/no-unsafe-type-assertion": 2,
-      "unicorn/no-useless-undefined": 1
-    },
-    "backend/middleware/01.clerk.ts": {
-      "complexity": 16,
-      "max-lines-per-function": 9,
-      "no-implicit-coercion": 1
-    },
-    "backend/pages/agents.server.ts": {
-      "standard/short-names": 1,
-      "typescript/prefer-nullish-coalescing": 1
-    },
-    "backend/pages/agents/[slug].server.ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/pages/calendar.server.ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/pages/databases.server.ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/pages/drive.server.ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/pages/inbox.server.ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/pages/index.server.ts": {
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/pages/org-chart.server.ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/pages/preview/agentframe-app/agents.server.ts": {
-      "standard/short-names": 1,
-      "typescript/prefer-nullish-coalescing": 1
-    },
-    "backend/pages/preview/agentframe-app/search.server.ts": {
-      "no-magic-numbers": 1
-    },
-    "backend/pages/repositories.server.ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/pages/repositories/[id].server.ts": {
-      "typescript/no-non-null-assertion": 1
-    },
-    "backend/pages/search.server.ts": {
-      "no-magic-numbers": 1
-    },
-    "backend/pages/sign-in.server.ts": {
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/pages/tasks.server.ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/pages/webhooks.server.ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/routes/api/agents/[slug]/keys.ts": {
-      "typescript/explicit-function-return-type": 1,
-      "typescript/promise-function-async": 3
-    },
-    "backend/routes/api/agents/[slug]/keys/[id].ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/routes/api/calendar/[...path].ts": {
-      "unicorn/prefer-export-from": 5
-    },
-    "backend/routes/api/messages/[id]/attachments/[attachmentId].ts": {
-      "typescript/prefer-nullish-coalescing": 1
-    },
-    "backend/routes/api/messages/[id]/raw.ts": {
-      "typescript/prefer-nullish-coalescing": 1
-    },
-    "backend/routes/api/rsvp/[token].ts": {
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/routes/api/tasks/[...path].ts": {
-      "unicorn/prefer-export-from": 5
-    },
-    "backend/routes/api/webhooks/clerk.ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/routes/api/workspace/[...path].ts": {
-      "standard/clear-names": 1
-    },
-    "backend/routes/git/[...path].ts": {
-      "typescript/promise-function-async": 1
-    },
-    "backend/routes/install.sh.ts": {
-      "typescript/no-non-null-assertion": 1,
-      "typescript/no-unnecessary-type-assertion": 1
-    },
-    "backend/routes/preview/agentframe.ts": {
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/routes/preview/agentframe/about.ts": {
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/routes/preview/agentframe/notes.ts": {
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/routes/pricing.ts": {
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/routes/sign-out.ts": {
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/routes/sign-up.ts": {
-      "typescript/no-unsafe-type-assertion": 1
-    },
-    "backend/routes/sitemap.xml.ts": {
-      "typescript/method-signature-style": 1,
-      "typescript/no-unnecessary-type-assertion": 1
-    },
-    "backend/routes/v1/[...path].ts": {
-      "typescript/promise-function-async": 1
     },
     "backend/scripts/db-diagram/mermaid.ts": {
       "standard/one-main-export": 2,

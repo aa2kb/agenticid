@@ -15,5 +15,5 @@ export const GET = defineHandler(requireUser, async (c) => {
       c.req.param("id") ?? "",
       c.req.param("attachmentId") ?? "",
     ));
-  return file || c.json(apiError("not_found", "Attachment not found"), 404);
+  return file ?? c.json(apiError("not_found", "Attachment not found"), 404);
 });

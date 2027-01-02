@@ -7,6 +7,12 @@ import { MAIL_DOMAIN } from "@/lib/brand";
 
 import { linkFields } from "../items/link-schema";
 
+const MAX_TITLE_CHARS = 120;
+const MAX_TEAM_CHARS = 80;
+/** The most custom teams a new agent can join at once. */
+const MAX_TEAMS = 20;
+
+/** Text on one line, without surrounding spaces. */
 const line = (max: number): z.ZodString =>
   z
     .string()
@@ -16,8 +22,8 @@ const line = (max: number): z.ZodString =>
 
 const profile = {
   displayName: line(DISPLAY_NAME_MAX).min(1),
-  title: line(120),
-  team: line(80),
+  title: line(MAX_TITLE_CHARS),
+  team: line(MAX_TEAM_CHARS),
   managerId: z.string().min(1).nullable(),
 };
 
@@ -51,7 +57,7 @@ export const agentInput = z
     title: profile.title.default(""),
     team: profile.team.default(""),
     managerId: profile.managerId.default(null),
-    teamIds: z.array(z.string().min(1)).max(20).default([]).openapi({
+    teamIds: z.array(z.string().min(1)).max(MAX_TEAMS).default([]).openapi({
       description:
         "Custom teams the new agent joins as a Member. All Agents needs no entry: every active agent is in it",
     }),

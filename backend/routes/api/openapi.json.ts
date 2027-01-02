@@ -1,6 +1,6 @@
 import { defineHandler } from "void";
 
-import { apiDocument } from "@/server/api/app";
+import { apiDocument } from "@/server/api/api-document";
 
 /**
  * The OpenAPI description of the public API with its CLI samples: GET /api/openapi.json (the same document as

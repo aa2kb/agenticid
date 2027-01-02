@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { apiDocument } from "@/server/api/app";
+import { apiDocument } from "@/server/api/api-document";
 
 import { openApiDocument } from "./document.ts";
 import { writeOperations } from "./write-operations.ts";

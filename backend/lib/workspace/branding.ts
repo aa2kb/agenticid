@@ -6,7 +6,8 @@ import { db } from "@/server/database";
 import { atomic } from "@/server/transaction";
 
 import { auditEntry } from "../agents/audit-entry";
-import { ApiProblem, forbidden } from "../api/problem";
+import { forbidden } from "../api/forbidden";
+import { ApiProblem } from "../api/problem";
 import type { Caller } from "../teams/caller";
 import { logoBytes } from "./logo";
 

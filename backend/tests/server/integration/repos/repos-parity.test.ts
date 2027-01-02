@@ -1,7 +1,7 @@
 import { describe, expect, it as base, vi } from "vitest";
 import { z } from "zod";
 
-import { apiDocument } from "@/server/api/app";
+import { apiDocument } from "@/server/api/api-document";
 
 import { makeGitFolder, startGitServer } from "../../../support/git-test";
 import { cast } from "./cast";

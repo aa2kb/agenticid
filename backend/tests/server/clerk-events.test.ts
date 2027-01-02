@@ -13,7 +13,7 @@ import { vi, it, expect, afterEach } from "vitest";
 import { db, eq } from "void/db";
 
 import { APP_URL } from "@/lib/brand";
-import { apiDocument } from "@/server/api/app";
+import { apiDocument } from "@/server/api/api-document";
 import { clerkEvent } from "@/server/clerk-events";
 import { findUser } from "@/server/directory/find-user";
 import { membership } from "@/server/directory/membership";

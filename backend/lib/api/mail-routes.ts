@@ -5,6 +5,7 @@ import { requireMailSelf } from "../keys/require-mail-self";
 import { attachmentOwn, getOwn, getThread, listOwn, listThreads, markOwn } from "../mail/own";
 import { replyTo, sendNew } from "../mail/send";
 import { invalidRequest } from "./invalid";
+import { keyRoute } from "./key-route";
 import {
   attachmentParams,
   listQuery,
@@ -16,7 +17,7 @@ import {
   sendInput,
   threadList,
 } from "./mail-schemas";
-import { body, json, keyRoute } from "./route";
+import { body, json } from "./route";
 import type { ApiEnv } from "./route";
 import { errorBody, idParam } from "./schemas";
 
@@ -52,14 +53,9 @@ export const mailRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest 
     }),
     async (c) => {
       requireMailSelf(c.var.actor);
-      const q = c.req.valid("query");
-      return c.json(
-        await listOwn(c.var.actor, {
-          ...q,
-          unread: q.unread === undefined ? undefined : q.unread === "true",
-        }),
-        200,
-      );
+      const { unread, ...query } = c.req.valid("query");
+      const filter = { ...query, unread: unread === undefined ? undefined : unread === "true" };
+      return c.json(await listOwn(c.var.actor, filter), 200);
     },
   )
   .openapi(
@@ -138,7 +134,7 @@ export const mailRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest 
     async (c) => {
       requireMailSelf(c.var.actor);
       const { id, attachmentId } = c.req.valid("param");
-      return await attachmentOwn(c.var.actor, id, attachmentId);
+      return attachmentOwn(c.var.actor, id, attachmentId);
     },
   )
   .openapi(

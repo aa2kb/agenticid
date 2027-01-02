@@ -7,10 +7,14 @@ import { requireAdmin } from "../keys/require-admin";
 import { revokeKey } from "../keys/revoke-key";
 import { principal } from "../workspace/sharing";
 import { invalidRequest } from "./invalid";
+import { keyRoute } from "./key-route";
 import { ApiProblem } from "./problem";
-import { body, json, keyRoute } from "./route";
+import { body, json } from "./route";
 import type { ApiEnv } from "./route";
 import { apiKey, idParam, keyInput } from "./schemas";
+
+const ownedKeys = z.object({ apiKeys: z.array(apiKey.extend({ owner: principal })) });
+const issuedKey = z.object({ key: z.string(), apiKey });
 
 export const keyRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest })
   .openapi(
@@ -20,10 +24,7 @@ export const keyRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest }
       summary: "Own key metadata, or workspace keys for Admin",
       request: { query: z.object({ agent: z.string().min(1).optional() }) },
       responses: {
-        200: json(
-          z.object({ apiKeys: z.array(apiKey.extend({ owner: principal })) }),
-          "Safe metadata only",
-        ),
+        200: json(ownedKeys, "Safe metadata only"),
       },
     }),
     async (c) => c.json({ apiKeys: await listKeys(c.var.actor, c.req.valid("query").agent) }, 200),
@@ -35,10 +36,7 @@ export const keyRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest }
       summary: "Key metadata of your own agent, or of any agent as Admin",
       request: { params: idParam },
       responses: {
-        200: json(
-          z.object({ apiKeys: z.array(apiKey.extend({ owner: principal })) }),
-          "Newest first; keys themselves are never returned",
-        ),
+        200: json(ownedKeys, "Newest first; keys themselves are never returned"),
       },
     }),
     async (c) => {
@@ -55,14 +53,14 @@ export const keyRoutes = new OpenAPIHono<ApiEnv>({ defaultHook: invalidRequest }
         "Issue a named key as Admin. A role change affects all keys. Without a body, self issuance rotates the calling key",
       request: { params: idParam, body: { ...body(keyInput), required: false } },
       responses: {
-        201: json(z.object({ key: z.string(), apiKey }), "The key, shown only in this response"),
+        201: json(issuedKey, "The key, shown only in this response"),
       },
     }),
     async (c) => {
       const { id } = c.req.valid("param");
       requireAdmin(c.var.actor);
       const input = c.req.valid("json");
-      if (!input?.name && c.req.raw.body) {
+      if (!input.name && c.req.raw.body) {
         throw new ApiProblem(
           400,
           "invalid_request",

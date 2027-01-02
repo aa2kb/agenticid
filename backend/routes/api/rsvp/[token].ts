@@ -23,6 +23,9 @@ const failed = (
   throw error;
 };
 
+const sentResponse = (body: unknown): unknown =>
+  typeof body === "object" && body !== null && "response" in body ? body.response : undefined;
+
 /** A guest outside the workspace reads their invitation: GET /api/rsvp/<token>. No sign-in; the token is the key . */
 export const GET = defineHandler(async (c) => {
   try {
@@ -35,8 +38,8 @@ export const GET = defineHandler(async (c) => {
 /** ... and answers it: POST /api/rsvp/<token> { response: "accepted" | "tentative" | "declined" }. */
 export const POST = defineHandler(requireSameOriginJson, async (c) => {
   try {
-    const body = (await jsonBody(c.req)) as { response?: unknown } | null;
-    return c.json(await rsvpAnswer(c.req.param("token") ?? "", body?.response), 200, NO_STORE);
+    const sent = sentResponse(await jsonBody(c.req));
+    return c.json(await rsvpAnswer(c.req.param("token") ?? "", sent), 200, NO_STORE);
   } catch (error) {
     return failed(c, error);
   }
