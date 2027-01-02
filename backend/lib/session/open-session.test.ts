@@ -9,7 +9,8 @@ const source = vi.hoisted(() => ({
   membership: vi.fn<(userId: string, orgId: string) => Promise<string | null>>(),
   userForSession: vi.fn<(claims: SessionClaims) => Promise<User | null>>(),
 }));
-vi.mock("../directory", () => source);
+vi.mock("../directory/directory-ready", () => source);
+vi.mock("../directory/membership", () => source);
 vi.mock("../users", () => source);
 
 const ISSUED = Date.parse("2026-05-01T10:00:00Z");

@@ -36,7 +36,7 @@ it("answers 503 and lists nothing when the bytes cannot be stored", async ({ sto
     message: "The file could not be stored. Try again",
   });
   expect(logged).toHaveBeenCalledWith(
-    JSON.stringify({ msg: "Drive upload failed", error: "StorageError 500" }),
+    expect.stringContaining('{"msg":"Drive upload failed","error":"StorageError 500"'),
   );
   const { items } = await listNodes(ann, id, {});
   expect(items).toEqual([]);

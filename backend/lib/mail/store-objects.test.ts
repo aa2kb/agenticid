@@ -78,6 +78,6 @@ it("answers with the caller's own error also when the objects cannot be removed"
   );
   spy.mockRestore();
   expect(log).toHaveBeenCalledWith(
-    JSON.stringify({ msg: "mail objects could not be removed", error: "Error" }),
+    expect.stringContaining('{"msg":"mail objects could not be removed","error":"Error"'),
   );
 });

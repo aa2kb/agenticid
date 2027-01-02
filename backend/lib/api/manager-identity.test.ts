@@ -12,10 +12,7 @@ const keys = vi.hoisted(() => ({
   forReading: vi.fn<(actor: Actor, agent: string) => Promise<Actor>>(),
 }));
 vi.mock("../keys/actor", () => ({ actorForKey: keys.actorForKey }));
-vi.mock("../keys/subject", () => ({
-  dataPath: (path: string): boolean => path.startsWith("/v1/me/messages"),
-  forReading: keys.forReading,
-}));
+vi.mock("../keys/for-reading", () => ({ forReading: keys.forReading }));
 
 const actor = (agentId: string, scopes: Actor["scopes"] = []): Actor => ({
   workspaceId: "ws_1",

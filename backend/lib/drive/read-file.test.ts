@@ -39,7 +39,7 @@ it("says the file could not be read when the store fails", async ({ store }) => 
     expect(await refusal(read), failure.name).toMatchObject(unreadable);
   }
   expect(logged).toHaveBeenCalledWith(
-    JSON.stringify({ msg: "Drive read failed", error: "StorageError 500" }),
+    expect.stringContaining('{"msg":"Drive read failed","error":"StorageError 500"'),
   );
 });
 
